@@ -107,3 +107,5 @@ export function ajustarTurno(turno: Turno, pacotes: PacoteRegras[], hoje: string
   });
   return ajustarTurnoNoContexto(ctx, turno);
 }
+
+export { paraEntrada, paraPacote, semanasParaLer, SEMANAS_ANTES, SEMANAS_DEPOIS, type DadosDaLoja } from './banco.js';

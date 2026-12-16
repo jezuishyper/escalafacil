@@ -1,0 +1,47 @@
+// Ponte banco → motor: o servidor e o app montam a mesma entrada a partir das caixas.
+import type { Colaborador, ConfigLoja, DocRegras, Loja } from '@escalafacil/tipos';
+import { describe, expect, it } from 'vitest';
+import { paraEntrada, paraPacote, semanasParaLer, validarSemana, type Celula } from '../src/index.js';
+import { PACOTE_FASE1 } from './caracterizacao/pacotes.js';
+
+const T: Celula = { tipo: 'TURNO', turnoId: 'm' };
+const F: Celula = { tipo: 'FOLGA', turnoId: '' };
+const loja: Loja = { nome: 'Centro', cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio', cnpj: '', fuso: 'America/Sao_Paulo', assinatura: { status: 'ativa', plano: 'mensal' } };
+const config: ConfigLoja = {
+  dias: [0, 1, 2, 3, 4, 5, 6].map(dia => ({ dia, aberto: dia < 6, inicio: '08:00', fim: '18:00' })),
+  turnos: [{ id: 'm', nome: 'Manhã', codigo: 'M', inicio: '08:00', fim: '16:20', pausaMin: 60 }],
+  modo: 'unico', setores: [{ id: 'geral', nome: 'Geral', minimo: 1, modoMinimo: 'dia' }],
+  feriados: [{ id: 'n', data: '2027-01-01', nome: 'Confraternização', abrangencia: 'NACIONAL', regra: 'CLOSED' }],
+  turnosArquivados: [], pacoteRegras: '2026-12', anteciparFase40h: false, historico: [],
+};
+const colab = (nome: string, ativo = true): Colaborador => ({
+  nome, funcao: 'Caixa', setor: 'geral', turnoPadrao: 'm', sexo: 'F', telefone: '', consentimentoWhatsApp: false, ativo, historicoLojas: [], diasSeguidosAntes: 2,
+});
+
+describe('ponte banco → motor', () => {
+  it('lê 8 semanas para trás e 3 para frente', () => {
+    const s = semanasParaLer('2027-01-11');
+    expect(s).toHaveLength(12);
+    expect(s[0]).toBe('2026-11-16');
+    expect(s[8]).toBe('2027-01-11');
+    expect(s[11]).toBe('2027-02-01');
+  });
+
+  it('pacote da caixa Regras perde só os campos do banco', () => {
+    const doc: DocRegras = { ...PACOTE_FASE1, conjunto: '2026-12', validadoPor: 'advogado' };
+    expect(paraPacote(doc)).toEqual(PACOTE_FASE1);
+  });
+
+  it('monta a entrada: só colaboradores ativos, semanas vizinhas no lugar e feriados da loja', () => {
+    const semanas = new Map([['2027-01-04', { ana: [T, T, T, T, T, F, F] }], ['2026-12-28', { ana: [F, T, T, T, T, T, F] }]]);
+    const e = paraEntrada({ loja, config, colaboradores: { ana: colab('Ana'), bia: colab('Bia', false) }, pacotes: [PACOTE_FASE1] },
+      'l1', '2027-01-04', '2027-01-04', semanas, {});
+    expect(e.colaboradores.map(c => c.id)).toEqual(['ana']);
+    expect(e.colaboradores[0]).toMatchObject({ setorId: 'geral', turnoPadraoId: 'm', diasSeguidosAntes: 2 });
+    expect(e.semanaAnterior.ana?.[1]).toEqual(T);
+    expect(e.maisSemanasAnteriores).toHaveLength(7);
+    expect(e.maisSemanasSeguintes).toHaveLength(2);
+    expect(e.feriados[0]?.regra).toBe('CLOSED');
+    expect(validarSemana(e).problemas).toEqual([]);
+  });
+});

@@ -24,7 +24,7 @@ export async function criarEmpresa(ctx: Contexto, dados: { nome?: unknown; cnpjR
     const lojaId = await gravarLojaNova(ctx.db, tx, orgRef.id, loja, ctx.agora);
     const empresa: Omit<Empresa, 'criadaEm'> = { nome, cnpjRaiz, modoEquipe: 'independentes' };
     tx.set(orgRef, { ...empresa, criadaEm: FieldValue.serverTimestamp() });
-    const dono: Membro = { nome: nomeDono, email, papel: 'dono', lojas: [], ativo: true };
+    const dono: Membro = { uid: conta.uid, nome: nomeDono, email, papel: 'dono', lojas: [], ativo: true };
     tx.set(orgRef.collection('members').doc(conta.uid), dono);
     registrar(ctx.db, tx, orgRef.id, { quem: admin, oQue: 'criou a empresa', lojaId, detalhes: { nome, dono: email } });
     return lojaId;

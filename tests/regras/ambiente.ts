@@ -39,13 +39,13 @@ export async function semear(amb: RulesTestEnvironment): Promise<void> {
     const db = ctx.firestore();
     const set = (caminho: string, dados: object) => setDoc(doc(db, caminho), dados);
     await set('orgs/A', { nome: 'Empresa A', cnpjRaiz: '11111111', modoEquipe: 'independentes' });
-    await set('orgs/A/members/dono_a', membro('dono', []));
-    await set('orgs/A/members/sup_a', membro('supervisor', ['loja1', 'loja2']));
-    await set('orgs/A/members/ger1', membro('gerente', ['loja1']));
-    await set('orgs/A/members/ger2', membro('gerente', ['loja2']));
-    await set('orgs/A/members/ger3', membro('gerente', ['loja3']));
-    await set('orgs/A/members/leit1', membro('leitura', ['loja1']));
-    await set('orgs/A/members/desligado', membro('gerente', ['loja1'], false));
+    await set('orgs/A/members/dono_a', { ...membro('dono', []), uid: 'dono_a' });
+    await set('orgs/A/members/sup_a', { ...membro('supervisor', ['loja1', 'loja2']), uid: 'sup_a' });
+    await set('orgs/A/members/ger1', { ...membro('gerente', ['loja1']), uid: 'ger1' });
+    await set('orgs/A/members/ger2', { ...membro('gerente', ['loja2']), uid: 'ger2' });
+    await set('orgs/A/members/ger3', { ...membro('gerente', ['loja3']), uid: 'ger3' });
+    await set('orgs/A/members/leit1', { ...membro('leitura', ['loja1']), uid: 'leit1' });
+    await set('orgs/A/members/desligado', { ...membro('gerente', ['loja1'], false), uid: 'desligado' });
     for (const [loja, status] of [['loja1', 'ativa'], ['loja2', 'ativa'], ['loja3', 'suspensa']]) {
       await set(`orgs/A/lojas/${loja}`, { nome: loja, assinatura: { status, plano: 'mensal' } });
       await set(`orgs/A/lojas/${loja}/colaboradores/ana`, colaborador);
@@ -60,7 +60,7 @@ export async function semear(amb: RulesTestEnvironment): Promise<void> {
     await set('orgs/A/jornadas/ana_2026-12-14', { lojaBase: 'loja1' });
     await set('orgs/A/auditoria/a1', { quem: 'dono_a', oQue: 'teste', lojaId: 'loja1' });
     await set('orgs/B', { nome: 'Empresa B', cnpjRaiz: '22222222', modoEquipe: 'independentes' });
-    await set('orgs/B/members/dono_b', membro('dono', []));
+    await set('orgs/B/members/dono_b', { ...membro('dono', []), uid: 'dono_b' });
     await set('orgs/B/lojas/loja1', { nome: 'B1', assinatura: { status: 'ativa', plano: 'mensal' } });
     await set('orgs/B/lojas/loja1/colaboradores/ze', { ...colaborador, nome: 'Zé' });
     await set('regras/2026-12-42h', { conjunto: '2026-12' });

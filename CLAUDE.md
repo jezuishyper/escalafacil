@@ -57,7 +57,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 | Caixa | Caminho | Guarda | Escreve | Arquivos |
 |---|---|---|---|---|
 | Empresa | E | nome, cnpjRaiz, modoEquipe | servidor | `functions/src/empresa.ts` · `apps/web/src/telas/empresa.ts` |
-| Pessoas e acessos | E/members/{uid} | nome, email, papel, lojas[], ativo | servidor | `functions/src/membros.ts` · `telas/empresa-pessoas.ts` |
+| Pessoas e acessos | E/members/{uid} | uid, nome, email, papel, lojas[], ativo | servidor | `functions/src/membros.ts` · `telas/empresa-pessoas.ts` |
 | Grupos de lojas | E/grupos/{grupo} | nome, lojas[] | dono | `telas/empresa-grupos.ts` |
 | Jornadas | E/jornadas/{colab_semana} | horas e dias da pessoa em todas as lojas | servidor | `functions/src/coberturas.ts` |
 | Coberturas | E/coberturas/{id} | pedido, aprovação, dia, turno, lojaBase, lojaDestino, status | servidor | `functions/src/coberturas.ts` · `telas/coberturas.ts` |

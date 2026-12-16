@@ -36,7 +36,7 @@ export async function convidarMembro(ctx: Contexto, dados: { org?: unknown; emai
     const lojas = await validarLojas(ctx, org, dados.lojas ?? [], tx);
     const ref = ctx.db.doc(`orgs/${org}/members/${usuario.uid}`);
     if ((await tx.get(ref)).exists) throw erro('already-exists', 'Esta pessoa já faz parte da empresa. Use "alterar acesso".');
-    const membro: Membro = { nome, email, papel, lojas, ativo: true };
+    const membro: Membro = { uid: usuario.uid, nome, email, papel, lojas, ativo: true };
     tx.set(ref, membro);
     registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `convidou ${email} como ${papel}`, detalhes: { lojas } });
   });

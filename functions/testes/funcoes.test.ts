@@ -27,7 +27,7 @@ async function montarEmpresa(): Promise<void> {
   ({ lojaId: loja2 } = await criarLoja(ctx('dono'), { org, loja: lojaDados('Bairro') }));
   const membros = { sup: ['supervisor', [loja1, loja2]], g1: ['gerente', [loja1]], g2: ['gerente', [loja2]], leit: ['leitura', [loja1]] } as const;
   for (const [uid, [papel, lojas]] of Object.entries(membros)) {
-    await db.doc(`orgs/${org}/members/${uid}`).set({ nome: uid, email: `${uid}@teste.com`, papel, lojas: [...lojas], ativo: true });
+    await db.doc(`orgs/${org}/members/${uid}`).set({ uid, nome: uid, email: `${uid}@teste.com`, papel, lojas: [...lojas], ativo: true });
   }
   for (const loja of [loja1, loja2]) {
     await db.doc(`orgs/${org}/lojas/${loja}/config/atual`).update({
@@ -66,7 +66,7 @@ describe('criarEmpresa', () => {
   beforeEach(montarEmpresa);
   it('cria empresa, primeira loja em teste, configuração com feriados nacionais e o dono', async () => {
     expect((await db.doc(`orgs/${org}`).get()).data()).toMatchObject({ nome: 'Mercado Bom', cnpjRaiz: '12345678', modoEquipe: 'independentes' });
-    expect((await db.doc(`orgs/${org}/members/dono`).get()).data()).toEqual({ nome: 'dono', email: 'dono@teste.com', papel: 'dono', lojas: [], ativo: true });
+    expect((await db.doc(`orgs/${org}/members/dono`).get()).data()).toEqual({ uid: 'dono', nome: 'dono', email: 'dono@teste.com', papel: 'dono', lojas: [], ativo: true });
     expect((await db.doc(`orgs/${org}/lojas/${loja1}`).get()).get('assinatura')).toEqual({ status: 'teste', plano: 'mensal' });
     const config = (await db.doc(`orgs/${org}/lojas/${loja1}/config/atual`).get()).data();
     expect(config?.pacoteRegras).toBe('2026-12');
@@ -115,7 +115,7 @@ describe('convidarMembro e alterarAcesso', () => {
     const { uid, link } = await convidarMembro(ctx('dono'), { org, email: 'Nova@Teste.com', nome: 'Nova', papel: 'gerente', lojas: [loja2] });
     expect(new URL(link ?? '').searchParams.get('mode')).toBe('resetPassword');
     expect((await auth.getUser(uid)).email).toBe('nova@teste.com');
-    expect((await db.doc(`orgs/${org}/members/${uid}`).get()).data()).toMatchObject({ papel: 'gerente', lojas: [loja2], ativo: true });
+    expect((await db.doc(`orgs/${org}/members/${uid}`).get()).data()).toMatchObject({ uid, papel: 'gerente', lojas: [loja2], ativo: true });
     await falha(convidarMembro(ctx('dono'), { org, email: 'nova@teste.com', nome: 'Nova', papel: 'gerente', lojas: [] }), 'already-exists');
   });
   it('o link de convite vale uma vez só', async () => {
@@ -151,13 +151,13 @@ describe('último dono', () => {
     expect((await db.doc(`orgs/${org}/members/dono`).get()).data()).toMatchObject({ papel: 'dono', ativo: true });
   });
   it('com dois donos, um rebaixa o outro; quem sobrou é o último e não sai', async () => {
-    await db.doc(`orgs/${org}/members/dono2`).set({ nome: 'dono2', email: 'dono2@teste.com', papel: 'dono', lojas: [], ativo: true });
+    await db.doc(`orgs/${org}/members/dono2`).set({ uid: 'dono2', nome: 'dono2', email: 'dono2@teste.com', papel: 'dono', lojas: [], ativo: true });
     await alterarAcesso(ctx('dono2'), { org, uid: 'dono', ativo: false });
     await falha(alterarAcesso(ctx('dono2'), { org, uid: 'dono2', papel: 'gerente' }), 'failed-precondition');
     await falha(alterarAcesso(ctx('dono'), { org, uid: 'dono2', papel: 'gerente' }), 'permission-denied'); // desativado
   });
   it('dois donos rebaixando um ao outro ao mesmo tempo: só um consegue', async () => {
-    await db.doc(`orgs/${org}/members/dono2`).set({ nome: 'dono2', email: 'dono2@teste.com', papel: 'dono', lojas: [], ativo: true });
+    await db.doc(`orgs/${org}/members/dono2`).set({ uid: 'dono2', nome: 'dono2', email: 'dono2@teste.com', papel: 'dono', lojas: [], ativo: true });
     const r = await Promise.allSettled([
       alterarAcesso(ctx('dono'), { org, uid: 'dono2', papel: 'gerente' }),
       alterarAcesso(ctx('dono2'), { org, uid: 'dono', papel: 'gerente' }),

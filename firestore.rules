@@ -62,6 +62,13 @@ service cloud.firestore {
     }
     // webhookEvents: só o servidor (nenhuma regra = negado).
 
+    // ---------- empresas da pessoa ----------
+    // No login, o app pergunta "de quais empresas eu sou membro?" numa consulta por todas as
+    // empresas, filtrando pelo próprio uid. Só os documentos da própria pessoa passam.
+    match /{caminho=**}/members/{uid} {
+      allow list: if logado() && resource.data.uid == request.auth.uid;
+    }
+
     // ---------- empresa ----------
     match /orgs/{org} {
       allow read: if membroAtivo(org);

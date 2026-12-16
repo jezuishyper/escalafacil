@@ -1,7 +1,7 @@
 // Testes das regras de acesso no emulador. Os 9 primeiros blocos são os testes de isolamento
 // pedidos na Etapa 2; os seguintes conferem o formato do que o navegador pode gravar.
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { getBytes, ref, uploadString } from 'firebase/storage';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { PUBLICADA, SEMANA, colaborador, criarAmbiente, linha, semear } from './ambiente.js';
@@ -83,6 +83,14 @@ describe('3. ninguém muda o próprio papel ou a lista de lojas', () => {
     await assertSucceeds(getDoc(doc(db('ger1'), 'orgs/A/members/ger1')));
     await assertFails(getDoc(doc(db('ger1'), 'orgs/A/members/ger2')));
     await assertSucceeds(getDoc(doc(db('dono_a'), 'orgs/A/members/ger2')));
+  });
+  it('no login, cada um acha só as próprias empresas (consulta por todas as empresas)', async () => {
+    const minhas = await assertSucceeds(getDocs(query(collectionGroup(db('ger1'), 'members'), where('uid', '==', 'ger1'))));
+    if (minhas.size !== 1 || minhas.docs[0]?.ref.path !== 'orgs/A/members/ger1') throw new Error('esperava só orgs/A/members/ger1');
+    await assertFails(getDocs(query(collectionGroup(db('ger1'), 'members'), where('uid', '==', 'ger2'))));
+    await assertFails(getDocs(collectionGroup(db('ger1'), 'members')));
+    await assertFails(getDocs(query(collectionGroup(db('dono_b'), 'members'), where('uid', '==', 'dono_a'))));
+    await assertFails(getDocs(query(collectionGroup(db(null), 'members'), where('uid', '==', 'ger1'))));
   });
 });
 

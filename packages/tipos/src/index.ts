@@ -25,6 +25,8 @@ export type Papel = 'dono' | 'supervisor' | 'gerente' | 'leitura';
 
 /** orgs/{org}/members/{uid} — escreve: servidor. */
 export type Membro = {
+  /** Igual ao id do documento: permite achar as empresas da pessoa numa consulta só. */
+  uid: string;
   nome: string;
   email: string;
   papel: Papel;

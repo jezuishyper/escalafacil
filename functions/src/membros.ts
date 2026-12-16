@@ -1,7 +1,7 @@
 // Caixa Pessoas e acessos: convidar e alterar acesso. Papéis e lojas só o servidor grava.
 import type { Membro, Papel } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
-import { erro, exigirPapel, exigirTexto, type Contexto } from './comum.js';
+import { contaPorEmail, erro, exigirEmail, exigirPapel, exigirTexto, type Contexto } from './comum.js';
 
 const PAPEIS: Papel[] = ['dono', 'supervisor', 'gerente', 'leitura'];
 
@@ -20,20 +20,17 @@ async function validarLojas(ctx: Contexto, org: string, v: unknown, tx: Firebase
 }
 
 /**
- * Convida uma pessoa pelo e-mail: cria a conta se ainda não existir e devolve o link
- * para ela definir a senha (o convite por link).
+ * Convida uma pessoa pelo e-mail. Se a conta não existia, cria e devolve o link para ela
+ * definir a senha (vale uma vez e expira em 1 hora). Se já existia, não há link: ela entra
+ * com a senha que já tem, e a empresa nova aparece para ela.
  */
-export async function convidarMembro(ctx: Contexto, dados: { org?: unknown; email?: unknown; nome?: unknown; papel?: unknown; lojas?: unknown }): Promise<{ uid: string; link: string }> {
+export async function convidarMembro(ctx: Contexto, dados: { org?: unknown; email?: unknown; nome?: unknown; papel?: unknown; lojas?: unknown }): Promise<{ uid: string; link?: string }> {
   const org = exigirTexto(dados.org, 'a empresa', 60);
-  const email = exigirTexto(dados.email, 'o e-mail', 200).toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw erro('invalid-argument', 'E-mail inválido.');
+  const email = exigirEmail(dados.email);
   const nome = exigirTexto(dados.nome, 'o nome', 120);
   const papel = validarPapel(dados.papel);
   await exigirPapel(ctx, org, ['dono']);
-  const usuario = await ctx.auth.getUserByEmail(email).catch(async (e: { code?: string }) => {
-    if (e.code !== 'auth/user-not-found') throw e;
-    return ctx.auth.createUser({ email, displayName: nome });
-  });
+  const usuario = await contaPorEmail(ctx, email, nome);
   await ctx.db.runTransaction(async tx => {
     await exigirPapel(ctx, org, ['dono'], undefined, tx);
     const lojas = await validarLojas(ctx, org, dados.lojas ?? [], tx);
@@ -43,8 +40,7 @@ export async function convidarMembro(ctx: Contexto, dados: { org?: unknown; emai
     tx.set(ref, membro);
     registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `convidou ${email} como ${papel}`, detalhes: { lojas } });
   });
-  const link = await ctx.auth.generatePasswordResetLink(email);
-  return { uid: usuario.uid, link };
+  return usuario;
 }
 
 /** Muda papel, lojas ou ativo de outra pessoa. Ninguém altera o próprio acesso. */
@@ -63,6 +59,12 @@ export async function alterarAcesso(ctx: Contexto, dados: { org?: unknown; uid?:
       ...(dados.lojas !== undefined ? { lojas: await validarLojas(ctx, org, dados.lojas, tx) } : {}),
       ...(dados.ativo !== undefined ? { ativo: dados.ativo === true } : {}),
     };
+    if (atual.papel === 'dono' && atual.ativo && (novo.papel !== 'dono' || !novo.ativo)) {
+      // A empresa nunca fica sem dono ativo. Lido na transação: dois donos que se rebaixam
+      // ao mesmo tempo não conseguem os dois.
+      const donos = await tx.get(ctx.db.collection(`orgs/${org}/members`).where('papel', '==', 'dono').where('ativo', '==', true));
+      if (!donos.docs.some(d => d.id !== alvo)) throw erro('failed-precondition', 'A empresa precisa de pelo menos um dono ativo.');
+    }
     tx.set(ref, novo);
     registrar(ctx.db, tx, org, {
       quem: ctx.uid, oQue: `alterou o acesso de ${atual.email}`,

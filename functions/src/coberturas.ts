@@ -29,7 +29,8 @@ export async function pedirCobertura(ctx: Contexto, dados: Record<string, unknow
   return ctx.db.runTransaction(async tx => {
     await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], lojaDestino, tx);
     await exigirCompartilhada(ctx, org, tx);
-    await lojaGravavel(ctx, org, lojaDestino, tx);
+    // As duas lojas precisam aceitar escrita: suspensa ou cancelada fica só em leitura.
+    await Promise.all([lojaGravavel(ctx, org, lojaDestino, tx), lojaGravavel(ctx, org, lojaBase, tx)]);
     const grupos = await tx.get(ctx.db.collection(`orgs/${org}/grupos`).where('lojas', 'array-contains', lojaDestino));
     if (!grupos.docs.some(g => (g.get('lojas') as string[]).includes(lojaBase))) {
       throw erro('failed-precondition', 'As duas lojas precisam estar no mesmo grupo para dividir a equipe.');

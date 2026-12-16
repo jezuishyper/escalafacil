@@ -7,7 +7,7 @@ import { criarLoja } from '../src/lojas.js';
 import { alterarAcesso, convidarMembro } from '../src/membros.js';
 import { hashDaPublicacao, publicarSemana, reabrirSemana } from '../src/publicar.js';
 import { atualizarResumo } from '../src/resumos.js';
-import { AGORA, F, T, auth, ctx, db, falha, limpar, usuario } from './ambiente.js';
+import { AGORA, F, T, auth, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
 
 const SEMANA = '2027-01-04'; // sem feriado
 const lojaDados = (nome: string) => ({ nome, cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio' });
@@ -21,7 +21,9 @@ let loja2 = '';
 async function montarEmpresa(): Promise<void> {
   await limpar();
   await usuario('dono');
-  ({ org, lojaId: loja1 } = await criarEmpresa(ctx('dono'), { nome: 'Mercado Bom', cnpjRaiz: '12.345.678', loja: lojaDados('Centro') }));
+  ({ org, lojaId: loja1 } = await criarEmpresa(ctxAdmin(), {
+    nome: 'Mercado Bom', cnpjRaiz: '12.345.678', loja: lojaDados('Centro'), dono: { email: 'dono@teste.com', nome: 'dono' },
+  }));
   ({ lojaId: loja2 } = await criarLoja(ctx('dono'), { org, loja: lojaDados('Bairro') }));
   const membros = { sup: ['supervisor', [loja1, loja2]], g1: ['gerente', [loja1]], g2: ['gerente', [loja2]], leit: ['leitura', [loja1]] } as const;
   for (const [uid, [papel, lojas]] of Object.entries(membros)) {
@@ -47,6 +49,16 @@ async function rascunho(loja: string, semana: string, linhas: Record<string, unk
   }
 }
 
+/** Usa o link de convite (redefinir senha) no emulador de Auth, como o navegador faria. */
+async function usarLink(link: string, senha: string): Promise<{ ok: boolean; erro?: string }> {
+  const oobCode = new URL(link).searchParams.get('oobCode');
+  const r = await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST ?? ''}/identitytoolkit.googleapis.com/v1/accounts:resetPassword?key=teste`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ oobCode, newPassword: senha }),
+  });
+  const corpo = await r.json() as { error?: { message: string } };
+  return { ok: r.ok, ...(corpo.error ? { erro: corpo.error.message } : {}) };
+}
+
 const auditoria = async (trecho: string) =>
   (await db.collection(`orgs/${org}/auditoria`).get()).docs.map(d => d.get('oQue') as string).filter(t => t.includes(trecho));
 
@@ -61,11 +73,28 @@ describe('criarEmpresa', () => {
     expect(config?.feriados).toHaveLength(18); // 9 de 2026 + 9 de 2027
     expect(await auditoria('criou a empresa')).toHaveLength(1);
   });
-  it('sem login: recusa', async () => {
-    await falha(criarEmpresa(ctx(''), { nome: 'X', loja: lojaDados('A') }), 'unauthenticated');
+  it('o admin não vira membro; o dono que já tinha conta não recebe link', async () => {
+    expect((await db.doc(`orgs/${org}/members/admin`).get()).exists).toBe(false);
+    const nova = await criarEmpresa(ctxAdmin(), { nome: 'Outra', loja: lojaDados('A'), dono: { email: 'dono@teste.com', nome: 'dono' } });
+    expect(nova.donoUid).toBe('dono');
+    expect(nova.link).toBeUndefined();
+  });
+  it('dono novo: cria a conta e devolve o link para definir a senha', async () => {
+    const nova = await criarEmpresa(ctxAdmin(), { nome: 'Outra', loja: lojaDados('A'), dono: { email: 'Novo.Dono@teste.com', nome: 'Novo' } });
+    expect((await auth.getUser(nova.donoUid)).email).toBe('novo.dono@teste.com');
+    expect((await usarLink(nova.link ?? '', 'senha-forte-1')).ok).toBe(true);
+    expect((await db.doc(`orgs/${nova.org}/members/${nova.donoUid}`).get()).get('papel')).toBe('dono');
+  });
+  it('só o admin da plataforma cria empresa: dono, gerente e sem login são recusados', async () => {
+    const pedido = { nome: 'X', loja: lojaDados('A'), dono: { email: 'x@x.com', nome: 'X' } };
+    await falha(criarEmpresa(ctx(''), pedido), 'unauthenticated');
+    await falha(criarEmpresa(ctx('dono'), pedido), 'permission-denied', 'equipe do EscalaFácil');
+    await falha(criarEmpresa(ctx('g1'), pedido), 'permission-denied');
+    expect((await db.collection('orgs').get()).size).toBe(1);
   });
   it('dados inválidos: recusa com mensagem clara', async () => {
-    await falha(criarEmpresa(ctx('dono'), { nome: 'X', loja: { ...lojaDados('A'), uf: 'São Paulo' } }), 'invalid-argument', 'UF');
+    await falha(criarEmpresa(ctxAdmin(), { nome: 'X', loja: { ...lojaDados('A'), uf: 'São Paulo' }, dono: { email: 'x@x.com', nome: 'X' } }), 'invalid-argument', 'UF');
+    await falha(criarEmpresa(ctxAdmin(), { nome: 'X', loja: lojaDados('A'), dono: { email: 'sem-arroba', nome: 'X' } }), 'invalid-argument', 'E-mail');
   });
 });
 
@@ -84,10 +113,20 @@ describe('convidarMembro e alterarAcesso', () => {
   beforeEach(montarEmpresa);
   it('dono convida: cria a conta, o acesso e devolve o link', async () => {
     const { uid, link } = await convidarMembro(ctx('dono'), { org, email: 'Nova@Teste.com', nome: 'Nova', papel: 'gerente', lojas: [loja2] });
-    expect(link).toContain('http');
+    expect(new URL(link ?? '').searchParams.get('mode')).toBe('resetPassword');
     expect((await auth.getUser(uid)).email).toBe('nova@teste.com');
     expect((await db.doc(`orgs/${org}/members/${uid}`).get()).data()).toMatchObject({ papel: 'gerente', lojas: [loja2], ativo: true });
     await falha(convidarMembro(ctx('dono'), { org, email: 'nova@teste.com', nome: 'Nova', papel: 'gerente', lojas: [] }), 'already-exists');
+  });
+  it('o link de convite vale uma vez só', async () => {
+    const { link } = await convidarMembro(ctx('dono'), { org, email: 'nova@teste.com', nome: 'Nova', papel: 'gerente', lojas: [loja2] });
+    expect(await usarLink(link ?? '', 'primeira-senha')).toEqual({ ok: true });
+    expect(await usarLink(link ?? '', 'segunda-senha')).toEqual({ ok: false, erro: 'INVALID_OOB_CODE' });
+  });
+  it('quem já tem conta não recebe link: o dono não pode trocar a senha de outra pessoa', async () => {
+    await usuario('pessoa-de-outra-empresa', 'ja.tenho@conta.com');
+    const r = await convidarMembro(ctx('dono'), { org, email: 'ja.tenho@conta.com', nome: 'Já', papel: 'gerente', lojas: [loja1] });
+    expect(r).toEqual({ uid: 'pessoa-de-outra-empresa' });
   });
   it('só o dono convida, e só para lojas da empresa', async () => {
     await falha(convidarMembro(ctx('sup'), { org, email: 'x@x.com', nome: 'X', papel: 'gerente', lojas: [] }), 'permission-denied');
@@ -98,9 +137,34 @@ describe('convidarMembro e alterarAcesso', () => {
     expect((await db.doc(`orgs/${org}/members/g1`).get()).data()).toMatchObject({ papel: 'supervisor', lojas: [loja1, loja2] });
     await alterarAcesso(ctx('dono'), { org, uid: 'g2', ativo: false });
     expect((await db.doc(`orgs/${org}/members/g2`).get()).get('ativo')).toBe(false);
-    await falha(alterarAcesso(ctx('dono'), { org, uid: 'dono', papel: 'gerente' }), 'failed-precondition');
+    await falha(alterarAcesso(ctx('dono'), { org, uid: 'dono', papel: 'gerente' }), 'failed-precondition', 'próprio acesso');
     await falha(alterarAcesso(ctx('sup'), { org, uid: 'leit', papel: 'gerente' }), 'permission-denied');
     expect(await auditoria('alterou o acesso')).toHaveLength(2);
+  });
+});
+
+describe('último dono', () => {
+  beforeEach(montarEmpresa);
+  it('o único dono não se rebaixa nem se desativa', async () => {
+    await falha(alterarAcesso(ctx('dono'), { org, uid: 'dono', papel: 'supervisor' }), 'failed-precondition');
+    await falha(alterarAcesso(ctx('dono'), { org, uid: 'dono', ativo: false }), 'failed-precondition');
+    expect((await db.doc(`orgs/${org}/members/dono`).get()).data()).toMatchObject({ papel: 'dono', ativo: true });
+  });
+  it('com dois donos, um rebaixa o outro; quem sobrou é o último e não sai', async () => {
+    await db.doc(`orgs/${org}/members/dono2`).set({ nome: 'dono2', email: 'dono2@teste.com', papel: 'dono', lojas: [], ativo: true });
+    await alterarAcesso(ctx('dono2'), { org, uid: 'dono', ativo: false });
+    await falha(alterarAcesso(ctx('dono2'), { org, uid: 'dono2', papel: 'gerente' }), 'failed-precondition');
+    await falha(alterarAcesso(ctx('dono'), { org, uid: 'dono2', papel: 'gerente' }), 'permission-denied'); // desativado
+  });
+  it('dois donos rebaixando um ao outro ao mesmo tempo: só um consegue', async () => {
+    await db.doc(`orgs/${org}/members/dono2`).set({ nome: 'dono2', email: 'dono2@teste.com', papel: 'dono', lojas: [], ativo: true });
+    const r = await Promise.allSettled([
+      alterarAcesso(ctx('dono'), { org, uid: 'dono2', papel: 'gerente' }),
+      alterarAcesso(ctx('dono2'), { org, uid: 'dono', papel: 'gerente' }),
+    ]);
+    expect(r.filter(x => x.status === 'fulfilled')).toHaveLength(1);
+    const donos = await db.collection(`orgs/${org}/members`).where('papel', '==', 'dono').where('ativo', '==', true).get();
+    expect(donos.size).toBe(1);
   });
 });
 
@@ -147,7 +211,7 @@ describe('publicarSemana e reabrirSemana', () => {
     await falha(publicarSemana(ctx('leit'), { org, loja: loja1, semana: SEMANA }), 'permission-denied');
     await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2027-01-05' }), 'invalid-argument', 'segunda-feira');
     await db.doc(`orgs/${org}/lojas/${loja1}`).update({ 'assinatura.status': 'suspensa' });
-    await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'suspensa');
+    await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'está suspensa');
   });
   it('reabrir: motivo obrigatório, nova versão; a publicação anterior fica guardada', async () => {
     await rascunho(loja1, SEMANA, { ana: cincoDias });
@@ -241,4 +305,47 @@ describe('pedirCobertura e aprovarCobertura', () => {
     expect(await auditoria('recusou a cobertura')).toHaveLength(1);
 
   });
+});
+
+describe('loja suspensa ou cancelada fica só em leitura', () => {
+  const statusDe = (loja: string, status: string) => db.doc(`orgs/${org}/lojas/${loja}`).update({ 'assinatura.status': status });
+  const pedido = { lojaBase: '', lojaDestino: '', colaboradorId: 'ana', turnoId: 'manha', dia: '2027-01-09' };
+  beforeEach(async () => {
+    await montarEmpresa();
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+    await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
+    Object.assign(pedido, { org, lojaBase: loja1, lojaDestino: loja2 });
+  });
+
+  for (const status of ['suspensa', 'cancelada']) {
+    it(`${status}: não publica e não reabre; a outra loja segue normal`, async () => {
+      await rascunho(loja1, SEMANA, { ana: cincoDias });
+      await rascunho(loja2, SEMANA, { ana: cincoDias });
+      await publicarSemana(ctx('dono'), { org, loja: loja1, semana: SEMANA });
+      await statusDe(loja1, status);
+      await falha(reabrirSemana(ctx('dono'), { org, loja: loja1, semana: SEMANA, motivo: 'x' }), 'failed-precondition', 'só para consulta');
+      await falha(publicarSemana(ctx('dono'), { org, loja: loja1, semana: '2027-01-11' }), 'failed-precondition', 'só para consulta');
+      expect((await publicarSemana(ctx('dono'), { org, loja: loja2, semana: SEMANA })).publicacaoId).toBe(`${SEMANA}_v1`);
+      expect((await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}`).get()).get('status')).toBe('publicada');
+    });
+
+    it(`${status}: não pede cobertura, seja a loja que precisa ou a loja da pessoa`, async () => {
+      await statusDe(loja2, status);
+      await falha(pedirCobertura(ctx('dono'), pedido), 'failed-precondition', 'só para consulta');
+      await statusDe(loja2, 'ativa');
+      await statusDe(loja1, status);
+      await falha(pedirCobertura(ctx('dono'), pedido), 'failed-precondition', 'só para consulta');
+    });
+
+    it(`${status}: não aprova cobertura já pedida, seja qual for das duas lojas`, async () => {
+      await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+      for (const loja of [loja1, loja2]) {
+        const { id } = await pedirCobertura(ctx('dono'), pedido);
+        await statusDe(loja, status);
+        await falha(aprovarCobertura(ctx('dono'), { org, id }), 'failed-precondition', 'só para consulta');
+        expect((await db.doc(`orgs/${org}/coberturas/${id}`).get()).get('status')).toBe('pedida');
+        await statusDe(loja, 'ativa');
+      }
+    });
+  }
 });

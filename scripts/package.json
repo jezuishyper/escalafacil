@@ -1,0 +1,17 @@
+{
+  "name": "@escalafacil/scripts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Sementes, importação de planilha e utilitários.",
+  "type": "module",
+  "scripts": {
+    "sementes:emulador": "node sementes/carregar.ts --destino emulador",
+    "sementes:dev": "node sementes/carregar.ts --destino dev",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@escalafacil/motor": "*",
+    "firebase-admin": "^14.7.0"
+  }
+}

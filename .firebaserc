@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "escalafacil-dev-44012",
+    "dev": "escalafacil-dev-44012",
+    "prod": "escalafacil-prod-83fed"
+  }
+}

@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Etapa 0: tudo negado. Os PDFs são gravados só pelo servidor (Admin SDK ignora
+// estas regras); a leitura pelo navegador entra na Etapa 2.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{caminho=**} {
+      allow read, write: if false;
+    }
+  }
+}

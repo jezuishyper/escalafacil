@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Etapa 0: tudo negado. As regras de verdade (papéis, lojas, rascunho/publicada)
+// entram na Etapa 2, com testes no emulador em tests/regras/.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{documento=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,2904 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EscalaFácil 5x2 — Gestão Inteligente</title>
+  <!-- Google Fonts: Plus Jakarta Sans & Urbanist -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Urbanist:wght@600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            display: ['"Urbanist"', 'sans-serif'],
+          },
+          colors: {
+            canvas: '#F4F7F5',
+            sidebar: '#F9FBFA',
+            pine: '#063729',
+            pineHover: '#0A4B38',
+            limeBrand: '#8EEB5B',
+            limeSoft: '#EEFBE6',
+            inkMuted: '#687973',
+            borderSoft: '#E6ECE8',
+          },
+          boxShadow: {
+            fynix: '0 2px 14px rgba(6, 55, 41, 0.04)',
+            fynixLg: '0 12px 32px rgba(6, 55, 41, 0.10)',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F4F7F5;
+      color: #063729;
+      -webkit-font-smoothing: antialiased;
+    }
+    .fynix-card {
+      background: #FFFFFF;
+      border: 1px solid #E6ECE8;
+      border-radius: 22px;
+      box-shadow: 0 2px 14px rgba(6, 55, 41, 0.04);
+    }
+    .lime-hero {
+      background: linear-gradient(135deg, #A3F36E 0%, #6AD73A 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    .lime-hero::after {
+      content: '';
+      position: absolute;
+      right: -40px;
+      top: -40px;
+      width: 220px;
+      height: 220px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0) 70%);
+      pointer-events: none;
+    }
+    .striped-closed {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        #F4F7F5,
+        #F4F7F5 6px,
+        #E6ECE8 6px,
+        #E6ECE8 12px
+      );
+    }
+    .striped-holiday {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        #F5F3FF,
+        #F5F3FF 6px,
+        #DDD6FE 6px,
+        #DDD6FE 12px
+      );
+    }
+    .ai-orb {
+      background: radial-gradient(circle at 30% 30%, #D9F99D 0%, #8EEB5B 45%, #063729 100%);
+      box-shadow: 0 0 22px rgba(142, 235, 91, 0.65);
+      animation: orbPulse 3.2s ease-in-out infinite;
+    }
+    @keyframes orbPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 18px rgba(142, 235, 91, 0.55); }
+      50% { transform: scale(1.06); box-shadow: 0 0 28px rgba(142, 235, 91, 0.85); }
+    }
+    .drag-valid {
+      outline: 2px dashed #16A34A !important;
+      background-color: #EEFBE6 !important;
+    }
+    .drag-invalid {
+      outline: 2px dashed #E11D48 !important;
+      background-color: #FFF1F2 !important;
+    }
+    .fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #D5E0D9; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #B8C9BF; }
+  </style>
+</head>
+<body class="min-h-screen font-sans text-pine selection:bg-limeSoft selection:text-pine">
+
+  <!-- Raiz da Aplicação -->
+  <div id="appRoot" class="min-h-screen flex flex-col">
+    <div class="flex-1 flex items-center justify-center p-6">
+      <div class="fynix-card p-8 text-center max-w-sm w-full space-y-3">
+        <div class="w-12 h-12 rounded-2xl bg-pine text-limeBrand flex items-center justify-center font-display font-extrabold text-xl mx-auto">5x2</div>
+        <div class="font-display font-bold text-lg text-pine">Carregando EscalaFácil 5x2...</div>
+        <div class="text-xs text-inkMuted">Conectando ao ambiente seguro na nuvem</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Container de Modais Dinâmicos -->
+  <div id="modalRoot"></div>
+
+  <!-- Toast de Notificação (substitui alert/confirm) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-pine text-white px-5 py-3 rounded-full shadow-fynixLg text-sm font-medium fade-in">
+    <span class="w-2.5 h-2.5 rounded-full bg-limeBrand shrink-0"></span>
+    <span id="toastMessage"></span>
+  </div>
+
+  <!-- Script Principal com Firebase SDK v11.6.1 -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /* =========================================================================
+       1. INICIALIZAÇÃO FIREBASE (AUTH + FIRESTORE MULTI-TENANT)
+    ========================================================================= */
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'escalafacil-5x2-app';
+    let fbApp = null;
+    let auth = null;
+    let db = null;
+    let firebaseAvailable = false;
+
+    try {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        const firebaseConfig = typeof __firebase_config === 'string'
+          ? JSON.parse(__firebase_config)
+          : __firebase_config;
+        fbApp = initializeApp(firebaseConfig);
+        auth = getAuth(fbApp);
+        db = getFirestore(fbApp);
+        firebaseAvailable = true;
+      }
+    } catch (err) {
+      console.error('Aviso Firebase:', err);
+      firebaseAvailable = false;
+    }
+
+    let currentUser = null;
+    let unsubscribeWorkspace = null;
+    let saveDebounceTimer = null;
+    let cloudSyncStatus = firebaseAvailable ? 'conectando' : 'local'; // 'conectando' | 'sincronizado' | 'salvando' | 'erro' | 'local'
+
+    /* =========================================================================
+       2. CONSTANTES, UTILITÁRIOS DE DATA, TEMPO E LEI 5x2 (EC 141/2026)
+    ========================================================================= */
+    const DAY_NAMES = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    const FULL_DAY_NAMES = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+
+    const SECTOR_SUGGESTIONS = {
+      comercio: ['Caixa / Frente de Loja', 'Estoque & Reposição', 'Vendas', 'Gerência', 'Padaria / Açougue'],
+      servicos: ['Recepção / Triagem', 'Atendimento Técnico', 'Cozinha / Produção', 'Salão / Atendimento', 'Administrativo'],
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
+    }
+
+    function timeToMinutes(hhmm) {
+      if (!hhmm || !hhmm.includes(':')) return 0;
+      const [h, m] = hhmm.split(':').map(Number);
+      return (isNaN(h) ? 0 : h) * 60 + (isNaN(m) ? 0 : m);
+    }
+
+    function minutesToTime(totalMin) {
+      const m = ((Math.round(totalMin) % 1440) + 1440) % 1440;
+      return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    }
+
+    function formatDuration(mins) {
+      const safe = Math.max(0, Math.round(mins));
+      const h = Math.floor(safe / 60);
+      const m = safe % 60;
+      return `${String(h).padStart(2, '0')}h${String(m).padStart(2, '0')}`;
+    }
+
+    function calcShiftNetMinutes(shift) {
+      if (!shift) return 0;
+      const start = timeToMinutes(shift.start);
+      let end = timeToMinutes(shift.end);
+      if (end <= start) end += 1440;
+      const brk = Math.max(0, Number(shift.breakMinutes) || 0);
+      return Math.max(0, (end - start) - brk);
+    }
+
+    function getPhaseLimits(phase) {
+      if (phase === 'phase2') {
+        return {
+          code: 'phase2',
+          label: 'Fase 2 — Definitiva',
+          weeklyHours: 40,
+          weeklyMaxMin: 2400,
+          dailyLimitMin: 480,
+          dailyLimitStr: '08h00',
+          divisor: 200,
+          period: 'A partir de 16/12/2027',
+        };
+      }
+      return {
+        code: 'phase1',
+        label: 'Fase 1 — Transição',
+        weeklyHours: 42,
+        weeklyMaxMin: 2520,
+        dailyLimitMin: 504,
+        dailyLimitStr: '08h24',
+        divisor: 210,
+        period: '16/12/2026 a 15/12/2027',
+      };
+    }
+
+    function parseIsoDate(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function toIsoDate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function addDaysIso(iso, days) {
+      const d = parseIsoDate(iso);
+      d.setDate(d.getDate() + days);
+      return toIsoDate(d);
+    }
+
+    function getMondayIso(iso) {
+      const d = parseIsoDate(iso);
+      const day = d.getDay(); // 0=Dom, 1=Seg...
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return toIsoDate(d);
+    }
+
+    function formatShortBr(iso) {
+      const [, m, d] = iso.split('-');
+      return `${d}/${m}`;
+    }
+
+    function createOperatingDays(opensSunday, start = '08:00', end = '20:00', sunStart = '08:00', sunEnd = '14:00') {
+      return [0, 1, 2, 3, 4, 5, 6].map(dIdx => ({
+        dayIdx: dIdx,
+        open: dIdx === 6 ? !!opensSunday : true,
+        start: dIdx === 6 ? sunStart : start,
+        end: dIdx === 6 ? sunEnd : end,
+      }));
+    }
+
+    function createStoreShifts(phase = 'phase1', count = 2) {
+      const p1 = phase === 'phase1';
+      const base = [
+        { id: uid('sh'), name: 'Manhã', code: 'M', start: '08:00', end: p1 ? '17:24' : '17:00', breakMinutes: 60, color: '#063729' },
+        { id: uid('sh'), name: 'Tarde', code: 'T', start: p1 ? '11:36' : '12:00', end: '21:00', breakMinutes: 60, color: '#0A4B38' },
+        { id: uid('sh'), name: 'Fechamento', code: 'F', start: p1 ? '12:36' : '13:00', end: '22:00', breakMinutes: 60, color: '#14532D' },
+      ];
+      return base.slice(0, Math.max(1, Math.min(3, count)));
+    }
+
+    /* =========================================================================
+       3. GERADOR DE CENÁRIOS E ESTADO INICIAL
+    ========================================================================= */
+    function buildPresetState(presetKey) {
+      const baseHolidays = [
+        { id: 'hol_natal', date: '2026-12-25', name: 'Natal', scope: 'NATIONAL', cityId: '', rule: 'CLOSED' },
+        { id: 'hol_ano', date: '2027-01-01', name: 'Confraternização Universal', scope: 'NATIONAL', cityId: '', rule: 'CLOSED' },
+        { id: 'hol_grav', date: '2027-03-15', name: 'Emancipação de Gravatá', scope: 'MUNICIPAL', cityId: 'cit_1', rule: 'OPEN_COMP' },
+        { id: 'hol_bez', date: '2027-05-18', name: 'Emancipação de Bezerros', scope: 'MUNICIPAL', cityId: 'cit_2', rule: 'CLOSED' },
+        { id: 'hol_car', date: '2027-05-18', name: 'Emancipação de Caruaru', scope: 'MUNICIPAL', cityId: 'cit_3', rule: 'OPEN_COMP' },
+      ];
+
+      if (presetKey === 'small_111') {
+        const sh1 = { id: 'sh_com', name: 'Comercial', code: 'C', start: '08:00', end: '17:24', breakMinutes: 60, color: '#063729' };
+        return {
+          onboardingCompleted: false,
+          onboardingStep: 1,
+          setupProfile: {
+            companyMode: 'single',
+            sectorMode: 'single',
+            staffMode: 'single_per_sector',
+          },
+          activeTab: 'overview',
+          activeScheduleStoreId: 'store_1',
+          activeScheduleSectorId: 'ALL',
+          activeConfigStoreId: 'store_1',
+          activeStep4StoreIdx: 0,
+          showDayByDayStep4: false,
+          weekStartIso: '2026-12-21',
+          company: { name: 'Ótica Visão Clara', document: '23.456.789/0001-10', phase: 'phase1' },
+          cities: [{ id: 'cit_1', name: 'Gravatá', uf: 'PE' }],
+          stores: [
+            {
+              id: 'store_1',
+              name: 'Ótica Visão Clara — Matriz',
+              cityId: 'cit_1',
+              segment: 'comercio',
+              manager: 'Matriz',
+              opensSunday: false,
+              operatingDays: createOperatingDays(false, '08:00', '18:00', '08:00', '13:00'),
+              shifts: [sh1],
+            },
+          ],
+          sectors: [{ id: 'sec_1', name: 'Operação Geral', minStaff: 1 }],
+          employees: [
+            { id: 'emp_1', name: 'João Henrique', storeId: 'store_1', sectorId: 'sec_1', role: 'Atendente Titular', gender: 'M', defaultShiftId: 'sh_com', prevConsecDays: 2, prevConsecSundays: 0 },
+          ],
+          holidays: baseHolidays.slice(0, 3),
+          schedulesByWeek: {},
+          auditLog: [],
+        };
+      }
+
+      if (presetKey === 'restaurant_13m') {
+        const shA = { id: 'sh_alm', name: 'Almoço', code: 'A', start: '10:00', end: '19:24', breakMinutes: 60, color: '#063729' };
+        const shJ = { id: 'sh_jan', name: 'Jantar', code: 'J', start: '13:36', end: '23:00', breakMinutes: 60, color: '#0A4B38' };
+        return {
+          onboardingCompleted: false,
+          onboardingStep: 1,
+          setupProfile: {
+            companyMode: 'single',
+            sectorMode: 'multi',
+            staffMode: 'multi_per_sector',
+          },
+          activeTab: 'overview',
+          activeScheduleStoreId: 'store_1',
+          activeScheduleSectorId: 'ALL',
+          activeConfigStoreId: 'store_1',
+          activeStep4StoreIdx: 0,
+          showDayByDayStep4: false,
+          weekStartIso: '2026-12-21',
+          company: { name: 'Bistrô Sabor da Serra', document: '34.567.890/0001-22', phase: 'phase1' },
+          cities: [{ id: 'cit_1', name: 'Gravatá', uf: 'PE' }],
+          stores: [
+            {
+              id: 'store_1',
+              name: 'Bistrô Sabor da Serra',
+              cityId: 'cit_1',
+              segment: 'servicos',
+              manager: 'Unidade Única',
+              opensSunday: true,
+              operatingDays: createOperatingDays(true, '10:00', '23:00', '11:00', '22:00'),
+              shifts: [shA, shJ],
+            },
+          ],
+          sectors: [
+            { id: 'sec_1', name: 'Cozinha', minStaff: 2 },
+            { id: 'sec_2', name: 'Salão / Atendimento', minStaff: 2 },
+            { id: 'sec_3', name: 'Caixa', minStaff: 1 },
+          ],
+          employees: [
+            { id: 'emp_1', name: 'Chef Marcos', storeId: 'store_1', sectorId: 'sec_1', role: 'Cozinheiro', gender: 'M', defaultShiftId: 'sh_alm', prevConsecDays: 2, prevConsecSundays: 1 },
+            { id: 'emp_2', name: 'Luciana Costa', storeId: 'store_1', sectorId: 'sec_1', role: 'Aux. Cozinha', gender: 'F', defaultShiftId: 'sh_jan', prevConsecDays: 1, prevConsecSundays: 0 },
+            { id: 'emp_3', name: 'Rafael Lima', storeId: 'store_1', sectorId: 'sec_1', role: 'Chapeiro', gender: 'M', defaultShiftId: 'sh_jan', prevConsecDays: 3, prevConsecSundays: 0 },
+            { id: 'emp_4', name: 'Beatriz Alves', storeId: 'store_1', sectorId: 'sec_2', role: 'Garçonete', gender: 'F', defaultShiftId: 'sh_alm', prevConsecDays: 2, prevConsecSundays: 1 },
+            { id: 'emp_5', name: 'Diego Santos', storeId: 'store_1', sectorId: 'sec_2', role: 'Garçom', gender: 'M', defaultShiftId: 'sh_jan', prevConsecDays: 1, prevConsecSundays: 0 },
+            { id: 'emp_6', name: 'Camila Rocha', storeId: 'store_1', sectorId: 'sec_2', role: 'Garçonete', gender: 'F', defaultShiftId: 'sh_alm', prevConsecDays: 0, prevConsecSundays: 0 },
+            { id: 'emp_7', name: 'Fernanda Dias', storeId: 'store_1', sectorId: 'sec_3', role: 'Caixa', gender: 'F', defaultShiftId: 'sh_alm', prevConsecDays: 2, prevConsecSundays: 0 },
+            { id: 'emp_8', name: 'Thiago Moura', storeId: 'store_1', sectorId: 'sec_3', role: 'Caixa', gender: 'M', defaultShiftId: 'sh_jan', prevConsecDays: 1, prevConsecSundays: 1 },
+          ],
+          holidays: baseHolidays.slice(0, 3),
+          schedulesByWeek: {},
+          auditLog: [],
+        };
+      }
+
+      // Padrão: Rede Multi-Lojas (Grupo Santana — 4 lojas, 3 cidades, 12 colaboradores)
+      return {
+        onboardingCompleted: false,
+        onboardingStep: 1,
+        setupProfile: {
+          companyMode: 'multi',
+          sectorMode: 'multi',
+          staffMode: 'multi_per_sector',
+        },
+        activeTab: 'overview',
+        activeScheduleStoreId: 'ALL',
+        activeScheduleSectorId: 'ALL',
+        activeConfigStoreId: 'store_1',
+        activeStep4StoreIdx: 0,
+        showDayByDayStep4: false,
+        weekStartIso: '2026-12-21',
+        company: { name: 'Grupo Santana', document: '12.345.678/0001-90', phase: 'phase1' },
+        cities: [
+          { id: 'cit_1', name: 'Gravatá', uf: 'PE' },
+          { id: 'cit_2', name: 'Bezerros', uf: 'PE' },
+          { id: 'cit_3', name: 'Caruaru', uf: 'PE' },
+        ],
+        stores: [
+          {
+            id: 'store_1',
+            name: 'Loja 01 - Gravatá Centro',
+            cityId: 'cit_1',
+            segment: 'comercio',
+            manager: 'Filial 01 - Matriz',
+            opensSunday: false,
+            operatingDays: createOperatingDays(false, '08:00', '20:00', '08:00', '14:00'),
+            shifts: [
+              { id: 's1_m', name: 'Manhã', code: 'M', start: '08:00', end: '17:24', breakMinutes: 60, color: '#063729' },
+              { id: 's1_t', name: 'Tarde', code: 'T', start: '10:36', end: '20:00', breakMinutes: 60, color: '#0A4B38' },
+            ],
+          },
+          {
+            id: 'store_2',
+            name: 'Loja 02 - Gravatá Bairro',
+            cityId: 'cit_1',
+            segment: 'comercio',
+            manager: 'Filial 02',
+            opensSunday: true,
+            operatingDays: createOperatingDays(true, '08:00', '21:00', '08:00', '18:00'),
+            shifts: [
+              { id: 's2_m', name: 'Manhã', code: 'M', start: '08:00', end: '17:24', breakMinutes: 60, color: '#063729' },
+              { id: 's2_t', name: 'Tarde', code: 'T', start: '11:36', end: '21:00', breakMinutes: 60, color: '#0A4B38' },
+            ],
+          },
+          {
+            id: 'store_3',
+            name: 'Loja 03 - Bezerros',
+            cityId: 'cit_2',
+            segment: 'comercio',
+            manager: 'Filial 03',
+            opensSunday: false,
+            operatingDays: createOperatingDays(false, '08:00', '19:00', '08:00', '13:00'),
+            shifts: [
+              { id: 's3_m', name: 'Manhã', code: 'M', start: '08:00', end: '17:24', breakMinutes: 60, color: '#063729' },
+              { id: 's3_t', name: 'Tarde', code: 'T', start: '09:36', end: '19:00', breakMinutes: 60, color: '#0A4B38' },
+            ],
+          },
+          {
+            id: 'store_4',
+            name: 'Loja 04 - Caruaru',
+            cityId: 'cit_3',
+            segment: 'comercio',
+            manager: 'Filial 04',
+            opensSunday: true,
+            operatingDays: createOperatingDays(true, '08:00', '22:00', '09:00', '19:00'),
+            shifts: [
+              { id: 's4_m', name: 'Manhã', code: 'M', start: '08:00', end: '17:24', breakMinutes: 60, color: '#063729' },
+              { id: 's4_t', name: 'Tarde', code: 'T', start: '11:36', end: '21:00', breakMinutes: 60, color: '#0A4B38' },
+              { id: 's4_f', name: 'Fechamento', code: 'F', start: '12:36', end: '22:00', breakMinutes: 60, color: '#14532D' },
+            ],
+          },
+        ],
+        sectors: [
+          { id: 'sec_1', name: 'Caixa / Frente de Loja', minStaff: 2 },
+          { id: 'sec_2', name: 'Estoque & Reposição', minStaff: 1 },
+        ],
+        employees: [
+          { id: 'emp_1', name: 'Ana Paula', storeId: 'store_1', sectorId: 'sec_1', role: 'Operadora', gender: 'F', defaultShiftId: 's1_m', prevConsecDays: 2, prevConsecSundays: 0 },
+          { id: 'emp_2', name: 'Bruno Silva', storeId: 'store_1', sectorId: 'sec_1', role: 'Operador', gender: 'M', defaultShiftId: 's1_t', prevConsecDays: 1, prevConsecSundays: 0 },
+          { id: 'emp_3', name: 'Carlos Eduardo', storeId: 'store_1', sectorId: 'sec_2', role: 'Estoquista', gender: 'M', defaultShiftId: 's1_m', prevConsecDays: 3, prevConsecSundays: 0 },
+          { id: 'emp_4', name: 'Daniela Souza', storeId: 'store_2', sectorId: 'sec_1', role: 'Operadora', gender: 'F', defaultShiftId: 's2_m', prevConsecDays: 2, prevConsecSundays: 1 },
+          { id: 'emp_5', name: 'Eduardo Lima', storeId: 'store_2', sectorId: 'sec_1', role: 'Operador', gender: 'M', defaultShiftId: 's2_t', prevConsecDays: 1, prevConsecSundays: 1 },
+          { id: 'emp_6', name: 'Fábio Santos', storeId: 'store_2', sectorId: 'sec_2', role: 'Repositor', gender: 'M', defaultShiftId: 's2_m', prevConsecDays: 2, prevConsecSundays: 0 },
+          { id: 'emp_7', name: 'Gabriela Melo', storeId: 'store_3', sectorId: 'sec_1', role: 'Operadora', gender: 'F', defaultShiftId: 's3_m', prevConsecDays: 1, prevConsecSundays: 0 },
+          { id: 'emp_8', name: 'Henrique Dias', storeId: 'store_3', sectorId: 'sec_1', role: 'Operador', gender: 'M', defaultShiftId: 's3_t', prevConsecDays: 2, prevConsecSundays: 0 },
+          { id: 'emp_9', name: 'Igor Pereira', storeId: 'store_3', sectorId: 'sec_2', role: 'Estoquista', gender: 'M', defaultShiftId: 's3_m', prevConsecDays: 0, prevConsecSundays: 0 },
+          { id: 'emp_10', name: 'Juliana Alves', storeId: 'store_4', sectorId: 'sec_1', role: 'Operadora', gender: 'F', defaultShiftId: 's4_m', prevConsecDays: 2, prevConsecSundays: 0 },
+          { id: 'emp_11', name: 'Lucas Ferreira', storeId: 'store_4', sectorId: 'sec_1', role: 'Operador', gender: 'M', defaultShiftId: 's4_f', prevConsecDays: 3, prevConsecSundays: 2 },
+          { id: 'emp_12', name: 'Mariana Costa', storeId: 'store_4', sectorId: 'sec_2', role: 'Repositora', gender: 'F', defaultShiftId: 's4_t', prevConsecDays: 1, prevConsecSundays: 1 },
+        ],
+        holidays: baseHolidays,
+        schedulesByWeek: {},
+        auditLog: [],
+      };
+    }
+
+    let state = buildPresetState('network_multi');
+    let ui = {
+      screen: 'auth', // 'auth' | 'onboarding' | 'app'
+      authMode: 'login', // 'login' | 'signup'
+      authError: '',
+      authLoading: false,
+      mobileMenuOpen: false,
+      assistantReply: 'Olá! Pergunte sobre feriados da semana, lojas abertas no domingo ou cobertura 5x2.',
+      coverageFilter: { storeId: 'ALL', sectorId: 'ALL', dayIdx: 5, shiftId: '' },
+      auditSearch: '',
+      dragPayload: null,
+    };
+
+    /* =========================================================================
+       4. MOTOR DE REGRAS LEGAIS ("TRAVA INTELIGENTE" — EC 141/2026)
+    ========================================================================= */
+    function getStoreById(storeId) {
+      return state.stores.find(s => s.id === storeId) || state.stores[0];
+    }
+
+    function getCityById(cityId) {
+      return state.cities.find(c => c.id === cityId) || { id: '', name: 'Não definida', uf: '' };
+    }
+
+    function getShiftById(store, shiftId) {
+      if (!store) return null;
+      return store.shifts.find(sh => sh.id === shiftId) || store.shifts[0] || null;
+    }
+
+    function getHolidayForStoreDate(store, dateIso) {
+      if (!store) return null;
+      return state.holidays.find(h => {
+        if (h.date !== dateIso) return false;
+        if (h.scope === 'NATIONAL') return true;
+        return h.scope === 'MUNICIPAL' && h.cityId === store.cityId;
+      }) || null;
+    }
+
+    function getWeekDates(weekStartIso) {
+      return [0, 1, 2, 3, 4, 5, 6].map(i => addDaysIso(weekStartIso, i));
+    }
+
+    function getEmpWeekCells(empId, weekStartIso = state.weekStartIso) {
+      if (!state.schedulesByWeek[weekStartIso]) {
+        state.schedulesByWeek[weekStartIso] = {};
+      }
+      if (!state.schedulesByWeek[weekStartIso][empId]) {
+        state.schedulesByWeek[weekStartIso][empId] = generateValidWeekForEmployee(
+          state.employees.find(e => e.id === empId),
+          weekStartIso
+        );
+      }
+      return state.schedulesByWeek[weekStartIso][empId];
+    }
+
+    /**
+     * Função central de validação legal da EC 141/2026
+     * Retorna { valid: boolean, violations: string[], warnings: string[], workedDays, offDays, totalMinutes }
+     */
+    function validateCandidateWeek(emp, weekCells, weekStartIso = state.weekStartIso) {
+      const violations = [];
+      const warnings = [];
+      const store = getStoreById(emp.storeId);
+      const lim = getPhaseLimits(state.company.phase);
+      const dates = getWeekDates(weekStartIso);
+
+      let workedDays = 0;
+      let offDays = 0;
+      let totalMinutes = 0;
+      let consec = Number(emp.prevConsecDays) || 0;
+      let maxConsec = consec;
+
+      for (let d = 0; d < 7; d++) {
+        const cell = weekCells[d] || { type: 'OFF' };
+        const dayCfg = store?.operatingDays?.[d] || { open: true };
+        const hol = getHolidayForStoreDate(store, dates[d]);
+
+        if (cell.type === 'SHIFT') {
+          workedDays++;
+          consec++;
+          if (consec > maxConsec) maxConsec = consec;
+
+          // Regra 6: Loja Fechada
+          if (!dayCfg.open) {
+            violations.push(`${FULL_DAY_NAMES[d]} (${formatShortBr(dates[d])}): a loja ${store.name} está configurada como FECHADA.`);
+          }
+
+          // Regra 7: Feriado
+          if (hol) {
+            if (hol.rule === 'CLOSED') {
+              violations.push(`${FULL_DAY_NAMES[d]} (${formatShortBr(dates[d])}): Feriado "${hol.name}" com regra FECHADO.`);
+            } else {
+              warnings.push(`${FULL_DAY_NAMES[d]}: Feriado "${hol.name}" (adicional/compensação 100%).`);
+            }
+          }
+
+          // Regra 1 (Diária): Teto diário da fase EC 141
+          const sh = getShiftById(store, cell.shiftId);
+          const netMin = calcShiftNetMinutes(sh);
+          totalMinutes += netMin;
+          if (netMin > lim.dailyLimitMin) {
+            violations.push(`${FULL_DAY_NAMES[d]}: turno ${sh?.name || ''} tem ${formatDuration(netMin)} líquidas (excede teto de ${lim.dailyLimitStr} na ${lim.label}).`);
+          }
+
+          // Regra 5: Rodízio de Domingos
+          if (d === 6) {
+            const prevSun = Number(emp.prevConsecSundays) || 0;
+            if (emp.gender === 'F' && prevSun >= 1) {
+              violations.push(`Domingo (Art. 386 CLT): colaboradora já trabalhou ${prevSun} domingo(s) seguido(s) — folga quinzenal obrigatória.`);
+            } else if (emp.gender === 'M' && store?.segment === 'comercio' && prevSun >= 2) {
+              violations.push(`Domingo (Comércio): colaborador já trabalhou ${prevSun} domingos seguidos (máx. 2 consecutivos).`);
+            } else if (emp.gender === 'M' && store?.segment !== 'comercio' && prevSun >= 3) {
+              violations.push(`Domingo (Serviços/Indústria): colaborador já trabalhou ${prevSun} domingos seguidos (máx. 3 consecutivos).`);
+            }
+          }
+        } else {
+          if (cell.type === 'OFF') offDays++;
+          consec = 0;
+        }
+      }
+
+      // Regra 2: Regime 5x2
+      if (workedDays > 5) {
+        violations.push(`Regime 5x2 (EC 141/2026): ${workedDays} dias trabalhados na semana (máximo permitido: 5 dias e 2 folgas DSR).`);
+      }
+
+      // Regra 1 (Semanal): Teto Semanal EC 141
+      if (totalMinutes > lim.weeklyMaxMin) {
+        violations.push(`Carga Semanal (${lim.label}): ${formatDuration(totalMinutes)} excede o limite legal de ${lim.weeklyHours}h00.`);
+      }
+
+      // Regra 3: Dias Consecutivos (teto 6 dias somando semana anterior)
+      if (maxConsec > 6) {
+        violations.push(`Teto de Dias Consecutivos: atingiu ${maxConsec} dias seguidos somando o histórico da semana anterior (máximo: 6).`);
+      }
+
+      // Regra 4: Interjornada Real (11h / 35h / 59h)
+      let lastWorkDay = -1;
+      let lastShiftEndAbs = -1;
+      for (let d = 0; d < 7; d++) {
+        const cell = weekCells[d];
+        if (cell && cell.type === 'SHIFT') {
+          const sh = getShiftById(store, cell.shiftId);
+          if (sh) {
+            const startMin = timeToMinutes(sh.start);
+            let endMin = timeToMinutes(sh.end);
+            if (endMin <= startMin) endMin += 1440;
+            const curStartAbs = d * 1440 + startMin;
+            const curEndAbs = d * 1440 + endMin;
+
+            if (lastWorkDay >= 0) {
+              const gapDays = d - lastWorkDay;
+              const restMin = curStartAbs - lastShiftEndAbs;
+              if (gapDays === 1 && restMin < 660) {
+                violations.push(`Interjornada (${DAY_NAMES[lastWorkDay]}→${DAY_NAMES[d]}): descanso de ${formatDuration(restMin)} (mínimo legal: 11h00).`);
+              } else if (gapDays === 2 && restMin < 2100) {
+                violations.push(`Interjornada c/ 1 folga (${DAY_NAMES[lastWorkDay]}→${DAY_NAMES[d]}): descanso de ${formatDuration(restMin)} (mínimo legal: 35h00).`);
+              } else if (gapDays === 3 && restMin < 3540) {
+                violations.push(`Interjornada c/ 2 folgas (${DAY_NAMES[lastWorkDay]}→${DAY_NAMES[d]}): descanso de ${formatDuration(restMin)} (mínimo legal: 59h00).`);
+              }
+            }
+            lastWorkDay = d;
+            lastShiftEndAbs = curEndAbs;
+          }
+        }
+      }
+
+      return {
+        valid: violations.length === 0,
+        violations,
+        warnings,
+        workedDays,
+        offDays,
+        totalMinutes,
+      };
+    }
+
+    function generateValidWeekForEmployee(emp, weekStartIso = state.weekStartIso) {
+      if (!emp) return Array.from({ length: 7 }, () => ({ type: 'OFF' }));
+      const store = getStoreById(emp.storeId);
+      const dates = getWeekDates(weekStartIso);
+      const sh = getShiftById(store, emp.defaultShiftId) || store?.shifts?.[0];
+      const cells = Array.from({ length: 7 }, () => ({ type: 'OFF' }));
+
+      // Escolhe até 5 dias válidos respeitando loja aberta, feriados fechados e domingo
+      const empIdx = Math.max(0, state.employees.findIndex(e => e.id === emp.id));
+      const preferredOff = empIdx % 5; // Espalha folgas na semana
+
+      let scheduled = 0;
+      for (let d = 0; d < 7; d++) {
+        if (scheduled >= 5) break;
+        const dayCfg = store?.operatingDays?.[d] || { open: true };
+        const hol = getHolidayForStoreDate(store, dates[d]);
+        if (!dayCfg.open) continue;
+        if (hol && hol.rule === 'CLOSED') continue;
+        if (d === preferredOff) continue;
+
+        const candidate = cells.map(c => ({ ...c }));
+        candidate[d] = { type: 'SHIFT', shiftId: sh?.id || '' };
+        const res = validateCandidateWeek(emp, candidate, weekStartIso);
+        if (res.valid) {
+          cells[d] = candidate[d];
+          scheduled++;
+        }
+      }
+      return cells;
+    }
+
+    function generateAllSchedulesForWeek(weekStartIso = state.weekStartIso) {
+      state.schedulesByWeek[weekStartIso] = {};
+      state.employees.forEach(emp => {
+        state.schedulesByWeek[weekStartIso][emp.id] = generateValidWeekForEmployee(emp, weekStartIso);
+      });
+    }
+
+    function logAuditBlock(emp, actionLabel, violations) {
+      const now = new Date();
+      const timeStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      state.auditLog.unshift({
+        id: uid('aud'),
+        timestamp: timeStr,
+        empName: emp?.name || 'Colaborador',
+        storeName: getStoreById(emp?.storeId)?.name || '',
+        action: actionLabel,
+        violations: [...violations],
+      });
+      if (state.auditLog.length > 80) state.auditLog.pop();
+    }
+
+    /* =========================================================================
+       5. PERSISTÊNCIA FIREBASE (CLOUD FIRESTORE POR USUÁRIO/WORKSPACE)
+    ========================================================================= */
+    function getWorkspaceDocRef(userId) {
+      // RULE 1: Caminho estrito /artifacts/{appId}/users/{userId}/{collectionName}/{docId}
+      return doc(db, 'artifacts', appId, 'users', userId, 'workspace', 'main');
+    }
+
+    function scheduleCloudSave() {
+      if (!firebaseAvailable || !currentUser || !db) return;
+      cloudSyncStatus = 'salvando';
+      updateCloudBadge();
+      clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = setTimeout(async () => {
+        try {
+          const ref = getWorkspaceDocRef(currentUser.uid);
+          await setDoc(ref, {
+            onboardingCompleted: !!state.onboardingCompleted,
+            companyName: state.company?.name || 'Minha Empresa',
+            updatedAt: new Date().toISOString(),
+            payloadJson: JSON.stringify(state),
+          }, { merge: true });
+          cloudSyncStatus = 'sincronizado';
+          updateCloudBadge();
+        } catch (err) {
+          console.error('Erro ao salvar no Firestore:', err);
+          cloudSyncStatus = 'erro';
+          updateCloudBadge();
+        }
+      }, 450);
+    }
+
+    async function saveCloudImmediate() {
+      if (!firebaseAvailable || !currentUser || !db) return;
+      clearTimeout(saveDebounceTimer);
+      cloudSyncStatus = 'salvando';
+      updateCloudBadge();
+      try {
+        const ref = getWorkspaceDocRef(currentUser.uid);
+        await setDoc(ref, {
+          onboardingCompleted: !!state.onboardingCompleted,
+          companyName: state.company?.name || 'Minha Empresa',
+          updatedAt: new Date().toISOString(),
+          payloadJson: JSON.stringify(state),
+        }, { merge: true });
+        cloudSyncStatus = 'sincronizado';
+        updateCloudBadge();
+      } catch (err) {
+        console.error('Erro ao salvar imediato:', err);
+        cloudSyncStatus = 'erro';
+        updateCloudBadge();
+      }
+    }
+
+    function attachWorkspaceListener(user) {
+      if (unsubscribeWorkspace) {
+        unsubscribeWorkspace();
+        unsubscribeWorkspace = null;
+      }
+      if (!firebaseAvailable || !db || !user) return;
+
+      const ref = getWorkspaceDocRef(user.uid);
+      unsubscribeWorkspace = onSnapshot(
+        ref,
+        (snap) => {
+          cloudSyncStatus = 'sincronizado';
+          if (snap.exists()) {
+            const data = snap.data();
+            if (data.payloadJson) {
+              try {
+                const parsed = JSON.parse(data.payloadJson);
+                state = parsed;
+              } catch (e) {
+                console.error('Erro ao ler payloadJson:', e);
+              }
+            }
+            ui.screen = state.onboardingCompleted ? 'app' : 'onboarding';
+          } else {
+            // Primeiro acesso: inicia no Onboarding com Grupo Santana pronto para teste
+            state = buildPresetState('network_multi');
+            state.onboardingCompleted = false;
+            ui.screen = 'onboarding';
+          }
+          render();
+        },
+        (error) => {
+          console.error('Erro onSnapshot Firestore:', error);
+          cloudSyncStatus = 'erro';
+          ui.screen = state.onboardingCompleted ? 'app' : 'onboarding';
+          render();
+        }
+      );
+    }
+
+    function updateCloudBadge() {
+      const el = document.getElementById('cloudStatusBadge');
+      if (!el) return;
+      const map = {
+        sincronizado: { dot: 'bg-limeBrand', text: 'Nuvem sincronizada' },
+        salvando: { dot: 'bg-amber-400 animate-pulse', text: 'Salvando na nuvem...' },
+        conectando: { dot: 'bg-amber-400 animate-pulse', text: 'Conectando...' },
+        erro: { dot: 'bg-rose-500', text: 'Erro de sincronização' },
+        local: { dot: 'bg-sky-400', text: 'Modo Sessão Local' },
+      };
+      const cur = map[cloudSyncStatus] || map.local;
+      el.innerHTML = `<span class="w-2 h-2 rounded-full ${cur.dot}"></span><span>${cur.text}</span>`;
+    }
+
+    /* =========================================================================
+       6. TOAST E MODAIS (BLOQUEIO LEGAL + EDIÇÃO RÁPIDA DE CÉLULA)
+    ========================================================================= */
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }, 3200);
+    }
+
+    function closeModal() {
+      document.getElementById('modalRoot').innerHTML = '';
+    }
+
+    function openLegalBlockModal(emp, dayIdx, violations, attemptedActionLabel, suggestedFix = null) {
+      logAuditBlock(emp, attemptedActionLabel, violations);
+      scheduleCloudSave();
+
+      const modalHtml = `
+        <div class="fixed inset-0 z-50 bg-pine/50 backdrop-blur-xs flex items-center justify-center p-4 fade-in" onclick="if(event.target===this) window.app.closeModal()">
+          <div class="fynix-card max-w-lg w-full p-6 space-y-5 shadow-fynixLg">
+            <div class="flex items-start gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+              </div>
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[11px] font-bold">Trava Inteligente EC 141/2026</span>
+                <h3 class="font-display font-bold text-xl text-pine mt-1">Ação Bloqueada pela Lei 5x2</h3>
+                <p class="text-xs text-inkMuted mt-0.5">${escapeHtml(emp.name)} • ${escapeHtml(attemptedActionLabel)}</p>
+              </div>
+            </div>
+
+            <div class="space-y-2 bg-rose-50/70 border border-rose-200 rounded-2xl p-4">
+              <div class="text-xs font-bold text-rose-800 uppercase">Motivos do bloqueio:</div>
+              <ul class="space-y-1.5 text-xs text-rose-900 list-disc pl-4">
+                ${violations.map(v => `<li>${escapeHtml(v)}</li>`).join('')}
+              </ul>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+              ${suggestedFix ? `
+                <button type="button" onclick="window.app.applySuggestedFix('${emp.id}', ${suggestedFix.dayIdx}, '${suggestedFix.offDayIdx}', '${suggestedFix.shiftId}')"
+                  class="px-5 py-2.5 rounded-full bg-pine hover:bg-pineHover text-limeBrand text-xs font-bold transition">
+                  Corrigir em 1 clique (Trocar Folga p/ ${DAY_NAMES[suggestedFix.offDayIdx]})
+                </button>
+              ` : `
+                <button type="button" onclick="window.app.jumpToCoverage('${emp.storeId}', '${emp.sectorId}', ${dayIdx})"
+                  class="px-5 py-2.5 rounded-full bg-limeSoft hover:bg-limeBrand/60 text-pine text-xs font-bold transition">
+                  Buscar Cobertura Inteligente
+                </button>
+              `}
+              <button type="button" onclick="window.app.closeModal()" class="px-5 py-2.5 rounded-full bg-canvas hover:bg-borderSoft text-pine text-xs font-bold transition">
+                Entendi
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalRoot').innerHTML = modalHtml;
+    }
+
+    function openCellModal(empId, dayIdx) {
+      const emp = state.employees.find(e => e.id === empId);
+      if (!emp) return;
+      const store = getStoreById(emp.storeId);
+      const dates = getWeekDates(state.weekStartIso);
+      const dateIso = dates[dayIdx];
+      const cells = getEmpWeekCells(empId);
+      const hol = getHolidayForStoreDate(store, dateIso);
+
+      const options = [
+        ...store.shifts.map(sh => ({
+          type: 'SHIFT',
+          shiftId: sh.id,
+          label: `${sh.name} (${sh.code})`,
+          sub: `${sh.start}–${sh.end} • ${formatDuration(calcShiftNetMinutes(sh))}`,
+        })),
+        { type: 'OFF', shiftId: '', label: 'Folga Remunerada (DSR)', sub: '24h de descanso garantido' },
+        { type: 'ABSENT', shiftId: '', label: 'Falta / Afastamento', sub: 'Registra ausência e libera busca de cobertura' },
+      ];
+
+      const modalHtml = `
+        <div class="fixed inset-0 z-50 bg-pine/45 backdrop-blur-xs flex items-center justify-center p-4 fade-in" onclick="if(event.target===this) window.app.closeModal()">
+          <div class="fynix-card max-w-md w-full p-6 space-y-4 shadow-fynixLg">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold text-inkMuted">${FULL_DAY_NAMES[dayIdx]} • ${formatShortBr(dateIso)}</div>
+                <h3 class="font-display font-bold text-xl text-pine">${escapeHtml(emp.name)}</h3>
+                <div class="text-xs text-inkMuted">${escapeHtml(store.name)}</div>
+              </div>
+              <button type="button" onclick="window.app.closeModal()" class="p-1.5 rounded-full hover:bg-canvas text-inkMuted">✕</button>
+            </div>
+
+            ${hol ? `
+              <div class="p-3 rounded-2xl bg-violet-50 border border-violet-200 text-xs text-violet-900 font-medium">
+                Feriado: <strong>${escapeHtml(hol.name)}</strong> (${hol.rule === 'CLOSED' ? 'Bloqueado' : 'Aberto c/ 100%'})
+              </div>
+            ` : ''}
+
+            <div class="space-y-2">
+              ${options.map(opt => {
+                const candidate = cells.map(c => ({ ...c }));
+                candidate[dayIdx] = { type: opt.type, shiftId: opt.shiftId };
+                const res = validateCandidateWeek(emp, candidate);
+                const isCurrent = cells[dayIdx]?.type === opt.type && (opt.type !== 'SHIFT' || cells[dayIdx]?.shiftId === opt.shiftId);
+                return `
+                  <button type="button" onclick="window.app.setCellAction('${empId}', ${dayIdx}, '${opt.type}', '${opt.shiftId}')"
+                    class="w-full text-left p-3.5 rounded-2xl border transition flex items-center justify-between gap-2 ${isCurrent ? 'border-pine bg-limeSoft/50' : res.valid ? 'border-borderSoft hover:border-pine/50 bg-white' : 'border-rose-200 bg-rose-50/40'}">
+                    <div>
+                      <div class="text-xs font-bold text-pine">${escapeHtml(opt.label)}</div>
+                      <div class="text-[11px] text-inkMuted">${escapeHtml(opt.sub)}</div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${res.valid ? 'bg-limeSoft text-pine' : 'bg-rose-100 text-rose-700'}">
+                      ${res.valid ? 'Permitido' : 'Bloqueado'}
+                    </span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="pt-2 border-t border-borderSoft flex items-center justify-between">
+              <button type="button" onclick="window.app.jumpToCoverage('${emp.storeId}', '${emp.sectorId}', ${dayIdx})"
+                class="text-xs font-bold text-pine hover:underline">
+                Buscar cobertura para este dia →
+              </button>
+              <button type="button" onclick="window.app.closeModal()" class="px-4 py-2 rounded-full bg-canvas text-xs font-bold text-pine">Fechar</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalRoot').innerHTML = modalHtml;
+    }
+
+    /* =========================================================================
+       7. TELA DE AUTENTICAÇÃO (FIREBASE AUTH)
+    ========================================================================= */
+    function renderAuthScreen() {
+      const isLogin = ui.authMode === 'login';
+      return `
+        <div class="flex-1 flex items-center justify-center p-4 sm:p-6">
+          <div class="max-w-md w-full space-y-5 fade-in">
+            <div class="text-center space-y-2">
+              <div class="w-14 h-14 rounded-2xl bg-pine text-limeBrand flex items-center justify-center font-display font-extrabold text-2xl mx-auto shadow-fynix">5x2</div>
+              <h1 class="font-display font-extrabold text-3xl text-pine tracking-tight">EscalaFácil 5x2</h1>
+              <p class="text-sm text-inkMuted">Gestão Inteligente de Escalas sob a EC 141/2026</p>
+            </div>
+
+            <div class="fynix-card p-6 sm:p-7 space-y-5">
+              <div class="flex p-1 rounded-full bg-canvas border border-borderSoft">
+                <button type="button" onclick="window.app.setAuthMode('login')"
+                  class="flex-1 py-2 rounded-full text-xs font-bold transition ${isLogin ? 'bg-pine text-white' : 'text-inkMuted'}">Entrar</button>
+                <button type="button" onclick="window.app.setAuthMode('signup')"
+                  class="flex-1 py-2 rounded-full text-xs font-bold transition ${!isLogin ? 'bg-pine text-white' : 'text-inkMuted'}">Criar Conta</button>
+              </div>
+
+              ${ui.authError ? `
+                <div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">${escapeHtml(ui.authError)}</div>
+              ` : ''}
+
+              <form onsubmit="window.app.submitAuthForm(event)" class="space-y-3.5">
+                <div>
+                  <label class="block text-xs font-semibold text-pine mb-1">E-mail corporativo</label>
+                  <input id="authEmail" type="email" required placeholder="gestor@empresa.com.br"
+                    class="w-full px-4 py-2.5 rounded-2xl border border-borderSoft bg-canvas/50 focus:bg-white focus:outline-none focus:border-pine text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-pine mb-1">Senha</label>
+                  <input id="authPassword" type="password" required minlength="6" placeholder="Mínimo 6 caracteres"
+                    class="w-full px-4 py-2.5 rounded-2xl border border-borderSoft bg-canvas/50 focus:bg-white focus:outline-none focus:border-pine text-sm" />
+                </div>
+                <button type="submit" ${ui.authLoading ? 'disabled' : ''}
+                  class="w-full py-3 rounded-full bg-pine hover:bg-pineHover text-white text-sm font-bold shadow-fynix transition">
+                  ${ui.authLoading ? 'Autenticando...' : (isLogin ? 'Acessar Workspace' : 'Criar Conta e Configurar')}
+                </button>
+              </form>
+
+              <div class="relative flex items-center py-1">
+                <div class="flex-grow border-t border-borderSoft"></div>
+                <span class="px-3 text-[11px] font-semibold text-inkMuted">ou</span>
+                <div class="flex-grow border-t border-borderSoft"></div>
+              </div>
+
+              <button type="button" onclick="window.app.quickDemoAccess()" ${ui.authLoading ? 'disabled' : ''}
+                class="w-full py-3 rounded-full bg-limeSoft hover:bg-limeBrand/60 text-pine text-sm font-bold border border-limeBrand/50 transition">
+                Acesso Rápido Autenticado →
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       8. ONBOARDING PREPARATÓRIO (5 ETAPAS + RAIO-X EM TEMPO REAL)
+    ========================================================================= */
+    function getOnboardingProfileSummary() {
+      const isMultiStore = state.setupProfile.companyMode === 'multi';
+      const isMultiSector = state.setupProfile.sectorMode === 'multi';
+      const isMultiStaff = state.setupProfile.staffMode === 'multi_per_sector';
+      const lim = getPhaseLimits(state.company.phase);
+
+      let title = 'Operação Enxuta';
+      let badge = 'Simples & Direto';
+      let desc = 'Interface enxuta sem abas de filiais, focada em controle ágil de 5x2 e folgas DSR.';
+      if (isMultiStore) {
+        title = 'Rede Multi-Lojas';
+        badge = 'Gestão Corporativa';
+        desc = 'Painel completo com abas por unidade, horários e turnos individualizados, feriados por cidade e cobertura entre filiais.';
+      } else if (isMultiSector) {
+        title = 'Loja Multi-Setores';
+        badge = 'Equipe Setorizada';
+        desc = 'Controle por departamento com efetivo mínimo diário e Assistente de Cobertura Inteligente.';
+      }
+
+      const activeStores = isMultiStore ? state.stores : [state.stores[0]];
+      let totalShifts = 0;
+      let overLimitShifts = 0;
+      activeStores.forEach(st => {
+        st.shifts.forEach(sh => {
+          totalShifts++;
+          if (calcShiftNetMinutes(sh) > lim.dailyLimitMin) overLimitShifts++;
+        });
+      });
+
+      const anyOpen6or7 = activeStores.some(st => st.operatingDays.filter(d => d.open).length >= 6);
+      const viabilityAlert = !isMultiStaff && anyOpen6or7;
+
+      return { title, badge, desc, isMultiStore, isMultiSector, isMultiStaff, lim, activeStores, totalShifts, overLimitShifts, viabilityAlert };
+    }
+
+    function renderOnboardingStep1() {
+      const isSingle = state.setupProfile.companyMode === 'single';
+      const st0 = state.stores[0];
+
+      return `
+        <div class="fade-in space-y-6">
+          <div>
+            <span class="inline-flex px-3 py-1 rounded-full bg-limeSoft text-pine text-xs font-bold mb-2">Etapa 1 de 5 • Empresas & Unidades</span>
+            <h2 class="font-display font-bold text-2xl sm:text-3xl text-pine">Quantas empresas ou lojas você vai gerenciar?</h2>
+            <p class="text-sm text-inkMuted mt-1">Adaptamos automaticamente as abas de lojas, feriados municipais e horários de cada unidade.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <button type="button" onclick="window.app.setOnboardingCompanyMode('single')"
+              class="text-left p-5 rounded-[20px] border-2 transition ${isSingle ? 'border-pine bg-limeSoft/40' : 'border-borderSoft bg-white hover:border-pine/40'}">
+              <div class="font-display font-bold text-lg text-pine">Apenas 1 Empresa / Unidade</div>
+              <p class="text-xs text-inkMuted mt-1">Oculta abas de filiais e simplifica o menu lateral.</p>
+            </button>
+            <button type="button" onclick="window.app.setOnboardingCompanyMode('multi')"
+              class="text-left p-5 rounded-[20px] border-2 transition ${!isSingle ? 'border-pine bg-limeSoft/40' : 'border-borderSoft bg-white hover:border-pine/40'}">
+              <div class="font-display font-bold text-lg text-pine">Mais de 1 Loja / Filial</div>
+              <p class="text-xs text-inkMuted mt-1">Ativa abas por loja, turnos próprios e feriados por cidade.</p>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-pine mb-1">Nome da Empresa / Grupo</label>
+              <input type="text" value="${escapeHtml(state.company.name)}" oninput="window.app.updateCompanyField('name', this.value)"
+                class="w-full px-4 py-2.5 rounded-2xl border border-borderSoft bg-canvas/50 focus:bg-white focus:outline-none focus:border-pine text-sm font-medium" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-pine mb-1">CNPJ</label>
+              <input type="text" value="${escapeHtml(state.company.document)}" oninput="window.app.updateCompanyField('document', this.value)"
+                class="w-full px-4 py-2.5 rounded-2xl border border-borderSoft bg-canvas/50 focus:bg-white focus:outline-none focus:border-pine text-sm font-medium" />
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-pine">${isSingle ? 'Dados da Unidade' : `Unidades Cadastradas (${state.stores.length})`}</span>
+              ${!isSingle ? `
+                <button type="button" onclick="window.app.addOnboardingStore()" class="px-3.5 py-1.5 rounded-full bg-limeSoft hover:bg-limeBrand/60 text-pine text-xs font-bold">+ Adicionar Loja</button>
+              ` : ''}
+            </div>
+
+            <div class="space-y-2.5">
+              ${(isSingle ? [st0] : state.stores).map((st, idx) => {
+                const cit = getCityById(st.cityId);
+                return `
+                  <div class="p-3.5 rounded-2xl bg-sidebar border border-borderSoft grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+                    <input type="text" value="${escapeHtml(st.name)}" oninput="window.app.updateStoreName(${idx}, this.value)"
+                      class="sm:col-span-4 px-3 py-2 rounded-xl border border-borderSoft bg-white text-xs font-bold text-pine" placeholder="Nome da Loja" />
+                    <input type="text" value="${escapeHtml(cit.name)}" oninput="window.app.updateStoreCityName(${idx}, this.value)"
+                      class="sm:col-span-3 px-3 py-2 rounded-xl border border-borderSoft bg-white text-xs text-pine" placeholder="Cidade" />
+                    <input type="text" maxlength="2" value="${escapeHtml(cit.uf)}" oninput="window.app.updateStoreCityUf(${idx}, this.value)"
+                      class="sm:col-span-1 px-2 py-2 rounded-xl border border-borderSoft bg-white text-xs text-center uppercase text-pine" placeholder="UF" />
+                    <select onchange="window.app.updateStoreSegment(${idx}, this.value)"
+                      class="sm:col-span-3 px-3 py-2 rounded-xl border border-borderSoft bg-white text-xs font-semibold text-pine">
+                      <option value="comercio" ${st.segment === 'comercio' ? 'selected' : ''}>Comércio</option>
+                      <option value="servicos" ${st.segment !== 'comercio' ? 'selected' : ''}>Serviços/Indústria</option>
+                    </select>
+                    <div class="sm:col-span-1 flex justify-end">
+                      ${!isSingle && state.stores.length > 2 ? `
+                        <button type="button" onclick="window.app.removeOnboardingStore(${idx})" class="p-1.5 text-inkMuted hover:text-rose-600">✕</button>
+                      ` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOnboardingStep2() {
+      const isSingle = state.setupProfile.sectorMode === 'single';
+      const seg = state.stores[0]?.segment === 'comercio' ? 'comercio' : 'servicos';
+      const suggestions = SECTOR_SUGGESTIONS[seg];
+
+      return `
+        <div class="fade-in space-y-6">
+          <div>
+            <span class="inline-flex px-3 py-1 rounded-full bg-limeSoft text-pine text-xs font-bold mb-2">Etapa 2 de 5 • Setores</span>
+            <h2 class="font-display font-bold text-2xl sm:text-3xl text-pine">Sua operação é dividida em setores?</h2>
+            <p class="text-sm text-inkMuted mt-1">Defina se o efetivo mínimo diário será controlado por departamento.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <button type="button" onclick="window.app.setOnboardingSectorMode('single')"
+              class="text-left p-5 rounded-[20px] border-2 transition ${isSingle ? 'border-pine bg-limeSoft/40' : 'border-borderSoft bg-white hover:border-pine/40'}">
+              <div class="font-display font-bold text-lg text-pine">Apenas 1 Setor Geral</div>
+              <p class="text-xs text-inkMuted mt-1">Grade exibida como lista única de equipe.</p>
+            </button>
+            <button type="button" onclick="window.app.setOnboardingSectorMode('multi')"
+              class="text-left p-5 rounded-[20px] border-2 transition ${!isSingle ? 'border-pine bg-limeSoft/40' : 'border-borderSoft bg-white hover:border-pine/40'}">
+              <div class="font-display font-bold text-lg text-pine">Múltiplos Setores</div>
+              <p class="text-xs text-inkMuted mt-1">Filtros e cobertura mínima independente por setor.</p>
+            </button>
+          </div>
+
+          ${!isSingle ? `
+            <div class="space-y-4">
+              <div class="flex flex-wrap gap-2">
+                ${suggestions.map(name => {
+                  const exists = state.sectors.some(s => s.name.toLowerCase() === name.toLowerCase());
+                  return `
+                    <button type="button" onclick="window.app.toggleOnboardingSector('${escapeHtml(name)}')"
+                      class="px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${exists ? 'bg-pine text-white border-pine' : 'bg-white text-pine border-borderSoft'}">
+                      ${exists ? '✓ ' : '+ '}${escapeHtml(name)}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              <div class="flex gap-2">
+                <input id="newOnbSector" type="text" placeholder="Outro setor (ex: Perfumaria)..."
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();window.app.addCustomOnboardingSector();}"
+                  class="flex-1 px-4 py-2 rounded-full border border-borderSoft bg-canvas/50 text-xs" />
+                <button type="button" onclick="window.app.addCustomOnboardingSector()" class="px-5 py-2 rounded-full bg-pine text-white text-xs font-bold">+ Adicionar</button>
+              </div>
+
+              <div class="space-y-2">
+                ${state.sectors.map((sec, idx) => `
+                  <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-sidebar border border-borderSoft">
+                    <input type="text" value="${escapeHtml(sec.name)}" oninput="window.app.updateSectorName(${idx}, this.value)"
+                      class="flex-1 px-3 py-1.5 rounded-xl border border-borderSoft bg-white text-xs font-bold text-pine" />
+                    <div class="flex items-center gap-2 text-xs">
+                      <span class="text-inkMuted">Mín/dia:</span>
+                      <button type="button" onclick="window.app.stepSectorMin(${idx}, -1)" class="w-6 h-6 rounded-full bg-white border border-borderSoft font-bold">-</button>
+                      <span class="w-5 text-center font-bold">${sec.minStaff}</span>
+                      <button type="button" onclick="window.app.stepSectorMin(${idx}, 1)" class="w-6 h-6 rounded-full bg-white border border-borderSoft font-bold">+</button>
+                      ${state.sectors.length > 1 ? `<button type="button" onclick="window.app.removeOnboardingSector(${idx})" class="ml-1 text-inkMuted hover:text-rose-600">✕</button>` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderOnboardingStep3() {
+      const isSolo = state.setupProfile.staffMode === 'single_per_sector';
+      const summary = getOnboardingProfileSummary();
+
+      return `
+        <div class="fade-in space-y-6">
+          <div>
+            <span class="inline-flex px-3 py-1 rounded-full bg-limeSoft text-pine text-xs font-bold mb-2">Etapa 3 de 5 • Equipe & Revezamento</span>
+            <h2 class="font-display font-bold text-2xl sm:text-3xl text-pine">Há mais de 1 pessoa por setor para revezamento?</h2>
+            <p class="text-sm text-inkMuted mt-1">Na Lei 5x2 (EC 141/2026), cada pessoa trabalha no máximo 5 dias e folga 2 dias na semana.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <button type="button" onclick="window.app.setOnboardingStaffMode('single_per_sector')"
+              class="text-left p-5 rounded-[20px] border-2 transition ${isSolo ? 'border-pine bg-limeSoft/40' : 'border-borderSoft bg-white hover:border-pine/40'}">
+              <div class="font-display font-bold text-lg text-pine">1 Pessoa por Setor</div>
+              <p class="text-xs text-inkMuted mt-1">Sinaliza necessidade de folguista ou cobertura cruzada.</p>
+            </button>
+            <button type="button" onclick="window.app.setOnboardingStaffMode('multi_per_sector')"
+              class="text-left p-5 rounded-[20px] border-2 transition ${!isSolo ? 'border-pine bg-limeSoft/40' : 'border-borderSoft bg-white hover:border-pine/40'}">
+              <div class="font-display font-bold text-lg text-pine">Mais de 1 Pessoa no Setor</div>
+              <p class="text-xs text-inkMuted mt-1">Ativa o Assistente de Cobertura Inteligente e Troca em 1 clique.</p>
+            </button>
+          </div>
+
+          ${summary.viabilityAlert ? `
+            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+              <strong>Alerta Preventivo de Viabilidade 5x2:</strong> sua loja opera 6 ou 7 dias com apenas 1 pessoa no setor. Pela EC 141/2026, será necessário prever um <strong>folguista</strong> ou <strong>cobertura cruzada</strong> nas 2 folgas semanais do titular.
+            </div>
+          ` : ''}
+
+          <!-- Equipe Inicial Rápida (com gênero F/M para regra de domingos) -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-pine">Equipe Inicial (${state.employees.length} colaboradores)</span>
+              <button type="button" onclick="window.app.addQuickEmployee()" class="px-3.5 py-1.5 rounded-full bg-limeSoft hover:bg-limeBrand/60 text-pine text-xs font-bold">+ Adicionar Pessoa</button>
+            </div>
+            <div class="max-h-60 overflow-y-auto space-y-2 pr-1">
+              ${state.employees.map((emp, idx) => `
+                <div class="flex flex-wrap items-center gap-2 p-2.5 rounded-2xl bg-sidebar border border-borderSoft text-xs">
+                  <input type="text" value="${escapeHtml(emp.name)}" oninput="window.app.updateEmpField(${idx}, 'name', this.value)"
+                    class="flex-1 min-w-[130px] px-3 py-1.5 rounded-xl border border-borderSoft bg-white font-semibold text-pine" />
+                  <select onchange="window.app.updateEmpField(${idx}, 'gender', this.value)" class="px-2.5 py-1.5 rounded-xl border border-borderSoft bg-white font-bold text-pine">
+                    <option value="F" ${emp.gender === 'F' ? 'selected' : ''}>F (Art. 386)</option>
+                    <option value="M" ${emp.gender === 'M' ? 'selected' : ''}>M</option>
+                  </select>
+                  ${state.setupProfile.companyMode === 'multi' ? `
+                    <select onchange="window.app.updateEmpField(${idx}, 'storeId', this.value)" class="px-2.5 py-1.5 rounded-xl border border-borderSoft bg-white text-pine max-w-[140px]">
+                      ${state.stores.map(st => `<option value="${st.id}" ${emp.storeId === st.id ? 'selected' : ''}>${escapeHtml(st.name)}</option>`).join('')}
+                    </select>
+                  ` : ''}
+                  ${state.setupProfile.sectorMode === 'multi' ? `
+                    <select onchange="window.app.updateEmpField(${idx}, 'sectorId', this.value)" class="px-2.5 py-1.5 rounded-xl border border-borderSoft bg-white text-pine max-w-[140px]">
+                      ${state.sectors.map(sec => `<option value="${sec.id}" ${emp.sectorId === sec.id ? 'selected' : ''}>${escapeHtml(sec.name)}</option>`).join('')}
+                    </select>
+                  ` : ''}
+                  ${state.employees.length > 1 ? `<button type="button" onclick="window.app.removeEmp(${idx})" class="p-1 text-inkMuted hover:text-rose-600">✕</button>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderShiftValidationRow(sh, store, storeIdx, shiftIdx, lim) {
+      const net = calcShiftNetMinutes(sh);
+      const diff = net - lim.dailyLimitMin;
+      const ok = diff <= 0;
+      const wd = store.operatingDays.find(d => d.dayIdx < 6 && d.open);
+      let storeWarn = '';
+      if (wd) {
+        const sStart = timeToMinutes(wd.start);
+        let sEnd = timeToMinutes(wd.end);
+        if (sEnd <= sStart) sEnd += 1440;
+        const shStart = timeToMinutes(sh.start);
+        let shEnd = timeToMinutes(sh.end);
+        if (shEnd <= shStart) shEnd += 1440;
+        if (shStart < sStart || shEnd > sEnd) {
+          storeWarn = `Ultrapassa expediente Seg–Sáb (${wd.start}–${wd.end}).`;
+        }
+      }
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 mt-2 border-t border-borderSoft">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${ok ? 'bg-limeSoft text-pine' : 'bg-rose-100 text-rose-700'}">
+              ${formatDuration(net)} líquidas
+            </span>
+            <span class="text-[11px] font-semibold ${ok ? 'text-pine' : 'text-rose-600'}">
+              ${ok ? `✓ Conforme (${lim.dailyLimitStr})` : `+${diff} min acima — Hora Extra`}
+            </span>
+            ${storeWarn ? `<span class="text-[11px] font-semibold text-amber-700">• ${storeWarn}</span>` : ''}
+          </div>
+          ${!ok ? `
+            <button type="button" onclick="window.app.autoFixStoreShift(${storeIdx}, ${shiftIdx})"
+              class="px-3 py-1 rounded-full bg-pine text-limeBrand text-[11px] font-bold hover:bg-pineHover transition">
+              Ajustar fim p/ limite legal
+            </button>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderOnboardingStep4() {
+      const lim = getPhaseLimits(state.company.phase);
+      const isP1 = state.company.phase === 'phase1';
+      const isMulti = state.setupProfile.companyMode === 'multi';
+      const activeStores = isMulti ? state.stores : [state.stores[0]];
+      const stIdx = Math.min(state.activeStep4StoreIdx || 0, activeStores.length - 1);
+      const st = activeStores[stIdx];
+      const wd = st.operatingDays.find(d => d.dayIdx < 6) || st.operatingDays[0];
+      const sun = st.operatingDays[6];
+
+      return `
+        <div class="fade-in space-y-6">
+          <div>
+            <span class="inline-flex px-3 py-1 rounded-full bg-limeSoft text-pine text-xs font-bold mb-2">Etapa 4 de 5 • Lei 5x2 & Turnos por Loja</span>
+            <h2 class="font-display font-bold text-2xl sm:text-3xl text-pine">Configure a fase da Lei 5x2 e os turnos base</h2>
+            <p class="text-sm text-inkMuted mt-1">Edite os horários de funcionamento e os turnos de cada loja com validação legal em tempo real.</p>
+          </div>
+
+          <!-- Seletor Fase EC 141 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <button type="button" onclick="window.app.setEcPhase('phase1')"
+              class="text-left p-4 rounded-[20px] border-2 transition ${isP1 ? 'border-pine bg-limeSoft/40' : 'border-borderSoft bg-white'}">
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="px-2.5 py-0.5 rounded-full bg-pine text-limeBrand font-bold">Fase 1 — Transição</span>
+                <span class="text-inkMuted">16/12/2026 a 15/12/2027</span>
+              </div>
+              <div class="font-display font-bold text-base text-pine">42h/sem • 08h24/dia • Div. 210h</div>
+            </button>
+            <button type="button" onclick="window.app.setEcPhase('phase2')"
+              class="text-left p-4 rounded-[20px] border-2 transition ${!isP1 ? 'border-pine bg-limeSoft/40' : 'border-borderSoft bg-white'}">
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-800 font-bold">Fase 2 — Definitiva</span>
+                <span class="text-inkMuted">A partir de 16/12/2027</span>
+              </div>
+              <div class="font-display font-bold text-base text-pine">40h/sem • 08h00/dia • Div. 200h</div>
+            </button>
+          </div>
+
+          <!-- Abas por Loja -->
+          ${isMulti ? `
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-borderSoft">
+              <div class="flex items-center gap-2 overflow-x-auto pb-1">
+                ${activeStores.map((u, idx) => {
+                  const ok = u.shifts.every(sh => calcShiftNetMinutes(sh) <= lim.dailyLimitMin);
+                  return `
+                    <button type="button" onclick="window.app.selectStep4Store(${idx})"
+                      class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition ${idx === stIdx ? 'bg-pine text-white border-pine' : 'bg-white text-pine border-borderSoft'}">
+                      <span class="w-2 h-2 rounded-full ${ok ? 'bg-limeBrand' : 'bg-rose-500'}"></span>
+                      ${escapeHtml(u.name)}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+              <button type="button" onclick="window.app.replicateStoreToAll(${stIdx})"
+                class="px-3.5 py-1.5 rounded-full bg-canvas hover:bg-limeSoft text-pine border border-borderSoft text-xs font-bold transition">
+                Replicar horários e turnos para todas as lojas
+              </button>
+            </div>
+          ` : ''}
+
+          <!-- Horários e Turnos da Loja Selecionada -->
+          <div class="p-4 sm:p-5 rounded-[20px] bg-sidebar border border-borderSoft space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-sm font-bold text-pine">${escapeHtml(st.name)} • Horário de Funcionamento</div>
+              <button type="button" onclick="window.app.toggleStep4DayByDay()" class="text-xs font-bold text-pine hover:underline">
+                ${state.showDayByDayStep4 ? 'Voltar p/ resumo Seg–Sáb' : 'Personalizar dia a dia (Seg–Dom)'}
+              </button>
+            </div>
+
+            ${!state.showDayByDayStep4 ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="p-3 rounded-2xl bg-white border border-borderSoft">
+                  <div class="text-[11px] font-bold text-inkMuted uppercase mb-1.5">Segunda a Sábado</div>
+                  <div class="flex items-center gap-2">
+                    <input type="time" value="${wd.start}" onchange="window.app.updateStoreWeekday(${stIdx}, 'start', this.value)" class="flex-1 px-2.5 py-1.5 rounded-xl border border-borderSoft text-xs font-bold" />
+                    <span class="text-xs text-inkMuted">às</span>
+                    <input type="time" value="${wd.end}" onchange="window.app.updateStoreWeekday(${stIdx}, 'end', this.value)" class="flex-1 px-2.5 py-1.5 rounded-xl border border-borderSoft text-xs font-bold" />
+                  </div>
+                </div>
+                <div class="p-3 rounded-2xl bg-white border border-borderSoft">
+                  <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-bold text-inkMuted uppercase">Domingo</span>
+                    <label class="inline-flex items-center gap-1.5 text-xs font-bold text-pine cursor-pointer">
+                      <input type="checkbox" ${sun.open ? 'checked' : ''} onchange="window.app.toggleStoreSunday(${stIdx}, this.checked)" class="accent-pine" />
+                      ${sun.open ? 'Aberta' : 'Fechada'}
+                    </label>
+                  </div>
+                  ${sun.open ? `
+                    <div class="flex items-center gap-2">
+                      <input type="time" value="${sun.start}" onchange="window.app.updateStoreDay(${stIdx}, 6, 'start', this.value)" class="flex-1 px-2.5 py-1.5 rounded-xl border border-borderSoft text-xs font-bold" />
+                      <span class="text-xs text-inkMuted">às</span>
+                      <input type="time" value="${sun.end}" onchange="window.app.updateStoreDay(${stIdx}, 6, 'end', this.value)" class="flex-1 px-2.5 py-1.5 rounded-xl border border-borderSoft text-xs font-bold" />
+                    </div>
+                  ` : `<div class="striped-closed rounded-xl py-1.5 text-center text-[11px] font-bold text-inkMuted">Folga fixa aos domingos</div>`}
+                </div>
+              </div>
+            ` : `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${st.operatingDays.map(d => `
+                  <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-borderSoft text-xs">
+                    <label class="inline-flex items-center gap-1.5 font-bold w-16 cursor-pointer">
+                      <input type="checkbox" ${d.open ? 'checked' : ''} onchange="window.app.updateStoreDay(${stIdx}, ${d.dayIdx}, 'open', this.checked)" class="accent-pine" />
+                      ${DAY_NAMES[d.dayIdx]}
+                    </label>
+                    ${d.open ? `
+                      <div class="flex items-center gap-1">
+                        <input type="time" value="${d.start}" onchange="window.app.updateStoreDay(${stIdx}, ${d.dayIdx}, 'start', this.value)" class="px-2 py-1 rounded-lg border border-borderSoft font-semibold" />
+                        <span>às</span>
+                        <input type="time" value="${d.end}" onchange="window.app.updateStoreDay(${stIdx}, ${d.dayIdx}, 'end', this.value)" class="px-2 py-1 rounded-lg border border-borderSoft font-semibold" />
+                      </div>
+                    ` : `<span class="text-inkMuted italic">Fechada</span>`}
+                  </div>
+                `).join('')}
+              </div>
+            `}
+
+            <!-- Turnos Base da Loja -->
+            <div class="space-y-2.5 pt-3 border-t border-borderSoft">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-pine">Turnos Base (${st.shifts.length})</span>
+                <button type="button" onclick="window.app.addStoreShift(${stIdx})" class="px-3.5 py-1.5 rounded-full bg-pine text-white text-xs font-bold">+ Novo Turno</button>
+              </div>
+
+              ${st.shifts.map((sh, sIdx) => `
+                <div class="p-3.5 rounded-2xl bg-white border border-borderSoft">
+                  <div class="grid grid-cols-12 gap-2 items-end">
+                    <div class="col-span-7 sm:col-span-4">
+                      <label class="block text-[10px] font-bold text-inkMuted uppercase mb-1">Nome</label>
+                      <input type="text" value="${escapeHtml(sh.name)}" oninput="window.app.updateStoreShiftField(${stIdx}, ${sIdx}, 'name', this.value)"
+                        class="w-full px-2.5 py-1.5 rounded-xl border border-borderSoft text-xs font-bold text-pine" />
+                    </div>
+                    <div class="col-span-5 sm:col-span-2">
+                      <label class="block text-[10px] font-bold text-inkMuted uppercase mb-1">Sigla</label>
+                      <input type="text" maxlength="2" value="${escapeHtml(sh.code)}" oninput="window.app.updateStoreShiftField(${stIdx}, ${sIdx}, 'code', this.value.toUpperCase())"
+                        class="w-full px-2 py-1.5 rounded-xl border border-borderSoft text-xs font-bold text-center uppercase text-pine" />
+                    </div>
+                    <div class="col-span-4 sm:col-span-2">
+                      <label class="block text-[10px] font-bold text-inkMuted uppercase mb-1">Início</label>
+                      <input type="time" value="${sh.start}" oninput="window.app.updateStoreShiftField(${stIdx}, ${sIdx}, 'start', this.value)"
+                        class="w-full px-2 py-1.5 rounded-xl border border-borderSoft text-xs font-bold text-pine" />
+                    </div>
+                    <div class="col-span-4 sm:col-span-2">
+                      <label class="block text-[10px] font-bold text-inkMuted uppercase mb-1">Fim</label>
+                      <input type="time" value="${sh.end}" oninput="window.app.updateStoreShiftField(${stIdx}, ${sIdx}, 'end', this.value)"
+                        class="w-full px-2 py-1.5 rounded-xl border border-borderSoft text-xs font-bold text-pine" />
+                    </div>
+                    <div class="col-span-4 sm:col-span-2 flex items-end gap-1">
+                      <div class="flex-1">
+                        <label class="block text-[10px] font-bold text-inkMuted uppercase mb-1">Int.(m)</label>
+                        <input type="number" step="5" min="0" value="${sh.breakMinutes}" oninput="window.app.updateStoreShiftField(${stIdx}, ${sIdx}, 'breakMinutes', this.value)"
+                          class="w-full px-2 py-1.5 rounded-xl border border-borderSoft text-xs font-bold text-center text-pine" />
+                      </div>
+                      ${st.shifts.length > 1 ? `
+                        <button type="button" onclick="window.app.removeStoreShift(${stIdx}, ${sIdx})" class="p-1.5 text-inkMuted hover:text-rose-600">✕</button>
+                      ` : ''}
+                    </div>
+                  </div>
+                  <div id="onbShiftBadge_${stIdx}_${sIdx}">
+                    ${renderShiftValidationRow(sh, st, stIdx, sIdx, lim)}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOnboardingStep5() {
+      const sum = getOnboardingProfileSummary();
+      return `
+        <div class="fade-in space-y-6">
+          <div class="lime-hero rounded-[22px] p-6 sm:p-7 text-pine shadow-fynix">
+            <span class="inline-flex px-3 py-1 rounded-full bg-pine text-limeBrand text-xs font-bold mb-3">✓ Setup Concluído • ${sum.badge}</span>
+            <h2 class="font-display font-extrabold text-2xl sm:text-3xl tracking-tight">${sum.title}</h2>
+            <p class="text-sm text-pine/85 mt-1.5 max-w-xl font-medium">${sum.desc}</p>
+
+            <div class="mt-6">
+              <button type="button" onclick="window.app.finishOnboarding()"
+                class="px-7 py-3.5 rounded-full bg-pine hover:bg-pineHover text-white text-sm font-bold shadow-fynix transition inline-flex items-center gap-2">
+                Entrar no Meu Painel EscalaFácil 5x2 →
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            ${sum.activeStores.map(st => `
+              <div class="p-4 rounded-2xl bg-sidebar border border-borderSoft space-y-2">
+                <div class="font-bold text-sm text-pine">${escapeHtml(st.name)}</div>
+                <div class="text-xs text-inkMuted">${escapeHtml(getCityById(st.cityId).name)}/${escapeHtml(getCityById(st.cityId).uf)} • Domingo: ${st.operatingDays[6].open ? 'Aberta' : 'Fechada'}</div>
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  ${st.shifts.map(sh => `
+                    <span class="px-2.5 py-1 rounded-lg bg-white border border-borderSoft text-[11px] font-semibold text-pine">
+                      <strong>${escapeHtml(sh.code)}</strong> ${sh.start}–${sh.end} (${formatDuration(calcShiftNetMinutes(sh))})
+                    </span>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOnboardingScreen() {
+      const sum = getOnboardingProfileSummary();
+      const steps = ['Empresas', 'Setores', 'Equipe', 'Lei 5x2 & Turnos', 'Ativação'];
+      let body = '';
+      if (state.onboardingStep === 1) body = renderOnboardingStep1();
+      else if (state.onboardingStep === 2) body = renderOnboardingStep2();
+      else if (state.onboardingStep === 3) body = renderOnboardingStep3();
+      else if (state.onboardingStep === 4) body = renderOnboardingStep4();
+      else body = renderOnboardingStep5();
+
+      return `
+        <header class="w-full border-b border-borderSoft bg-white/90 backdrop-blur-md sticky top-0 z-30">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-pine text-limeBrand flex items-center justify-center font-display font-extrabold">5x2</div>
+              <div>
+                <div class="font-display font-extrabold text-base text-pine leading-none">EscalaFácil 5x2</div>
+                <div class="text-[11px] text-inkMuted">Onboarding Preparatório</div>
+              </div>
+            </div>
+
+            <!-- 3 Cenários Rápidos de Teste -->
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="window.app.applyOnboardingPreset('small_111')" class="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-canvas hover:bg-limeSoft text-pine border border-borderSoft">Pequena Empresa (1-1-1)</button>
+              <button type="button" onclick="window.app.applyOnboardingPreset('restaurant_13m')" class="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-canvas hover:bg-limeSoft text-pine border border-borderSoft">Restaurante (1-3-Equipe)</button>
+              <button type="button" onclick="window.app.applyOnboardingPreset('network_multi')" class="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-pine text-limeBrand hover:bg-pineHover">Rede Multi-Lojas (Grupo Santana)</button>
+            </div>
+          </div>
+        </header>
+
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-8 space-y-5">
+              <!-- Stepper -->
+              <div class="fynix-card px-5 py-3.5 flex items-center justify-between gap-2">
+                ${steps.map((lbl, i) => {
+                  const n = i + 1;
+                  const cur = state.onboardingStep === n;
+                  const done = state.onboardingStep > n;
+                  return `
+                    <button type="button" onclick="window.app.goOnboardingStep(${n})" class="flex items-center gap-2">
+                      <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${cur ? 'bg-pine text-limeBrand' : done ? 'bg-limeSoft text-pine' : 'bg-canvas text-inkMuted'}">${done ? '✓' : n}</span>
+                      <span class="hidden sm:inline text-xs font-bold ${cur ? 'text-pine' : 'text-inkMuted'}">${lbl}</span>
+                    </button>
+                    ${i < steps.length - 1 ? `<div class="flex-1 h-0.5 ${done ? 'bg-limeBrand' : 'bg-borderSoft'}"></div>` : ''}
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- Card Etapa -->
+              <div class="fynix-card p-6 sm:p-8">
+                ${body}
+                <div class="flex items-center justify-between pt-6 mt-7 border-t border-borderSoft">
+                  <button type="button" onclick="window.app.goOnboardingStep(${state.onboardingStep - 1})"
+                    class="px-5 py-2.5 rounded-full text-sm font-semibold text-inkMuted hover:bg-canvas ${state.onboardingStep === 1 ? 'invisible' : ''}">← Voltar</button>
+                  ${state.onboardingStep < 5 ? `
+                    <button type="button" onclick="window.app.goOnboardingStep(${state.onboardingStep + 1})"
+                      class="px-7 py-3 rounded-full bg-pine hover:bg-pineHover text-white text-sm font-bold shadow-fynix">Próxima Etapa →</button>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+
+            <!-- Painel Raio-X em Tempo Real -->
+            <aside class="lg:col-span-4 lg:sticky lg:top-20 space-y-4">
+              <div class="fynix-card p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-inkMuted">Raio-X em Tempo Real</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-limeSoft text-pine text-[11px] font-bold">Ao vivo</span>
+                </div>
+                <div>
+                  <div class="font-display font-extrabold text-xl text-pine">${sum.title}</div>
+                  <div class="text-xs text-inkMuted">${escapeHtml(state.company.name)}</div>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-canvas space-y-1.5 text-xs">
+                  <div class="flex justify-between"><span class="text-inkMuted">EC 141/2026:</span><strong>${sum.lim.weeklyHours}h • ${sum.lim.dailyLimitStr}/dia</strong></div>
+                  <div class="flex justify-between"><span class="text-inkMuted">Unidades / Turnos:</span><strong>${sum.activeStores.length} loja(s) • ${sum.totalShifts} turnos</strong></div>
+                  <div class="flex justify-between"><span class="text-inkMuted">Equipe:</span><strong>${state.employees.length} pessoas</strong></div>
+                  <div class="flex justify-between pt-1.5 border-t border-borderSoft">
+                    <span class="text-inkMuted">Turnos Legais:</span>
+                    <span class="font-bold ${sum.overLimitShifts === 0 ? 'text-pine' : 'text-rose-600'}">
+                      ${sum.overLimitShifts === 0 ? '✓ 100% Conformes' : `${sum.overLimitShifts} acima do limite`}
+                    </span>
+                  </div>
+                </div>
+                ${sum.viabilityAlert ? `
+                  <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-medium">
+                    Atenção: 1 pessoa/setor em loja de 6–7 dias exigirá folguista na escala 5x2.
+                  </div>
+                ` : ''}
+              </div>
+            </aside>
+          </div>
+        </main>
+      `;
+    }
+
+    /* =========================================================================
+       9. AS 7 ABAS DO SISTEMA PRINCIPAL (FYNIX LIGHT UI)
+    ========================================================================= */
+    function computeWeekStats(weekStartIso = state.weekStartIso) {
+      let validCount = 0;
+      let totalOffs = 0;
+      const dailyScheduled = [0, 0, 0, 0, 0, 0, 0];
+      const dailyOffs = [0, 0, 0, 0, 0, 0, 0];
+
+      state.employees.forEach(emp => {
+        const cells = getEmpWeekCells(emp.id, weekStartIso);
+        const res = validateCandidateWeek(emp, cells, weekStartIso);
+        if (res.valid) validCount++;
+        totalOffs += res.offDays;
+        cells.forEach((c, d) => {
+          if (c.type === 'SHIFT') dailyScheduled[d]++;
+          else if (c.type === 'OFF') dailyOffs[d]++;
+        });
+      });
+
+      const pct = state.employees.length ? Math.round((validCount / state.employees.length) * 100) : 100;
+      return { validCount, total: state.employees.length, pct, totalOffs, dailyScheduled, dailyOffs };
+    }
+
+    // ABA 1: VISÃO GERAL (DASHBOARD 3 FAIXAS)
+    function renderTabOverview() {
+      const stats = computeWeekStats();
+      const lim = getPhaseLimits(state.company.phase);
+      const isMultiStore = state.setupProfile.companyMode === 'multi' && state.stores.length > 1;
+      const healthLabel = stats.pct >= 95 ? 'Excelente' : stats.pct >= 75 ? 'Atenção' : 'Crítico';
+      const maxBar = Math.max(1, ...stats.dailyScheduled.map((s, i) => s + stats.dailyOffs[i]));
+
+      // Donut SVG Equipe por Cidade
+      const cityCounts = state.cities.map(c => {
+        const storeIds = state.stores.filter(s => s.cityId === c.id).map(s => s.id);
+        return { name: `${c.name}/${c.uf}`, count: state.employees.filter(e => storeIds.includes(e.storeId)).length };
+      }).filter(x => x.count > 0);
+      const donutColors = ['#063729', '#8EEB5B', '#0A4B38', '#34D399', '#A7F3D0'];
+      let offsetAcc = 0;
+      const totalEmp = Math.max(1, state.employees.length);
+
+      return `
+        <div class="fade-in space-y-6">
+          ${state.setupProfile.staffMode === 'single_per_sector' ? `
+            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-3">
+              <span><strong>Modo Setor com 1 Pessoa:</strong> lembre-se de prever folguista ou cobertura cruzada para as 2 folgas semanais obrigatórias da EC 141/2026.</span>
+              <button type="button" onclick="window.app.setTab('coverage')" class="px-3.5 py-1.5 rounded-full bg-pine text-limeBrand font-bold shrink-0">Ver Cobertura</button>
+            </div>
+          ` : ''}
+
+          <!-- FAIXA 1 -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Hero Card Verde Lima -->
+            <div class="lg:col-span-5 lime-hero rounded-[22px] p-6 text-pine shadow-fynix flex flex-col justify-between">
+              <div>
+                <span class="inline-flex px-3 py-1 rounded-full bg-pine/10 text-pine text-xs font-bold">Conformidade 5x2 • ${lim.label}</span>
+                <div class="font-display font-extrabold text-5xl mt-3 tracking-tight">${stats.pct}%</div>
+                <p class="text-xs font-semibold text-pine/80 mt-1">${stats.validCount} de ${stats.total} colaboradores 100% dentro da EC 141/2026</p>
+              </div>
+              <div class="flex flex-wrap gap-2.5 mt-6 relative z-10">
+                <button type="button" onclick="window.app.setTab('schedule')" class="px-5 py-2.5 rounded-full bg-white hover:bg-canvas text-pine text-xs font-bold shadow-xs transition">Ver Grade</button>
+                <button type="button" onclick="window.app.regenerateWeek5x2()" class="px-5 py-2.5 rounded-full bg-pine hover:bg-pineHover text-white text-xs font-bold shadow-xs transition">Gerar 5x2</button>
+              </div>
+            </div>
+
+            <!-- Resumo da Operação (3 mini-cards) + Saúde da Escala -->
+            <div class="lg:col-span-7 flex flex-col justify-between gap-4">
+              <div class="grid grid-cols-3 gap-3.5">
+                <button type="button" onclick="window.app.setTab('stores')" class="fynix-card p-4 text-left hover:border-pine/40 transition">
+                  <div class="text-[11px] font-bold text-inkMuted">${isMultiStore ? 'Lojas / Cidades' : 'Unidade'}</div>
+                  <div class="font-display font-extrabold text-2xl text-pine mt-1">${state.stores.length} <span class="text-xs font-semibold text-inkMuted">/ ${state.cities.length} cid.</span></div>
+                </button>
+                <button type="button" onclick="window.app.setTab('team')" class="fynix-card p-4 text-left hover:border-pine/40 transition">
+                  <div class="text-[11px] font-bold text-inkMuted">Equipe / Folgas DSR</div>
+                  <div class="font-display font-extrabold text-2xl text-pine mt-1">${state.employees.length} <span class="text-xs font-semibold text-inkMuted">/ ${stats.totalOffs} folgas</span></div>
+                </button>
+                <button type="button" onclick="window.app.setTab('holidays')" class="fynix-card p-4 text-left hover:border-pine/40 transition">
+                  <div class="text-[11px] font-bold text-inkMuted">Feriados</div>
+                  <div class="font-display font-extrabold text-2xl text-pine mt-1">${state.holidays.length} <span class="text-xs font-semibold text-inkMuted">datas</span></div>
+                </button>
+              </div>
+
+              <div class="fynix-card p-5 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-pine">Saúde da Escala Semanal</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-limeSoft text-pine text-xs font-bold">${healthLabel} • ${stats.pct}%</span>
+                </div>
+                <div class="w-full h-3 rounded-full bg-canvas overflow-hidden">
+                  <div class="h-full rounded-full bg-pine transition-all duration-500" style="width:${stats.pct}%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAIXA 2: FLUXO SEMANAL + ASSISTENTE 5x2 -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 fynix-card p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="font-display font-bold text-lg text-pine">Fluxo Semanal da Equipe</h3>
+                  <div class="text-xs text-inkMuted">Semana de ${formatShortBr(state.weekStartIso)} a ${formatShortBr(addDaysIso(state.weekStartIso, 6))}</div>
+                </div>
+                <div class="flex items-center gap-3 text-[11px] font-bold">
+                  <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-pine"></span>Escalados</span>
+                  <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-limeBrand"></span>Folgas DSR</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-7 gap-2 items-end h-44 pt-4">
+                ${DAY_NAMES.map((d, i) => {
+                  const scH = Math.round((stats.dailyScheduled[i] / maxBar) * 110);
+                  const ofH = Math.round((stats.dailyOffs[i] / maxBar) * 110);
+                  return `
+                    <div class="flex flex-col items-center gap-1.5">
+                      <div class="w-full max-w-[36px] flex flex-col justify-end rounded-xl overflow-hidden bg-canvas" style="height:120px">
+                        <div class="bg-pine w-full transition-all" style="height:${scH}px" title="Escalados: ${stats.dailyScheduled[i]}"></div>
+                        <div class="bg-limeBrand w-full transition-all" style="height:${ofH}px" title="Folgas: ${stats.dailyOffs[i]}"></div>
+                      </div>
+                      <span class="text-[11px] font-bold text-inkMuted">${d}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Assistente 5x2 com Orbe Luminoso -->
+            <div class="lg:col-span-5 fynix-card p-5 flex flex-col justify-between space-y-4">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-full ai-orb shrink-0"></div>
+                <div>
+                  <h3 class="font-display font-bold text-lg text-pine">Assistente 5x2</h3>
+                  <div class="text-xs text-inkMuted">Consultas rápidas sobre a EC 141/2026</div>
+                </div>
+              </div>
+
+              <div class="p-3.5 rounded-2xl bg-sidebar border border-borderSoft text-xs text-pine leading-relaxed min-h-[68px]">
+                ${escapeHtml(ui.assistantReply)}
+              </div>
+
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="window.app.askAssistant('feriados')" class="px-3 py-1.5 rounded-full bg-canvas hover:bg-limeSoft text-[11px] font-bold text-pine">Feriados da semana</button>
+                <button type="button" onclick="window.app.askAssistant('domingo')" class="px-3 py-1.5 rounded-full bg-canvas hover:bg-limeSoft text-[11px] font-bold text-pine">Lojas no domingo</button>
+                <button type="button" onclick="window.app.askAssistant('cobertura')" class="px-3 py-1.5 rounded-full bg-canvas hover:bg-limeSoft text-[11px] font-bold text-pine">Ver cobertura</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAIXA 3: LOJAS + DONUT CIDADES + SIMULADOR EC 141 -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-5 fynix-card p-5 space-y-3">
+              <h3 class="font-display font-bold text-base text-pine">${isMultiStore ? 'Minhas Lojas em Operação' : 'Minha Unidade em Operação'}</h3>
+              <div class="space-y-2">
+                ${state.stores.map(st => `
+                  <button type="button" onclick="window.app.openStoreSchedule('${st.id}')"
+                    class="w-full flex items-center justify-between p-3 rounded-2xl bg-sidebar hover:bg-limeSoft/50 border border-borderSoft transition text-left">
+                    <div>
+                      <div class="text-xs font-bold text-pine">${escapeHtml(st.name)}</div>
+                      <div class="text-[11px] text-inkMuted">${escapeHtml(getCityById(st.cityId).name)}/${escapeHtml(getCityById(st.cityId).uf)}</div>
+                    </div>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${st.operatingDays[6].open ? 'bg-limeSoft text-pine' : 'bg-canvas text-inkMuted'}">
+                      ${st.operatingDays[6].open ? 'Abre Dom' : 'Fecha Dom'}
+                    </span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="lg:col-span-4 fynix-card p-5 space-y-3">
+              <h3 class="font-display font-bold text-base text-pine">Equipe por Cidade</h3>
+              <div class="flex items-center gap-4">
+                <svg viewBox="0 0 36 36" class="w-24 h-24 shrink-0 -rotate-90">
+                  <circle cx="18" cy="18" r="15.9" fill="none" stroke="#E6ECE8" stroke-width="3.8"></circle>
+                  ${cityCounts.map((c, i) => {
+                    const pctSlice = (c.count / totalEmp) * 100;
+                    const seg = `<circle cx="18" cy="18" r="15.9" fill="none" stroke="${donutColors[i % donutColors.length]}" stroke-width="3.8" stroke-dasharray="${pctSlice} ${100 - pctSlice}" stroke-dashoffset="${-offsetAcc}"></circle>`;
+                    offsetAcc += pctSlice;
+                    return seg;
+                  }).join('')}
+                </svg>
+                <div class="space-y-1.5 text-xs flex-1">
+                  ${cityCounts.map((c, i) => `
+                    <div class="flex items-center justify-between">
+                      <span class="flex items-center gap-1.5 text-inkMuted"><span class="w-2.5 h-2.5 rounded-full" style="background:${donutColors[i % donutColors.length]}"></span>${escapeHtml(c.name)}</span>
+                      <strong class="text-pine">${c.count}</strong>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-3 fynix-card p-5 flex flex-col justify-between space-y-3">
+              <div>
+                <h3 class="font-display font-bold text-base text-pine">Simulador EC 141</h3>
+                <p class="text-[11px] text-inkMuted mt-1">Alterne a fase legal em tempo real para simular o impacto na grade.</p>
+              </div>
+              <div class="space-y-2">
+                <button type="button" onclick="window.app.setEcPhase('phase1')"
+                  class="w-full p-2.5 rounded-2xl text-left text-xs font-bold border transition ${state.company.phase === 'phase1' ? 'bg-pine text-limeBrand border-pine' : 'bg-canvas text-pine border-borderSoft'}">
+                  Fase 1 (42h | Div. 210h)
+                </button>
+                <button type="button" onclick="window.app.setEcPhase('phase2')"
+                  class="w-full p-2.5 rounded-2xl text-left text-xs font-bold border transition ${state.company.phase === 'phase2' ? 'bg-pine text-limeBrand border-pine' : 'bg-canvas text-pine border-borderSoft'}">
+                  Fase 2 (40h | Div. 200h)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ABA 2: GRADE DE ESCALA 5x2 (DRAG-AND-DROP + PRÉ-VALIDAÇÃO + RODAPÉ COBERTURA)
+    function renderTabSchedule() {
+      const isMultiStore = state.setupProfile.companyMode === 'multi' && state.stores.length > 1;
+      const dates = getWeekDates(state.weekStartIso);
+      const filteredEmps = state.employees.filter(e => {
+        if (isMultiStore && state.activeScheduleStoreId !== 'ALL' && e.storeId !== state.activeScheduleStoreId) return false;
+        if (state.activeScheduleSectorId !== 'ALL' && e.sectorId !== state.activeScheduleSectorId) return false;
+        return true;
+      });
+
+      return `
+        <div class="fade-in space-y-5">
+          <!-- Controles Superiores -->
+          <div class="fynix-card p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="window.app.shiftWeek(-7)" class="px-3 py-1.5 rounded-full bg-canvas hover:bg-limeSoft text-xs font-bold text-pine">←</button>
+              <span class="text-xs sm:text-sm font-bold text-pine px-2">Semana ${formatShortBr(dates[0])} a ${formatShortBr(dates[6])}</span>
+              <button type="button" onclick="window.app.shiftWeek(7)" class="px-3 py-1.5 rounded-full bg-canvas hover:bg-limeSoft text-xs font-bold text-pine">→</button>
+              <button type="button" onclick="window.app.jumpToHolidayWeek()" class="px-3.5 py-1.5 rounded-full bg-violet-50 hover:bg-violet-100 text-violet-800 text-xs font-bold border border-violet-200">Ir p/ Semana c/ Feriado</button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              ${state.sectors.length > 1 ? `
+                <select onchange="window.app.setScheduleSector(this.value)" class="px-3.5 py-1.5 rounded-full border border-borderSoft bg-canvas text-xs font-bold text-pine">
+                  <option value="ALL" ${state.activeScheduleSectorId === 'ALL' ? 'selected' : ''}>Todos os Setores</option>
+                  ${state.sectors.map(s => `<option value="${s.id}" ${state.activeScheduleSectorId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+                </select>
+              ` : ''}
+              <button type="button" onclick="window.app.regenerateWeek5x2()" class="px-4 py-1.5 rounded-full bg-pine text-limeBrand text-xs font-bold">Auto-Gerar 5x2</button>
+            </div>
+          </div>
+
+          <!-- Abas por Loja (se multi-lojas) -->
+          ${isMultiStore ? `
+            <div class="flex items-center gap-2 overflow-x-auto pb-1">
+              <button type="button" onclick="window.app.setScheduleStore('ALL')"
+                class="px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap ${state.activeScheduleStoreId === 'ALL' ? 'bg-pine text-limeBrand' : 'bg-white border border-borderSoft text-pine'}">Todas as Lojas</button>
+              ${state.stores.map(st => `
+                <button type="button" onclick="window.app.setScheduleStore('${st.id}')"
+                  class="px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap ${state.activeScheduleStoreId === st.id ? 'bg-pine text-limeBrand' : 'bg-white border border-borderSoft text-pine'}">${escapeHtml(st.name)}</button>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <!-- Tabela da Grade -->
+          <div class="fynix-card p-4 sm:p-5 overflow-x-auto">
+            <div class="text-[11px] text-inkMuted mb-3">Dica: clique em qualquer célula para editar ou <strong>arraste e solte</strong> na mesma linha para trocar dias com pré-validação legal (verde = válido, vermelho = bloqueado).</div>
+            <table class="w-full text-left border-collapse min-w-[740px]">
+              <thead>
+                <tr class="border-b border-borderSoft text-[11px] font-bold text-inkMuted uppercase">
+                  <th class="py-2.5 pr-3">Colaborador</th>
+                  ${dates.map((iso, dIdx) => `
+                    <th class="py-2.5 px-1.5 text-center">${DAY_NAMES[dIdx]}<div class="text-[10px] font-medium">${formatShortBr(iso)}</div></th>
+                  `).join('')}
+                  <th class="py-2.5 pl-2 text-right">Carga</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-borderSoft text-xs">
+                ${filteredEmps.map(emp => {
+                  const store = getStoreById(emp.storeId);
+                  const sec = state.sectors.find(s => s.id === emp.sectorId);
+                  const cells = getEmpWeekCells(emp.id);
+                  const val = validateCandidateWeek(emp, cells);
+                  return `
+                    <tr>
+                      <td class="py-3 pr-3">
+                        <div class="font-bold text-pine">${escapeHtml(emp.name)} <span class="text-[10px] text-inkMuted">(${emp.gender})</span></div>
+                        <div class="text-[10px] text-inkMuted">${escapeHtml(sec?.name || '')}${isMultiStore ? ` • ${escapeHtml(store?.name || '')}` : ''}</div>
+                      </td>
+                      ${dates.map((iso, dIdx) => {
+                        const cell = cells[dIdx] || { type: 'OFF' };
+                        const dayCfg = store?.operatingDays?.[dIdx] || { open: true };
+                        const hol = getHolidayForStoreDate(store, iso);
+
+                        if (!dayCfg.open) {
+                          return `<td class="p-1.5 text-center"><div class="striped-closed rounded-xl py-2.5 text-[10px] font-bold text-inkMuted border border-borderSoft">FECHADA</div></td>`;
+                        }
+                        if (hol && hol.rule === 'CLOSED') {
+                          return `<td class="p-1.5 text-center"><div class="striped-holiday rounded-xl py-2.5 text-[10px] font-bold text-violet-800 border border-violet-200" title="${escapeHtml(hol.name)}">FERIADO</div></td>`;
+                        }
+
+                        let inner = '';
+                        if (cell.type === 'SHIFT') {
+                          const sh = getShiftById(store, cell.shiftId);
+                          inner = `<div class="bg-pine text-white rounded-xl py-2 px-1.5 font-bold text-[11px] relative">
+                            ${escapeHtml(sh?.code || 'T')} • ${sh?.start || ''}
+                            ${hol && hol.rule === 'OPEN_COMP' ? `<span class="block text-[9px] text-limeBrand">100% Feriado</span>` : ''}
+                          </div>`;
+                        } else if (cell.type === 'ABSENT') {
+                          inner = `<div class="bg-rose-50 text-rose-700 border border-rose-200 rounded-xl py-2.5 font-bold text-[11px]">FALTA</div>`;
+                        } else {
+                          inner = `<div class="bg-limeSoft text-pine border border-limeBrand/40 rounded-xl py-2.5 font-bold text-[11px]">FOLGA DSR</div>`;
+                        }
+
+                        return `
+                          <td class="p-1.5 text-center"
+                            ondragover="window.app.onCellDragOver(event, '${emp.id}', ${dIdx})"
+                            ondragleave="window.app.onCellDragLeave(event)"
+                            ondrop="window.app.onCellDrop(event, '${emp.id}', ${dIdx})">
+                            <div draggable="true"
+                              ondragstart="window.app.onCellDragStart(event, '${emp.id}', ${dIdx})"
+                              onclick="window.app.openCellModal('${emp.id}', ${dIdx})"
+                              class="cursor-pointer transition hover:opacity-90">
+                              ${inner}
+                            </div>
+                          </td>
+                        `;
+                      }).join('')}
+                      <td class="py-3 pl-2 text-right">
+                        <div class="font-bold ${val.valid ? 'text-pine' : 'text-rose-600'}">${formatDuration(val.totalMinutes)}</div>
+                        <div class="text-[10px] text-inkMuted">${val.workedDays}x${val.offDays}</div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+              <!-- Rodapé de Cobertura por Setor -->
+              <tfoot class="border-t-2 border-borderSoft bg-sidebar">
+                ${state.sectors.map(sec => `
+                  <tr class="text-[11px]">
+                    <td class="py-2 pr-3 font-bold text-pine">Cobertura: ${escapeHtml(sec.name)}</td>
+                    ${[0, 1, 2, 3, 4, 5, 6].map(dIdx => {
+                      const count = filteredEmps.filter(e => e.sectorId === sec.id && getEmpWeekCells(e.id)[dIdx]?.type === 'SHIFT').length;
+                      const ok = count >= sec.minStaff;
+                      return `<td class="py-2 text-center font-bold ${ok ? 'text-pine' : 'text-rose-600'}">${count}/${sec.minStaff}</td>`;
+                    }).join('')}
+                    <td></td>
+                  </tr>
+                `).join('')}
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // ABA 3: CLIENTE & LOJAS (OU MINHA EMPRESA & TURNOS)
+    function renderTabStores() {
+      const isMulti = state.setupProfile.companyMode === 'multi';
+      const stIdx = Math.max(0, state.stores.findIndex(s => s.id === state.activeConfigStoreId));
+      const st = state.stores[stIdx] || state.stores[0];
+      const lim = getPhaseLimits(state.company.phase);
+
+      return `
+        <div class="fade-in space-y-5">
+          <div class="fynix-card p-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-inkMuted mb-1">Grupo / Empresa</label>
+              <input type="text" value="${escapeHtml(state.company.name)}" oninput="window.app.updateCompanyField('name', this.value)"
+                class="w-full px-3.5 py-2 rounded-xl border border-borderSoft text-xs font-bold text-pine" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-inkMuted mb-1">CNPJ</label>
+              <input type="text" value="${escapeHtml(state.company.document)}" oninput="window.app.updateCompanyField('document', this.value)"
+                class="w-full px-3.5 py-2 rounded-xl border border-borderSoft text-xs font-bold text-pine" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-inkMuted mb-1">Fase EC 141/2026</label>
+              <select onchange="window.app.setEcPhase(this.value)" class="w-full px-3.5 py-2 rounded-xl border border-borderSoft text-xs font-bold text-pine">
+                <option value="phase1" ${state.company.phase === 'phase1' ? 'selected' : ''}>Fase 1 (42h / 8h24)</option>
+                <option value="phase2" ${state.company.phase === 'phase2' ? 'selected' : ''}>Fase 2 (40h / 8h00)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 overflow-x-auto pb-1">
+              ${state.stores.map(u => `
+                <button type="button" onclick="window.app.setConfigStore('${u.id}')"
+                  class="px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap ${u.id === st.id ? 'bg-pine text-limeBrand' : 'bg-white border border-borderSoft text-pine'}">${escapeHtml(u.name)}</button>
+              `).join('')}
+            </div>
+            ${isMulti ? `<button type="button" onclick="window.app.addOnboardingStore()" class="px-4 py-2 rounded-full bg-limeSoft text-pine text-xs font-bold">+ Nova Loja</button>` : ''}
+          </div>
+
+          <div class="fynix-card p-5 space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold text-inkMuted mb-1">Nome da Loja</label>
+                <input type="text" value="${escapeHtml(st.name)}" oninput="window.app.updateStoreName(${stIdx}, this.value)"
+                  class="w-full px-3 py-2 rounded-xl border border-borderSoft text-xs font-bold text-pine" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-inkMuted mb-1">Cidade</label>
+                <select onchange="window.app.updateStoreCityId(${stIdx}, this.value)" class="w-full px-3 py-2 rounded-xl border border-borderSoft text-xs font-bold text-pine">
+                  ${state.cities.map(c => `<option value="${c.id}" ${st.cityId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}/${escapeHtml(c.uf)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-inkMuted mb-1">Segmento</label>
+                <select onchange="window.app.updateStoreSegment(${stIdx}, this.value)" class="w-full px-3 py-2 rounded-xl border border-borderSoft text-xs font-bold text-pine">
+                  <option value="comercio" ${st.segment === 'comercio' ? 'selected' : ''}>Comércio</option>
+                  <option value="servicos" ${st.segment !== 'comercio' ? 'selected' : ''}>Serviços/Indústria</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Matriz Seg–Dom -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              ${st.operatingDays.map(d => `
+                <div class="p-2.5 rounded-xl bg-sidebar border border-borderSoft flex items-center justify-between gap-2 text-xs">
+                  <label class="inline-flex items-center gap-1.5 font-bold cursor-pointer">
+                    <input type="checkbox" ${d.open ? 'checked' : ''} onchange="window.app.updateStoreDay(${stIdx}, ${d.dayIdx}, 'open', this.checked)" class="accent-pine" />
+                    ${DAY_NAMES[d.dayIdx]}
+                  </label>
+                  ${d.open ? `<span class="text-[11px] font-semibold text-inkMuted">${d.start}–${d.end}</span>` : `<span class="text-[11px] text-rose-600 font-bold">Fechada</span>`}
+                </div>
+              `).join('')}
+            </div>
+
+            <!-- Turnos da Loja -->
+            <div class="space-y-2.5 pt-3 border-t border-borderSoft">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-pine">Turnos de ${escapeHtml(st.name)}</span>
+                <button type="button" onclick="window.app.addStoreShift(${stIdx})" class="px-3.5 py-1.5 rounded-full bg-pine text-white text-xs font-bold">+ Novo Turno</button>
+              </div>
+              ${st.shifts.map((sh, sIdx) => `
+                <div class="p-3.5 rounded-2xl bg-sidebar border border-borderSoft">
+                  <div class="grid grid-cols-12 gap-2 items-end">
+                    <input type="text" value="${escapeHtml(sh.name)}" oninput="window.app.updateStoreShiftField(${stIdx}, ${sIdx}, 'name', this.value)" class="col-span-4 px-2.5 py-1.5 rounded-xl border border-borderSoft bg-white text-xs font-bold" />
+                    <input type="text" maxlength="2" value="${escapeHtml(sh.code)}" oninput="window.app.updateStoreShiftField(${stIdx}, ${sIdx}, 'code', this.value.toUpperCase())" class="col-span-2 px-2 py-1.5 rounded-xl border border-borderSoft bg-white text-xs font-bold text-center" />
+                    <input type="time" value="${sh.start}" oninput="window.app.updateStoreShiftField(${stIdx}, ${sIdx}, 'start', this.value)" class="col-span-2 px-2 py-1.5 rounded-xl border border-borderSoft bg-white text-xs font-bold" />
+                    <input type="time" value="${sh.end}" oninput="window.app.updateStoreShiftField(${stIdx}, ${sIdx}, 'end', this.value)" class="col-span-2 px-2 py-1.5 rounded-xl border border-borderSoft bg-white text-xs font-bold" />
+                    <input type="number" value="${sh.breakMinutes}" oninput="window.app.updateStoreShiftField(${stIdx}, ${sIdx}, 'breakMinutes', this.value)" class="col-span-2 px-2 py-1.5 rounded-xl border border-borderSoft bg-white text-xs font-bold text-center" />
+                  </div>
+                  ${renderShiftValidationRow(sh, st, stIdx, sIdx, lim)}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ABA 4: CALENDÁRIO & FERIADOS
+    function renderTabHolidays() {
+      return `
+        <div class="fade-in space-y-5">
+          <div class="fynix-card p-5 space-y-3">
+            <h3 class="font-display font-bold text-lg text-pine">Adicionar Feriado</h3>
+            <form onsubmit="window.app.addHoliday(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <input id="holDate" type="date" required value="2026-12-25" class="sm:col-span-2 px-3 py-2 rounded-xl border border-borderSoft text-xs font-bold" />
+              <input id="holName" type="text" required placeholder="Nome do feriado..." class="sm:col-span-3 px-3 py-2 rounded-xl border border-borderSoft text-xs font-bold" />
+              <select id="holScope" class="sm:col-span-2 px-3 py-2 rounded-xl border border-borderSoft text-xs font-bold">
+                <option value="NATIONAL">Nacional</option>
+                <option value="MUNICIPAL">Municipal</option>
+              </select>
+              <select id="holCity" class="sm:col-span-2 px-3 py-2 rounded-xl border border-borderSoft text-xs font-bold">
+                <option value="">Todas Cidades</option>
+                ${state.cities.map(c => `<option value="${c.id}">${escapeHtml(c.name)}/${escapeHtml(c.uf)}</option>`).join('')}
+              </select>
+              <select id="holRule" class="sm:col-span-2 px-3 py-2 rounded-xl border border-borderSoft text-xs font-bold">
+                <option value="CLOSED">Fechado</option>
+                <option value="OPEN_COMP">Aberto 100%</option>
+              </select>
+              <button type="submit" class="sm:col-span-1 py-2 rounded-full bg-pine text-limeBrand text-xs font-bold">+</button>
+            </form>
+          </div>
+
+          <div class="fynix-card p-5 space-y-2.5">
+            <h3 class="font-display font-bold text-base text-pine">Feriados Cadastrados (${state.holidays.length})</h3>
+            ${state.holidays.map((h, idx) => `
+              <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-sidebar border border-borderSoft text-xs">
+                <div>
+                  <span class="font-bold text-pine">${formatShortBr(h.date)}/${h.date.slice(0, 4)} — ${escapeHtml(h.name)}</span>
+                  <div class="text-[11px] text-inkMuted">${h.scope === 'NATIONAL' ? 'Nacional (todas as lojas)' : `Municipal (${getCityById(h.cityId).name})`}</div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${h.rule === 'CLOSED' ? 'bg-violet-100 text-violet-800' : 'bg-amber-100 text-amber-800'}">
+                    ${h.rule === 'CLOSED' ? 'FECHADO' : 'ABERTO 100%'}
+                  </span>
+                  <button type="button" onclick="window.app.jumpToDateWeek('${h.date}')" class="px-3 py-1 rounded-full bg-white border border-borderSoft font-bold text-pine hover:bg-limeSoft">Ir p/ Semana</button>
+                  <button type="button" onclick="window.app.removeHoliday(${idx})" class="p-1 text-inkMuted hover:text-rose-600">✕</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // ABA 5: ASSISTENTE DE COBERTURA INTELIGENTE (3 SEÇÕES DETALHADAS)
+    function renderTabCoverage() {
+      const f = ui.coverageFilter;
+      const dates = getWeekDates(state.weekStartIso);
+      const targetDateIso = dates[f.dayIdx];
+      const refStore = f.storeId === 'ALL' ? state.stores[0] : getStoreById(f.storeId);
+      const targetShift = refStore.shifts.find(s => s.id === f.shiftId) || refStore.shifts[0];
+
+      const direct = [];
+      const swap = [];
+      const alreadyWorking = [];
+      const legallyBlocked = [];
+
+      state.employees.forEach(emp => {
+        if (f.storeId !== 'ALL' && emp.storeId !== f.storeId) return;
+        if (f.sectorId !== 'ALL' && emp.sectorId !== f.sectorId) return;
+
+        const cells = getEmpWeekCells(emp.id);
+        const before = validateCandidateWeek(emp, cells);
+        const empStore = getStoreById(emp.storeId);
+        const useShift = empStore.shifts.find(s => s.code === targetShift.code) || empStore.shifts[0];
+
+        if (cells[f.dayIdx]?.type === 'SHIFT') {
+          const curSh = getShiftById(empStore, cells[f.dayIdx].shiftId);
+          alreadyWorking.push({ emp, cells, curSh });
+          return;
+        }
+
+        // 1. Tenta cobertura direta
+        const candDirect = cells.map(c => ({ ...c }));
+        candDirect[f.dayIdx] = { type: 'SHIFT', shiftId: useShift.id };
+        const resDirect = validateCandidateWeek(emp, candDirect);
+        if (resDirect.valid) {
+          direct.push({ emp, cells, cand: candDirect, before, after: resDirect, useShift });
+          return;
+        }
+
+        // 2. Tenta troca inteligente de folga
+        let foundSwap = null;
+        for (let d = 0; d < 7; d++) {
+          if (d === f.dayIdx || cells[d]?.type !== 'SHIFT') continue;
+          const candSwap = cells.map(c => ({ ...c }));
+          candSwap[f.dayIdx] = { type: 'SHIFT', shiftId: useShift.id };
+          candSwap[d] = { type: 'OFF', shiftId: '' };
+          const resSwap = validateCandidateWeek(emp, candSwap);
+          if (resSwap.valid) {
+            foundSwap = { emp, cells, cand: candSwap, swapOffDay: d, before, after: resSwap, useShift };
+            break;
+          }
+        }
+        if (foundSwap) {
+          swap.push(foundSwap);
+        } else {
+          legallyBlocked.push({ emp, cells, violations: resDirect.violations });
+        }
+      });
+
+      const miniMap = (cells, targetD, newOffD = -1) => `
+        <div class="flex gap-1 mt-2">
+          ${DAY_NAMES.map((d, i) => {
+            const isT = i === targetD;
+            const isNewOff = i === newOffD;
+            const isWork = cells[i]?.type === 'SHIFT';
+            const cls = isT ? 'bg-pine text-limeBrand ring-2 ring-limeBrand' : isNewOff ? 'bg-limeSoft text-pine ring-2 ring-pine' : isWork ? 'bg-pine/80 text-white' : 'bg-canvas text-inkMuted';
+            return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${cls}">${d[0]}</span>`;
+          }).join('')}
+        </div>
+      `;
+
+      return `
+        <div class="fade-in space-y-5">
+          <!-- Filtros -->
+          <div class="fynix-card p-5 grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <select onchange="window.app.setCoverageFilter('storeId', this.value)" class="px-3 py-2 rounded-xl border border-borderSoft text-xs font-bold text-pine">
+              <option value="ALL" ${f.storeId === 'ALL' ? 'selected' : ''}>Todas as Lojas</option>
+              ${state.stores.map(s => `<option value="${s.id}" ${f.storeId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+            </select>
+            <select onchange="window.app.setCoverageFilter('sectorId', this.value)" class="px-3 py-2 rounded-xl border border-borderSoft text-xs font-bold text-pine">
+              <option value="ALL" ${f.sectorId === 'ALL' ? 'selected' : ''}>Todos os Setores</option>
+              ${state.sectors.map(s => `<option value="${s.id}" ${f.sectorId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+            </select>
+            <select onchange="window.app.setCoverageFilter('dayIdx', Number(this.value))" class="px-3 py-2 rounded-xl border border-borderSoft text-xs font-bold text-pine">
+              ${FULL_DAY_NAMES.map((d, i) => `<option value="${i}" ${f.dayIdx === i ? 'selected' : ''}>${d} (${formatShortBr(dates[i])})</option>`).join('')}
+            </select>
+            <select onchange="window.app.setCoverageFilter('shiftId', this.value)" class="px-3 py-2 rounded-xl border border-borderSoft text-xs font-bold text-pine">
+              ${refStore.shifts.map(sh => `<option value="${sh.id}" ${targetShift.id === sh.id ? 'selected' : ''}>${escapeHtml(sh.name)} (${sh.start}–${sh.end})</option>`).join('')}
+            </select>
+          </div>
+
+          <!-- Resumo Descritivo -->
+          <div class="p-4 rounded-2xl bg-limeSoft/60 border border-limeBrand/40 text-xs text-pine flex flex-wrap items-center justify-between gap-2">
+            <span>Simulando cobertura para <strong>${FULL_DAY_NAMES[f.dayIdx]} (${formatShortBr(targetDateIso)})</strong> no turno <strong>${escapeHtml(targetShift.name)} (${formatDuration(calcShiftNetMinutes(targetShift))})</strong>.</span>
+            <span class="font-bold">${direct.length} diretos • ${swap.length} c/ troca • ${alreadyWorking.length + legallyBlocked.length} indisponíveis</span>
+          </div>
+
+          <!-- 1. Aptos Direto -->
+          <div class="space-y-2.5">
+            <h3 class="font-display font-bold text-base text-pine">1. Aptos para Cobertura Direta (${direct.length})</h3>
+            ${direct.length === 0 ? `<div class="fynix-card p-4 text-xs text-inkMuted">Nenhum colaborador disponível sem alterar outros dias.</div>` : `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                ${direct.map(item => `
+                  <div class="fynix-card p-4 flex flex-col justify-between gap-3">
+                    <div>
+                      <div class="flex justify-between items-start">
+                        <div class="font-bold text-sm text-pine">${escapeHtml(item.emp.name)}</div>
+                        <span class="px-2 py-0.5 rounded-full bg-limeSoft text-pine text-[10px] font-bold">Direto</span>
+                      </div>
+                      <div class="text-[11px] text-inkMuted">${escapeHtml(getStoreById(item.emp.storeId).name)} • ${item.before.workedDays}d → ${item.after.workedDays}d (${formatDuration(item.after.totalMinutes)})</div>
+                      ${miniMap(item.cand, f.dayIdx)}
+                    </div>
+                    <button type="button" onclick="window.app.applyDirectCoverage('${item.emp.id}', ${f.dayIdx}, '${item.useShift.id}')"
+                      class="w-full py-2 rounded-full bg-pine text-limeBrand text-xs font-bold hover:bg-pineHover">Aplicar Cobertura em 1 Clique</button>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+
+          <!-- 2. Aptos com Troca Inteligente -->
+          <div class="space-y-2.5">
+            <h3 class="font-display font-bold text-base text-pine">2. Aptos com Troca Inteligente de Folga (${swap.length})</h3>
+            ${swap.length === 0 ? `<div class="fynix-card p-4 text-xs text-inkMuted">Nenhuma troca compensatória válida encontrada.</div>` : `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                ${swap.map(item => `
+                  <div class="fynix-card p-4 flex flex-col justify-between gap-3">
+                    <div>
+                      <div class="flex justify-between items-start">
+                        <div class="font-bold text-sm text-pine">${escapeHtml(item.emp.name)}</div>
+                        <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-bold">Troca c/ ${DAY_NAMES[item.swapOffDay]}</span>
+                      </div>
+                      <div class="text-[11px] text-inkMuted">Assume ${DAY_NAMES[f.dayIdx]} e ganha folga compensatória em ${FULL_DAY_NAMES[item.swapOffDay]}.</div>
+                      ${miniMap(item.cand, f.dayIdx, item.swapOffDay)}
+                    </div>
+                    <button type="button" onclick="window.app.applySuggestedFix('${item.emp.id}', ${f.dayIdx}, ${item.swapOffDay}, '${item.useShift.id}')"
+                      class="w-full py-2 rounded-full bg-pine text-white text-xs font-bold hover:bg-pineHover">Aplicar Troca em 1 Clique</button>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+
+          <!-- 3. Indisponíveis ou Bloqueados -->
+          <div class="space-y-2.5">
+            <h3 class="font-display font-bold text-base text-pine">3. Indisponíveis ou Bloqueados pela Lei (${alreadyWorking.length + legallyBlocked.length})</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${alreadyWorking.map(item => `
+                <div class="p-3.5 rounded-2xl bg-sidebar border border-borderSoft text-xs">
+                  <div class="flex justify-between"><strong class="text-pine">${escapeHtml(item.emp.name)}</strong><span class="px-2 py-0.5 rounded-full bg-canvas text-inkMuted text-[10px] font-bold">Já escalado (${escapeHtml(item.curSh?.code || '')})</span></div>
+                </div>
+              `).join('')}
+              ${legallyBlocked.map(item => `
+                <div class="p-3.5 rounded-2xl bg-rose-50/60 border border-rose-200 text-xs space-y-1">
+                  <div class="flex justify-between"><strong class="text-pine">${escapeHtml(item.emp.name)}</strong><span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">Impedido pela Lei</span></div>
+                  <div class="text-[11px] text-rose-800">${escapeHtml(item.violations[0] || '')}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ABA 6: SETORES & EQUIPE
+    function renderTabTeam() {
+      return `
+        <div class="fade-in space-y-5">
+          <div class="fynix-card p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display font-bold text-lg text-pine">Colaboradores (${state.employees.length})</h3>
+              <button type="button" onclick="window.app.addQuickEmployee()" class="px-4 py-2 rounded-full bg-pine text-limeBrand text-xs font-bold">+ Novo Colaborador</button>
+            </div>
+            <div class="space-y-2">
+              ${state.employees.map((emp, idx) => `
+                <div class="p-3 rounded-2xl bg-sidebar border border-borderSoft grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs">
+                  <input type="text" value="${escapeHtml(emp.name)}" oninput="window.app.updateEmpField(${idx}, 'name', this.value)" class="sm:col-span-3 px-2.5 py-1.5 rounded-xl border border-borderSoft bg-white font-bold text-pine" />
+                  <select onchange="window.app.updateEmpField(${idx}, 'storeId', this.value)" class="sm:col-span-3 px-2.5 py-1.5 rounded-xl border border-borderSoft bg-white text-pine">
+                    ${state.stores.map(st => `<option value="${st.id}" ${emp.storeId === st.id ? 'selected' : ''}>${escapeHtml(st.name)}</option>`).join('')}
+                  </select>
+                  <select onchange="window.app.updateEmpField(${idx}, 'sectorId', this.value)" class="sm:col-span-2 px-2.5 py-1.5 rounded-xl border border-borderSoft bg-white text-pine">
+                    ${state.sectors.map(s => `<option value="${s.id}" ${emp.sectorId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+                  </select>
+                  <select onchange="window.app.updateEmpField(${idx}, 'gender', this.value)" class="sm:col-span-1 px-2 py-1.5 rounded-xl border border-borderSoft bg-white font-bold text-pine">
+                    <option value="F" ${emp.gender === 'F' ? 'selected' : ''}>F</option>
+                    <option value="M" ${emp.gender === 'M' ? 'selected' : ''}>M</option>
+                  </select>
+                  <div class="sm:col-span-2 flex items-center gap-1 text-[10px] text-inkMuted">
+                    <span>Dias:</span>
+                    <input type="number" min="0" max="6" value="${emp.prevConsecDays}" onchange="window.app.updateEmpField(${idx}, 'prevConsecDays', Number(this.value))" class="w-10 px-1 py-1 rounded border border-borderSoft bg-white text-center font-bold text-pine" />
+                    <span>Dom:</span>
+                    <input type="number" min="0" max="4" value="${emp.prevConsecSundays}" onchange="window.app.updateEmpField(${idx}, 'prevConsecSundays', Number(this.value))" class="w-10 px-1 py-1 rounded border border-borderSoft bg-white text-center font-bold text-pine" />
+                  </div>
+                  <div class="sm:col-span-1 text-right">
+                    ${state.employees.length > 1 ? `<button type="button" onclick="window.app.removeEmp(${idx})" class="text-inkMuted hover:text-rose-600 p-1">✕</button>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ABA 7: HISTÓRICO DE BLOQUEIOS
+    function renderTabAudit() {
+      const q = (ui.auditSearch || '').toLowerCase();
+      const logs = state.auditLog.filter(l =>
+        !q || l.empName.toLowerCase().includes(q) || l.action.toLowerCase().includes(q) || l.violations.some(v => v.toLowerCase().includes(q))
+      );
+
+      return `
+        <div class="fade-in space-y-4">
+          <div class="fynix-card p-4 flex flex-wrap items-center justify-between gap-3">
+            <h3 class="font-display font-bold text-lg text-pine">Auditoria da Trava Inteligente (${logs.length})</h3>
+            <input type="text" value="${escapeHtml(ui.auditSearch)}" oninput="window.app.setAuditSearch(this.value)" placeholder="Pesquisar colaborador ou regra..."
+              class="px-4 py-2 rounded-full border border-borderSoft bg-canvas text-xs w-full sm:w-64" />
+          </div>
+
+          ${logs.length === 0 ? `
+            <div class="fynix-card p-8 text-center text-xs text-inkMuted">Nenhum bloqueio legal registrado ainda. Tente agendar um 6º dia ou violar a interjornada na Grade 5x2 para testar a Trava Inteligente.</div>
+          ` : `
+            <div class="space-y-2.5">
+              ${logs.map(l => `
+                <div class="fynix-card p-4 space-y-1.5 text-xs">
+                  <div class="flex flex-wrap justify-between gap-2">
+                    <span class="font-bold text-pine">${escapeHtml(l.empName)} — ${escapeHtml(l.action)}</span>
+                    <span class="text-[11px] text-inkMuted">${escapeHtml(l.timestamp)}</span>
+                  </div>
+                  <ul class="list-disc pl-4 text-rose-700 text-[11px] space-y-0.5">
+                    ${l.violations.map(v => `<li>${escapeHtml(v)}</li>`).join('')}
+                  </ul>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       10. SHELL PRINCIPAL DO SISTEMA (SIDEBAR ADAPTADA + CONTEÚDO)
+    ========================================================================= */
+    function renderMainAppScreen() {
+      const isMultiStore = state.setupProfile.companyMode === 'multi' && state.stores.length > 1;
+      const navItems = [
+        { id: 'overview', label: 'Visão Geral' },
+        { id: 'schedule', label: 'Grade de Escala 5x2' },
+        { id: 'stores', label: isMultiStore ? 'Cliente & Lojas' : 'Minha Empresa & Turnos' },
+        { id: 'holidays', label: 'Calendário & Feriados' },
+        { id: 'coverage', label: 'Assistente de Cobertura' },
+        { id: 'team', label: 'Setores & Equipe' },
+        { id: 'audit', label: `Histórico de Bloqueios${state.auditLog.length ? ` (${state.auditLog.length})` : ''}` },
+      ];
+
+      let tabBody = '';
+      if (state.activeTab === 'overview') tabBody = renderTabOverview();
+      else if (state.activeTab === 'schedule') tabBody = renderTabSchedule();
+      else if (state.activeTab === 'stores') tabBody = renderTabStores();
+      else if (state.activeTab === 'holidays') tabBody = renderTabHolidays();
+      else if (state.activeTab === 'coverage') tabBody = renderTabCoverage();
+      else if (state.activeTab === 'team') tabBody = renderTabTeam();
+      else tabBody = renderTabAudit();
+
+      return `
+        <div class="flex-1 flex flex-col lg:flex-row min-h-screen">
+          <!-- Mobile Topbar -->
+          <div class="lg:hidden bg-white border-b border-borderSoft px-4 py-3 flex items-center justify-between sticky top-0 z-30">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-pine text-limeBrand flex items-center justify-center font-display font-extrabold text-sm">5x2</div>
+              <span class="font-display font-bold text-sm text-pine">${escapeHtml(state.company.name)}</span>
+            </div>
+            <button type="button" onclick="window.app.toggleMobileMenu()" class="px-3 py-1.5 rounded-full bg-canvas text-xs font-bold text-pine">Menu</button>
+          </div>
+
+          <!-- Sidebar Fynix (252px desktop) -->
+          <aside class="${ui.mobileMenuOpen ? 'flex' : 'hidden'} lg:flex flex-col justify-between w-full lg:w-[252px] bg-sidebar border-r border-borderSoft p-5 shrink-0">
+            <div class="space-y-6">
+              <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-pine text-limeBrand flex items-center justify-center font-display font-extrabold text-base">5x2</div>
+                <div class="min-w-0">
+                  <div class="font-display font-extrabold text-base text-pine leading-tight truncate">EscalaFácil 5x2</div>
+                  <div class="text-[11px] text-inkMuted truncate">${escapeHtml(state.company.name)}</div>
+                </div>
+              </div>
+
+              <nav class="space-y-1">
+                ${navItems.map(item => `
+                  <button type="button" onclick="window.app.setTab('${item.id}')"
+                    class="w-full text-left px-4 py-2.5 rounded-full text-xs font-bold transition ${state.activeTab === item.id ? 'bg-pine text-white shadow-fynix' : 'text-inkMuted hover:bg-canvas hover:text-pine'}">
+                    ${item.label}
+                  </button>
+                `).join('')}
+              </nav>
+            </div>
+
+            <div class="pt-5 mt-6 border-t border-borderSoft space-y-2.5">
+              <div id="cloudStatusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-borderSoft text-[11px] font-semibold text-inkMuted"></div>
+              <button type="button" onclick="window.app.reopenOnboarding()"
+                class="w-full py-2 rounded-full bg-canvas hover:bg-limeSoft text-pine text-xs font-bold transition">
+                Reconfigurar Setup
+              </button>
+              <button type="button" onclick="window.app.logout()"
+                class="w-full py-1.5 text-[11px] font-semibold text-inkMuted hover:text-rose-600 transition">
+                Sair da conta
+              </button>
+            </div>
+          </aside>
+
+          <!-- Área Principal -->
+          <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1280px] w-full mx-auto">
+            ${tabBody}
+          </main>
+        </div>
+      `;
+    }
+
+    function render() {
+      const root = document.getElementById('appRoot');
+      if (ui.screen === 'auth') root.innerHTML = renderAuthScreen();
+      else if (ui.screen === 'onboarding') root.innerHTML = renderOnboardingScreen();
+      else root.innerHTML = renderMainAppScreen();
+      updateCloudBadge();
+    }
+
+    /* =========================================================================
+       11. CONTROLADOR GLOBAL DE AÇÕES (window.app)
+    ========================================================================= */
+    window.app = {
+      closeModal,
+      openCellModal,
+
+      // Auth
+      setAuthMode(mode) { ui.authMode = mode; ui.authError = ''; render(); },
+      async submitAuthForm(ev) {
+        ev.preventDefault();
+        const email = document.getElementById('authEmail').value.trim();
+        const pass = document.getElementById('authPassword').value;
+        if (!firebaseAvailable || !auth) {
+          ui.screen = state.onboardingCompleted ? 'app' : 'onboarding';
+          render();
+          showToast('Entrou em modo de sessão local.');
+          return;
+        }
+        ui.authLoading = true;
+        ui.authError = '';
+        render();
+        try {
+          if (ui.authMode === 'login') await signInWithEmailAndPassword(auth, email, pass);
+          else await createUserWithEmailAndPassword(auth, email, pass);
+        } catch (err) {
+          ui.authError = 'Verifique e-mail/senha (ou use o Acesso Rápido Autenticado abaixo).';
+          ui.authLoading = false;
+          render();
+        }
+      },
+      async quickDemoAccess() {
+        if (!firebaseAvailable || !auth) {
+          ui.screen = state.onboardingCompleted ? 'app' : 'onboarding';
+          render();
+          showToast('Acesso rápido iniciado!');
+          return;
+        }
+        ui.authLoading = true;
+        ui.authError = '';
+        render();
+        try {
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+        } catch (err) {
+          console.error(err);
+          ui.authError = 'Não foi possível autenticar. Tente novamente.';
+          ui.authLoading = false;
+          render();
+        }
+      },
+      async logout() {
+        if (firebaseAvailable && auth) {
+          await signOut(auth);
+        }
+        currentUser = null;
+        ui.screen = 'auth';
+        ui.authLoading = false;
+        render();
+      },
+
+      // Onboarding
+      applyOnboardingPreset(key) {
+        const curStep = state.onboardingStep;
+        state = buildPresetState(key);
+        state.onboardingStep = curStep;
+        render();
+        showToast('Cenário carregado!');
+      },
+      goOnboardingStep(n) {
+        if (n < 1 || n > 5) return;
+        state.onboardingStep = n;
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+      setOnboardingCompanyMode(mode) {
+        state.setupProfile.companyMode = mode;
+        if (mode === 'multi' && state.stores.length < 2) this.addOnboardingStore();
+        else render();
+      },
+      updateCompanyField(field, val) {
+        state.company[field] = val;
+        scheduleCloudSave();
+      },
+      addOnboardingStore() {
+        const n = state.stores.length + 1;
+        state.stores.push({
+          id: uid('store'),
+          name: `Loja 0${n} - Nova Filial`,
+          cityId: state.cities[0]?.id || 'cit_1',
+          segment: 'comercio',
+          manager: `Filial 0${n}`,
+          opensSunday: false,
+          operatingDays: createOperatingDays(false),
+          shifts: createStoreShifts(state.company.phase, 2),
+        });
+        scheduleCloudSave();
+        render();
+      },
+      removeOnboardingStore(idx) {
+        if (state.stores.length <= 2) return;
+        state.stores.splice(idx, 1);
+        scheduleCloudSave();
+        render();
+      },
+      updateStoreName(idx, val) { state.stores[idx].name = val; scheduleCloudSave(); },
+      updateStoreCityName(idx, val) {
+        const cit = getCityById(state.stores[idx].cityId);
+        if (cit) cit.name = val;
+        scheduleCloudSave();
+      },
+      updateStoreCityUf(idx, val) {
+        const cit = getCityById(state.stores[idx].cityId);
+        if (cit) cit.uf = val.toUpperCase();
+        scheduleCloudSave();
+      },
+      updateStoreCityId(idx, val) { state.stores[idx].cityId = val; scheduleCloudSave(); render(); },
+      updateStoreSegment(idx, val) { state.stores[idx].segment = val; scheduleCloudSave(); render(); },
+
+      setOnboardingSectorMode(mode) { state.setupProfile.sectorMode = mode; render(); },
+      toggleOnboardingSector(name) {
+        const idx = state.sectors.findIndex(s => s.name.toLowerCase() === name.toLowerCase());
+        if (idx >= 0) { if (state.sectors.length > 1) state.sectors.splice(idx, 1); }
+        else state.sectors.push({ id: uid('sec'), name, minStaff: 1 });
+        render();
+      },
+      addCustomOnboardingSector() {
+        const el = document.getElementById('newOnbSector');
+        const val = (el?.value || '').trim();
+        if (!val) return;
+        state.sectors.push({ id: uid('sec'), name: val, minStaff: 1 });
+        render();
+      },
+      updateSectorName(idx, val) { state.sectors[idx].name = val; scheduleCloudSave(); },
+      stepSectorMin(idx, delta) { state.sectors[idx].minStaff = Math.max(1, state.sectors[idx].minStaff + delta); render(); },
+      removeOnboardingSector(idx) { if (state.sectors.length > 1) { state.sectors.splice(idx, 1); render(); } },
+
+      setOnboardingStaffMode(mode) { state.setupProfile.staffMode = mode; render(); },
+      addQuickEmployee() {
+        const st = state.stores[0];
+        state.employees.push({
+          id: uid('emp'),
+          name: `Colaborador ${state.employees.length + 1}`,
+          storeId: st.id,
+          sectorId: state.sectors[0].id,
+          role: 'Operador(a)',
+          gender: state.employees.length % 2 === 0 ? 'F' : 'M',
+          defaultShiftId: st.shifts[0]?.id || '',
+          prevConsecDays: 0,
+          prevConsecSundays: 0,
+        });
+        scheduleCloudSave();
+        render();
+      },
+      updateEmpField(idx, field, val) {
+        state.employees[idx][field] = val;
+        scheduleCloudSave();
+      },
+      removeEmp(idx) {
+        if (state.employees.length <= 1) return;
+        state.employees.splice(idx, 1);
+        scheduleCloudSave();
+        render();
+      },
+
+      // Etapa 4 & Turnos por Loja
+      setEcPhase(phase) {
+        state.company.phase = phase;
+        scheduleCloudSave();
+        render();
+        showToast(`Fase alterada para ${getPhaseLimits(phase).label}.`);
+      },
+      selectStep4Store(idx) { state.activeStep4StoreIdx = idx; render(); },
+      toggleStep4DayByDay() { state.showDayByDayStep4 = !state.showDayByDayStep4; render(); },
+      updateStoreWeekday(stIdx, field, val) {
+        state.stores[stIdx].operatingDays.forEach(d => { if (d.dayIdx < 6) d[field] = val; });
+        scheduleCloudSave();
+        render();
+      },
+      toggleStoreSunday(stIdx, checked) {
+        state.stores[stIdx].opensSunday = checked;
+        state.stores[stIdx].operatingDays[6].open = checked;
+        scheduleCloudSave();
+        render();
+      },
+      updateStoreDay(stIdx, dayIdx, field, val) {
+        state.stores[stIdx].operatingDays[dayIdx][field] = val;
+        if (dayIdx === 6 && field === 'open') state.stores[stIdx].opensSunday = val;
+        scheduleCloudSave();
+        render();
+      },
+      updateStoreShiftField(stIdx, shIdx, field, val) {
+        const sh = state.stores[stIdx].shifts[shIdx];
+        sh[field] = field === 'breakMinutes' ? Math.max(0, Number(val) || 0) : val;
+        const badge = document.getElementById(`onbShiftBadge_${stIdx}_${shIdx}`);
+        if (badge) badge.innerHTML = renderShiftValidationRow(sh, state.stores[stIdx], stIdx, shIdx, getPhaseLimits(state.company.phase));
+        scheduleCloudSave();
+      },
+      autoFixStoreShift(stIdx, shIdx) {
+        const sh = state.stores[stIdx].shifts[shIdx];
+        const lim = getPhaseLimits(state.company.phase).dailyLimitMin;
+        sh.end = minutesToTime(timeToMinutes(sh.start) + lim + (Number(sh.breakMinutes) || 0));
+        scheduleCloudSave();
+        render();
+        showToast(`Turno "${sh.name}" ajustado para o limite legal.`);
+      },
+      addStoreShift(stIdx) {
+        const p1 = state.company.phase === 'phase1';
+        const n = state.stores[stIdx].shifts.length + 1;
+        state.stores[stIdx].shifts.push({
+          id: uid('sh'),
+          name: `Turno ${n}`,
+          code: `T${n}`,
+          start: '09:00',
+          end: p1 ? '18:24' : '18:00',
+          breakMinutes: 60,
+          color: '#063729',
+        });
+        scheduleCloudSave();
+        render();
+      },
+      removeStoreShift(stIdx, shIdx) {
+        if (state.stores[stIdx].shifts.length <= 1) return;
+        state.stores[stIdx].shifts.splice(shIdx, 1);
+        scheduleCloudSave();
+        render();
+      },
+      replicateStoreToAll(srcIdx) {
+        const src = state.stores[srcIdx];
+        state.stores.forEach((st, i) => {
+          if (i === srcIdx) return;
+          st.opensSunday = src.opensSunday;
+          st.operatingDays = src.operatingDays.map(d => ({ ...d }));
+          st.shifts = src.shifts.map(sh => ({ ...sh, id: uid('sh') }));
+        });
+        scheduleCloudSave();
+        render();
+        showToast(`Horários e turnos de "${src.name}" replicados para todas as lojas!`);
+      },
+      async finishOnboarding() {
+        if (state.setupProfile.companyMode === 'single') {
+          state.stores = [state.stores[0]];
+          state.employees.forEach(e => { e.storeId = state.stores[0].id; });
+        }
+        if (state.setupProfile.sectorMode === 'single') {
+          state.sectors = [{ id: state.sectors[0].id, name: 'Operação Geral', minStaff: state.sectors[0].minStaff }];
+          state.employees.forEach(e => { e.sectorId = state.sectors[0].id; });
+        }
+        state.onboardingCompleted = true;
+        state.activeTab = 'overview';
+        state.activeScheduleStoreId = state.stores.length > 1 ? 'ALL' : state.stores[0].id;
+        generateAllSchedulesForWeek(state.weekStartIso);
+        ui.screen = 'app';
+        await saveCloudImmediate();
+        render();
+        showToast('Painel EscalaFácil 5x2 ativado e salvo na nuvem!');
+      },
+      reopenOnboarding() {
+        state.onboardingStep = 1;
+        ui.screen = 'onboarding';
+        ui.mobileMenuOpen = false;
+        render();
+      },
+
+      // Navegação Principal
+      toggleMobileMenu() { ui.mobileMenuOpen = !ui.mobileMenuOpen; render(); },
+      setTab(tab) { state.activeTab = tab; ui.mobileMenuOpen = false; render(); },
+      setScheduleStore(id) { state.activeScheduleStoreId = id; render(); },
+      setScheduleSector(id) { state.activeScheduleSectorId = id; render(); },
+      setConfigStore(id) { state.activeConfigStoreId = id; render(); },
+      openStoreSchedule(storeId) { state.activeScheduleStoreId = storeId; state.activeTab = 'schedule'; render(); },
+      shiftWeek(days) {
+        state.weekStartIso = addDaysIso(state.weekStartIso, days);
+        render();
+      },
+      jumpToHolidayWeek() {
+        const hol = state.holidays[0];
+        if (!hol) return showToast('Nenhum feriado cadastrado.');
+        state.weekStartIso = getMondayIso(hol.date);
+        render();
+        showToast(`Semana do feriado: ${hol.name}`);
+      },
+      jumpToDateWeek(iso) {
+        state.weekStartIso = getMondayIso(iso);
+        state.activeTab = 'schedule';
+        render();
+      },
+      regenerateWeek5x2() {
+        generateAllSchedulesForWeek(state.weekStartIso);
+        scheduleCloudSave();
+        render();
+        showToast('Escala 5x2 regenerada com 100% de conformidade legal!');
+      },
+
+      // Edição de Célula & Drag-and-Drop com Trava Legal
+      setCellAction(empId, dayIdx, type, shiftId) {
+        const emp = state.employees.find(e => e.id === empId);
+        const cells = getEmpWeekCells(empId);
+        const cand = cells.map(c => ({ ...c }));
+        cand[dayIdx] = { type, shiftId };
+        const res = validateCandidateWeek(emp, cand);
+        closeModal();
+        if (!res.valid) {
+          let fix = null;
+          if (type === 'SHIFT') {
+            for (let d = 0; d < 7; d++) {
+              if (d === dayIdx || cells[d]?.type !== 'SHIFT') continue;
+              const swapCand = cand.map(c => ({ ...c }));
+              swapCand[d] = { type: 'OFF', shiftId: '' };
+              if (validateCandidateWeek(emp, swapCand).valid) {
+                fix = { dayIdx, offDayIdx: d, shiftId };
+                break;
+              }
+            }
+          }
+          openLegalBlockModal(emp, dayIdx, res.violations, `Alterar ${FULL_DAY_NAMES[dayIdx]}`, fix);
+          return;
+        }
+        state.schedulesByWeek[state.weekStartIso][empId] = cand;
+        scheduleCloudSave();
+        render();
+        showToast('Escala atualizada com sucesso!');
+      },
+      applySuggestedFix(empId, targetDay, offDay, shiftId) {
+        const cells = getEmpWeekCells(empId);
+        cells[targetDay] = { type: 'SHIFT', shiftId };
+        cells[offDay] = { type: 'OFF', shiftId: '' };
+        closeModal();
+        scheduleCloudSave();
+        render();
+        showToast(`Troca aplicada: escalado em ${DAY_NAMES[targetDay]} e folga em ${DAY_NAMES[offDay]}.`);
+      },
+      applyDirectCoverage(empId, targetDay, shiftId) {
+        const cells = getEmpWeekCells(empId);
+        cells[targetDay] = { type: 'SHIFT', shiftId };
+        scheduleCloudSave();
+        render();
+        showToast(`Cobertura direta aplicada em ${DAY_NAMES[targetDay]}!`);
+      },
+      onCellDragStart(ev, empId, fromDay) {
+        ui.dragPayload = { empId, fromDay };
+        ev.dataTransfer.effectAllowed = 'move';
+      },
+      onCellDragOver(ev, empId, toDay) {
+        if (!ui.dragPayload || ui.dragPayload.empId !== empId || ui.dragPayload.fromDay === toDay) return;
+        ev.preventDefault();
+        const emp = state.employees.find(e => e.id === empId);
+        const cells = getEmpWeekCells(empId).map(c => ({ ...c }));
+        const tmp = cells[ui.dragPayload.fromDay];
+        cells[ui.dragPayload.fromDay] = cells[toDay];
+        cells[toDay] = tmp;
+        const ok = validateCandidateWeek(emp, cells).valid;
+        ev.currentTarget.classList.remove('drag-valid', 'drag-invalid');
+        ev.currentTarget.classList.add(ok ? 'drag-valid' : 'drag-invalid');
+      },
+      onCellDragLeave(ev) {
+        ev.currentTarget.classList.remove('drag-valid', 'drag-invalid');
+      },
+      onCellDrop(ev, empId, toDay) {
+        ev.preventDefault();
+        ev.currentTarget.classList.remove('drag-valid', 'drag-invalid');
+        if (!ui.dragPayload || ui.dragPayload.empId !== empId || ui.dragPayload.fromDay === toDay) return;
+        const fromDay = ui.dragPayload.fromDay;
+        ui.dragPayload = null;
+        const emp = state.employees.find(e => e.id === empId);
+        const cells = getEmpWeekCells(empId).map(c => ({ ...c }));
+        const tmp = cells[fromDay];
+        cells[fromDay] = cells[toDay];
+        cells[toDay] = tmp;
+        const res = validateCandidateWeek(emp, cells);
+        if (!res.valid) {
+          openLegalBlockModal(emp, toDay, res.violations, `Trocar ${DAY_NAMES[fromDay]} ↔ ${DAY_NAMES[toDay]}`);
+          return;
+        }
+        state.schedulesByWeek[state.weekStartIso][empId] = cells;
+        scheduleCloudSave();
+        render();
+        showToast(`Dias ${DAY_NAMES[fromDay]} e ${DAY_NAMES[toDay]} trocados!`);
+      },
+
+      // Assistente, Cobertura, Feriados, Auditoria
+      askAssistant(topic) {
+        if (topic === 'feriados') {
+          const dates = getWeekDates(state.weekStartIso);
+          const found = state.holidays.filter(h => dates.includes(h.date));
+          ui.assistantReply = found.length
+            ? `Feriado(s) nesta semana: ${found.map(h => `${h.name} (${formatShortBr(h.date)})`).join(', ')}.`
+            : 'Nenhum feriado cadastrado nesta semana. Use "Ir p/ Semana c/ Feriado" na Grade para visualizar o Natal.';
+        } else if (topic === 'domingo') {
+          const openSun = state.stores.filter(s => s.operatingDays[6].open).map(s => s.name);
+          ui.assistantReply = openSun.length
+            ? `Lojas abertas aos domingos: ${openSun.join(', ')}. O rodízio de domingos (Art. 386 CLT) está ativo.`
+            : 'Nenhuma loja abre aos domingos nesta configuração.';
+        } else {
+          state.activeTab = 'coverage';
+        }
+        render();
+      },
+      setCoverageFilter(field, val) { ui.coverageFilter[field] = val; render(); },
+      jumpToCoverage(storeId, sectorId, dayIdx) {
+        closeModal();
+        ui.coverageFilter = { storeId, sectorId, dayIdx, shiftId: '' };
+        state.activeTab = 'coverage';
+        render();
+      },
+      addHoliday(ev) {
+        ev.preventDefault();
+        state.holidays.push({
+          id: uid('hol'),
+          date: document.getElementById('holDate').value,
+          name: document.getElementById('holName').value.trim(),
+          scope: document.getElementById('holScope').value,
+          cityId: document.getElementById('holCity').value,
+          rule: document.getElementById('holRule').value,
+        });
+        scheduleCloudSave();
+        render();
+        showToast('Feriado cadastrado!');
+      },
+      removeHoliday(idx) { state.holidays.splice(idx, 1); scheduleCloudSave(); render(); },
+      setAuditSearch(val) { ui.auditSearch = val; render(); },
+    };
+
+    /* =========================================================================
+       12. BOOTSTRAP DA APLICAÇÃO
+    ========================================================================= */
+    window.onload = function () {
+      if (firebaseAvailable && auth) {
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          ui.authLoading = false;
+          if (user) {
+            attachWorkspaceListener(user);
+          } else {
+            ui.screen = 'auth';
+            render();
+          }
+        });
+      } else {
+        ui.screen = 'auth';
+        render();
+      }
+    };
+  </script>
+</body>
+</html>

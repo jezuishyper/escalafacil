@@ -1,0 +1,15 @@
+node_modules/
+dist/
+lib/
+coverage/
+.firebase/
+*-debug.log
+firebase-export-*/
+.env
+.env.*
+!.env.example
+*.local
+.DS_Store
+Thumbs.db
+# O zip do legado fica só no disco: o conteúdo dele já está extraído em legado/.
+legado/*.zip

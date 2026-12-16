@@ -1,0 +1,107 @@
+# EscalaFácil 5x2 — regras do projeto
+
+Leia este arquivo inteiro antes de qualquer tarefa. Ele vale para todas as sessões.
+
+## O que é
+SaaS para empresas montarem escalas de trabalho 5x2 dentro da lei (EC 141/2026). Cliente = empresa. Cada empresa tem lojas isoladas, cada loja com equipe, escalas, regras da cidade e assinatura próprias. Assistente do sistema: **Escaleto**.
+
+Primeiro cliente (piloto): 5 supermercados e 2 delicatessens em 2 cidades, ~300 colaboradores. O sistema precisa aguentar com folga **10 lojas e 500 colaboradores por empresa**.
+
+## Idioma e jeito de trabalhar
+- Escreva tudo em **português**: textos da tela, mensagens de erro, nomes de campos do banco, comentários e commits.
+- Trabalhe **em etapas**. Ao fim de cada etapa: pare, mostre o que mudou, os testes que rodou e o que falta. Só siga com o ok do Jezuis.
+- **Vá direto na caixa certa.** Para uma alteração, use o mapa abaixo para achar a caixa, a tela, a função e os testes dela. Leia e mude **só esses arquivos**. Não releia nem reescreva o sistema inteiro.
+- Rode **só os testes da parte alterada** (ex.: `npm test -w packages/motor -- domingo`). A bateria completa roda só antes de publicar.
+- Commits pequenos, um assunto por commit. Nunca reescreva o histórico do git.
+- **Nunca** publique em produção (`escalafacil-prod`) sem pedir. Em teste (`escalafacil-dev`), pode.
+- **Nunca** coloque chave, token ou senha no código ou no git. Segredos ficam no Secret Manager (`defineSecret`).
+- A pasta `legado/` é só leitura: é o sistema antigo, usado como referência.
+
+## Estrutura do repositório
+```
+escalafacil/
+  CLAUDE.md
+  legado/                 sistema antigo (index.html, regras, auditorias) — não editar
+  packages/motor/         motor de regras: TypeScript puro, sem Firebase, sem DOM (vitest)
+  functions/              Cloud Functions v2 (TypeScript), importa @escalafacil/motor
+  apps/web/               app (Vite + TypeScript, sem framework, telas portadas do legado)
+  tests/regras/           testes das regras de acesso no emulador (@firebase/rules-unit-testing)
+  scripts/                sementes, importação de planilha, utilitários
+  firestore.rules  storage.rules  firestore.indexes.json  firebase.json  .firebaserc
+```
+Projetos Firebase: `escalafacil-dev` (testes, ID `escalafacil-dev-44012`) e `escalafacil-prod` (clientes, ID `escalafacil-prod-83fed`), com Firestore `(default)` em `southamerica-east1`. O antigo `escalafacil-5x2` fica parado como demonstração.
+
+## Stack
+Firebase Auth, Firestore (cache offline com `persistentLocalCache`), Cloud Storage, Cloud Functions v2 (plano Blaze, com alerta de orçamento), Hosting. Pagamento: Asaas (mensalidade por loja, fase 2). Venda avulsa: InfinitePay. WhatsApp: provedor ainda em decisão (API oficial da Meta ou Hostinger) — usar um adaptador.
+
+## Papéis
+| Papel | Vê | Pode |
+|---|---|---|
+| `dono` | Todas as lojas | Tudo da empresa: lojas, pessoas, modo de equipe, planos, relatórios |
+| `supervisor` | Lojas da lista dele | Montar, publicar, aprovar coberturas, relatórios dessas lojas |
+| `gerente` | Lojas da lista dele (normalmente 1) | Equipe, montar, publicar, pedir cobertura |
+| `leitura` | Lojas da lista dele | Ver escalas e baixar PDFs |
+| admin da plataforma | Nada por padrão | Regras, feriados, convenções (custom claim `admin: true`) |
+
+Papéis e listas de lojas **só o servidor grava**.
+
+## Modos de equipe (configuração da empresa, campo `modoEquipe`)
+- `independentes` (padrão do piloto): o colaborador só trabalha na loja dele.
+- `compartilhada`: o colaborador tem loja base e pode cobrir lojas do mesmo grupo. O servidor soma as horas em `jornadas`.
+O motor é o mesmo nos dois: recebe `horasExternas` (vazio no modo independente).
+
+## Mapa das caixas → onde mexer
+Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
+
+| Caixa | Caminho | Guarda | Escreve | Arquivos |
+|---|---|---|---|---|
+| Empresa | E | nome, cnpjRaiz, modoEquipe | servidor | `functions/src/empresa.ts` · `apps/web/src/telas/empresa.ts` |
+| Pessoas e acessos | E/members/{uid} | nome, email, papel, lojas[], ativo | servidor | `functions/src/membros.ts` · `telas/empresa-pessoas.ts` |
+| Grupos de lojas | E/grupos/{grupo} | nome, lojas[] | dono | `telas/empresa-grupos.ts` |
+| Jornadas | E/jornadas/{colab_semana} | horas e dias da pessoa em todas as lojas | servidor | `functions/src/coberturas.ts` |
+| Coberturas | E/coberturas/{id} | pedido, aprovação, dia, turno, lojaBase, lojaDestino, status | servidor | `functions/src/coberturas.ts` · `telas/coberturas.ts` |
+| Disponibilidade | E/disponibilidade/{loja_semana} | nome, função, horas livres | servidor | `functions/src/coberturas.ts` |
+| Auditoria | E/auditoria/{id} | quem, o quê, quando, loja | servidor | `functions/src/auditoria.ts` · `telas/historico.ts` |
+| Loja | L | nome, cidade, uf, segmento, cnpj, fuso, assinatura{status,plano} | servidor | `functions/src/lojas.ts` · `telas/loja.ts` |
+| Configuração | L/config/atual | horários, turnos, setores, mínimos, pacoteRegras, convencao, historico[] | dono, supervisor | `telas/loja.ts` |
+| Colaboradores | L/colaboradores/{colab} | nome, funcao, setor, turnoPadrao, sexo, telefone, consentimentoWhatsApp, ativo, historicoLojas[] | gerente, dono | `telas/equipe.ts` |
+| Semanas | L/semanas/{semana} | status (rascunho/publicada), versao, pacoteUsado, publicadaPor | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
+| Linhas da semana | L/semanas/{semana}/linhas/{colab} | dias[7], ausencias, versao, atualizadoPor | gerente, só em rascunho | `telas/escala.ts` · `packages/motor` |
+| Publicações | L/publicacoes/{id} | retrato fechado, hash, pacote, pdf | servidor | `functions/src/publicar.ts` |
+| Resumos | L/resumos/{semana} | horas, alertas, coberturas, status | servidor | `functions/src/resumos.ts` · `telas/painel-dono.ts` |
+| PDFs | Storage: E/lojas/{loja}/pdf/ | PDF da loja e por colaborador | servidor | `functions/src/pdf.ts` · `functions/src/modelos/` |
+| Regras | regras/{pacote} | parâmetros e vigência | admin | `scripts/sementes/regras.ts` · `packages/motor/src/pacote.ts` |
+| Convenções | convencoes/{id} | ajustes revisados de convenção coletiva | admin | `telas/admin.ts` |
+| Feriados | feriados/{cidade_ano} | feriados nacionais, estaduais, municipais | admin | `scripts/sementes/feriados.ts` |
+| Eventos de pagamento | webhookEvents/{id} | eventos do Asaas processados | servidor | `functions/src/asaas.ts` (fase 2) |
+
+`{semana}` = data da segunda-feira em ISO (`2026-12-14`). Se criar ou mudar uma caixa, **atualize esta tabela no mesmo commit**.
+
+## Regras de trabalho (validadas por advogado trabalhista em 16/12/2026)
+| Parâmetro | 16/12/2026 a 15/12/2027 | A partir de 16/12/2027 |
+|---|---|---|
+| Limite semanal | 42h | 40h |
+| Limite diário em 5x2 | até 8h24 | 8h |
+| Divisor do salário-hora | 210 | 200 |
+| Folgas por semana | 2 | 2 |
+| Dias seguidos (máx.) | 6, contando a semana anterior | 6 |
+| Descanso entre jornadas | 11h / 35h (1 folga) / 59h (2 folgas) | igual |
+| Domingo no comércio | folga em 1 a cada 3 semanas | igual |
+| Domingo para mulheres | quinzenal (sexo não informado = regra mais protetora) | igual |
+| Pausas (CLT art. 71) | 15 min acima de 4h; 1h a 2h acima de 6h | igual |
+
+Esses valores vivem na caixa **Regras** (pacotes com vigência), nunca fixos no código. Cada semana publicada guarda a versão do pacote usada.
+
+## Regras fixas de segurança e qualidade
+1. Regras do banco **negam tudo por padrão**. Acesso a loja = membro ativo com papel `dono` ou loja na lista.
+2. Plano, status de assinatura, papéis, publicações, resumos, jornadas, coberturas e auditoria: **só o servidor grava**.
+3. Semana publicada é imutável. Mudar depois = nova versão com motivo, feita pelo servidor.
+4. O motor é **função pura**: mesmas entradas, mesma saída; recebe dados de **uma loja** por vez. Não acessa banco, tela nem relógio (a data de hoje entra como parâmetro).
+5. Toda mudança no motor exige teste. Toda mudança nas regras do banco exige teste no emulador.
+6. Uma loja com assinatura suspensa fica só em leitura; as outras seguem normais.
+7. LGPD: o cliente é controlador e o EscalaFácil é operador. Guardar só o necessário. WhatsApp só para quem autorizou, com registro.
+8. Mobile first. Toda tela com estados vazio, carregando, erro e sucesso. Textos simples, sem jargão.
+9. O Escaleto **explica**; quem decide se algo está certo é o motor. A IA (fase 2) nunca grava sozinha.
+
+## Visual
+Manter a identidade do legado: cores `--pine #063729`, `--pine2 #0E4636`, `--lime #8EEB5B`, `--off #DDF8CB`, `--bg #F6F8F6`, `--line #DDE5E0`, `--warn #FFE6D1`, `--warnInk #5E2503`; fontes Plus Jakarta Sans (texto) e Urbanist 800 (títulos); logo de barras do legado.

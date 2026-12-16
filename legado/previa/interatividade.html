@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>EscalaFácil interativo</title>
+<meta name="claude:search" content="Demonstração clicável de ideias de interação para um sistema de escala de trabalho 5x2. A pessoa arrasta folgas na grade da semana, vê a cobertura de uma falta antes de confirmar, abre o resumo de cada colaborador e estica turnos até o limite da lei. Visual verde-escuro com verde-lima. Protótipo, rota, quadro de turnos.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Urbanist:wght@800&display=swap">
+<style>
+:root{color-scheme:light;--pine:#063729;--pine2:#1A5645;--ink2:#3D5249;--ink3:#4F625A;--line:#DDE5E0;--line2:#C9D5CE;--soft:#E9EFEB;--bg:#F6F8F6;--off:#DDF8CB;--lime:#8EEB5B;--warn:#FFE6D1;--warn2:#FFCFA8;--wink:#5E2503;--ok:#3E8E1B}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--pine);font:500 16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.logo,.num{font-family:Urbanist,"Plus Jakarta Sans",sans-serif;font-weight:800;line-height:1.1;margin:0}
+h1{font-size:clamp(26px,4.4vw,36px)}h2{font-size:21px}p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+[hidden]{display:none!important}
+header{background:var(--pine);color:#fff}
+header :focus-visible{outline-color:var(--lime)}
+header>div,main{max-width:1180px;margin:auto;padding:14px max(16px,3vw)}
+.logo{display:flex;align-items:center;gap:10px;font-size:21px;min-height:40px}
+.logo small{margin-left:auto;font:500 14px "Plus Jakarta Sans",sans-serif;color:#C2D6CC}
+nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:10px 4px 8px;margin:0 -4px}
+nav button{flex:none;min-height:46px;padding:0 18px;border:0;border-radius:12px;background:transparent;color:#D5E4DC;font-weight:600;transition:background .15s}
+nav button:hover{background:var(--pine2)}
+nav [aria-selected=true]{background:var(--lime);color:var(--pine);font-weight:700}
+main{display:grid;gap:18px;padding-block:26px 56px}
+.how{color:var(--ink2);max-width:66ch;margin-top:6px}
+.between{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end;justify-content:space-between}
+.btn{min-height:44px;padding:8px 18px;border:1px solid var(--line2);border-radius:12px;background:#fff;font-weight:600;transition:border-color .15s,transform .1s}
+.btn:hover{border-color:var(--pine)}.btn:active{transform:scale(.97)}
+.btn.main{background:var(--pine);border-color:var(--pine);color:#fff}
+.btn.go{background:var(--lime);border-color:var(--lime);font-weight:700}
+.btn:disabled{opacity:.45;cursor:default}
+.state{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;min-height:64px;padding:10px 12px 10px 20px;border-radius:16px;background:var(--off);font-size:17px;font-weight:700;transition:background .25s,color .25s}
+.state.bad{background:var(--warn);color:var(--wink)}
+.split{display:grid;gap:18px;align-items:start}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px}
+.board{padding:6px 14px 12px;user-select:none;-webkit-user-select:none}
+.r{display:grid;grid-template-columns:150px repeat(7,minmax(0,1fr)) 52px;gap:4px 6px;align-items:center;padding:5px 0;border-top:1px solid var(--soft);transition:opacity .2s}
+.r:first-child{border:0}.r>b:last-child,.r>i{font-style:normal;text-align:right;font-size:14px;color:var(--ink3);font-weight:600}
+.day{text-align:center;font-size:14px;color:var(--ink3);font-weight:600;padding:8px 0}.day b{display:block;font-size:20px;color:var(--pine)}
+.count{margin-inline:-14px;padding:9px 14px;background:#F0F5F1}
+.count strong{font-size:14px}.dots{display:flex;gap:3px;justify-content:center;align-items:center;min-height:30px;border-radius:9px;transition:background .2s}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--pine);transition:transform .25s,background .2s}
+.dots i.x{background:transparent;box-shadow:inset 0 0 0 2px #C2410C}.dots i.plus{background:#A8BDB2}.dots.gap{background:var(--warn2)}
+.who{justify-self:start;min-height:44px;max-width:100%;padding:0 10px;margin-left:-10px;border:0;border-radius:10px;background:none;font-weight:600;text-align:left}
+.who:hover,.who[aria-pressed=true]{background:var(--soft)}
+.c{scroll-margin-block:16px 110px;position:relative;display:grid;align-content:center;gap:6px;width:100%;min-height:52px;padding:4px 8px;border:2px solid transparent;border-radius:11px;background:none;font-size:14px;font-weight:600;transition:background .15s,border-color .15s,opacity .2s}
+.c u{display:block;height:5px;border-radius:3px;background:var(--line);position:relative;text-decoration:none}
+.c u::after{content:"";position:absolute;inset:0 33% 0 0;border-radius:3px;background:var(--pine)}.c.T u::after{inset:0 0 0 33%}
+.c.F,.c.A{font-weight:700}.c.F u,.c.A u{display:none}.c.F{background:var(--off);touch-action:pan-y;cursor:grab}.c.F:hover{background:#CDF5B4}
+.c.A{background:var(--warn);color:var(--wink)}
+.picking .r:not(.on):not(.count):not(.days){opacity:.28}
+.c.from{border:2px dashed var(--ok);background:#fff;color:var(--ok)}
+.c.can{border-color:var(--ok);background:#F3FCEC;animation:pulse 1.4s infinite}.c.hot{background:var(--lime);transform:scale(1.04)}
+.c.gapx{border-color:#E08A45;background:#FFF6EE}.c.no{opacity:.38;cursor:not-allowed}
+.c.ghost{border:2px dashed var(--pine)}
+@keyframes pulse{50%{border-color:#B7E79A}}
+#fly{position:fixed;z-index:9;left:0;top:0;padding:13px 20px;border-radius:12px;background:var(--lime);font-weight:700;pointer-events:none;box-shadow:0 12px 26px rgba(6,55,41,.3)}
+.say{min-height:52px;padding:13px 18px;border-radius:14px;background:var(--pine);color:#fff;font-weight:600}
+#say{position:sticky;bottom:12px;z-index:5;box-shadow:0 8px 22px rgba(6,55,41,.18)}#say:empty{display:none}
+.say.no{background:var(--wink)}.say.warn{background:#FFE6D1;color:var(--wink)}
+.side{padding:20px;display:grid;gap:14px}
+.opt{display:grid;gap:10px;padding:15px;border:2px solid var(--line);border-radius:14px;transition:border-color .15s,background .15s}
+.opt:hover,.opt.on{border-color:var(--pine);background:#F0F5F1}.opt p{font-size:15px;color:var(--ink2)}.opt strong{font-size:17px}
+.opt div{display:flex;flex-wrap:wrap;gap:8px}
+.meter{height:14px;border-radius:7px;background:var(--soft);overflow:hidden}.meter i{display:block;height:100%;border-radius:7px;background:var(--lime);transition:width .5s cubic-bezier(.2,.8,.3,1)}
+.checks{display:grid;gap:0;margin:0;padding:0;list-style:none}.checks li{display:flex;gap:10px;justify-content:space-between;padding:9px 0;border-top:1px solid var(--soft);font-size:15px}.checks b{text-align:right}
+.msg{white-space:pre-line;padding:14px 16px;border-radius:4px 16px 16px 16px;background:var(--off);font-size:15px}
+.axis,.track{position:relative;margin-inline:16px}.axis{height:24px;font-size:13px;color:var(--ink3)}.axis span{position:absolute;transform:translateX(-50%)}
+.shift{display:grid;gap:6px;margin-bottom:18px}.shift header{all:unset;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:600;margin-inline:16px}
+.track{height:58px;border-radius:14px;background:#F0F5F1}
+.blk{position:absolute;inset-block:0;border-radius:14px;background:var(--pine);color:#fff;display:grid;place-items:center;font-weight:700;cursor:grab;touch-action:pan-y;transition:background .2s}
+.blk.stop{background:#A0440F}
+.h{position:absolute;inset-block:0;width:44px;border:0;background:none;cursor:ew-resize;touch-action:pan-y;padding:0}.h::after{content:"";position:absolute;inset:15px auto 15px 20px;width:5px;border-radius:3px;background:var(--lime)}
+.h.a{left:-14px}.h.b{right:-14px}
+.hours{display:flex;gap:3px;align-items:end;height:130px;margin-inline:16px}.hours div{flex:1;display:grid;align-content:end;height:100%;text-align:center;font-size:13px;color:var(--ink3)}
+.hours i{display:block;border-radius:6px 6px 0 0;background:var(--lime);transition:height .2s}.hours i.z{background:var(--warn2)}
+.note{font-size:14px;color:var(--ink3)}
+@media(min-width:900px){.split.two{grid-template-columns:minmax(0,1fr) 330px}.split.two .r{grid-template-columns:104px repeat(7,minmax(0,1fr)) 46px}}
+@media(max-width:680px){.r,.split.two .r{grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.r>.lab{grid-column:1/-1}.r>.hrs{display:none}.days>.lab{display:none}.c{padding:3px 2px;font-size:13px;min-height:48px}.c:not(.F):not(.A){padding-inline:5px}.c.A{font-size:12px}.board{padding-inline:10px}.count{margin-inline:-10px;padding-inline:10px}.dots i{width:6px;height:6px}.dots{gap:1.5px}.logo small{font-size:13px;text-align:right;max-width:12em;line-height:1.3}.who{min-height:40px}.hours span.odd{visibility:hidden}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div>
+  <div class="logo"><svg width="34" height="22" viewBox="0 0 34 22" aria-hidden="true"><path stroke="#fff" stroke-width="3.6" stroke-linecap="round" d="M2 2v18M7 2v18M12 2v18M17 2v18M22 2v18"/><path stroke="#8EEB5B" stroke-width="3.6" stroke-linecap="round" d="M27 14v6M32 14v6"/></svg>EscalaFácil<small>Demonstração, dados de exemplo</small></div>
+  <nav role="tablist" aria-label="Ideias" id="tabs"></nav>
+</div></header>
+<main>
+  <div class="between"><div><h1 id="ttl"></h1><p class="how" id="how"></p></div><button class="btn" id="undo" disabled>Desfazer</button></div>
+  <section id="grade">
+    <div class="state" id="state" role="status" style="margin-bottom:14px"><span></span><button class="btn main" id="seeCover">Ver quem pode cobrir</button></div>
+    <div class="split" id="split"><div><div class="card board" id="board"></div><p class="say" id="say" role="status" aria-live="polite" style="margin-top:14px"></p></div><aside class="card side" id="side" hidden></aside></div>
+  </section>
+  <section id="turnos" hidden>
+    <div class="card side"><div id="shifts"></div><p class="say" id="ssay" role="status" aria-live="polite"></p><h2>Pessoas na loja em cada hora</h2><div class="hours" id="hours"></div><p class="note">Exemplo com 2 pessoas em cada turno e 1 hora de pausa por pessoa. A pausa não aparece no gráfico.</p></div>
+  </section>
+</main>
+<div id="fly" hidden>Folga</div>
+<script>
+{
+const $=s=>document.querySelector(s), D=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'], NA=['na segunda','na terça','na quarta','na quinta','na sexta','no sábado','no domingo'], MIN=4;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// prev: dias seguidos de trabalho até o domingo anterior; noSun: trabalhou no domingo passado e precisa folgar neste
+const P=[
+ {n:'Ana Paula',s:'M',prev:1,noSun:1,w:'MMMMMFF'},{n:'Bruno Silva',s:'T',prev:5,w:'FFTTTTT'},{n:'Carla Dias',s:'M',prev:0,w:'MFFMMAM'},
+ {n:'Diego Reis',s:'T',prev:2,w:'TTFFTTT'},{n:'Elisa Melo',s:'M',prev:1,noSun:1,w:'MMMMMFF'},{n:'Fábio Luz',s:'T',prev:5,w:'FTTTFTT'}];
+let W=P.map(p=>[...p.w]), tab='folga', pick=null, ghost=null, who=0, hist=[], hot=-1;
+const TABS=[
+ ['folga','Arrastar a folga','Arraste uma folga para outro dia','Segure uma folga verde e leve para outro dia da mesma pessoa. No celular ou no teclado, toque nela e depois no novo dia. Ao pegar, a linha mostra onde pode.'],
+ ['cobrir','Cobrir a falta','Veja antes de confirmar','Passe o mouse ou toque em uma das opções. A grade mostra como a semana ficaria, sem mudar nada ainda.'],
+ ['pessoa','Ver a pessoa','Toque no nome e entenda a semana','Cada pessoa abre com as horas, as regras conferidas e a mensagem pronta para enviar.'],
+ ['turno','Esticar o turno','Arraste o começo e o fim do turno','Puxe as pontas verdes ou mova a barra inteira. O turno para sozinho no limite da lei.']];
+const short=p=>p.n.split(' ')[0], work=c=>c==='M'||c==='T', hm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0'), hrs=m=>Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):'');
+const count=(w,d)=>w.filter(r=>work(r[d])).length;
+const streak=(p,r)=>{let n=p.prev,m=n;for(const c of r){n=work(c)?n+1:0;m=Math.max(m,n)}return m};
+const law=(i,r)=>{const m=streak(P[i],r);return m>6?`Seriam ${m} dias seguidos de trabalho. O máximo é 6.`:P[i].noSun&&work(r[6])?`${short(P[i])} trabalhou no domingo passado e precisa folgar neste.`:''};
+const swap=(i,a,b)=>{const r=[...W[i]];r[a]=P[i].s;r[b]='F';return r};
+const look=(i,a,b)=>{if(b===a||!work(W[i][b]))return{no:W[i][b]==='F'?'Já é folga neste dia.':'Está ausente neste dia.'};const r=swap(i,a,b),no=law(i,r);if(no)return{no};const w=W.map((x,k)=>k===i?r:x);return{r,gap:count(w,b)<MIN&&count(w,b)<count(W,b)?`Pode, mas abre uma falta ${NA[b]}.`:''}};
+
+$('#tabs').innerHTML=TABS.map(t=>`<button role="tab" id="t-${t[0]}" data-t="${t[0]}">${t[1]}</button>`).join('');
+$('#board').innerHTML=`<div class="r days"><span class="lab"></span>${D.map((x,d)=>`<span class="day">${x}<b class="num">${d+4}</b></span>`).join('')}<i class="hrs">Horas</i></div>
+<div class="r count"><strong class="lab">Caixa, ${MIN} por dia</strong>${D.map((x,d)=>`<span class="dots" data-n="${d}"></span>`).join('')}<i class="hrs"></i></div>`+
+P.map((p,i)=>`<div class="r" data-r="${i}"><button class="who lab" id="w${i}" data-w="${i}">${p.n}</button>${D.map((x,d)=>`<button class="c" id="c${i}-${d}" data-i="${i}" data-d="${d}"><span></span><u></u></button>`).join('')}<b class="hrs"></b></div>`).join('');
+const cell=(i,d)=>$(`#c${i}-${d}`), narrow=matchMedia('(max-width:680px)');
+const say=(t,k='')=>{const e=$('#say');e.textContent=t;e.className='say '+k};
+
+function paint(){
+  let V=ghost?W.map((r,i)=>i===ghost.i?ghost.r:r):W;
+  if(pick&&hot>=0){const l=look(pick.i,pick.d,hot);if(l.r)V=W.map((r,i)=>i===pick.i?l.r:r)}
+  $('#board').classList.toggle('picking',!!pick);
+  P.forEach((p,i)=>{
+    const R=$(`[data-r="${i}"]`);R.classList.toggle('on',pick?.i===i);
+    $('#w'+i).setAttribute('aria-pressed',tab==='pessoa'&&who===i);
+    R.querySelector('.hrs').textContent=hrs(V[i].filter(work).length*504);
+    D.forEach((x,d)=>{
+      const e=cell(i,d),v=ghost?V[i][d]:W[i][d];let k='c '+v,l=null;
+      if(pick&&pick.i===i){if(d===pick.d)k+=' from';else{l=look(i,pick.d,d);k+=l.no?' no':l.gap?' gapx':' can';if(d===hot)k+=' hot'}}
+      if(ghost&&ghost.i===i&&v!==W[i][d])k+=' ghost';
+      e.className=k;const t={M:'Manhã',T:'Tarde',F:'Folga',A:narrow.matches?'Falta':'Ausente'}[v];
+      e.firstChild.textContent=narrow.matches&&work(v)?v:t;
+      e.setAttribute('aria-label',`${p.n}, ${x}: ${t}${l?'. '+(l.no||l.gap||'Pode folgar aqui'):''}`);
+    })});
+  let gaps=[];
+  D.forEach((x,d)=>{const n=count(V,d),e=$(`[data-n="${d}"]`);if(n<MIN)gaps.push(d);e.className='dots'+(n<MIN?' gap':'');e.setAttribute('aria-label',`${n} de ${MIN} pessoas`);e.setAttribute('role','img');e.innerHTML=Array.from({length:Math.max(n,MIN)},(_,k)=>`<i class="${k>=n?'x':k>=MIN?'plus':''}"></i>`).join('')});
+  const s=$('#state');s.className='state'+(gaps.length?' bad':'');s.firstChild.textContent=(ghost?'Ficaria assim: ':'')+(gaps.length?`${ghost?'falta':'Falta'} 1 pessoa ${gaps.map(d=>NA[d]).join(' e ')}`:ghost?'semana pronta':'Semana pronta. Todos os dias cobertos e dentro da lei.');
+  $('#seeCover').hidden=!gaps.length||tab==='cobrir';$('#undo').disabled=!hist.length||tab==='turno';
+}
+// a folga viaja de um dia ao outro em vez de só trocar de cor
+function commit(i,r,msg){
+  const old=W[i],boxes=D.map((x,d)=>cell(i,d).getBoundingClientRect());
+  hist.push(W.map(x=>[...x]));W[i]=r;pick=ghost=null;hot=-1;paint();side();
+  const out=D.map((x,d)=>d).filter(d=>old[d]==='F'&&r[d]!=='F'),inn=D.map((x,d)=>d).filter(d=>old[d]!=='F'&&r[d]==='F');
+  if(!calm)inn.forEach((d,k)=>{const a=boxes[out[k]],b=boxes[d];if(a)cell(i,d).animate([{transform:`translateX(${a.left-b.left}px)`,zIndex:3},{transform:'none',zIndex:3}],{duration:380,easing:'cubic-bezier(.2,.9,.3,1.15)'})});
+  say(msg);
+}
+const idle=()=>({folga:'Pegue uma folga para ver os dias possíveis.',cobrir:'Nada muda até você tocar em Escalar.',pessoa:`Mostrando a semana de ${P[who].n}.`}[tab]||'');
+function setPick(i,d){pick={i,d};hot=-1;paint();if(!drag)cell(i,d).scrollIntoView({block:'nearest',behavior:calm?'auto':'smooth'});const n=D.filter((x,k)=>look(i,d,k).r).length;say(n?`${short(P[i])}: ${n} ${n>1?'dias possíveis':'dia possível'}. Solte em um dia com contorno.`:`${short(P[i])} não pode mudar esta folga: ${look(i,d,D.findIndex((x,k)=>work(W[i][k]))).no}`,n?'':'no')}
+function hover(i,d){if(!pick||i!==pick.i||d===hot)return;hot=d;paint();if(d===pick.d||d<0)return;const l=look(i,pick.d,d);say(l.no||l.gap||`Pode: ${short(P[i])} trabalha ${NA[pick.d]} e folga ${NA[d]}.`,l.no?'no':l.gap?'warn':'')}
+function drop(i,d){const p=pick;if(!p)return;if(i!==p.i||d===p.d){pick=null;hot=-1;paint();say(idle());return}
+  const l=look(i,p.d,d);if(l.r)return commit(i,l.r,`${short(P[i])} agora trabalha ${NA[p.d]} e folga ${NA[d]}.${l.gap?' Essa troca abriu uma falta.':''}`);
+  pick=null;hot=-1;paint();say(l.no,'no');if(!calm)cell(i,d).animate([0,-6,6,-4,4,0].map(x=>({transform:`translateX(${x}px)`})),{duration:320})}
+
+let drag=null,skip=false;
+const at=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest('.c');
+$('#board').addEventListener('pointerdown',e=>{skip=false;const c=e.target.closest('.c.F');if(!c||pick||tab==='cobrir'||e.button)return;drag={i:+c.dataset.i,d:+c.dataset.d,x:e.clientX,y:e.clientY,on:false}});
+addEventListener('pointermove',e=>{
+  if(!drag){if(pick&&e.pointerType==='mouse'){const c=at(e);hover(pick.i,c&&+c.dataset.i===pick.i?+c.dataset.d:-1)}return}
+  if(!drag.on){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return;drag.on=true;setPick(drag.i,drag.d);$('#fly').hidden=false}
+  $('#fly').style.transform=`translate(${e.clientX-40}px,${e.clientY-58}px) rotate(-3deg)`;
+  const c=at(e);hover(drag.i,c&&+c.dataset.i===drag.i?+c.dataset.d:-1)});
+addEventListener('pointerup',e=>{if(drag?.on){skip=true;const c=at(e);$('#fly').hidden=true;c?drop(+c.dataset.i,+c.dataset.d):drop(drag.i,drag.d)}drag=null});
+addEventListener('pointercancel',()=>{if(drag?.on){$('#fly').hidden=true;drop(drag.i,drag.d)}drag=null});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&pick)drop(pick.i,pick.d)});
+$('#board').addEventListener('focusin',e=>{const c=e.target.closest('.c');if(c&&pick&&+c.dataset.i===pick.i&&c.matches(':focus-visible'))hover(pick.i,+c.dataset.d)});
+$('#board').addEventListener('click',e=>{
+  if(skip){skip=false;return}
+  const w=e.target.closest('.who'),c=e.target.closest('.c');
+  if(w){who=+w.dataset.w;go('pessoa');if(innerWidth<900)$('#side').scrollIntoView({block:'start',behavior:calm?'auto':'smooth'});return}
+  if(!c||tab==='cobrir')return;const i=+c.dataset.i,d=+c.dataset.d;
+  if(pick)return drop(i,d);
+  if(W[i][d]==='F')return setPick(i,d);
+  say(W[i][d]==='A'?`${short(P[i])} está ausente ${NA[d]}.`:`${short(P[i])} trabalha ${NA[d]}. Para dar folga aqui, pegue uma das 2 folgas verdes da linha.`);
+});
+
+function options(){const g=D.findIndex((x,d)=>count(W,d)<MIN);if(g<0)return{g,o:[]};const o=[];P.forEach((p,i)=>{if(W[i][g]!=='F')return;for(const b of [0,1,2,3,4,5,6]){const l=look(i,g,b);if(l.r&&!l.gap){o.push({i,b,r:l.r});break}}});return{g,o}}
+function side(){
+  const S=$('#side');S.hidden=tab==='folga';$('#split').className='split'+(S.hidden?'':' two');
+  if(tab==='cobrir'){const{g,o}=options();
+    S.innerHTML=g<0?`<h2>Tudo coberto</h2><p>Não falta ninguém nesta semana.</p><button class="btn" id="again">Começar de novo</button>`:`<h2>Quem pode cobrir ${NA[g]}</h2>`+(o.map((x,k)=>`<div class="opt" data-o="${k}"><strong>${P[x.i].n}</strong><p>Trabalha ${NA[g]} e folga ${NA[x.b]}. Continua com 42h.</p><div><button class="btn" id="see${k}">Ver na grade</button><button class="btn go" id="do${k}">Escalar ${short(P[x.i])}</button></div></div>`).join('')||'<p>Ninguém consegue cobrir sem abrir outra falta. Desfaça a última troca ou comece de novo.</p><button class="btn" id="again">Começar de novo</button>');
+    S.querySelectorAll('.opt').forEach((e,k)=>{const x=o[k],show=()=>{if(ghost===x)return;ghost=x;S.querySelectorAll('.opt').forEach(q=>q.classList.toggle('on',q===e));paint();say(`Prévia: ${short(P[x.i])} no lugar da falta. Nada mudou ainda.`)};
+      e.onpointerenter=ev=>{if(ev.pointerType==='mouse')show()};e.onfocusin=show;$('#see'+k).onclick=()=>{show();if(narrow.matches)cell(x.i,g).scrollIntoView({block:'center',behavior:calm?'auto':'smooth'})};
+      e.onpointerleave=ev=>{if(ev.pointerType==='mouse'&&!e.contains(document.activeElement)){ghost=null;e.classList.remove('on');paint();say(idle())}};
+      $('#do'+k).onclick=()=>commit(x.i,x.r,`${short(P[x.i])} cobre ${NA[g]} e folga ${NA[x.b]}.`)});
+    const a=$('#again');if(a)a.onclick=reset}
+  if(tab==='pessoa'){const p=P[who],r=W[who],n=r.filter(work).length,f=D.filter((x,d)=>r[d]==='F'),off=D.map((x,d)=>d).filter(d=>r[d]==='F').map(d=>NA[d].slice(3)),t=p.s==='M'?'07:00 às 16:24':'11:36 às 21:00',m=streak(p,r),ab=r.includes('A');
+    const msg=`Oi, ${short(p)}! Sua escala de 4 a 10 de janeiro:\n${D.map((x,d)=>`${x} ${String(d+4).padStart(2,'0')}/01: ${r[d]==='F'?'folga':r[d]==='A'?'ausente':t}`).join('\n')}`;
+    S.innerHTML=`<h2>${p.n}</h2><div><div class="meter"><i style="width:${calm?n*20:0}%"></i></div><p style="margin-top:6px"><strong>${hrs(n*504)}</strong> de 42h na semana</p></div>
+    <ul class="checks"><li>Folgas<b>${f.length}, ${off.join(' e ')}</b></li><li>Maior sequência<b>${m} de 6 dias</b></li><li>Domingo<b>${work(r[6])?'Trabalha':'Folga'}</b></li>${ab?'<li>Ausência<b>1 dia</b></li>':''}</ul><p class="msg"></p><button class="btn go" id="copy">Copiar mensagem</button>`;
+    S.querySelector('.msg').textContent=msg;requestAnimationFrame(()=>requestAnimationFrame(()=>{const b=S.querySelector('.meter i');if(b)b.style.width=n*20+'%'}));
+    $('#copy').onclick=async e=>{try{await navigator.clipboard.writeText(msg);e.target.textContent='Copiada'}catch{e.target.textContent='Selecione o texto e copie'}}}
+}
+function reset(){W=P.map(p=>[...p.w]);hist=[];pick=ghost=null;hot=-1;side();paint();say(idle())}
+$('#undo').onclick=()=>{W=hist.pop();pick=ghost=null;hot=-1;side();paint();say('Mudança desfeita.')};
+$('#seeCover').onclick=()=>go('cobrir');
+
+// turnos: passo de 6 min, no máximo 8h24 de trabalho mais 1h de pausa
+const A=360,B=1320,MAX=564,LOW=300,S=[{n:'Manhã',a:420,b:984},{n:'Tarde',a:696,b:1260}];
+$('#shifts').innerHTML=`<div class="axis">${[6,9,12,15,18,21].map(h=>`<span style="left:${(h*60-A)/(B-A)*100}%">${h}h</span>`).join('')}</div>`+S.map((s,k)=>`<div class="shift"><div class="track"><div class="blk" data-k="${k}" data-m="m"><span></span><button class="h a" role="slider" id="h${k}a" data-k="${k}" data-m="a" aria-label="${s.n}, começo"></button><button class="h b" role="slider" id="h${k}b" data-k="${k}" data-m="b" aria-label="${s.n}, fim"></button></div></div><header><span data-l="${k}"></span><span data-h="${k}"></span></header></div>`).join('');
+function drawS(stop=-1){
+  S.forEach((s,k)=>{const e=$(`.blk[data-k="${k}"]`);e.style.left=(s.a-A)/(B-A)*100+'%';e.style.width=(s.b-s.a)/(B-A)*100+'%';e.classList.toggle('stop',k===stop);e.firstChild.textContent=s.n;$(`[data-l="${k}"]`).textContent=`${hm(s.a)} às ${hm(s.b)}`;$(`[data-h="${k}"]`).textContent=`${hrs(s.b-s.a-60)} de trabalho`;
+    for(const m of 'ab'){const h=$(`#h${k}${m}`);h.setAttribute('aria-valuemin',A);h.setAttribute('aria-valuemax',B);h.setAttribute('aria-valuenow',s[m]);h.setAttribute('aria-valuetext',hm(s[m]))}});
+  const rest=1440-S[1].b+S[0].a,empty=[];
+  $('#hours').innerHTML=Array.from({length:14},(_,x)=>{const h=x+7,n=S.filter(s=>s.a<h*60+60&&s.b>h*60).length*2,full=S.some(s=>s.a<=h*60&&s.b>=h*60+60)||S[0].b>=S[1].a&&S[0].a<=h*60&&S[1].b>=h*60+60;if(!full)empty.push(h);return`<div><i class="${full?'':'z'}" style="height:${n?n*22:6}px"></i><span class="${x%2?'odd':''}">${h}h</span></div>`}).join('');
+  const e=$('#ssay');if(stop>=0){e.className='say no';e.textContent=`Parou aqui: ${S[stop].n} já tem 8h24 de trabalho, o limite da lei por dia.`}
+  else if(empty.length){e.className='say warn';e.textContent=`A loja abre das 7h às 21h e fica sem ninguém em parte do dia, a partir das ${empty[0]}h.`}
+  else{e.className='say';e.textContent=rest<660?`Loja coberta das 7h às 21h. Quem fecha à tarde não pode abrir no dia seguinte: seriam ${hrs(rest)} de descanso, e o mínimo é 11h.`:`Loja coberta das 7h às 21h. Quem fecha pode abrir no dia seguinte, com ${hrs(rest)} de descanso.`}
+}
+function moveS(k,m,v0,dm){const s=S[k],cl=(x,a,b)=>Math.min(b,Math.max(a,x));let stop=false;
+  if(m==='m'){const len=v0.b-v0.a;s.a=cl(v0.a+dm,A,B-len);s.b=s.a+len}
+  else if(m==='a'){const want=v0.a+dm;stop=want<s.b-MAX;s.a=cl(want,Math.max(A,s.b-MAX),s.b-LOW)}
+  else{const want=v0.b+dm;stop=want>s.a+MAX;s.b=cl(want,s.a+LOW,Math.min(B,s.a+MAX))}drawS(stop?k:-1)}
+let sd=null;
+$('#shifts').addEventListener('pointerdown',e=>{const t=e.target.closest('[data-m]');if(!t)return;sd={k:+t.dataset.k,m:t.dataset.m,x:e.clientX,v:{...S[t.dataset.k]},w:t.closest('.track').clientWidth};t.setPointerCapture(e.pointerId)});
+$('#shifts').addEventListener('pointermove',e=>{if(sd)moveS(sd.k,sd.m,sd.v,Math.round((e.clientX-sd.x)/sd.w*(B-A)/6)*6)});
+for(const t of ['pointerup','pointercancel'])addEventListener(t,()=>{if(sd){sd=null;setTimeout(()=>{if(!sd)$('.blk.stop')?.classList.remove('stop')},500)}});
+$('#shifts').addEventListener('keydown',e=>{const h=e.target.closest('.h'),q={ArrowLeft:-6,ArrowDown:-6,ArrowRight:6,ArrowUp:6}[e.key];if(h&&q){e.preventDefault();moveS(+h.dataset.k,h.dataset.m,{...S[h.dataset.k]},q)}});
+
+function go(t){tab=t;pick=ghost=null;hot=-1;const x=TABS.find(q=>q[0]===t);$('#ttl').textContent=x[2];$('#how').textContent=x[3];document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));$('#grade').hidden=t==='turno';$('#turnos').hidden=t!=='turno';$('#undo').hidden=t==='turno';side();paint();if(t==='turno')drawS();else say(idle())}
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(b){go(b.dataset.t);b.scrollIntoView({block:'nearest',inline:'nearest'})}};
+narrow.addEventListener('change',paint);
+go('folga');
+if(!calm)P.forEach((p,i)=>D.forEach((x,d)=>{if(W[i][d]==='F')cell(i,d).animate([{transform:'scale(.6)',opacity:0},{transform:'none',opacity:1}],{duration:380,delay:120+d*60,fill:'backwards',easing:'cubic-bezier(.2,.9,.3,1.2)'})}));
+}
+</script>
+</body>
+</html>

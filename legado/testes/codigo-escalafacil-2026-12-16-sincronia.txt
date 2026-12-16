@@ -1,0 +1,3438 @@
+EscalaFácil 5x2 — código-fonte (versão publicada em 16/12/2026, sincronia Equipe ↔ Escala)
+Site: https://escalafacil-5x2.web.app
+
+==================================================================
+ARQUIVO: public/index.html
+==================================================================
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EscalaFácil: escala 5x2 dentro da lei</title>
+  <meta name="description" content="Monte a escala da semana da sua loja no regime 5x2, com folgas e domingos dentro da lei, e imprima em PDF." />
+  <meta name="theme-color" content="#063729" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23063729'/%3E%3Cpath d='M8 17l5 5 11-12' fill='none' stroke='%238EEB5B' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Urbanist:wght@800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --pine: #063729; --pine2: #0E4636; --ink2: #3D5249; --ink3: #4F625A; --line: #DDE5E0; --line2: #C9D5CE; --soft: #E9EFEB; --bg: #F6F8F6; --off: #DDF8CB; --lime: #8EEB5B; --warn: #FFE6D1; --warn2: #FFCFA8; --warnInk: #5E2503; }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; background: var(--bg); color: var(--pine); font-family: "Plus Jakarta Sans", sans-serif; font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+    h1, h2, p, ol, fieldset { margin: 0; }
+    ol { padding: 0; list-style: none; }
+    h1, h2, .logo { font-family: "Urbanist", sans-serif; font-weight: 800; line-height: 1.15; }
+    h1 { font-size: clamp(25px, 6.4vw, 36px); line-height: 1.1; letter-spacing: -.01em; overflow-wrap: anywhere; }
+    h2 { font-size: 21px; overflow-wrap: anywhere; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; }
+    :focus-visible { outline: 3px solid #3E8E1B; outline-offset: 2px; }
+    .top :focus-visible, .rail :focus-visible { outline-color: var(--lime); }
+    [tabindex="-1"]:focus { outline: none; }
+    [hidden] { display: none !important; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .logo { display: inline-flex; align-items: center; gap: 10px; font-size: 21px; white-space: nowrap; }
+    .muted { color: var(--ink3); }
+    .text { color: var(--ink2); }
+    .wrap { max-width: 1440px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 32px) 56px; display: flex; flex-direction: column; gap: 18px; }
+    .wrap.narrow { max-width: 1144px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+    .stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 18px; min-width: 0; }
+    .pad { padding: 22px; }
+    .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 16px; border: 1px solid var(--line2); border-radius: 12px; background: #fff; color: var(--pine); font-weight: 600; text-align: center; transition: background-color .15s, border-color .15s; }
+    .btn:hover { border-color: var(--pine); }
+    .btn:disabled { opacity: .6; }
+    .btn.main { border-color: var(--pine); background: var(--pine); color: #fff; font-weight: 700; }
+    .btn.main:hover { background: #0A4B38; }
+    .btn.go { border-color: var(--lime); background: var(--lime); font-weight: 700; }
+    .btn.go:hover { background: #7ADD45; }
+    .btn.big { min-height: 50px; padding: 8px 24px; font-size: 16px; }
+    .btn.clear { background: transparent; border-color: currentColor; }
+    .btn.icon { width: 44px; padding: 0; flex-shrink: 0; }
+    .btn.bare { border-color: transparent; background: transparent; color: var(--ink3); }
+    .btn.bare:hover { background: var(--soft); color: var(--pine); }
+    .link { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: inherit; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+    .link:hover { text-decoration-thickness: 2px; }
+    .link.danger { color: #8A2B06; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 14px; font-weight: 600; }
+    .field small { font-size: 14px; font-weight: 500; color: var(--ink3); }
+    .in { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid #8DA197; border-radius: 12px; background: #fff; font-size: 16px; font-weight: 500; transition: border-color .15s; }
+    .in:hover { border-color: var(--pine); }
+    .in::placeholder { color: #66786F; }
+    textarea.in { padding: 12px 14px; line-height: 1.6; resize: vertical; }
+    select.in { appearance: none; padding-right: 34px; font-weight: 600; text-overflow: ellipsis; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23063729' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E") no-repeat right 13px center; }
+    select.slim { width: auto; max-width: 240px; min-height: 44px; font-size: 15px; }
+    input[type=time].in { width: 118px; padding: 0 10px; font-variant-numeric: tabular-nums; }
+    input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .5; }
+    .pass { position: relative; }
+    .pass .in { padding-right: 92px; }
+    .pass .link { position: absolute; right: 8px; top: 2px; font-size: 14px; }
+    .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; }
+    .check input { width: 22px; height: 22px; margin: 0; accent-color: var(--pine); flex-shrink: 0; }
+    .line { border-top: 1px solid var(--soft); padding: 12px 0; }
+    .line:first-child { border-top: 0; padding-top: 0; }
+    .alert { padding: 12px 16px; border-radius: 12px; background: var(--warn); color: var(--warnInk); font-weight: 600; }
+    .good { padding: 12px 16px; border-radius: 12px; background: var(--off); font-weight: 600; }
+
+    /* A marca do sistema: cada turno é uma barra na posição real do dia; folga é verde-lima. */
+    .bar { display: block; position: relative; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+    .bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--pine); }
+    .strip { display: inline-grid; grid-template-columns: repeat(7, 18px); gap: 3px; }
+    .strip i { height: 18px; border-radius: 5px; background: var(--pine); }
+    .strip .off { background: var(--lime); }
+    .strip .gone { background: var(--warn2); }
+    .strip .shut { background: var(--soft); }
+    .strip .hol { background: #fff; box-shadow: inset 0 0 0 2px var(--lime); } /* descanso do feriado, à parte das folgas */
+
+    /* Topo */
+    .top { background: var(--pine); color: #fff; }
+    .top > div { max-width: 1440px; margin: 0 auto; padding: 10px clamp(16px, 3vw, 32px); display: flex; align-items: center; gap: 8px 36px; }
+    .nav { display: flex; gap: 4px; }
+    .nav button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: transparent; color: #D5E4DC; font-weight: 600; }
+    .nav button:hover { background: var(--pine2); color: #fff; }
+    .nav button[aria-current] { background: #1A5645; color: #fff; font-weight: 700; }
+    .nav svg { display: none; }
+    .saved { margin-left: auto; font-size: 14px; color: #C2D6CC; }
+    .saved.bad { color: var(--warn2); font-weight: 700; }
+
+    /* Escala */
+    .week { display: flex; align-items: center; gap: 10px; }
+    .state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; min-height: 68px; padding: 12px 12px 12px 20px; border-radius: 16px; background: var(--off); }
+    .state > strong { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 700; line-height: 1.35; flex: 1 1 260px; }
+    .state svg { flex-shrink: 0; }
+    .state.bad { background: var(--warn); color: var(--warnInk); }
+    .split { display: flex; align-items: flex-start; gap: 18px; }
+    .split > .stack { flex: 1 1 0; gap: 18px; }
+    .board { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+    .board th, .board td { padding: 4px; text-align: center; border-top: 1px solid var(--soft); }
+    .board thead th { position: sticky; top: 0; z-index: 2; padding: 12px 4px; border-top: 0; border-bottom: 1px solid var(--line2); background: #fff; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--ink3); }
+    .board thead th:first-child { width: 20%; border-top-left-radius: 18px; }
+    .board thead th:last-child { width: 7%; border-top-right-radius: 18px; font-weight: 500; }
+    .board thead b { display: block; font-family: "Urbanist", sans-serif; font-size: 19px; font-weight: 800; color: var(--pine); }
+    .board thead small { display: block; font-size: 12px; font-weight: 600; color: #2F6B17; }
+    .board thead .today span { display: inline-block; padding: 3px 14px 5px; border-radius: 12px; background: var(--pine); color: #fff; }
+    .board thead .today b { color: #fff; }
+    .board .key { display: grid; gap: 3px; font-size: 13px; font-weight: 500; color: var(--ink2); }
+    .board .key strong { display: inline-block; min-width: 48px; color: var(--pine); }
+    .board th:first-child { padding: 6px 8px 6px 20px; text-align: left; font-weight: 600; overflow-wrap: anywhere; }
+    .board th:last-child, .board td:last-child { padding-right: 16px; text-align: right; font-size: 14px; }
+    .board .hours { color: var(--ink3); font-weight: 500; }
+    .board .hours.odd { color: var(--pine); font-weight: 700; }
+    .board .hours.illegal { color: #A0330A; font-weight: 700; }
+    .board .sector > * { background: #F0F5F1; border-top: 1px solid var(--line2); font-size: 13px; font-weight: 600; color: var(--ink3); }
+    .board tbody:first-of-type .sector > * { border-top: 0; }
+    .board .sector th { padding-top: 10px; padding-bottom: 10px; }
+    .board .sector h2 { font-size: 18px; color: var(--pine); }
+    .board .sector + tr > * { border-top: 0; }
+    .board tbody:last-child tr:last-child > :first-child { border-bottom-left-radius: 18px; }
+    .board tbody:last-child tr:last-child > :last-child { border-bottom-right-radius: 18px; }
+    .cell { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 7px; width: 100%; min-height: 50px; padding: 4px 12px; border: 2px solid transparent; border-radius: 10px; background: transparent; font-size: 14px; font-weight: 600; line-height: 1.2; transition: background-color .15s; }
+    .cell:hover { background: var(--soft); }
+    .cell.off { background: var(--off); font-weight: 700; }
+    .cell.off:hover { background: #CDF5B4; }
+    .cell.gone { background: var(--warn); color: var(--warnInk); font-weight: 700; padding: 4px; }
+    .cell.gap { min-height: 40px; padding: 4px; background: var(--warn2); color: var(--warnInk); font-weight: 700; }
+    .cell.gap:hover { background: #FFBD88; }
+    .cell.sel { border-color: var(--pine); }
+    .shut { font-size: 13px; font-weight: 500; color: #5F7169; overflow-wrap: anywhere; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 0 4px; font-size: 14px; color: var(--ink2); }
+    .legend > span { display: inline-flex; align-items: center; gap: 10px; }
+    .legend .bar { width: 72px; }
+    .drag-valid { box-shadow: inset 0 0 0 2px #3E8E1B; background: var(--off); border-radius: 12px; }
+    .drag-invalid { box-shadow: inset 0 0 0 2px #C2410C; background: var(--warn); border-radius: 12px; }
+    .blank { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 64px 24px; text-align: center; }
+    .blank .strip { grid-template-columns: repeat(7, 34px); gap: 6px; margin-bottom: 10px; }
+    .blank .strip i { height: 34px; border-radius: 9px; }
+    .blank p { max-width: 420px; }
+
+    /* Painel lateral; em telas menores vira uma folha na parte de baixo */
+    .panel { flex: 0 0 360px; position: sticky; top: 18px; max-height: calc(100vh - 36px); overflow-y: auto; padding: 22px; display: flex; flex-direction: column; gap: 16px; border-color: var(--line2); }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .panel-head .btn { margin: -8px -10px 0 0; }
+    .panel h3 { margin: 0; font-size: 15px; font-weight: 700; }
+    .option { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; }
+    .option.best { border-color: transparent; background: #F0F5F1; }
+    .option strong { display: block; font-size: 17px; }
+    .list .btn { width: 100%; justify-content: space-between; text-align: left; min-height: 48px; }
+    .list { display: flex; flex-direction: column; gap: 8px; }
+    .btn small { font-size: 14px; font-weight: 500; color: var(--ink3); }
+    .swap { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+    .swap > * { min-height: 48px; padding: 0; border-radius: 10px; font-size: 13px; font-weight: 600; }
+    .swap > span { display: grid; place-items: center; background: var(--bg); color: #5F7169; }
+    .swap > .off { background: var(--off); color: var(--pine); }
+    .swap > .now { background: var(--pine); color: #fff; }
+    .shade { display: none; }
+    @media (max-width: 1199px) {
+      .shade { display: block; position: fixed; inset: 0; z-index: 30; background: rgba(6, 55, 41, .5); }
+      .panel { position: fixed; z-index: 31; left: 0; right: 0; top: auto; bottom: 0; max-width: 560px; max-height: 88vh; margin: 0 auto; border: 0; border-radius: 20px 20px 0 0; padding-bottom: max(22px, env(safe-area-inset-bottom)); }
+    }
+    @media (min-width: 768px) and (max-width: 1023px) {
+      .scroll { overflow-x: auto; }
+      .board { min-width: 860px; }
+      .board thead th { position: static; }
+    }
+
+    /* Equipe */
+    .people { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+    .people th, .people td { padding: 9px 12px; text-align: left; border-top: 1px solid var(--soft); overflow-wrap: anywhere; }
+    .people thead th { padding: 14px 12px; border: 0; font-size: 14px; font-weight: 500; color: var(--ink3); }
+    .people th:first-child { padding-left: 22px; }
+    .people tbody .who-name { font-size: 16px; font-weight: 600; }
+    .people .who-name small { display: none; font-size: 14px; font-weight: 500; color: var(--ink3); }
+    .people .group th { padding: 12px 22px; background: #F0F5F1; border-top: 1px solid var(--line2); font-weight: 500; color: var(--ink3); }
+    .people .group h2 { display: inline; margin-right: 10px; font-size: 18px; color: var(--pine); }
+    .people .group + tr > * { border-top: 0; }
+    .people tr.sel > * { background: #F0F5F1; }
+    .people thead th:last-child, .people td:last-child { width: 92px; text-align: right; padding-right: 18px; }
+    .people .days-off { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+    .split:has(.panel) .days-off { font-size: 0; }
+    .tag { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 8px; background: var(--warn); color: var(--warnInk); font-size: 13px; font-weight: 600; }
+
+    /* Ajustes: uma folha só, assunto à esquerda e campos à direita */
+    .sec { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px 48px; padding: 30px 32px; border-top: 1px solid var(--line); }
+    .sec:first-child { border-top: 0; }
+    .sec > div:first-child { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--ink3); }
+    .sec h2 { color: var(--pine); }
+    .hour { display: grid; grid-template-columns: minmax(150px, 1fr) auto; align-items: center; gap: 4px 12px; min-height: 58px; }
+    .lines { display: grid; gap: 10px; }
+    .ln { display: grid; align-items: end; gap: 6px 10px; }
+    .ln.shift { grid-template-columns: minmax(0, 1fr) 118px 118px 96px 44px; }
+    .ln.sector { grid-template-columns: minmax(0, 1fr) 124px 44px; }
+    .ln.sector.per { grid-template-columns: minmax(0, 1fr) 96px 140px 44px; }
+    .ln .btn.icon { height: 48px; }
+    /* Escolha entre duas formas de trabalhar: rádios com cara de botão, setas do teclado funcionam. */
+    fieldset.field { border: 0; padding: 0; }
+    fieldset.field legend { padding: 0; margin-bottom: 6px; }
+    .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: var(--soft); }
+    .seg label { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 56px; padding: 6px 14px; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .seg label small { font-size: 13px; font-weight: 500; color: var(--ink3); }
+    .seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .seg label:hover { background: #fff; }
+    .seg label:has(input:checked) { background: var(--pine); color: #fff; }
+    .seg label:has(input:checked) small { color: #D5E4DC; }
+    .seg label:has(input:focus-visible) { outline: 3px solid #3E8E1B; outline-offset: 2px; }
+    .gaps { display: grid; gap: 4px; }
+    .cell.gap small { font-size: 12px; font-weight: 600; }
+    .lines > div:not(:first-child) .ln .field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .ln input[type=time].in { width: 100%; }
+    .hol { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto 44px; align-items: center; gap: 4px 12px; border-top: 1px solid var(--soft); padding: 8px 0; }
+    .hol:first-child { border-top: 0; padding-top: 0; }
+    .hol time { font-family: "Urbanist", sans-serif; font-size: 18px; font-weight: 800; line-height: 1.1; }
+    .hol time small { display: block; font-family: "Plus Jakarta Sans", sans-serif; font-size: 13px; font-weight: 500; color: var(--ink3); }
+    details > summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; list-style: none; }
+    details > summary::-webkit-details-marker { display: none; }
+
+    /* Linha do dia: os turnos sobre o horário da loja */
+    .dayline { position: relative; display: grid; gap: 6px; padding: 26px 0 2px; }
+    .dayline > div { position: relative; height: 34px; border-radius: 10px; background: #F0F5F1; overflow: hidden; }
+    .dayline i { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 10px; background: var(--pine); color: #fff; font-style: normal; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; transition: left .2s, width .2s; }
+    .dayline i span { font-weight: 500; color: #C2D6CC; }
+    .dayline i.over { background: var(--warn2); color: var(--warnInk); }
+    .dayline i.over span { color: var(--warnInk); }
+    .dayline em { position: absolute; top: 0; font-style: normal; font-size: 13px; color: var(--ink3); transform: translateX(-50%); }
+    .dayline em:first-of-type { transform: none; }
+    .dayline em:last-of-type { transform: translateX(-100%); }
+
+    /* Entrada e primeiro acesso */
+    .enter { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); font-size: 16px; }
+    .rail { padding: 40px clamp(24px, 4.5vw, 64px); background: var(--pine); color: #fff; }
+    .hero { display: flex; flex-direction: column; justify-content: space-between; gap: 36px; }
+    .hero b { display: block; max-width: 13ch; font-family: "Urbanist", sans-serif; font-weight: 800; font-size: clamp(34px, 4.6vw, 62px); line-height: 1.02; letter-spacing: -.015em; text-wrap: balance; }
+    .demo { display: grid; grid-template-columns: minmax(70px, 1.2fr) repeat(7, minmax(0, 1fr)); gap: 6px; align-items: center; font-size: 14px; font-weight: 600; color: #D5E4DC; }
+    .demo .d { text-align: center; font-size: 13px; font-weight: 500; color: #A9C3B7; }
+    .demo .w { display: grid; align-items: center; height: 46px; padding: 0 14%; border-radius: 10px; background: var(--pine2); }
+    .demo .w .bar { background: #2A6150; }
+    .demo .w .bar i { background: #D5E4DC; }
+    .demo .f { display: grid; place-items: center; height: 46px; border-radius: 10px; background: var(--lime); color: var(--pine); font-size: 13px; font-weight: 700; overflow: hidden; }
+    .play .f { animation: folga .45s cubic-bezier(.2, .9, .3, 1.2) backwards; animation-delay: calc(.25s + var(--n) * .07s); }
+    @keyframes folga { from { transform: scale(.4); opacity: 0; } }
+    .enter main { display: grid; place-items: center; padding: 48px 24px; }
+    .enter form { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 18px; }
+    .setup { grid-template-columns: 340px minmax(0, 1fr); }
+    .setup .rail { display: flex; flex-direction: column; gap: 48px; padding: 36px 32px; }
+    .setup .rail .link { margin-top: auto; align-self: flex-start; }
+    .setup ol { display: grid; gap: 22px; color: #A9C3B7; font-weight: 600; }
+    .setup li { display: flex; align-items: center; gap: 14px; }
+    .setup li b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--pine2); font-family: "Urbanist", sans-serif; font-size: 17px; font-weight: 800; }
+    .setup li[aria-current] { color: #fff; }
+    .setup li[aria-current] b { background: #fff; color: var(--pine); }
+    .setup li.done { color: #D5E4DC; }
+    .setup li.done b { background: var(--lime); color: var(--pine); }
+    .setup main { display: block; place-items: normal; padding: 64px clamp(24px, 6vw, 88px); }
+    .setup main > div { width: 100%; max-width: 660px; display: flex; flex-direction: column; gap: 22px; }
+
+    /* Janela e aviso */
+    .modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(6, 55, 41, .55); }
+    .modal > div { width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto; padding: 26px; display: flex; flex-direction: column; gap: 12px; border: 0; }
+    .modal ul { margin: 0; padding-left: 18px; }
+    .modal .acts { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; }
+    .modal .acts .btn { min-height: 48px; }
+    #toast { position: fixed; z-index: 60; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 13px 20px; border-radius: 14px; background: var(--pine); color: #fff; font-weight: 600; box-shadow: 0 0 0 2px #fff; }
+
+    /* Celular: um dia por vez e navegação embaixo */
+    .phone { display: none; }
+    .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+    .days button { min-height: 60px; padding: 0; border: 0; border-radius: 12px; background: #fff; font-size: 13px; font-weight: 600; }
+    .days b { display: block; font-family: "Urbanist", sans-serif; font-size: 20px; font-weight: 800; line-height: 1.15; }
+    .days .gap { background: var(--warn2); color: var(--warnInk); }
+    .days [aria-pressed=true] { background: var(--pine); color: #fff; }
+    .days .gap[aria-pressed=true] { box-shadow: inset 0 -5px var(--warn2); }
+    .turn { padding: 16px 16px 6px; border-top: 1px solid var(--line); }
+    .turn:first-child { border-top: 0; }
+    .turn-head { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 12px; padding-bottom: 10px; }
+    .turn-head h2 { font-size: 19px; }
+    .turn-head .bar { grid-column: 1 / -1; margin-top: 8px; }
+    .turn.off { background: var(--off); border-color: transparent; border-radius: 0 0 17px 17px; }
+    .turn.gone { background: var(--warn); color: var(--warnInk); border-color: transparent; }
+    .turn.gone:last-child { border-radius: 0 0 17px 17px; }
+    .turn.off:not(:last-child) { border-radius: 0; }
+    .who { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 6px 0; border: 0; border-top: 1px solid rgba(6, 55, 41, .1); background: transparent; text-align: left; font-weight: 600; }
+    .who span { flex-shrink: 0; max-width: 50%; text-align: right; font-size: 14px; font-weight: 500; color: var(--ink2); }
+    .turn.gone .who span { color: inherit; }
+
+    @media (max-width: 900px) {
+      .enter { display: block; }
+      .enter main { padding: 32px 24px 48px; }
+      .hero { gap: 22px; padding: 24px 24px 28px; }
+      .hero b { max-width: none; }
+      .demo > :nth-child(n+17), .demo > :nth-child(1), .demo > :nth-child(9) { display: none; }
+      .demo { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+      .demo .w, .demo .f { height: 38px; font-size: 12px; }
+      .setup .rail { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; padding: 12px 24px 18px; }
+      .setup .rail .link { grid-area: 1 / 2; margin: 0; align-self: center; }
+      .setup ol { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); gap: 10px; font-size: 14px; }
+      .setup li { gap: 8px; }
+      .setup li b { width: 26px; height: 26px; border-radius: 8px; font-size: 14px; }
+    }
+    @media (max-width: 767px) {
+      .desk { display: none !important; }
+      .phone { display: flex; }
+      .wrap { gap: 14px; padding-top: 16px; padding-bottom: 112px; }
+      .top > div { padding-top: 4px; padding-bottom: 4px; gap: 18px; }
+      .nav { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; padding: 8px 12px max(10px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); }
+      .nav button, .nav button:hover { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; min-height: 56px; background: transparent; color: var(--ink3); font-size: 13px; }
+      .nav button[aria-current], .nav button[aria-current]:hover { background: var(--off); color: var(--pine); }
+      .nav svg { display: block; }
+      .nav :focus-visible { outline-color: #3E8E1B; }
+      .week { width: 100%; justify-content: space-between; text-align: center; }
+      .tools { width: 100%; }
+      .tools > * { flex: 1 1 0; }
+      .tools select { flex: 1 1 100%; max-width: none; }
+      .state { padding: 16px; }
+      .state .row, .state .row .btn { flex: 1 1 auto; }
+      #toast { bottom: 96px; }
+      .pad { padding: 18px; }
+      .people thead { display: none; }
+      .people td:nth-child(2), .people td:nth-child(3) { display: none; }
+      .people .who-name small { display: block; }
+      .people tbody tr { display: flex; align-items: center; border-top: 1px solid var(--soft); }
+      .people tbody tr > *, .people tbody .group th { border: 0; }
+      .people .who-name { flex: 1 1 0; min-width: 0; }
+      .people tbody .group { background: #F0F5F1; border-color: var(--line2); }
+      .people tbody:first-of-type .group { border: 0; }
+      .split:has(.panel) .people td:last-child, .people td:last-child { width: auto; }
+      .people .group th { padding: 12px 18px; }
+      .people th:first-child { padding-left: 18px; }
+      .tag { margin: 4px 0 2px; }
+      .sec { grid-template-columns: minmax(0, 1fr); padding: 24px 18px; }
+      .hour { grid-template-columns: 1fr; padding-bottom: 8px; }
+      .lines { gap: 18px; }
+      .ln.shift { grid-template-columns: 1fr 1fr 88px; }
+      .ln.shift .name { grid-column: 1 / 3; }
+      .ln.shift .btn.icon { grid-column: 3; grid-row: 1; justify-self: end; }
+      .ln.sector { grid-template-columns: minmax(0, 1fr) 112px 44px; }
+      .ln.sector.per { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; }
+      .ln.sector.per > .field:first-child { grid-column: 1 / -1; }
+      .lines > div:not(:first-child) .ln.sector.per .field > span { position: static; width: auto; height: auto; clip-path: none; }
+      .lines > div:not(:first-child) .ln.shift .field > span { position: static; width: auto; height: auto; clip-path: none; }
+      .hol { grid-template-columns: 56px minmax(0, 1fr) 44px; }
+      .hol select { grid-column: 2; grid-row: 2; max-width: none; }
+      .hol .btn { grid-column: 3; grid-row: 1; }
+      .dayline i { padding: 0 8px; font-size: 13px; }
+    }
+    @media (min-width: 768px) and (max-width: 1023px) {
+      .days-off { font-size: 0; }
+      .sec { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 359px) {
+      .top > div { gap: 10px; }
+      .top .logo { font-size: 18px; gap: 7px; }
+      .ln.shift { grid-template-columns: 1fr 1fr 70px; gap: 6px; }
+      .ln input[type=time].in { padding: 0 6px; font-size: 15px; }
+      input[type=time]::-webkit-calendar-picker-indicator { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+    /* Folha de impressão da escala (A4 deitado) */
+    #printRoot { display: none; }
+    @page { size: A4 landscape; margin: 10mm; }
+    @media print {
+      html, body { background: #fff !important; }
+      body > *:not(#printRoot) { display: none !important; }
+      #printRoot { display: block; font-family: "Plus Jakarta Sans", sans-serif; color: #063729; font-size: 9pt; }
+      #printRoot * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .print-sheet + .print-sheet { break-before: page; }
+      .print-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; border-bottom: 2px solid #063729; padding-bottom: 3mm; margin-bottom: 4mm; }
+      .print-head h1 { font-family: "Urbanist", sans-serif; font-size: 17pt; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+      .print-head p { font-size: 9.5pt; }
+      .print-week { text-align: right; white-space: nowrap; font-weight: 700; font-size: 11pt; }
+      .print-sheet table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+      .print-sheet thead { display: table-header-group; }
+      .print-sheet tr { break-inside: avoid; }
+      .print-sheet th, .print-sheet td { border: 1px solid #9DB0A7; padding: 1.6mm 1mm; text-align: center; vertical-align: middle; }
+      .print-sheet th { background: #E6ECE8; font-size: 8.5pt; }
+      .print-sheet th:first-child, .print-sheet td:first-child { text-align: left; padding-left: 2mm; overflow-wrap: anywhere; }
+      .print-sheet td.print-title { border: 0; padding: 0; }
+      .print-sheet small { display: block; font-size: 7.5pt; font-weight: 400; }
+      .print-sheet td strong { display: block; font-size: 9pt; }
+      .print-sheet .print-sector td { padding: 1.4mm 2mm; background: #063729; color: #fff; font-size: 9.5pt; font-weight: 700; break-after: avoid; }
+      .print-sheet tr.print-sector { break-after: avoid; }
+      .print-off { background: #DDF8CB; }
+      .print-closed { background: #F1F1F1; color: #55605B; }
+      .print-foot { display: flex; justify-content: space-between; gap: 8mm; margin-top: 3mm; font-size: 8pt; }
+      .print-sign { margin-top: 13mm; width: 75mm; border-top: 1px solid #063729; padding-top: 1mm; font-size: 8pt; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="appRoot">
+    <div style="min-height:100vh;display:grid;place-items:center"><div class="logo" role="status"><svg width="34" height="22" viewBox="0 0 34 22" aria-hidden="true"><rect x="0" y="0" width="3.6" height="22" rx="1.8" fill="currentColor"/><rect x="5" y="0" width="3.6" height="22" rx="1.8" fill="currentColor"/><rect x="10" y="0" width="3.6" height="22" rx="1.8" fill="currentColor"/><rect x="15" y="0" width="3.6" height="22" rx="1.8" fill="currentColor"/><rect x="20" y="0" width="3.6" height="22" rx="1.8" fill="currentColor"/><rect x="25" y="12" width="3.6" height="10" rx="1.8" fill="#8EEB5B"/><rect x="30" y="12" width="3.6" height="10" rx="1.8" fill="#8EEB5B"/></svg>Carregando...</div></div>
+  </div>
+
+  <div id="modalRoot"></div>
+
+  <!-- Preenchido só na hora de imprimir a escala -->
+  <div id="printRoot"></div>
+
+  <div id="toast" role="status" hidden></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      sendPasswordResetEmail,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /* =========================================================================
+       1. INICIALIZAÇÃO FIREBASE (AUTH + FIRESTORE MULTI-TENANT)
+    ========================================================================= */
+    const firebaseConfig = {
+      apiKey: "AIzaSyAUOJBm818RstTPHGCcxn-qGvVPbKjOGzQ",
+      authDomain: "escalafacil-5x2.firebaseapp.com",
+      projectId: "escalafacil-5x2",
+      storageBucket: "escalafacil-5x2.firebasestorage.app",
+      messagingSenderId: "169624375870",
+      appId: "1:169624375870:web:4af40a389cf4786623376f",
+    };
+    let fbApp = null;
+    let auth = null;
+    let db = null;
+    let firebaseAvailable = false;
+
+    try {
+      fbApp = initializeApp(firebaseConfig);
+      auth = getAuth(fbApp);
+      auth.languageCode = 'pt-BR';
+      db = getFirestore(fbApp);
+      firebaseAvailable = true;
+    } catch (err) {
+      console.error('Aviso Firebase:', err);
+      firebaseAvailable = false;
+    }
+
+    let currentUser = null;
+    let unsubscribeWorkspace = null;
+    let saveDebounceTimer = null;
+    let workspaceLoaded = false; // só grava depois de carregar o workspace do servidor
+    let saveSession = { inFlight: 0 }; // gravações enviadas e ainda não confirmadas
+    let lastPersistedJson = '';  // último estado confirmado no Firestore
+    let cloudSyncStatus = firebaseAvailable ? 'conectando' : 'local'; // 'conectando' | 'sincronizado' | 'salvando' | 'erro' | 'local'
+
+    /* =========================================================================
+       2. CONSTANTES, UTILITÁRIOS DE DATA, TEMPO E LEI 5x2 (EC 141/2026)
+    ========================================================================= */
+    const DAY_NAMES = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    const FULL_DAY_NAMES = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
+    }
+
+    function timeToMinutes(hhmm) {
+      if (!hhmm || !hhmm.includes(':')) return 0;
+      const [h, m] = hhmm.split(':').map(Number);
+      return (isNaN(h) ? 0 : h) * 60 + (isNaN(m) ? 0 : m);
+    }
+
+    function minutesToTime(totalMin) {
+      const m = ((Math.round(totalMin) % 1440) + 1440) % 1440;
+      return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    }
+
+    function formatDuration(mins) {
+      const safe = Math.max(0, Math.round(mins));
+      const h = Math.floor(safe / 60);
+      const m = safe % 60;
+      return `${String(h).padStart(2, '0')}h${String(m).padStart(2, '0')}`;
+    }
+
+    // Para ler na tela: 42h, 33h36, 24 min
+    function formatHours(mins) {
+      const h = Math.floor(mins / 60), m = Math.round(mins % 60);
+      return !h && m ? `${m} min` : `${h}h${m ? String(m).padStart(2, '0') : ''}`;
+    }
+
+    function calcShiftNetMinutes(shift) {
+      if (!shift) return 0;
+      const start = timeToMinutes(shift.start);
+      let end = timeToMinutes(shift.end);
+      if (end <= start) end += 1440;
+      const brk = Math.max(0, Number(shift.breakMinutes) || 0);
+      return Math.max(0, (end - start) - brk);
+    }
+
+    // A fase 2 da EC 141 começa em 16/12/2027; a semana que contém a data já usa o limite menor.
+    function autoPhase(weekStartIso) {
+      return addDaysIso(weekStartIso, 6) >= '2027-12-16' ? 'phase2' : 'phase1';
+    }
+
+    // Quem já havia escolhido o limite menor continua com ele.
+    function phaseForWeek(weekStartIso) {
+      return state.company.phase === 'phase2' ? 'phase2' : autoPhase(weekStartIso);
+    }
+
+    function getPhaseLimits(phase) {
+      if (phase === 'phase2') {
+        return {
+          code: 'phase2',
+          weeklyHours: 40,
+          weeklyMaxMin: 2400,
+          dailyLimitMin: 480,
+          dailyLimitStr: '8h',
+        };
+      }
+      return {
+        code: 'phase1',
+        weeklyHours: 42,
+        weeklyMaxMin: 2520,
+        dailyLimitMin: 504,
+        dailyLimitStr: '8h24',
+      };
+    }
+
+    function parseIsoDate(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function toIsoDate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function addDaysIso(iso, days) {
+      const d = parseIsoDate(iso);
+      d.setDate(d.getDate() + days);
+      return toIsoDate(d);
+    }
+
+    function getMondayIso(iso) {
+      const d = parseIsoDate(iso);
+      const day = d.getDay(); // 0=Dom, 1=Seg...
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return toIsoDate(d);
+    }
+
+    function formatShortBr(iso) {
+      const [, m, d] = iso.split('-');
+      return `${d}/${m}`;
+    }
+
+    function createOperatingDays(opensSunday, start = '08:00', end = '20:00', sunStart = '08:00', sunEnd = '14:00') {
+      return [0, 1, 2, 3, 4, 5, 6].map(dIdx => ({
+        dayIdx: dIdx,
+        open: dIdx === 6 ? !!opensSunday : true,
+        start: dIdx === 6 ? sunStart : start,
+        end: dIdx === 6 ? sunEnd : end,
+      }));
+    }
+
+    // Turnos a partir do horário da loja: um só se couber no limite da lei, senão abertura e fechamento.
+    function suggestShifts(open, close, dailyLimitMin = 504) {
+      const make = (name, code, from, to, breakMinutes) => ({ id: uid('sh'), name, code, start: minutesToTime(from), end: minutesToTime(to), breakMinutes, color: '#063729' });
+      const start = timeToMinutes(open);
+      let end = timeToMinutes(close);
+      if (end <= start) end += 1440;
+      const span = end - start;
+      const full = dailyLimitMin + 60;
+      if (span <= full) return [make('Dia todo', 'D', start, end, span > 360 ? 60 : span > 240 ? 15 : 0)];
+      return [make('Manhã', 'M', start, start + full, 60), make('Tarde', 'T', end - full, end, 60)];
+    }
+
+    // Pausa mínima do período (CLT, art. 71): 1h acima de 6h de trabalho; 15 min acima de 4h.
+    // Mesmo critério de fitShift: com 15 min, até 6h15 de período ficam 6h de trabalho.
+    function pauseFor(span) {
+      return span > 375 ? 60 : span > 240 ? 15 : 0;
+    }
+
+    function makeShift(name, code, from, to) {
+      return { id: uid('sh'), name, code, start: minutesToTime(from), end: minutesToTime(to), breakMinutes: pauseFor(to - from), color: '#063729' };
+    }
+
+    /**
+     * Turnos conforme o modo da loja.
+     * 'single': um turno só, no horário da loja, cortado no limite diário (o que passar fica descoberto).
+     * 'shifts': os turnos sugeridos, sempre pelo menos 2 (dia curto é dividido ao meio).
+     */
+    function shiftsForMode(mode, open, close, dailyLimitMin = 504) {
+      const start = timeToMinutes(open);
+      let end = timeToMinutes(close);
+      if (end <= start) end += 1440;
+      const span = end - start;
+      const full = dailyLimitMin + 60;
+      if (mode === 'single') {
+        const to = Math.min(end, start + full);
+        return [{ ...makeShift('Dia todo', 'D', start, to), breakMinutes: span > full ? 60 : pauseFor(to - start) }];
+      }
+      const suggested = suggestShifts(open, close, dailyLimitMin);
+      if (suggested.length > 1) return suggested;
+      const half = Math.round(span / 2 / 30) * 30 || Math.round(span / 2);
+      return [makeShift('Manhã', 'M', start, start + half), makeShift('Tarde', 'T', start + half, end)];
+    }
+
+    // Segundo turno quando a loja passa de "um horário só" para "por turnos": termina no fechamento.
+    function secondShiftFor(store, dailyLimitMin) {
+      const day = firstOpenDay(store);
+      const [open, close] = timeSpan(day.start, day.end);
+      const full = dailyLimitMin + 60;
+      const from = close - full > open ? close - full : open + (Math.round((close - open) / 2 / 30) * 30 || Math.round((close - open) / 2));
+      return makeShift(store.shifts.some(sh => sh.name === 'Tarde') ? `Turno ${store.shifts.length + 1}` : 'Tarde', 'T', from, close);
+    }
+
+    // Primeiro acesso: refaz os turnos pelo horário e pelo modo, mantendo os ids para não soltar quem já foi cadastrado.
+    function applySuggestedShifts(store) {
+      const lim = getPhaseLimits(phaseForWeek(thisWeek())).dailyLimitMin;
+      const ids = store.shifts.map(sh => sh.id);
+      store.shifts = shiftsForMode(store.workMode, store.operatingDays[0].start, store.operatingDays[0].end, lim)
+        .map((sh, i) => ({ ...sh, id: ids[i] || sh.id }));
+      state.employees.filter(e => e.storeId === store.id && !store.shifts.some(sh => sh.id === e.defaultShiftId))
+        .forEach(e => { e.defaultShiftId = store.shifts[0].id; });
+    }
+
+    function firstOpenDay(store) {
+      return store.operatingDays.find(d => d.open && d.dayIdx < 6) || store.operatingDays.find(d => d.open) || store.operatingDays[0];
+    }
+
+    // Quanto do horário da loja fica sem ninguém com um turno só (o turno não passa do limite diário + pausa).
+    function singleModeOverflow(store) {
+      const day = firstOpenDay(store);
+      const [open, close] = timeSpan(day.start, day.end);
+      const lim = getPhaseLimits(phaseForWeek(state.weekStartIso));
+      return { span: close - open, over: Math.max(0, close - open - (lim.dailyLimitMin + 60)), lim };
+    }
+
+    // O mínimo do setor conta por turno só se a loja trabalha por turnos e tem mais de um.
+    function effectiveStaffMode(store, sector) {
+      return sector?.staffMode === 'shift' && store?.workMode === 'shifts' && store.shifts.length > 1 ? 'shift' : 'day';
+    }
+
+    // Turnos que caem dentro do horário da loja naquele dia (ex.: domingo mais curto não pede o turno da tarde).
+    function shiftsOnDay(store, d) {
+      const day = store.operatingDays[d];
+      const [open, close] = timeSpan(day.start, day.end);
+      const on = store.shifts.filter(sh => {
+        const [a, b] = timeSpan(sh.start, sh.end);
+        return a < close && b > open;
+      });
+      return on.length ? on : store.shifts.slice(0, 1);
+    }
+
+    // Feriado com a loja aberta (seg a sáb) em que a pessoa não trabalha: é o descanso do feriado,
+    // um direito à parte das 2 folgas da semana (ver weekQuota). Não é exibido como "Folga".
+    function isHolidayRest(store, weekStartIso, d, cell) {
+      if (d > 5 || cell?.type !== 'OFF' || !store?.operatingDays?.[d]?.open) return false;
+      const hol = getHolidayForStoreDate(store, addDaysIso(weekStartIso, d));
+      return !!hol && hol.rule !== 'CLOSED';
+    }
+
+    // Começa no turno com menos gente do setor, para nenhum ficar sem equipe.
+    function newEmployee(name, store, sectorId, others) {
+      const load = sh => others.filter(e => e.storeId === store.id && e.sectorId === sectorId && e.defaultShiftId === sh.id).length;
+      const shift = [...store.shifts].sort((a, b) => load(a) - load(b))[0];
+      return { id: uid('emp'), name, storeId: store.id, sectorId, role: '', gender: '', defaultShiftId: shift?.id || '', prevConsecDays: 0, prevConsecSundays: 0 };
+    }
+
+    /* =========================================================================
+       3. ESTADO INICIAL
+    ========================================================================= */
+    // Conta nova: cadastro em branco (1 loja, 1 setor e turnos legais como ponto de partida)
+    function buildBlankState() {
+      return {
+        onboardingCompleted: false,
+        onboardingStep: 1,
+        setupProfile: {
+          companyMode: 'single',
+          sectorMode: 'single',
+          staffMode: 'multi_per_sector',
+        },
+        activeTab: 'schedule',
+        activeScheduleStoreId: 'store_1',
+        activeScheduleSectorId: 'ALL',
+        activeConfigStoreId: 'store_1',
+        weekStartIso: getMondayIso(toIsoDate(new Date())),
+        company: { name: '', document: '', phase: 'phase1' },
+        cities: [{ id: 'cit_1', name: '', uf: '' }],
+        stores: [
+          {
+            id: 'store_1',
+            name: '',
+            cityId: 'cit_1',
+            segment: 'comercio',
+            manager: '',
+            opensSunday: false,
+            operatingDays: createOperatingDays(false, '08:00', '20:00', '08:00', '20:00'),
+            shifts: suggestShifts('08:00', '20:00'),
+            workMode: suggestShifts('08:00', '20:00').length > 1 ? 'shifts' : 'single',
+          },
+        ],
+        sectors: [{ id: 'sec_1', name: '', minStaff: 1, staffMode: 'day' }],
+        employees: [],
+        holidays: [
+          { id: 'hol_natal', date: '2026-12-25', name: 'Natal', scope: 'NATIONAL', cityId: '', rule: 'CLOSED' },
+          { id: 'hol_ano', date: '2027-01-01', name: 'Confraternização Universal', scope: 'NATIONAL', cityId: '', rule: 'CLOSED' },
+        ],
+        schedulesByWeek: {},
+        archivedShifts: [],
+        auditLog: [],
+      };
+    }
+
+    let state = buildBlankState();
+    let ui = {
+      screen: 'auth', // 'auth' | 'onboarding' | 'app'
+      authMode: 'login', // 'login' | 'signup'
+      authError: '',
+      authInfo: '',
+      authEmail: '',
+      authLoading: false,
+      panel: null, // { kind: 'edit' | 'cover' | 'law', ... }: painel aberto ao lado da escala
+      person: null, // cadastro em edição na aba Equipe
+      undo: null, // { week, json }: última versão da semana
+      phoneDay: null,
+      dayByDay: false,
+      focusId: null,
+      returnTo: null,
+      dragPayload: null,
+    };
+
+    /* =========================================================================
+       4. MOTOR DE REGRAS LEGAIS ("TRAVA INTELIGENTE" — EC 141/2026)
+    ========================================================================= */
+    function getStoreById(storeId) {
+      return state.stores.find(s => s.id === storeId) || state.stores[0];
+    }
+
+    function getCityById(cityId) {
+      return state.cities.find(c => c.id === cityId) || { id: '', name: 'Não definida', uf: '' };
+    }
+
+    // Cidade editável só desta loja: se outra loja usa a mesma, separa antes de alterar.
+    function ownCityForStore(store) {
+      const cur = state.cities.find(c => c.id === store.cityId);
+      if (cur && !state.stores.some(s => s !== store && s.cityId === cur.id)) return cur;
+      const own = { id: uid('cit'), name: cur?.name || '', uf: cur?.uf || '' };
+      state.cities.push(own);
+      store.cityId = own.id;
+      return own;
+    }
+
+    // Junta cidades repetidas (mesmo nome/UF) e descarta as que ninguém usa.
+    function normalizeCities() {
+      const byKey = new Map();
+      const remap = {};
+      state.cities.forEach(c => {
+        c.name = c.name.trim() || 'Não definida';
+        const key = `${c.name.toLowerCase()}|${c.uf.trim().toLowerCase()}`;
+        if (!byKey.has(key)) byKey.set(key, c);
+        remap[c.id] = byKey.get(key).id;
+      });
+      [...state.stores, ...state.holidays].forEach(x => { if (remap[x.cityId]) x.cityId = remap[x.cityId]; });
+      const used = new Set([...state.stores, ...state.holidays].map(x => x.cityId));
+      state.cities = state.cities.filter(c => used.has(c.id));
+    }
+
+    function getShiftById(store, shiftId) {
+      if (!store) return null;
+      const byId = sh => sh.id === shiftId;
+      return store.shifts.find(byId)
+        || state.stores.flatMap(s => s.shifts).find(byId)
+        || (state.archivedShifts || []).find(byId) // turnos excluídos: mantém o histórico correto
+        || store.shifts[0] || null;
+    }
+
+    function getHolidayForStoreDate(store, dateIso) {
+      if (!store) return null;
+      const found = state.holidays.filter(h => h.date === dateIso
+        && (h.scope === 'NATIONAL' || !h.cityId || h.cityId === store.cityId));
+      return found.find(h => h.rule === 'CLOSED') || found[0] || null;
+    }
+
+    function getWeekDates(weekStartIso) {
+      return [0, 1, 2, 3, 4, 5, 6].map(i => addDaysIso(weekStartIso, i));
+    }
+
+    function getEmpWeekCells(empId, weekStartIso = state.weekStartIso) {
+      if (!state.schedulesByWeek[weekStartIso]?.[empId]) {
+        if (!state.employees.some(e => e.id === empId)) return emptyWeek();
+        ensureWeek(weekStartIso);
+      }
+      return state.schedulesByWeek[weekStartIso][empId];
+    }
+
+    function emptyWeek() {
+      return Array.from({ length: 7 }, () => ({ type: 'OFF', shiftId: '' }));
+    }
+
+    function isDayClosed(store, weekStartIso, d) {
+      const cfg = store?.operatingDays?.[d] || { open: true };
+      return !cfg.open || getHolidayForStoreDate(store, addDaysIso(weekStartIso, d))?.rule === 'CLOSED';
+    }
+
+    function maxConsecSundays(emp, store) {
+      if (emp.gender !== 'M') return 1; // sem o sexo informado, vale a regra mais protetora
+      return store?.segment === 'comercio' ? 2 : 3;
+    }
+
+    // O que o colaborador já trabalhou antes desta semana, lido das semanas anteriores.
+    // Os campos manuais "Dias/Dom" valem para a semana em que foram informados
+    // (ou para a primeira semana com escala, se nunca foram editados).
+    function getWeekHistory(emp, weekStartIso) {
+      const manualDays = Number(emp.prevConsecDays) || 0;
+      const manualSundays = Number(emp.prevConsecSundays) || 0;
+      let consec = 0, sundays = 0, minConsec = 0, minSundays = 0;
+      let daysOpen = true, sundaysOpen = true, last = null;
+      let cur = weekStartIso;
+
+      for (let back = 1; back <= 60; back++) {
+        const prevIso = addDaysIso(cur, -7);
+        const prev = state.schedulesByWeek[prevIso]?.[emp.id];
+        const isRef = emp.histWeekIso
+          ? emp.histWeekIso === cur
+          : !prev && !Object.keys(state.schedulesByWeek).some(w => w < cur && state.schedulesByWeek[w][emp.id]);
+        if (isRef) {
+          if (daysOpen) minConsec = consec + manualDays;
+          if (sundaysOpen) minSundays = sundays + manualSundays;
+        }
+        if (!prev) break;
+        for (let d = 6; d >= 0; d--) {
+          if (prev[d]?.type === 'SHIFT') {
+            if (daysOpen) consec++;
+            if (!last) last = { day: d - 7 * back, shiftId: prev[d].shiftId };
+          } else {
+            daysOpen = false;
+          }
+        }
+        if (prev[6]?.type === 'SHIFT') { if (sundaysOpen) sundays++; } else sundaysOpen = false;
+        cur = prevIso;
+        if (!daysOpen && !sundaysOpen) break;
+      }
+      return { consec: Math.max(consec, minConsec), sundays: Math.max(sundays, minSundays), last };
+    }
+
+    /**
+     * Dias de trabalho da semana 5x2: { min, max }.
+     * EC 141/2026 e Portaria MTE 2.041/2026, art. 4º: 2 repousos em cada semana. O feriado é um
+     * direito à parte, então não conta como uma das 2 folgas (fora o domingo, que já é repouso).
+     */
+    function weekQuota(emp, cells, weekStartIso) {
+      const store = getStoreById(emp.storeId);
+      const worksOn = d => ['SHIFT', 'ABSENT'].includes(cells[d]?.type);
+      let holidays = 0;
+      const openDays = [];
+      for (let d = 0; d < 7; d++) {
+        const hol = getHolidayForStoreDate(store, addDaysIso(weekStartIso, d));
+        if (d < 6 && hol && store.operatingDays[d].open && !worksOn(d)) holidays++;
+        if (!isDayClosed(store, weekStartIso, d) && !(d < 6 && hol && !worksOn(d))) openDays.push(d);
+      }
+      if (!isDayClosed(store, weekStartIso, 6) && !worksOn(6)
+        && sundayStreak(emp, weekStartIso) > maxConsecSundays(emp, store)) openDays.pop();
+      const max = 5 - holidays;
+      let min = Math.min(max, openDays.length);
+      // Quem já vem de dias seguidos pode não caber em todos: vale o máximo sem passar de 6 seguidos.
+      const busy = [0, 1, 2, 3, 4, 5, 6].filter(worksOn).length;
+      if (busy < min) {
+        const before = getWeekHistory(emp, weekStartIso).consec;
+        const next = state.schedulesByWeek[addDaysIso(weekStartIso, 7)]?.[emp.id] || [];
+        const after = [...next, {}].findIndex(c => c?.type !== 'SHIFT');
+        const fits = mask => {
+          let run = before;
+          for (let d = 0; d < 7; d++) {
+            run = openDays.some((x, i) => x === d && (mask >> i & 1)) ? run + 1 : 0;
+            if (run > 6) return false;
+          }
+          return run + (run ? after : 0) <= 6;
+        };
+        let best = 0;
+        for (let mask = 0; mask < 2 ** openDays.length; mask++) {
+          const n = mask.toString(2).split('1').length - 1;
+          if (n > best && n <= min && fits(mask)) best = n;
+        }
+        min = best;
+      }
+      return { min, max, holidays };
+    }
+
+    // Domingos seguidos se a pessoa trabalhar no domingo desta semana.
+    function sundayStreak(emp, weekStartIso) {
+      let streak = getWeekHistory(emp, weekStartIso).sundays + 1;
+      for (let wk = addDaysIso(weekStartIso, 7); state.schedulesByWeek[wk]?.[emp.id]?.[6]?.type === 'SHIFT'; wk = addDaysIso(wk, 7)) streak++;
+      return streak;
+    }
+
+    /**
+     * Função central de validação legal da EC 141/2026
+     * Considera também as semanas vizinhas já escaladas.
+     * Retorna { valid: boolean, violations: string[], warnings: string[], workedDays, offDays, totalMinutes }
+     */
+    function validateCandidateWeek(emp, weekCells, weekStartIso = state.weekStartIso) {
+      const issues = []; // { key, size, text }: key identifica a regra, size mede a gravidade
+      const addIssue = (key, size, text) => issues.push({ key, size, text });
+      const warnings = [];
+      const store = getStoreById(emp.storeId);
+      const history = getWeekHistory(emp, weekStartIso);
+      const nextCells = state.schedulesByWeek[addDaysIso(weekStartIso, 7)]?.[emp.id] || [];
+      const lim = getPhaseLimits(phaseForWeek(weekStartIso));
+      const dates = getWeekDates(weekStartIso);
+
+      let workedDays = 0;
+      let offDays = 0;
+      let totalMinutes = 0;
+      let consec = history.consec;
+      let maxConsec = 0;
+
+      for (let d = 0; d < 7; d++) {
+        const cell = weekCells[d] || { type: 'OFF' };
+        const dayCfg = store?.operatingDays?.[d] || { open: true };
+        const hol = getHolidayForStoreDate(store, dates[d]);
+
+        if (cell.type === 'SHIFT') {
+          workedDays++;
+          consec++;
+          if (consec > maxConsec) maxConsec = consec;
+
+          // Regra 6: Loja Fechada
+          if (!dayCfg.open) {
+            addIssue(`closed:${d}`, 1, `A loja não abre ${d > 4 ? 'no' : 'na'} ${FULL_DAY_NAMES[d].toLowerCase()}.`);
+          }
+
+          // Regra 7: Feriado
+          if (hol) {
+            if (hol.rule === 'CLOSED') {
+              addIssue(`holiday:${d}`, 1, `A loja fecha no feriado de ${formatShortBr(dates[d])} (${hol.name}).`);
+            } else {
+              warnings.push(`${FULL_DAY_NAMES[d]}: Feriado "${hol.name}" (adicional/compensação 100%).`);
+            }
+          }
+
+          // Regra 1 (Diária): Teto diário da fase EC 141
+          const sh = getShiftById(store, cell.shiftId);
+          const netMin = calcShiftNetMinutes(sh);
+          totalMinutes += netMin;
+          if (netMin > lim.dailyLimitMin) {
+            addIssue(`daily:${d}`, netMin, `O turno ${sh?.name || ''} tem ${formatHours(netMin)}. O limite é ${lim.dailyLimitStr} por dia.`);
+          }
+
+          // Regra 5: Rodízio de Domingos
+          if (d === 6) {
+            const streak = sundayStreak(emp, weekStartIso);
+            const maxSun = maxConsecSundays(emp, store);
+            if (streak > maxSun) {
+              addIssue('sunday', streak, `Seriam ${streak} domingos seguidos. ${emp.gender === 'F' ? 'A lei dá às mulheres folga em domingos alternados.'
+                : emp.gender === 'M' ? `O máximo é ${maxSun}.` : 'Informe o sexo em Equipe, porque a regra muda.'}`);
+            }
+          }
+        } else {
+          if (cell.type === 'OFF') offDays++;
+          consec = 0;
+        }
+      }
+
+      // Continua a sequência na semana seguinte, se ela já estiver escalada
+      for (let d = 0; consec > 0 && nextCells[d]?.type === 'SHIFT'; d++) {
+        consec++;
+        if (workedDays > 0 && consec > maxConsec) maxConsec = consec;
+      }
+
+      // Regra 2: Regime 5x2
+      const quota = weekQuota(emp, weekCells, weekStartIso);
+      const scheduled = weekCells.filter(c => c?.type === 'SHIFT' || c?.type === 'ABSENT').length;
+      const rest = 7 - scheduled - quota.holidays;
+      const days = n => `${n} ${n === 1 ? 'dia' : 'dias'} de trabalho`;
+      const week5x2 = `${quota.holidays ? 'Na semana com feriado' : 'Na escala 5x2'} são ${days(quota.min)}${quota.holidays ? ', o feriado' : ''} e ${7 - quota.min - quota.holidays} folgas.`;
+      if (workedDays > 0 && scheduled > quota.max) {
+        addIssue('regime', scheduled - quota.max, `${rest > 0 ? 'Ficaria só 1 folga' : 'Ficaria sem folga'} na semana. ${week5x2}`);
+      }
+      if (scheduled < quota.min) {
+        addIssue('idle', quota.min - scheduled, `Seriam ${rest} folgas na semana. ${week5x2}`);
+      }
+
+      // Regra 1 (Semanal): Teto Semanal EC 141
+      if (totalMinutes > lim.weeklyMaxMin) {
+        addIssue('weekly', totalMinutes, `Seriam ${formatHours(totalMinutes)} na semana. O máximo é ${lim.weeklyHours}h.`);
+      }
+
+      // Regra 3: Dias Consecutivos (teto 6 dias somando semana anterior)
+      if (maxConsec > 6) {
+        addIssue('consec', maxConsec, `Seriam ${maxConsec} dias seguidos de trabalho. O máximo é 6.`);
+      }
+
+      // Regra 4: Interjornada Real (11h / 35h / 59h)
+      // Inclui o último turno da semana anterior e o primeiro da seguinte.
+      const shiftSpan = (shiftId, d) => {
+        const sh = getShiftById(store, shiftId);
+        if (!sh) return null;
+        const startMin = timeToMinutes(sh.start);
+        let endMin = timeToMinutes(sh.end);
+        if (endMin <= startMin) endMin += 1440;
+        return { day: d, start: d * 1440 + startMin, end: d * 1440 + endMin };
+      };
+      const spans = [];
+      if (history.last) spans.push(shiftSpan(history.last.shiftId, history.last.day));
+      for (let d = 0; d < 7; d++) {
+        if (weekCells[d]?.type === 'SHIFT') spans.push(shiftSpan(weekCells[d].shiftId, d));
+      }
+      const firstNext = nextCells.findIndex(c => c?.type === 'SHIFT');
+      if (workedDays > 0 && firstNext >= 0) spans.push(shiftSpan(nextCells[firstNext].shiftId, 7 + firstNext));
+
+      const REST_RULES = {
+        1: { min: 660, label: '', str: '11h' },
+        2: { min: 2100, label: ', com 1 folga no meio', str: '35h' },
+        3: { min: 3540, label: ', com 2 folgas no meio', str: '59h' },
+      };
+      const dayLabel = d => DAY_NAMES[((d % 7) + 7) % 7];
+      spans.filter(Boolean).forEach((cur, i, list) => {
+        const prev = list[i - 1];
+        const rule = prev && REST_RULES[cur.day - prev.day];
+        if (!rule) return;
+        const restMin = cur.start - prev.end;
+        if (restMin < rule.min) {
+          addIssue(`rest:${cur.day}`, rule.min - restMin, `Só ${formatHours(Math.max(0, restMin))} de descanso entre ${dayLabel(prev.day)} e ${dayLabel(cur.day)}${rule.label}. O mínimo é ${rule.str}.`);
+        }
+      });
+
+      const violations = issues.map(x => x.text);
+      return {
+        valid: violations.length === 0,
+        issues,
+        violations,
+        warnings,
+        workedDays,
+        offDays,
+        totalMinutes,
+      };
+    }
+
+    // Só as violações que a mudança cria ou piora. Assim um problema antigo da semana
+    // não impede o gestor de corrigi-la aos poucos.
+    function newViolations(emp, curCells, candCells, weekStartIso = state.weekStartIso) {
+      const before = validateCandidateWeek(emp, curCells, weekStartIso).issues;
+      return validateCandidateWeek(emp, candCells, weekStartIso).issues
+        .filter(x => !before.some(b => b.key === x.key && b.size >= x.size))
+        .map(x => x.text);
+    }
+
+    function weeksSinceSunday(emp, weekStartIso) {
+      for (let n = 1; n <= 8; n++) {
+        if (state.schedulesByWeek[addDaysIso(weekStartIso, -7 * n)]?.[emp.id]?.[6]?.type === 'SHIFT') return n;
+      }
+      return Number(emp.prevConsecSundays) > 0 ? 8 : 9;
+    }
+
+    /**
+     * Monta a semana das pessoas indicadas, por loja e setor:
+     * 1º cobre o efetivo mínimo do domingo, em rodízio; 2º completa até 5 dias
+     * por pessoa, sempre no dia com menos gente no setor e no turno.
+     */
+    function planWeek(weekStartIso, emps, keepManual = false, keepDay = (c => c.manual || c.type === 'ABSENT')) {
+      const week = state.schedulesByWeek[weekStartIso] || (state.schedulesByWeek[weekStartIso] = {});
+      const weekNo = Math.round(parseIsoDate(weekStartIso).getTime() / 604800000);
+
+      const locked = new Set();
+      emps.forEach(emp => {
+        const store = getStoreById(emp.storeId);
+        const old = week[emp.id] || [];
+        week[emp.id] = emptyWeek().map((off, d) => {
+          const keep = keepManual && old[d] && keepDay(old[d], d) && !isDayClosed(store, weekStartIso, d);
+          if (keep) locked.add(`${emp.id}|${d}`);
+          return keep ? { ...old[d] } : off;
+        });
+      });
+
+      const groups = new Map();
+      emps.forEach(emp => {
+        const key = `${emp.storeId}|${emp.sectorId}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(emp);
+      });
+
+      groups.forEach(members => {
+        const { storeId, sectorId } = members[0];
+        const store = getStoreById(storeId);
+        const sector = state.sectors.find(x => x.id === sectorId);
+        const minStaff = sector?.minStaff || 1;
+        const perShift = effectiveStaffMode(store, sector) === 'shift';
+        const peers = state.employees.filter(e => e.storeId === storeId && e.sectorId === sectorId);
+        const shiftOf = emp => (store.shifts.find(sh => sh.id === emp.defaultShiftId) || store.shifts[0])?.id || '';
+        const countOn = (d, shiftId) => peers.filter(e => {
+          const c = week[e.id]?.[d];
+          return c?.type === 'SHIFT' && (!shiftId || c.shiftId === shiftId);
+        }).length;
+        // O turno cadastrado em Equipe manda: a montagem nunca põe a pessoa em outro turno.
+        // Turno sem gente aparece como falta, para o gestor decidir em "Ver quem pode cobrir".
+        const fitsDay = (d, own) => !perShift || shiftsOnDay(store, d).some(sh => sh.id === own);
+        // Falta gente no dia (por dia) ou no turno da pessoa (por turno)?
+        const shortFor = (d, own) => (perShift ? fitsDay(d, own) && countOn(d, own) < minStaff : countOn(d) < minStaff);
+        const busyDays = emp => week[emp.id].filter(c => c.type !== 'OFF').length;
+        const tryAssign = (emp, d) => {
+          const cell = week[emp.id][d];
+          if (cell.type !== 'OFF' || locked.has(`${emp.id}|${d}`) || busyDays(emp) >= 5 || isDayClosed(store, weekStartIso, d)) return false;
+          const cand = week[emp.id].map(c => ({ ...c }));
+          cand[d] = { type: 'SHIFT', shiftId: shiftOf(emp) };
+          if (newViolations(emp, week[emp.id], cand, weekStartIso).length) return false;
+          week[emp.id] = cand;
+          return true;
+        };
+
+        [...members]
+          .sort((a, b) => weeksSinceSunday(b, weekStartIso) - weeksSinceSunday(a, weekStartIso))
+          .forEach(emp => { if (shortFor(6, shiftOf(emp))) tryAssign(emp, 6); });
+
+        // Domingo só entra além do mínimo se a loja abre menos de 5 dias de segunda a sábado.
+        const days = [0, 1, 2, 3, 4, 5];
+        if (store.operatingDays.filter(d => d.dayIdx < 6 && d.open).length < 5) days.push(6);
+
+        members.forEach((emp, idx) => {
+          const pending = new Set(days);
+          while (pending.size && busyDays(emp) < 5) {
+            // Primeiro o dia em que falta gente no turno da pessoa; por último o dia cujo horário não comporta esse turno.
+            const own = shiftOf(emp);
+            const need = d => (!fitsDay(d, own) ? 2 : shortFor(d, own) ? 0 : 1);
+            const score = d => [need(d), countOn(d, own), countOn(d), (d + idx + weekNo) % 7];
+            const best = [...pending].map(d => ({ d, s: score(d) }))
+              .sort((a, b) => a.s.reduce((acc, v, i) => acc || v - b.s[i], 0))[0].d;
+            pending.delete(best);
+            tryAssign(emp, best);
+          }
+        });
+      });
+    }
+
+    // Quando a montagem dia a dia não fecha as 2 folgas, testa todas as combinações da semana.
+    // Sem allowOtherShifts, só o turno cadastrado da pessoa entra na busca.
+    function searchWeek(emp, weekStartIso, keepDay, allowOtherShifts = false) {
+      const store = getStoreById(emp.storeId);
+      const old = state.schedulesByWeek[weekStartIso][emp.id];
+      const closed = d => isDayClosed(store, weekStartIso, d);
+      const base = emptyWeek().map((off, d) => (!closed(d) && keepDay(old[d], d) ? { ...old[d] } : off));
+      const free = [0, 1, 2, 3, 4, 5, 6].filter(d => !closed(d) && !keepDay(old[d], d));
+      const sector = state.sectors.find(x => x.id === emp.sectorId);
+      const minStaff = sector?.minStaff || 1;
+      const perShift = effectiveStaffMode(store, sector) === 'shift';
+      const peers = state.employees.filter(e => e !== emp && e.storeId === emp.storeId && e.sectorId === emp.sectorId);
+      // Quantos colegas já estão no dia (por dia) ou no mesmo turno do dia (por turno).
+      const others = free.map(d => store.shifts.map(sh => peers.filter(e => {
+        const c = state.schedulesByWeek[weekStartIso][e.id]?.[d];
+        return c?.type === 'SHIFT' && (!perShift || c.shiftId === sh.id);
+      }).length));
+      const own = store.shifts.find(sh => sh.id === emp.defaultShiftId) || store.shifts[0];
+      const shifts = allowOtherShifts ? [own, ...store.shifts.filter(sh => sh !== own)] : [own].filter(Boolean);
+      for (const sh of shifts) {
+        const si = store.shifts.indexOf(sh);
+        let best = null;
+        for (let mask = 0; mask < 2 ** free.length; mask++) {
+          const cand = base.map(c => ({ ...c }));
+          let score = 0;
+          free.forEach((d, i) => {
+            if (!(mask >> i & 1)) return;
+            cand[d] = { type: 'SHIFT', shiftId: sh.id };
+            const n = others[i][si];
+            const counts = !perShift || shiftsOnDay(store, d).includes(sh);
+            score += (counts && n < minStaff ? 10 : 0) - n;
+          });
+          if ((!best || score > best.score) && validateCandidateWeek(emp, cand, weekStartIso).valid) best = { cand, score };
+        }
+        if (best) return best.cand;
+      }
+      // Último recurso: turnos diferentes na mesma semana, por causa do descanso entre jornadas.
+      const mix = (i, cand) => {
+        if (i === free.length) return validateCandidateWeek(emp, cand, weekStartIso).valid ? cand : null;
+        for (const sh of [...shifts.slice(0, 3), null]) {
+          const next = cand.map(c => ({ ...c }));
+          if (sh) next[free[i]] = { type: 'SHIFT', shiftId: sh.id };
+          const found = mix(i + 1, next);
+          if (found) return found;
+        }
+        return null;
+      };
+      return allowOtherShifts && shifts.length > 1 ? mix(0, base) : null;
+    }
+
+    // Refaz a semana de uma pessoa até ficar dentro da regra, mexendo no mínimo possível.
+    function fixPerson(emp, weekStartIso) {
+      const week = state.schedulesByWeek[weekStartIso];
+      const old = week[emp.id];
+      const today = toIsoDate(new Date());
+      const gone = (c, d) => addDaysIso(weekStartIso, d) < today; // dia que já passou
+      const tries = [
+        (c, d) => gone(c, d) || c.manual || c.type === 'ABSENT',
+        (c, d) => gone(c, d) || c.type === 'ABSENT',
+        c => c.type === 'ABSENT',
+      ];
+      // 1º só no turno cadastrado; outro turno só se nenhuma tentativa nele fechar a lei
+      // (ex.: um dia que já passou, em outro turno, impede o descanso entre jornadas de hoje).
+      for (const keepDay of tries) {
+        week[emp.id] = old;
+        planWeek(weekStartIso, [emp], true, keepDay);
+        if (validateCandidateWeek(emp, week[emp.id], weekStartIso).valid) return true;
+        week[emp.id] = old;
+        const found = searchWeek(emp, weekStartIso, keepDay, false);
+        if (found) { week[emp.id] = found; return true; }
+      }
+      for (const keepDay of tries) {
+        week[emp.id] = old;
+        const found = searchWeek(emp, weekStartIso, keepDay, true);
+        if (found) { week[emp.id] = found; return true; }
+      }
+      week[emp.id] = old;
+      // Só fecha mexendo também na semana seguinte: acerta esta primeiro e refaz a outra em cima dela.
+      const nextIso = addDaysIso(weekStartIso, 7);
+      const after = state.schedulesByWeek[nextIso];
+      const nextOld = after?.[emp.id];
+      if (!nextOld) return false;
+      delete after[emp.id];
+      const ok = fixPerson(emp, weekStartIso);
+      after[emp.id] = nextOld;
+      if (ok && (validateCandidateWeek(emp, nextOld, nextIso).valid || fixPerson(emp, nextIso))) return true;
+      week[emp.id] = old;
+      after[emp.id] = nextOld;
+      return false;
+    }
+
+    // Deixa o turno no limite da lei. Pausa (CLT, art. 71): 1h a 2h acima de 6h de trabalho; 15 min acima de 4h.
+    function fitShift(sh) {
+      const lim = getPhaseLimits(phaseForWeek(thisWeek())).dailyLimitMin;
+      const [from, to] = timeSpan(sh.start, sh.end);
+      const span = to - from;
+      let pause = Math.min(120, Math.max(0, Number(sh.breakMinutes) || 0));
+      if (span - pause > 360) pause = Math.max(60, pause);
+      else if (span - pause > 240) pause = Math.max(15, pause);
+      const end = span - pause > lim ? minutesToTime(from + lim + pause) : sh.end;
+      const changed = pause !== Number(sh.breakMinutes) || end !== sh.end;
+      Object.assign(sh, { breakMinutes: pause, end });
+      return changed;
+    }
+
+    // A trava geral: roda a cada tela e não deixa semana atual ou futura fora da regra, venha a mudança de onde vier.
+    function enforceRules() {
+      const shifts = state.stores.flatMap(st => st.shifts).filter(fitShift);
+      const fixed = new Set();
+      futureWeeks().forEach(wk => state.employees.forEach(emp => {
+        const cells = state.schedulesByWeek[wk][emp.id];
+        if (cells && !validateCandidateWeek(emp, cells, wk).valid && fixPerson(emp, wk)) fixed.add(emp.name);
+      }));
+      const names = [...fixed];
+      const msg = [
+        shifts.length && `${shifts.length > 1 ? 'Turnos ajustados' : `Turno ${shifts[0].name} ajustado: ${shifts[0].start} às ${shifts[0].end}, pausa de ${shifts[0].breakMinutes} min`}, no limite da lei.`,
+        names.length && `${names.length > 2 ? `Escala de ${names.length} pessoas refeita` : `Escala de ${names.join(' e ')} refeita`} com as 2 folgas da 5x2.`,
+      ].filter(Boolean).join(' ');
+      if (msg) setTimeout(() => showToast(msg), 0);
+    }
+
+    function ensureWeek(weekStartIso) {
+      const missing = state.employees.filter(e => !state.schedulesByWeek[weekStartIso]?.[e.id]);
+      if (missing.length) planWeek(weekStartIso, missing);
+    }
+
+    function generateAllSchedulesForWeek(weekStartIso = state.weekStartIso, keepManual = false) {
+      planWeek(weekStartIso, state.employees, keepManual);
+    }
+
+    /* Mudanças de cadastro que afetam escalas já montadas: valem da semana atual em diante. */
+    function futureWeeks() {
+      const from = getMondayIso(toIsoDate(new Date()));
+      return Object.keys(state.schedulesByWeek).filter(w => w >= from).sort();
+    }
+
+    function countFutureShifts(test) {
+      let n = 0;
+      futureWeeks().forEach(wk => state.employees.forEach(emp => {
+        (state.schedulesByWeek[wk][emp.id] || []).forEach((c, d) => { if (c.type === 'SHIFT' && test(emp, c, d, wk)) n++; });
+      }));
+      return n;
+    }
+
+    function isClosedShift(emp, c, d, wk) {
+      return isDayClosed(getStoreById(emp.storeId), wk, d);
+    }
+
+    // Quem estava escalado em dia que passou a ser fechado recebe folga.
+    function releaseClosedDays() {
+      const n = countFutureShifts(isClosedShift);
+      futureWeeks().forEach(wk => state.employees.forEach(emp => {
+        const cells = state.schedulesByWeek[wk][emp.id];
+        cells?.forEach((c, d) => { if (c.type === 'SHIFT' && isClosedShift(emp, c, d, wk)) cells[d] = { type: 'OFF', shiftId: '' }; });
+      }));
+      return n;
+    }
+
+    function archiveShifts(shifts) {
+      state.archivedShifts = [...(state.archivedShifts || []), ...shifts.map(sh => ({ ...sh }))];
+    }
+
+    /**
+     * Troca os turnos das pessoas, de hoje em diante. Dias que já passaram ficam como estão.
+     * 1º passo: troca todas as semanas de uma vez (validar semana a semana compararia com a
+     * semana seguinte ainda no turno antigo e acusaria falso conflito de descanso).
+     * 2º passo: com tudo no turno novo, refaz só as semanas que ficaram fora da lei.
+     * Devolve quantos dias precisaram mudar além da troca de turno.
+     */
+    function remapShifts(emps, mapId, { includeManual = true } = {}) {
+      const today = toIsoDate(new Date());
+      const weeks = futureWeeks();
+      emps.forEach(emp => { emp.defaultShiftId = mapId(emp.defaultShiftId); });
+      weeks.forEach(wk => emps.forEach(emp => {
+        const cells = state.schedulesByWeek[wk][emp.id];
+        cells?.forEach((c, d) => {
+          if (c.type !== 'SHIFT' || addDaysIso(wk, d) < today || (!includeManual && c.manual)) return;
+          cells[d] = { ...c, shiftId: mapId(c.shiftId) };
+        });
+      }));
+      let dropped = 0;
+      weeks.forEach(wk => emps.forEach(emp => {
+        const before = state.schedulesByWeek[wk][emp.id];
+        if (!before || validateCandidateWeek(emp, before, wk).valid) return;
+        const snapshot = before.map(c => ({ ...c }));
+        fixPerson(emp, wk);
+        const after = state.schedulesByWeek[wk][emp.id];
+        dropped += after.filter((c, d) => c.type !== snapshot[d].type || c.shiftId !== snapshot[d].shiftId).length;
+      }));
+      return dropped;
+    }
+
+    // Refaz as semanas de hoje em diante, mantendo o que já passou, as mudanças à mão e as ausências.
+    function replanFutureWeeks() {
+      const today = toIsoDate(new Date());
+      futureWeeks().forEach(wk => planWeek(wk, state.employees, true,
+        (c, d) => addDaysIso(wk, d) < today || c.manual || c.type === 'ABSENT'));
+    }
+
+    // Depois de uma mudança de regra em Ajustes: oferece refazer as escalas já montadas.
+    function offerReplanFutureWeeks(title, text) {
+      if (!futureWeeks().length || !state.employees.length) return;
+      openConfirmModal({
+        title,
+        text,
+        actions: [{
+          label: 'Refazer escalas futuras (mantendo edições manuais)',
+          run: () => {
+            replanFutureWeeks();
+            scheduleCloudSave();
+            render();
+            showToast('Escalas refeitas de hoje em diante. As mudanças à mão foram mantidas.');
+          },
+        }],
+        cancelLabel: 'Manter escala atual',
+      });
+    }
+
+    // Turno equivalente em outra loja: mesmo código ou o primeiro.
+    function shiftMapper(targetShifts) {
+      return id => {
+        if (targetShifts.some(sh => sh.id === id)) return id;
+        const code = getShiftById(state.stores[0], id)?.code;
+        return (targetShifts.find(sh => sh.code === code) || targetShifts[0])?.id || '';
+      };
+    }
+
+    function moveEmployeesToStore(emps, store) {
+      emps.forEach(emp => { emp.storeId = store.id; });
+      return remapShifts(emps, shiftMapper(store.shifts));
+    }
+
+    function removeStoreAt(idx) {
+      const gone = state.stores[idx];
+      const target = state.stores.find((_, i) => i !== idx);
+      const dropped = moveEmployeesToStore(state.employees.filter(e => e.storeId === gone.id), target);
+      archiveShifts(gone.shifts);
+      state.stores.splice(idx, 1);
+      resetStaleFilters();
+      return dropped;
+    }
+
+    function removeSectorAt(idx) {
+      const gone = state.sectors[idx];
+      const target = state.sectors.find((_, i) => i !== idx);
+      state.employees.forEach(e => { if (e.sectorId === gone.id) e.sectorId = target.id; });
+      state.sectors.splice(idx, 1);
+      resetStaleFilters();
+    }
+
+    function resetStaleFilters() {
+      const hasStore = id => state.stores.some(x => x.id === id);
+      const hasSector = id => state.sectors.some(x => x.id === id);
+      if (!hasStore(state.activeScheduleStoreId)) state.activeScheduleStoreId = 'ALL';
+      if (!hasStore(state.activeConfigStoreId)) state.activeConfigStoreId = state.stores[0].id;
+      if (!hasSector(state.activeScheduleSectorId)) state.activeScheduleSectorId = 'ALL';
+    }
+
+    // Contas antigas: religa pessoas órfãs e descarta escalas de quem já foi excluído.
+    function repairLoadedState() {
+      state.archivedShifts = state.archivedShifts || [];
+      // Abas e filtros da versão anterior
+      if (!['schedule', 'team', 'settings'].includes(state.activeTab)) {
+        state.activeTab = ['stores', 'holidays', 'audit'].includes(state.activeTab) ? 'settings' : 'schedule';
+      }
+      state.activeScheduleSectorId = 'ALL';
+      // Workspaces salvos antes do modo de funcionamento e do mínimo por turno.
+      state.stores.forEach(st => {
+        if (st.workMode !== 'single' && st.workMode !== 'shifts') st.workMode = st.shifts.length > 1 ? 'shifts' : 'single';
+      });
+      state.sectors.forEach(sec => { sec.staffMode = sec.staffMode === 'shift' ? 'shift' : 'day'; });
+      state.employees.forEach(e => {
+        const store = getStoreById(e.storeId);
+        e.storeId = store.id;
+        if (!store.shifts.some(sh => sh.id === e.defaultShiftId)) e.defaultShiftId = shiftMapper(store.shifts)(e.defaultShiftId);
+        if (!state.sectors.some(x => x.id === e.sectorId)) e.sectorId = state.sectors[0].id;
+      });
+      const ids = new Set(state.employees.map(e => e.id));
+      Object.values(state.schedulesByWeek).forEach(week => {
+        Object.keys(week).forEach(id => { if (!ids.has(id)) delete week[id]; });
+      });
+      resetStaleFilters();
+    }
+
+    function logAuditBlock(emp, actionLabel, violations) {
+      const now = new Date();
+      const timeStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      state.auditLog.unshift({
+        id: uid('aud'),
+        timestamp: timeStr,
+        empName: emp?.name || 'Colaborador',
+        storeName: getStoreById(emp?.storeId)?.name || '',
+        action: actionLabel,
+        violations: [...violations],
+      });
+      if (state.auditLog.length > 80) state.auditLog.pop();
+    }
+
+    /* =========================================================================
+       5. PERSISTÊNCIA FIREBASE (CLOUD FIRESTORE POR USUÁRIO/WORKSPACE)
+    ========================================================================= */
+    function getWorkspaceDocRef(userId) {
+      return doc(db, 'workspaces', userId);
+    }
+
+    function canPersist() {
+      return firebaseAvailable && !!db && !!currentUser && workspaceLoaded;
+    }
+
+    function scheduleCloudSave() {
+      if (!canPersist()) return;
+      cloudSyncStatus = 'salvando';
+      updateCloudBadge();
+      clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = setTimeout(writeWorkspace, 450);
+    }
+
+    // Chamado a cada render: garante que nenhuma alteração de estado fique sem gravar.
+    function persistIfChanged() {
+      if (canPersist() && JSON.stringify(state) !== lastPersistedJson) scheduleCloudSave();
+    }
+
+    // Substitui o documento inteiro (sem merge) para que exclusões também persistam.
+    async function writeWorkspace() {
+      clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = null;
+      if (!canPersist()) return false;
+      const userId = currentUser.uid;
+      const json = JSON.stringify(state);
+      const session = saveSession;
+      session.inFlight++;
+      cloudSyncStatus = 'salvando';
+      updateCloudBadge();
+      try {
+        await setDoc(getWorkspaceDocRef(userId), {
+          ...JSON.parse(json),
+          updatedAt: new Date().toISOString(),
+        });
+        if (currentUser?.uid !== userId) return true;
+        lastPersistedJson = json;
+        if (!saveDebounceTimer) cloudSyncStatus = 'sincronizado';
+        updateCloudBadge();
+        return true;
+      } catch (err) {
+        console.error('Erro ao salvar no Firestore:', err);
+        cloudSyncStatus = 'erro';
+        updateCloudBadge();
+        return false;
+      } finally {
+        session.inFlight--;
+      }
+    }
+
+    // Sem internet o setDoc só resolve ao reconectar; o limite evita travar a tela.
+    function saveCloudImmediate() {
+      return Promise.race([
+        writeWorkspace(),
+        new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+      ]);
+    }
+
+    function detachWorkspaceListener() {
+      if (unsubscribeWorkspace) unsubscribeWorkspace();
+      unsubscribeWorkspace = null;
+      clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = null;
+      saveSession = { inFlight: 0 };
+      workspaceLoaded = false;
+      lastPersistedJson = '';
+    }
+
+    function attachWorkspaceListener(user) {
+      detachWorkspaceListener();
+      if (!firebaseAvailable || !db || !user) return;
+
+      unsubscribeWorkspace = onSnapshot(
+        getWorkspaceDocRef(user.uid),
+        { includeMetadataChanges: true },
+        (snap) => {
+          // Eco das próprias gravações ou edição local ainda não confirmada: mantém a tela como está.
+          // Sem o inFlight, a confirmação atrasada de uma gravação antiga desfaria a edição mais nova.
+          if (snap.metadata.hasPendingWrites || saveDebounceTimer || saveSession.inFlight) return;
+          // Cache vazio não significa cliente novo: espera a resposta do servidor.
+          if (snap.metadata.fromCache) {
+            if (!workspaceLoaded) {
+              ui.authError = 'Sem conexão com a nuvem. Seus dados serão carregados assim que a internet voltar.';
+              ui.screen = 'auth';
+              render();
+            }
+            return;
+          }
+
+          const firstLoad = !workspaceLoaded;
+          const wasCompleted = !!state.onboardingCompleted;
+          if (snap.exists()) {
+            const { updatedAt, ...saved } = snap.data();
+            if (!firstLoad && sameData(saved, state)) return;
+            state = saved;
+            lastPersistedJson = JSON.stringify(state);
+            ui.undo = null;
+            repairLoadedState();
+          } else {
+            if (!firstLoad) return;
+            // Primeiro acesso: inicia no Onboarding em branco
+            state = buildBlankState();
+            state.onboardingCompleted = false;
+          }
+          workspaceLoaded = true;
+          cloudSyncStatus = 'sincronizado';
+          ui.authError = '';
+          if (firstLoad || (!wasCompleted && state.onboardingCompleted)) {
+            ui.screen = state.onboardingCompleted ? 'app' : 'onboarding';
+          }
+          render();
+        },
+        async (error) => {
+          console.error('Erro onSnapshot Firestore:', error);
+          cloudSyncStatus = 'erro';
+          if (workspaceLoaded) { updateCloudBadge(); return; }
+          // Nunca abre o painel com dados de exemplo quando a leitura falha.
+          ui.authError = 'Não foi possível carregar seus dados. Entre novamente em instantes.';
+          detachWorkspaceListener();
+          await signOut(auth);
+        }
+      );
+    }
+
+    // Compara ignorando a ordem das chaves (o Firestore devolve em ordem alfabética).
+    function sameData(a, b) {
+      const norm = (_, v) => (v && typeof v === 'object' && !Array.isArray(v))
+        ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1)))
+        : v;
+      return JSON.stringify(a, norm) === JSON.stringify(b, norm);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && saveDebounceTimer) writeWorkspace();
+    });
+
+    function updateCloudBadge() {
+      const el = document.getElementById('cloudStatusBadge');
+      if (!el) return;
+      el.textContent = { sincronizado: 'Salvo', salvando: 'Salvando...', conectando: 'Conectando...', erro: 'Não salvou. Confira a internet', local: 'Sem conexão' }[cloudSyncStatus];
+      el.classList.toggle('bad', cloudSyncStatus === 'erro');
+    }
+
+    /* =========================================================================
+       6. AVISOS E JANELA DE CONFIRMAÇÃO
+    ========================================================================= */
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.hidden = true; }, 4200);
+    }
+
+    let modalActions = [];
+    let modalCancel = null;
+    function closeModal() {
+      document.getElementById('modalRoot').innerHTML = '';
+      const cancel = modalCancel;
+      modalActions = [];
+      modalCancel = null;
+      if (cancel) cancel();
+    }
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape') return;
+      if (document.getElementById('modalRoot').innerHTML) closeModal();
+      else if (ui.panel || ui.person) window.app.closePanel();
+    });
+
+    // actions: [{ label, run }]; a primeira é a recomendada. Fechar sem escolher chama onCancel.
+    function openConfirmModal({ title, text = '', list = [], actions = [], cancelLabel = 'Cancelar', onCancel = null }) {
+      modalActions = actions;
+      modalCancel = onCancel;
+      document.getElementById('modalRoot').innerHTML = `
+        <div class="modal" onclick="if(event.target===this) app.closeModal()">
+          <div role="dialog" aria-modal="true" aria-labelledby="confirmTitle" class="card">
+            <h2 id="confirmTitle">${escapeHtml(title)}</h2>
+            ${text ? `<p class="text">${escapeHtml(text)}</p>` : ''}
+            ${list.length ? `<ul>${list.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : ''}
+            <div class="acts">
+              ${actions.map((a, i) => `<button type="button" onclick="app.runModalAction(${i})" class="btn ${i === 0 ? 'main' : ''}">${escapeHtml(a.label)}</button>`).join('')}
+              <button type="button" id="confirmCancel" onclick="app.closeModal()" class="btn ${actions.length ? 'bare' : 'main'}">${cancelLabel}</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('confirmCancel').focus();
+    }
+
+    // Sete dias: cinco de trabalho, dois de folga.
+    const LOGO = '<svg width="34" height="22" viewBox="0 0 34 22" aria-hidden="true"><rect x="0" y="0" width="3.6" height="22" rx="1.8" fill="currentColor"/><rect x="5" y="0" width="3.6" height="22" rx="1.8" fill="currentColor"/><rect x="10" y="0" width="3.6" height="22" rx="1.8" fill="currentColor"/><rect x="15" y="0" width="3.6" height="22" rx="1.8" fill="currentColor"/><rect x="20" y="0" width="3.6" height="22" rx="1.8" fill="currentColor"/><rect x="25" y="12" width="3.6" height="10" rx="1.8" fill="#8EEB5B"/><rect x="30" y="12" width="3.6" height="10" rx="1.8" fill="#8EEB5B"/></svg>';
+    const ICON = {
+      schedule: '<svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="15" height="13.5" rx="3"/><path d="M2.5 8.5h15M6.5 2v3.5M13.5 2v3.5"/></svg>',
+      team: '<svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="6.5" r="3"/><path d="M1.8 17c.4-3.2 2.7-5 5.700-5s5.300 1.800 5.700 5M13 3.800a3 3 0 0 1 0 5.400M15.200 12.500c1.700.8 2.700 2.300 3 4.500"/></svg>',
+      settings: '<svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg>',
+      check: '<svg width="24" height="24" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8.500"/><path d="m6.300 10.300 2.600 2.600 4.900-5.400"/></svg>',
+      alert: '<svg width="24" height="24" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8.500"/><path d="M10 5.800v5M10 13.900v.1"/></svg>',
+      prev: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3 5 9l6 6"/></svg>',
+      next: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 3 6 6-6 6"/></svg>',
+      close: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l10 10M14 4 4 14"/></svg>',
+    };
+    const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    const onDay = d => `${d > 4 ? 'no' : 'na'} ${FULL_DAY_NAMES[d].toLowerCase()}`;
+    const thisWeek = () => getMondayIso(toIsoDate(new Date()));
+
+    function formatWeek(weekStartIso) {
+      const a = parseIsoDate(weekStartIso);
+      const b = parseIsoDate(addDaysIso(weekStartIso, 6));
+      const year = b.getFullYear() === new Date().getFullYear() ? '' : ` de ${b.getFullYear()}`;
+      const start = a.getMonth() === b.getMonth() ? a.getDate() : `${a.getDate()} de ${MONTHS[a.getMonth()]}`;
+      return `${start} a ${b.getDate()} de ${MONTHS[b.getMonth()]}${year}`;
+    }
+
+    function cityLabel(city) {
+      return !city.name || city.name === 'Não definida' ? '' : `${city.name}${city.uf ? `, ${city.uf}` : ''}`;
+    }
+
+    /* =========================================================================
+       7. ENTRAR E CRIAR CONTA
+    ========================================================================= */
+    function renderAuthScreen() {
+      const isLogin = ui.authMode === 'login';
+      // Uma semana de exemplo: cinco dias de barra, dois de folga, todos os dias cobertos.
+      const demo = [['Ana', [1, 2], 0], ['Bruno', [0, 5], 1], ['Daniela', [3, 4], 0], ['Eduardo', [4, 6], 1], ['Gabriela', [5, 6], 0]];
+      const play = ui.heroPlayed ? '' : 'play';
+      ui.heroPlayed = true;
+      return `
+        <div class="enter">
+          <header class="rail hero">
+            <div class="logo">${LOGO}EscalaFácil</div>
+            <b>A escala da semana pronta, dentro da lei.</b>
+            <div class="demo ${play}" aria-hidden="true">
+              <span></span>${DAY_NAMES.map(d => `<span class="d">${d}</span>`).join('')}
+              ${demo.map(([name, off, late], r) => `<span>${name}</span>${DAY_NAMES.map((_, d) => off.includes(d)
+                ? `<span class="f" style="--n:${r + d}">Folga</span>`
+                : `<span class="w"><span class="bar"><i style="left:${late ? 33 : 0}%;width:67%"></i></span></span>`).join('')}`).join('')}
+            </div>
+          </header>
+          <main>
+            <form onsubmit="app.submitAuthForm(event)">
+              <h1>${isLogin ? 'Entrar' : 'Criar conta'}</h1>
+              ${ui.authError ? `<div role="alert" class="alert">${escapeHtml(ui.authError)}</div>` : ''}
+              ${ui.authInfo ? `<div role="status" class="good">${escapeHtml(ui.authInfo)}</div>` : ''}
+              <label class="field">E-mail
+                <input id="authEmail" class="in" type="email" autocomplete="email" required value="${escapeHtml(ui.authEmail)}" oninput="app.setAuthEmail(this.value)" />
+              </label>
+              <div class="field">
+                <label for="authPassword">Senha</label>
+                <div class="pass">
+                  <input id="authPassword" class="in" type="password" required minlength="6" ${isLogin ? '' : 'aria-describedby="passHint"'} autocomplete="${isLogin ? 'current-password' : 'new-password'}" />
+                  <button type="button" class="link" aria-label="Mostrar senha" onclick="app.togglePassword(this)">Mostrar</button>
+                </div>
+                ${isLogin ? '' : '<small id="passHint">Pelo menos 6 caracteres.</small>'}
+              </div>
+              <button type="submit" class="btn main big" ${ui.authLoading ? 'disabled' : ''}>${ui.authLoading ? 'Aguarde...' : isLogin ? 'Entrar' : 'Criar conta'}</button>
+              <div class="between" style="gap:0 16px">
+                <button type="button" class="link" onclick="app.setAuthMode('${isLogin ? 'signup' : 'login'}')">${isLogin ? 'Criar conta' : 'Já tenho conta'}</button>
+                ${isLogin ? '<button type="button" class="link" onclick="app.resetPassword()">Esqueci a senha</button>' : ''}
+              </div>
+            </form>
+          </main>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       8. PRIMEIRO ACESSO (3 PASSOS)
+    ========================================================================= */
+    function timeSpan(start, end) {
+      const a = timeToMinutes(start), b = timeToMinutes(end);
+      return [a, b <= a ? b + 1440 : b];
+    }
+
+    // Do horário mais cedo ao mais tarde da loja e dos turnos: a régua das barras.
+    function storeSpan(store) {
+      const all = [...store.operatingDays.filter(d => d.open), ...store.shifts].map(x => timeSpan(x.start, x.end));
+      return [Math.min(...all.map(x => x[0])), Math.max(...all.map(x => x[1]))];
+    }
+
+    function barStyle(store, sh) {
+      const [a, b] = storeSpan(store);
+      const [from, to] = timeSpan(sh.start, sh.end);
+      const pos = x => Math.min(100, Math.max(0, (x - a) / (b - a) * 100));
+      return `left:${pos(from).toFixed(1)}%;width:${(pos(to) - pos(from)).toFixed(1)}%`;
+    }
+
+    const shiftBar = (store, sh) => `<span class="bar" aria-hidden="true"><i style="${barStyle(store, sh)}"></i></span>`;
+
+    function renderDayline(store) {
+      const [a, b] = storeSpan(store);
+      const step = [60, 120, 180, 240, 360].find(s => (b - a) / s <= 6) || 480;
+      const marks = [a];
+      for (let m = Math.ceil((a + step * 0.6) / step) * step; m < b - step * 0.6; m += step) marks.push(m);
+      marks.push(b);
+      const limit = getPhaseLimits(phaseForWeek(state.weekStartIso)).dailyLimitMin;
+      return marks.map(m => `<em style="left:${((m - a) / (b - a) * 100).toFixed(1)}%">${m % 60 ? minutesToTime(m) : `${Math.floor(m / 60) % 24}h`}</em>`).join('')
+        + store.shifts.map(sh => {
+          const net = calcShiftNetMinutes(sh);
+          return `<div><i class="${net > limit ? 'over' : ''}" style="${barStyle(store, sh)}">${escapeHtml(sh.name || 'Turno')} <span>${formatHours(net)}</span></i></div>`;
+        }).join('');
+    }
+
+    function shiftProblem(sh, store) {
+      const lim = getPhaseLimits(phaseForWeek(state.weekStartIso));
+      const extra = calcShiftNetMinutes(sh) - lim.dailyLimitMin;
+      if (extra > 0) return { over: true, text: `Passa ${formatHours(extra)} do limite de ${lim.dailyLimitStr} por dia.` };
+      const day = store.operatingDays.find(d => d.dayIdx < 6 && d.open);
+      if (!day) return null;
+      const span = x => {
+        const start = timeToMinutes(x.start), end = timeToMinutes(x.end);
+        return [start, end <= start ? end + 1440 : end];
+      };
+      const [open, close] = span(day), [from, to] = span(sh);
+      return from < open || to > close ? { text: `Fica fora do horário da loja (${day.start} às ${day.end}).` } : null;
+    }
+
+    function renderShiftProblem(sh, store, stIdx, shIdx) {
+      const p = shiftProblem(sh, store);
+      if (!p) return '';
+      return `<div class="alert between" style="margin-top:10px"><span>${p.text}</span>${p.over
+        ? `<button type="button" class="btn clear" onclick="app.autoFixStoreShift(${stIdx}, ${shIdx})">Ajustar o fim do turno</button>` : ''}</div>`;
+    }
+
+    function renderShiftRows(stIdx) {
+      const store = state.stores[stIdx];
+      return `
+        <div id="dayline_${stIdx}" class="dayline" aria-hidden="true">${renderDayline(store)}</div>
+        <div class="lines">${store.shifts.map((sh, i) => {
+          const set = f => `app.updateStoreShiftField(${stIdx}, ${i}, '${f}', this.value)`;
+          return `
+            <div>
+              <div class="ln shift">
+                <label class="field name"><span>Turno</span><input type="text" class="in" value="${escapeHtml(sh.name)}" oninput="${set('name')}" /></label>
+                <label class="field"><span>Começa</span><input type="time" class="in" value="${sh.start}" oninput="${set('start')}" onblur="app.lockShift(${stIdx}, ${i})" /></label>
+                <label class="field"><span>Termina</span><input id="shEnd_${sh.id}" type="time" class="in" value="${sh.end}" oninput="${set('end')}" onblur="app.lockShift(${stIdx}, ${i})" /></label>
+                <label class="field"><span>Pausa (min)</span><input type="number" class="in" min="0" step="5" value="${sh.breakMinutes}" oninput="${set('breakMinutes')}" onblur="app.lockShift(${stIdx}, ${i})" /></label>
+                ${store.shifts.length > 1 ? `<button type="button" class="btn icon bare" aria-label="Excluir turno ${escapeHtml(sh.name)}" onclick="app.removeStoreShift(${stIdx}, ${i})">${ICON.close}</button>` : ''}
+              </div>
+              <div id="shiftProblem_${stIdx}_${i}" role="status">${renderShiftProblem(sh, store, stIdx, i)}</div>
+            </div>`;
+        }).join('')}</div>`;
+    }
+
+    // "Um horário só" ou "Por turnos": rádios, então as setas do teclado trocam a escolha.
+    function renderWorkMode(stIdx) {
+      const store = state.stores[stIdx];
+      const opt = (value, label, note) => `
+        <label><input type="radio" name="workMode_${stIdx}" value="${value}" ${store.workMode === value ? 'checked' : ''} onchange="app.setStoreWorkMode(${stIdx}, '${value}')" />${label}<small>${note}</small></label>`;
+      return `
+        <fieldset class="field">
+          <legend>Como a equipe trabalha</legend>
+          <div class="seg">
+            ${opt('single', 'Um horário só', 'Todos no mesmo horário')}
+            ${opt('shifts', 'Por turnos', 'Abertura e fechamento')}
+          </div>
+        </fieldset>`;
+    }
+
+    // Com um horário só, avisa quando a loja fica aberta mais do que um turno pode cobrir.
+    function renderModeNote(stIdx) {
+      const store = state.stores[stIdx];
+      if (store.workMode !== 'single') return '';
+      const { span, over, lim } = singleModeOverflow(store);
+      if (!over) return '';
+      return `<div class="alert between"><span>A loja fica aberta ${formatHours(span)}. Num horário só, cada pessoa trabalha no máximo ${lim.dailyLimitStr}, mais a pausa, e ${formatHours(over)} do dia ficam sem ninguém.</span><button type="button" class="btn clear" onclick="app.setStoreWorkMode(${stIdx}, 'shifts')">Usar por turnos</button></div>`;
+    }
+
+    function renderStep1() {
+      const store = state.stores[0];
+      const day = store.operatingDays[0];
+      return `
+        <h1>Como é a sua loja?</h1>
+        <label class="field">Nome da loja
+          <input type="text" class="in" value="${escapeHtml(state.company.name)}" placeholder="Ex.: Padaria Central" oninput="app.setFirstStoreName(this.value)" />
+        </label>
+        <label class="field">Cidade
+          <input type="text" class="in" value="${escapeHtml(cityLabel(getCityById(store.cityId)))}" placeholder="Ex.: Caruaru, PE" oninput="app.updateStoreCity(0, this.value)" />
+          <small>Serve para os feriados da cidade.</small>
+        </label>
+        <div class="row">
+          <label class="field">Abre às<input type="time" class="in" value="${day.start}" onchange="app.setFirstStoreHours('start', this.value)" /></label>
+          <label class="field">Fecha às<input type="time" class="in" value="${day.end}" onchange="app.setFirstStoreHours('end', this.value)" /></label>
+        </div>
+        <label class="check"><input type="checkbox" ${store.operatingDays[6].open ? 'checked' : ''} onchange="app.toggleFirstStoreSunday(this.checked)" />Abre aos domingos</label>
+        ${renderWorkMode(0)}
+        <div id="modeNote_0" role="status">${renderModeNote(0)}</div>
+        <p class="muted">Tem mais de uma loja? Você adiciona as outras depois, em Ajustes.</p>`;
+    }
+
+    // O mínimo por turno só faz sentido se alguma loja trabalha por turnos.
+    function anyStoreWithShifts() {
+      return state.stores.some(s => s.workMode === 'shifts' || s.shifts.length > 1);
+    }
+
+    function renderSectorRow(sec, i) {
+      const perShiftChoice = anyStoreWithShifts();
+      const name = escapeHtml(sec.name || 'deste setor');
+      return `
+        <div class="ln sector ${perShiftChoice ? 'per' : ''}">
+          <label class="field"><span>Setor</span><input type="text" class="in" value="${escapeHtml(sec.name)}" placeholder="Ex.: Caixa" oninput="app.updateSectorName(${i}, this.value)" /></label>
+          <label class="field"><span>${perShiftChoice ? 'Pessoas' : 'Pessoas por dia'}</span><input type="number" class="in" min="1" value="${sec.minStaff}" aria-label="Mínimo de pessoas, ${name}" oninput="app.setSectorMin(${i}, this.value)" onchange="app.commitSectorMin()" /></label>
+          ${perShiftChoice ? `<label class="field"><span>Contagem</span><select class="in" aria-label="Contagem do mínimo de ${name}: por dia ou por turno" onchange="app.setSectorStaffMode(${i}, this.value)">
+            <option value="day" ${sec.staffMode !== 'shift' ? 'selected' : ''}>por dia</option>
+            <option value="shift" ${sec.staffMode === 'shift' ? 'selected' : ''}>por turno</option>
+          </select></label>` : ''}
+          ${state.sectors.length > 1 ? `<button type="button" class="btn icon bare" aria-label="Excluir setor ${escapeHtml(sec.name)}" onclick="app.removeSector(${i})">${ICON.close}</button>` : ''}
+        </div>`;
+    }
+
+    function renderStep2() {
+      return `
+        <h1>Estes são os turnos</h1>
+        <p class="text">Calculamos pelo horário da loja e pelo limite da lei. Mude se precisar.</p>
+        <div class="card pad stack">${renderShiftRows(0)}</div>
+        <div id="modeNote_0" role="status">${renderModeNote(0)}</div>
+        ${state.stores[0].workMode === 'single' ? '' : '<div><button type="button" class="btn" onclick="app.addStoreShift(0)">Adicionar turno</button></div>'}`;
+    }
+
+    function renderStep3() {
+      return `
+        <h1>Quem trabalha com você?</h1>
+        ${state.sectors.map((sec, i) => {
+          const names = state.employees.filter(e => e.sectorId === sec.id).map(e => e.name);
+          return `
+            <div class="card pad stack">
+              ${renderSectorRow(sec, i)}
+              <label class="field">Quem trabalha aqui
+                <textarea class="in" rows="${Math.max(4, names.length + 1)}" placeholder="Um nome por linha" oninput="app.setSectorNames('${sec.id}', this.value)">${escapeHtml(names.join('\n'))}</textarea>
+                <small>Um nome por linha.</small>
+              </label>
+            </div>`;
+        }).join('')}
+        <div><button type="button" class="btn" onclick="app.addSector()">Adicionar setor</button></div>`;
+    }
+
+    function renderOnboardingScreen() {
+      const step = Math.min(3, Math.max(1, state.onboardingStep || 1));
+      return `
+        <div class="enter setup">
+          <header class="rail">
+            <div class="logo">${LOGO}EscalaFácil</div>
+            <ol aria-label="Passos">
+              ${['Loja', 'Turnos', 'Equipe'].map((label, i) => `
+                <li class="${i + 1 < step ? 'done' : ''}" ${i + 1 === step ? 'aria-current="step"' : ''}><b>${i + 1}</b>${label}</li>`).join('')}
+            </ol>
+            <button type="button" class="link" onclick="app.logout()">Sair</button>
+          </header>
+          <main><div>
+            ${[renderStep1, renderStep2, renderStep3][step - 1]()}
+            <div class="row" style="gap:16px;padding-top:10px">
+              ${step < 3
+                ? `<button type="button" class="btn main big" onclick="app.goOnboardingStep(${step + 1})">Continuar</button>`
+                : '<button type="button" class="btn go big" onclick="app.finishOnboarding()">Montar minha escala</button>'}
+              ${step > 1 ? `<button type="button" class="link" onclick="app.goOnboardingStep(${step - 1})">Voltar</button>` : ''}
+            </div>
+          </div></main>
+        </div>`;
+    }
+
+    /* =========================================================================
+       9. ESCALA DA SEMANA
+    ========================================================================= */
+    function visibleStores() {
+      return state.activeScheduleStoreId === 'ALL' ? state.stores : [getStoreById(state.activeScheduleStoreId)];
+    }
+
+    function teamOf(store, sector) {
+      return state.employees.filter(e => e.storeId === store.id && e.sectorId === sector.id)
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }));
+    }
+
+    // Pessoas trabalhando no dia; com shiftId, só as daquele turno.
+    function countWorking(team, d, weekStartIso = state.weekStartIso, shiftId = '') {
+      return team.filter(e => {
+        const c = getEmpWeekCells(e.id, weekStartIso)[d];
+        return c.type === 'SHIFT' && (!shiftId || c.shiftId === shiftId);
+      }).length;
+    }
+
+    // Dias abertos em que algum setor ficou abaixo do mínimo: no dia todo ou, por turno, em cada turno do dia.
+    function listGaps(stores = visibleStores(), weekStartIso = state.weekStartIso) {
+      const gaps = [];
+      stores.forEach(store => state.sectors.forEach(sector => {
+        const team = teamOf(store, sector);
+        if (!team.length) return;
+        const perShift = effectiveStaffMode(store, sector) === 'shift';
+        for (let d = 0; d < 7; d++) {
+          if (isDayClosed(store, weekStartIso, d)) continue;
+          if (perShift) {
+            shiftsOnDay(store, d).forEach(shift => {
+              const miss = sector.minStaff - countWorking(team, d, weekStartIso, shift.id);
+              if (miss > 0) gaps.push({ store, sector, d, miss, shift });
+            });
+            continue;
+          }
+          const miss = sector.minStaff - countWorking(team, d, weekStartIso);
+          if (miss > 0) gaps.push({ store, sector, d, miss, shift: null });
+        }
+      }));
+      return gaps;
+    }
+
+    function gapText(g) {
+      const where = `em ${g.sector.name}${state.stores.length > 1 ? ` (${g.store.name})` : ''}`;
+      return `${g.miss > 1 ? `Faltam ${g.miss} pessoas` : 'Falta 1 pessoa'} ${where}${g.shift ? ` no turno ${g.shift.name || 'sem nome'}` : ''} ${onDay(g.d)}`;
+    }
+
+    const coverCall = g => `app.openCover('${g.store.id}', '${g.sector.id}', ${g.d}, '${g.shift?.id || ''}')`;
+
+    // Quem pode trabalhar no dia (ou turno) descoberto: direto, mudando de turno no mesmo dia
+    // ou trocando a folga por um dia com gente sobrando.
+    function coverOptions(store, sector, day, shiftId = '') {
+      const team = teamOf(store, sector);
+      const options = [];
+      const blocked = [];
+      const perShift = !!shiftId;
+      // Tirar a pessoa deste dia/turno abre outra falta?
+      const leavesGap = (d, cell) => {
+        if (!perShift) return countWorking(team, d) <= sector.minStaff;
+        return shiftsOnDay(store, d).some(sh => sh.id === cell.shiftId) && countWorking(team, d, undefined, cell.shiftId) <= sector.minStaff;
+      };
+      team.forEach(emp => {
+        const cells = getEmpWeekCells(emp.id);
+        if (cells[day].type === 'SHIFT') {
+          if (!perShift || cells[day].shiftId === shiftId) return;
+          // Já trabalha no dia, em outro turno: pode mudar se o turno dela não ficar descoberto.
+          const from = getShiftById(store, cells[day].shiftId);
+          if (leavesGap(day, cells[day])) { blocked.push({ emp, why: `Já trabalha no turno ${from?.name || ''} neste dia, que ficaria descoberto.` }); return; }
+          const cand = cells.map(c => ({ ...c }));
+          cand[day] = { type: 'SHIFT', shiftId, manual: true };
+          const problems = newViolations(emp, cells, cand);
+          if (problems.length) { blocked.push({ emp, why: problems[0] }); return; }
+          const before = validateCandidateWeek(emp, cells).totalMinutes;
+          options.push({ emp, cand, off: -1, move: from?.name || 'atual', before, after: validateCandidateWeek(emp, cand).totalMinutes });
+          return;
+        }
+        if (cells[day].type === 'ABSENT') { blocked.push({ emp, why: 'Está ausente neste dia.' }); return; }
+        const before = validateCandidateWeek(emp, cells).totalMinutes;
+        const shifts = perShift ? store.shifts.filter(sh => sh.id === shiftId)
+          : [...store.shifts].sort((a, b) => (b.id === emp.defaultShiftId) - (a.id === emp.defaultShiftId));
+        const swapDays = [0, 1, 2, 3, 4, 5, 6].filter(d => d !== day && cells[d].type === 'SHIFT')
+          .sort((a, b) => countWorking(team, b, undefined, perShift ? cells[b].shiftId : '') - countWorking(team, a, undefined, perShift ? cells[a].shiftId : ''));
+        let always = null; // motivo que nenhuma tentativa resolve
+        let first = '';
+        let opensGap = false;
+        for (const off of [-1, ...swapDays]) {
+          for (const sh of shifts) {
+            const cand = cells.map(c => ({ ...c }));
+            cand[day] = { type: 'SHIFT', shiftId: sh.id, manual: true };
+            if (off >= 0) cand[off] = { type: 'OFF', shiftId: '', manual: true };
+            const problems = newViolations(emp, cells, cand);
+            if (!problems.length) {
+              if (off >= 0 && leavesGap(off, cells[off])) { opensGap = true; continue; }
+              options.push({ emp, cand, off, before, after: validateCandidateWeek(emp, cand).totalMinutes });
+              return;
+            }
+            first = first || problems[0];
+            always = always ? always.filter(p => problems.includes(p)) : problems;
+          }
+        }
+        blocked.push({ emp, why: opensGap ? 'A folga dessa pessoa abriria falta em outro dia.' : always?.[0] || first });
+      });
+      // Primeiro quem entra direto, depois quem muda de turno, por último quem troca a folga.
+      const rank = o => (o.move ? 1 : o.off >= 0 ? 2 : 0);
+      options.sort((a, b) => rank(a) - rank(b) || a.before - b.before);
+      return { options, blocked };
+    }
+
+    // Primeiro nome, ou o nome inteiro quando há outra pessoa com o mesmo primeiro nome.
+    function shortName(emp) {
+      const first = emp.name.split(' ')[0];
+      return state.employees.some(e => e !== emp && e.name.split(' ')[0] === first) ? emp.name : first;
+    }
+
+    let panelActions = [];
+    const panelButton = (label, run, cls = 'btn', note = '', aria = '') => {
+      panelActions.push(run);
+      return `<button type="button" class="${cls}" ${aria ? `aria-label="${escapeHtml(`${label}. ${aria}`)}"` : ''} onclick="app.runPanelAction(${panelActions.length - 1})">${escapeHtml(label)}${note ? `<small>${escapeHtml(note)}</small>` : ''}</button>`;
+    };
+
+    function panelShell(title, sub, body) {
+      return `
+        <div class="shade" onclick="app.closePanel()"></div>
+        <aside class="card panel" aria-labelledby="panelTitle">
+          <div class="panel-head">
+            <div><h2 id="panelTitle" tabindex="-1">${escapeHtml(title)}</h2>${sub ? `<div class="muted">${escapeHtml(sub)}</div>` : ''}</div>
+            <button type="button" class="btn icon bare" aria-label="Fechar" onclick="app.closePanel()">${ICON.close}</button>
+          </div>
+          ${body}
+        </aside>`;
+    }
+
+    function renderCoverPanel(gap) {
+      const { options, blocked } = coverOptions(gap.store, gap.sector, gap.d, gap.shift?.id || '');
+      const shown = ui.panel.all ? options : options.slice(0, 5);
+      const turn = gap.shift ? ` no turno ${gap.shift.name || 'sem nome'}` : '';
+      const cards = shown.map((o, i) => {
+        const hours = o.after === o.before ? `Continua com ${formatHours(o.after)}.` : `Passa de ${formatHours(o.before)} para ${formatHours(o.after)}.`;
+        const what = o.move ? `Sai do turno ${o.move} e trabalha${turn} ${onDay(gap.d)}.` : `Trabalha${turn} ${onDay(gap.d)}${o.off >= 0 ? ` e folga ${onDay(o.off)}` : ''}.`;
+        return `
+          <div class="option ${i ? '' : 'best'}">
+            <div><strong>${escapeHtml(o.emp.name)}</strong><span class="text">${escapeHtml(what)} ${hours}</span></div>
+            ${panelButton(`Escalar ${shortName(o.emp)}`, () => commitCells(o.emp, o.cand), i ? 'btn' : 'btn go')}
+          </div>`;
+      }).join('');
+      return panelShell(gapText(gap), formatShortBr(addDaysIso(state.weekStartIso, gap.d)), `
+        ${cards || '<p class="text">Ninguém deste setor pode cobrir sem passar da lei ou abrir outra falta. Dá para adicionar alguém em Equipe ou mudar o mínimo do setor em Ajustes.</p>'}
+        ${options.length > shown.length ? `<button type="button" class="btn" onclick="app.showAllCover()">Ver mais ${options.length - shown.length}</button>` : ''}
+        ${blocked.length ? `
+          <div class="stack" style="gap:8px">
+            <h3>Não podem</h3>
+            ${blocked.map(b => `<div class="text" style="font-size:14px"><strong>${escapeHtml(b.emp.name)}.</strong> ${escapeHtml(b.why)}</div>`).join('')}
+          </div>` : ''}`);
+    }
+
+    function renderEditPanel(emp, d) {
+      const store = getStoreById(emp.storeId);
+      const cells = getEmpWeekCells(emp.id);
+      const cur = cells[d];
+      const curShift = cur.type === 'SHIFT' ? getShiftById(store, cur.shiftId) : null;
+      const hol = getHolidayForStoreDate(store, addDaysIso(state.weekStartIso, d));
+      const work = sh => ({ type: 'SHIFT', shiftId: sh.id });
+      const attempt = changes => {
+        const cand = cells.map((c, i) => (changes[i] ? { ...changes[i], manual: true } : { ...c }));
+        return { cand, problems: newViolations(emp, cells, cand) };
+      };
+      const option = (label, changes, note = '') => {
+        const { cand, problems } = attempt(changes);
+        if (!problems.length) buttons.push(panelButton(label, () => commitCells(emp, cand), 'btn', note));
+        return problems;
+      };
+
+      const buttons = [];
+      const reasons = new Set();
+      const direct = [];
+      const others = store.shifts.filter(sh => sh.id !== curShift?.id);
+      others.forEach(sh => {
+        const problems = option(sh.name || 'Turno', { [d]: work(sh) }, `${sh.start} às ${sh.end}`);
+        if (problems.length) direct.push(`${sh.name}: ${problems[0]}`);
+      });
+      // Num feriado com a loja aberta, não trabalhar é o descanso do feriado (à parte das 2 folgas).
+      const holDay = isHolidayRest(store, state.weekStartIso, d, { type: 'OFF' });
+      const noOff = cur.type === 'OFF' ? [] : option(holDay ? 'Descansar no feriado' : 'Folga', { [d]: { type: 'OFF', shiftId: '' } }, holDay ? 'Não conta como uma das 2 folgas' : '');
+      if (cur.type !== 'ABSENT') option('Falta ou afastamento', { [d]: { type: 'ABSENT', shiftId: '' } });
+
+      // Na folga, quando nenhum turno cabe direto: a própria semana da pessoa, para escolher a nova folga.
+      let swaps = '';
+      if (cur.type === 'OFF' && direct.length === store.shifts.length) {
+        const sorted = [...store.shifts].sort((a, b) => (b.id === emp.defaultShiftId) - (a.id === emp.defaultShiftId));
+        let always = null;
+        let found = 0;
+        const days = DAY_NAMES.map((name, x) => {
+          if (x === d) return `<span class="now" aria-hidden="true">${name}</span>`;
+          if (cells[x].type !== 'SHIFT' || isDayClosed(store, state.weekStartIso, x)) return `<span class="${cells[x].type === 'OFF' && !isDayClosed(store, state.weekStartIso, x) ? 'off' : ''}" aria-hidden="true">${name}</span>`;
+          for (const sh of sorted) {
+            const { cand, problems } = attempt({ [d]: work(sh), [x]: { type: 'OFF', shiftId: '' } });
+            if (!problems.length) {
+              found++;
+              return panelButton(name, () => commitCells(emp, cand), 'btn', '', `Folgar ${onDay(x)}`);
+            }
+            always = always ? always.filter(p => problems.includes(p)) : problems;
+          }
+          return `<span aria-hidden="true">${name}</span>`;
+        }).join('');
+        if (found) swaps = `<h3>Trabalhar ${onDay(d)} e folgar em qual dia?</h3><div class="swap">${days}</div>`;
+        else reasons.add(always?.[0] || direct[0]);
+      } else direct.forEach(x => reasons.add(x));
+
+      // No dia de trabalho, a folga só entra trocada por outra: são sempre 2 por semana.
+      if (curShift && noOff.length) {
+        const sorted = [curShift, ...others];
+        let found = 0;
+        const days = DAY_NAMES.map((name, x) => {
+          const free = x !== d && cells[x].type === 'OFF' && !isDayClosed(store, state.weekStartIso, x);
+          for (const sh of free ? sorted : []) {
+            const { cand, problems } = attempt({ [d]: { type: 'OFF', shiftId: '' }, [x]: work(sh) });
+            if (!problems.length) {
+              found++;
+              return panelButton(name, () => commitCells(emp, cand), 'btn', '', `Trabalhar ${onDay(x)}`);
+            }
+          }
+          return `<span class="${x === d ? 'now' : free ? 'off' : ''}" aria-hidden="true">${name}</span>`;
+        }).join('');
+        if (found) swaps = `<h3>Folgar ${onDay(d)} e trabalhar em qual dia?</h3><div class="swap">${days}</div>`;
+        else reasons.add(`Não dá para folgar ${onDay(d)}. ${noOff[0]}`);
+      }
+
+      const now = curShift ? `${curShift.name}, ${curShift.start} às ${curShift.end}` : cur.type === 'OFF' ? (holDay ? 'descanso do feriado' : 'folga') : 'ausente';
+      return panelShell(emp.name, `${FULL_DAY_NAMES[d]}, ${formatShortBr(addDaysIso(state.weekStartIso, d))}: ${now}`, `
+        ${hol ? `<div class="good">${escapeHtml(hol.name)}. A loja abre, com adicional ou folga de compensação.${holDay ? ' Quem não trabalha no feriado descansa nele e ainda tem as 2 folgas da semana.' : ''}</div>` : ''}
+        ${swaps}
+        ${buttons.length ? `<h3>${swaps ? 'Ou marcar como' : 'Mudar para'}</h3><div class="list">${buttons.join('')}</div>` : ''}
+        ${reasons.size ? `<div class="alert">${[...reasons].map(escapeHtml).join('<br>')}</div>` : ''}`);
+    }
+
+    function renderLawPanel(irregular) {
+      return panelShell('Fora da regra', 'Estas semanas precisam de ajuste.', irregular.map(({ emp, check }) => `
+        <div class="option">
+          <div><strong>${escapeHtml(emp.name)}</strong>${check.violations.map(v => `<div class="text">${escapeHtml(v)}</div>`).join('')}</div>
+          ${panelButton(`Refazer a semana de ${shortName(emp)}`, () => window.app.replanPerson(emp.id), 'btn go')}
+        </div>`).join(''));
+    }
+
+    function renderPanel(gaps, irregular) {
+      panelActions = [];
+      const p = ui.panel;
+      if (!p) return '';
+      if (p.kind === 'law' && irregular.length) return renderLawPanel(irregular);
+      if (p.kind === 'cover') {
+        const gap = gaps.find(g => g.store.id === p.storeId && g.sector.id === p.sectorId && g.d === p.d && (g.shift?.id || '') === (p.shiftId || ''));
+        if (gap) return renderCoverPanel(gap);
+      }
+      if (p.kind === 'edit') {
+        const emp = state.employees.find(e => e.id === p.empId);
+        if (emp && !isDayClosed(getStoreById(emp.storeId), state.weekStartIso, p.d)) return renderEditPanel(emp, p.d);
+      }
+      ui.panel = null;
+      return '';
+    }
+
+    function longShift() {
+      const lim = getPhaseLimits(phaseForWeek(state.weekStartIso)).dailyLimitMin;
+      return visibleStores().flatMap(s => s.shifts).find(sh => calcShiftNetMinutes(sh) > lim);
+    }
+
+    function renderStatus(gaps, irregular) {
+      const undo = ui.undo?.week === state.weekStartIso ? '<button type="button" class="btn clear" onclick="app.undo()">Desfazer</button>' : '';
+      const bad = (text, action) => `<div class="state bad" role="status"><strong>${ICON.alert}<span>${escapeHtml(text)}</span></strong><div class="row">${undo}${action}</div></div>`;
+      const lim = getPhaseLimits(phaseForWeek(state.weekStartIso));
+      if (longShift()) {
+        return bad(`Há turno acima de ${lim.dailyLimitStr} por dia, o limite da lei nesta semana`, '<button type="button" class="btn main" onclick="app.setTab(\'settings\')">Ajustar turnos</button>');
+      }
+      if (irregular.length) {
+        return bad(irregular.length > 1 ? `${irregular.length} pessoas estão fora da regra nesta semana` : `${irregular[0].emp.name} está fora da regra nesta semana`,
+          '<button type="button" class="btn main" onclick="app.openLaw()">Ver e corrigir</button>');
+      }
+      if (gaps.length) {
+        const g = gaps[0];
+        const more = gaps.length - 1;
+        return bad(`${gapText(g)}${more ? `, e mais ${more} ${more > 1 ? 'faltas' : 'falta'}` : ''}`,
+          `<button type="button" id="coverMain" class="btn main" onclick="${coverCall(g)}">Ver quem pode cobrir</button>`);
+      }
+      const perShift = visibleStores().some(st => state.sectors.some(sec => effectiveStaffMode(st, sec) === 'shift' && teamOf(st, sec).length));
+      return `<div class="state" role="status"><strong>${ICON.check}<span>Semana pronta. Todos os ${perShift ? 'turnos' : 'dias'} cobertos e dentro da lei.</span></strong>${undo}</div>`;
+    }
+
+    function renderCell(emp, store, d) {
+      if (isDayClosed(store, state.weekStartIso, d)) {
+        const hol = store.operatingDays[d].open && getHolidayForStoreDate(store, addDaysIso(state.weekStartIso, d));
+        return `<span class="shut">${hol ? escapeHtml(hol.name) : 'Fechada'}</span>`;
+      }
+      const c = getEmpWeekCells(emp.id)[d];
+      const sh = c.type === 'SHIFT' ? getShiftById(store, c.shiftId) : null;
+      // Feriado não trabalhado é descanso do feriado, à parte das 2 folgas: não aparece como "Folga".
+      const holRest = isHolidayRest(store, state.weekStartIso, d, c);
+      const text = sh ? sh.name || 'Turno' : holRest ? 'Feriado' : c.type === 'OFF' ? 'Folga' : 'Ausente';
+      const tip = sh ? `${sh.start} às ${sh.end}` : holRest ? 'Descanso do feriado, à parte das 2 folgas da semana' : '';
+      const sel = ui.panel?.kind === 'edit' && ui.panel.empId === emp.id && ui.panel.d === d;
+      return `
+        <div draggable="true" ondragstart="app.onCellDragStart(event, '${emp.id}', ${d})">
+          <button type="button" id="c-${emp.id}-${d}" class="cell ${c.type === 'OFF' ? 'off' : c.type === 'ABSENT' ? 'gone' : ''} ${sel ? 'sel' : ''}"
+            ${tip ? `title="${tip}"` : ''}
+            aria-label="${escapeHtml(`${text}${tip ? `, ${tip}` : ''}. ${emp.name}, ${FULL_DAY_NAMES[d]}. Mudar`)}"
+            onclick="app.openCell('${emp.id}', ${d})"><span>${escapeHtml(text)}</span>${sh ? shiftBar(store, sh) : ''}</button>
+        </div>`;
+    }
+
+    // Uma tabela por loja: os dias aparecem uma vez só e cada setor abre com quantas pessoas tem no dia.
+    function renderStoreBoard(store, gaps) {
+      const sectors = state.sectors.map(sector => ({ sector, team: teamOf(store, sector) })).filter(x => x.team.length);
+      if (!sectors.length) return '';
+      const dates = getWeekDates(state.weekStartIso);
+      const today = toIsoDate(new Date());
+      const keyInHead = store.shifts.length < 3; // com mais turnos, a legenda vai embaixo da tabela
+      const full = getPhaseLimits(phaseForWeek(state.weekStartIso)).weeklyHours * 60;
+      return `
+        <div class="card scroll">
+          <table class="board">
+            <thead><tr>
+              <th scope="col">${visibleStores().length > 1 ? `<b>${escapeHtml(store.name)}</b>` : ''}${keyInHead ? `<span class="key">${store.shifts.map(sh => `<span><strong>${escapeHtml(sh.name || 'Turno')}</strong> ${sh.start} às ${sh.end}</span>`).join('')}</span>` : '<span class="sr">Nome</span>'}</th>
+              ${dates.map((iso, d) => {
+                const hol = getHolidayForStoreDate(store, iso);
+                return `<th scope="col" class="${iso === today ? 'today' : ''}"><span>${DAY_NAMES[d]}<b>${Number(iso.slice(8))}</b></span>${hol && hol.rule !== 'CLOSED' ? '<small>Feriado</small>' : ''}</th>`;
+              }).join('')}
+              <th scope="col">Horas</th>
+            </tr></thead>
+            ${sectors.map(({ sector, team }) => `
+              <tbody>
+                <tr class="sector">
+                  <th scope="rowgroup"><h2>${escapeHtml(sector.name)}</h2>${sector.minStaff > 1 ? `${sector.minStaff} pessoas` : '1 pessoa'} por ${effectiveStaffMode(store, sector) === 'shift' ? 'turno' : 'dia'}</th>
+                  ${dates.map((_, d) => {
+                    const dayGaps = gaps.filter(g => g.store === store && g.sector === sector && g.d === d);
+                    if (dayGaps.length) {
+                      return `<td><div class="gaps">${dayGaps.map(g => {
+                        const turn = g.shift ? escapeHtml(g.shift.name || 'Turno') : '';
+                        return `<button type="button" class="cell gap" aria-label="Falta ${g.miss}${turn ? ` no turno ${turn}` : ''} ${onDay(d)}, ${escapeHtml(sector.name)}. Ver quem pode cobrir" onclick="${coverCall(g)}">Falta ${g.miss}${turn ? `<small>${turn}</small>` : ''}</button>`;
+                      }).join('')}</div></td>`;
+                    }
+                    if (isDayClosed(store, state.weekStartIso, d)) return '<td></td>';
+                    // Por turno: quantas pessoas em cada turno (ex.: 1M · 2T).
+                    if (effectiveStaffMode(store, sector) === 'shift') {
+                      const per = shiftsOnDay(store, d).map(sh => ({ sh, n: countWorking(team, d, undefined, sh.id) }));
+                      const full = per.map(({ sh, n }) => `${n} ${sh.name || 'Turno'}`).join(', ');
+                      return `<td><span title="${escapeHtml(full)}" aria-hidden="true">${per.map(({ sh, n }) => `${n}${escapeHtml(sh.code || (sh.name || 'T')[0])}`).join(' · ')}</span><span class="sr">${escapeHtml(full)}</span></td>`;
+                    }
+                    const n = countWorking(team, d);
+                    return `<td>${n} ${n === 1 ? 'pessoa' : 'pessoas'}</td>`;
+                  }).join('')}
+                  <td></td>
+                </tr>
+                ${team.map(emp => {
+                  const check = validateCandidateWeek(emp, getEmpWeekCells(emp.id));
+                  return `<tr>
+                    <th scope="row">${escapeHtml(emp.name)}</th>
+                    ${dates.map((_, d) => `<td ondragover="app.onCellDragOver(event, '${emp.id}', ${d})" ondragleave="app.onCellDragLeave(event)" ondrop="app.onCellDrop(event, '${emp.id}', ${d})">${renderCell(emp, store, d)}</td>`).join('')}
+                    <td class="hours ${!check.valid ? 'illegal' : check.totalMinutes !== full ? 'odd' : ''}">${formatHours(check.totalMinutes)}</td>
+                  </tr>`;
+                }).join('')}
+              </tbody>`).join('')}
+          </table>
+        </div>
+        ${keyInHead ? '' : `<div class="legend">${store.shifts.map(sh => `<span>${shiftBar(store, sh)}<span><strong>${escapeHtml(sh.name || 'Turno')}</strong> ${sh.start} às ${sh.end}</span></span>`).join('')}</div>`}`;
+    }
+
+    function renderPhoneDay(gaps) {
+      const dates = getWeekDates(state.weekStartIso);
+      const stores = visibleStores();
+      const day = ui.phoneDay ?? Math.max(0, dates.indexOf(toIsoDate(new Date())));
+      const groups = new Map();
+      const put = (key, head, emp, side) => {
+        if (!groups.has(key)) groups.set(key, { ...head, list: [] });
+        groups.get(key).list.push({ emp, side });
+      };
+      stores.filter(s => !isDayClosed(s, state.weekStartIso, day)).forEach(store => state.sectors.forEach(sector => teamOf(store, sector).forEach(emp => {
+        const c = getEmpWeekCells(emp.id)[day];
+        const side = sector.name + (stores.length > 1 ? `, ${store.name}` : '');
+        const sh = c.type === 'SHIFT' ? getShiftById(store, c.shiftId) : null;
+        if (sh) put(`${sh.name}|${sh.start}|${sh.end}`, { title: sh.name || 'Turno', time: `${sh.start} às ${sh.end}`, order: sh.start, bar: shiftBar(store, sh), cls: '' }, emp, side);
+        else if (isHolidayRest(store, state.weekStartIso, day, c)) put('HOL', { title: 'Descanso do feriado', time: 'à parte das 2 folgas', order: 'x1', cls: 'off' }, emp, side);
+        else if (c.type === 'OFF') put('OFF', { title: 'De folga', order: 'y', cls: 'off' }, emp, side);
+        else put('ABSENT', { title: 'Ausente', order: 'x', cls: 'gone' }, emp, side);
+      })));
+      const closed = stores.filter(s => isDayClosed(s, state.weekStartIso, day));
+      // A primeira falta já está na faixa do topo.
+      const dayGaps = gaps.filter(g => g.d === day && g !== gaps[0]);
+      return `
+        <div class="phone stack" style="gap:12px">
+          <div class="days">
+            ${dates.map((iso, d) => {
+              const gap = gaps.some(g => g.d === d);
+              return `<button type="button" id="day-${d}" class="${gap ? 'gap' : ''}" aria-pressed="${d === day}" aria-label="${DAY_NAMES[d]} ${Number(iso.slice(8))}${gap ? ', falta gente' : ''}" onclick="app.setPhoneDay(${d})">${DAY_NAMES[d]} <b>${Number(iso.slice(8))}</b></button>`;
+            }).join('')}
+          </div>
+          ${dayGaps.map(g => `<button type="button" class="btn" style="background:var(--warn2);border-color:var(--warn2);color:var(--warnInk)" onclick="${coverCall(g)}">${escapeHtml(gapText(g))}. Resolver</button>`).join('')}
+          ${closed.map(s => `<div class="card" style="padding:18px 16px;font-weight:700">${escapeHtml(getHolidayForStoreDate(s, dates[day])?.name || FULL_DAY_NAMES[day])}. ${escapeHtml(stores.length > 1 ? s.name : 'Loja')} fechada.</div>`).join('')}
+          ${groups.size ? `<div class="card">${[...groups.values()].sort((a, b) => a.order.localeCompare(b.order)).map(g => `
+            <section class="turn ${g.cls}">
+              <div class="turn-head"><h2>${escapeHtml(g.title)}</h2>${g.time ? `<span>${g.time}</span>` : ''}${g.bar || ''}</div>
+              ${g.list.map(({ emp, side }) => `<button type="button" id="m-${emp.id}-${day}" class="who" onclick="app.openCell('${emp.id}', ${day})">${escapeHtml(emp.name)}<span>${escapeHtml(side)}</span></button>`).join('')}
+            </section>`).join('')}</div>` : ''}
+        </div>`;
+    }
+
+    function renderBlank(title, text, button) {
+      return `
+        <div class="card blank">
+          <span class="strip" aria-hidden="true">${[0, 0, 0, 0, 0, 1, 1].map(x => `<i class="${x ? 'off' : ''}"></i>`).join('')}</span>
+          <h2>${title}</h2>
+          <p class="text">${text}</p>
+          ${button}
+        </div>`;
+    }
+
+    function renderSchedule() {
+      const people = getScheduleEmployees();
+      const gaps = listGaps();
+      const irregular = people.map(emp => ({ emp, check: validateCandidateWeek(emp, getEmpWeekCells(emp.id)) })).filter(x => !x.check.valid);
+      const ready = !gaps.length && !irregular.length;
+      const panel = renderPanel(gaps, irregular);
+      return `
+        <div class="between">
+          <div class="week">
+            <button type="button" id="weekPrev" class="btn icon" aria-label="Semana anterior" onclick="app.shiftWeek(-7)">${ICON.prev}</button>
+            <h1>${formatWeek(state.weekStartIso)}</h1>
+            <button type="button" id="weekNext" class="btn icon" aria-label="Próxima semana" onclick="app.shiftWeek(7)">${ICON.next}</button>
+          </div>
+          <div class="row tools">
+            ${state.stores.length > 1 ? `
+              <select id="storeFilter" aria-label="Loja" class="in slim" onchange="app.setScheduleStore(this.value)">
+                <option value="ALL">Todas as lojas</option>
+                ${state.stores.map(s => `<option value="${s.id}" ${state.activeScheduleStoreId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+              </select>` : ''}
+            ${state.weekStartIso !== thisWeek() ? '<button type="button" class="btn" onclick="app.goThisWeek()">Esta semana</button>' : ''}
+            ${people.length ? `
+              <button type="button" class="btn" onclick="app.regenerateWeek()">Refazer escala</button>
+              <button type="button" class="btn ${ready ? 'main' : ''}" onclick="app.printSchedule()">Imprimir</button>` : ''}
+          </div>
+        </div>
+        ${people.length ? `
+          ${renderStatus(gaps, irregular)}
+          <div class="split">
+            <div class="stack desk">${visibleStores().map(store => renderStoreBoard(store, gaps)).join('')}</div>
+            ${renderPhoneDay(gaps)}
+            ${panel}
+          </div>` : renderBlank(state.employees.length ? 'Esta loja ainda não tem equipe' : 'A escala começa pela equipe',
+            'Adicione quem trabalha com você e a semana é montada na hora: cinco dias de trabalho, dois de folga.',
+            '<button type="button" class="btn main big" onclick="app.setTab(\'team\'); app.newPerson()">Adicionar pessoa</button>')}`;
+    }
+
+    /* =========================================================================
+       IMPRESSÃO (UMA FOLHA POR LOJA)
+    ========================================================================= */
+    function getScheduleEmployees() {
+      return state.employees.filter(e => {
+        if (state.activeScheduleStoreId !== 'ALL' && e.storeId !== state.activeScheduleStoreId) return false;
+        if (state.activeScheduleSectorId !== 'ALL' && e.sectorId !== state.activeScheduleSectorId) return false;
+        return true;
+      });
+    }
+
+    // Uma folha por loja, com as pessoas que estão filtradas na Grade.
+    function renderPrintSheets() {
+      const week = state.weekStartIso;
+      const dates = getWeekDates(week);
+      const fullDate = iso => `${formatShortBr(iso)}/${iso.slice(0, 4)}`;
+      const people = getScheduleEmployees();
+      const sectorOrder = id => state.sectors.findIndex(x => x.id === id);
+
+      return state.stores.map(store => {
+        const team = people.filter(e => e.storeId === store.id)
+          .sort((a, b) => sectorOrder(a.sectorId) - sectorOrder(b.sectorId) || a.name.localeCompare(b.name, 'pt-BR', { numeric: true }));
+        if (!team.length) return '';
+        const city = getCityById(store.cityId);
+        const place = city.name && city.name !== 'Não definida' ? `, ${city.name}${city.uf ? `/${city.uf}` : ''}` : '';
+        const sector = state.activeScheduleSectorId !== 'ALL' ? state.sectors.find(x => x.id === state.activeScheduleSectorId) : null;
+
+        const cellHtml = (cell, d) => {
+          const hol = getHolidayForStoreDate(store, dates[d]);
+          if (!store.operatingDays[d].open) return '<td class="print-closed">Fechada</td>';
+          if (hol?.rule === 'CLOSED') return `<td class="print-closed">Feriado<small>${escapeHtml(hol.name)}</small></td>`;
+          if (cell.type === 'SHIFT') {
+            const sh = getShiftById(store, cell.shiftId);
+            return `<td><strong>${sh.start}–${sh.end}</strong><small>${escapeHtml(sh.name)}${hol ? ', feriado' : ''}</small></td>`;
+          }
+          if (cell.type === 'ABSENT') return '<td>Ausente</td>';
+          if (isHolidayRest(store, week, d, cell)) { holRest = true; return `<td class="print-off"><strong>Feriado</strong><small>${escapeHtml(hol.name)}</small></td>`; }
+          return '<td class="print-off"><strong>Folga</strong></td>';
+        };
+        let holRest = false;
+
+        const used = new Map();
+        const rows = team.map((emp, idx) => {
+          const cells = getEmpWeekCells(emp.id, week);
+          cells.forEach((c, d) => {
+            if (c.type !== 'SHIFT' || isDayClosed(store, week, d)) return;
+            const sh = getShiftById(store, c.shiftId);
+            used.set(sh.id, sh);
+          });
+          const sec = state.sectors.find(x => x.id === emp.sectorId);
+          const opens = emp.sectorId !== team[idx - 1]?.sectorId;
+          return `${opens ? `<tr class="print-sector"><td colspan="9">${escapeHtml(sec?.name || '')}</td></tr>` : ''}
+            <tr>
+              <td><strong>${escapeHtml(emp.name)}</strong></td>
+              ${cells.map(cellHtml).join('')}
+              <td>${formatHours(validateCandidateWeek(emp, cells, week).totalMinutes)}</td>
+            </tr>`;
+        }).join('');
+
+        return `
+          <section class="print-sheet">
+            <table>
+              <colgroup><col style="width:50mm" /><col span="7" /><col style="width:17mm" /></colgroup>
+              <thead>
+              <tr><td class="print-title" colspan="9">
+                <div class="print-head">
+                  <div>
+                    <h1>${escapeHtml(state.company.name)}</h1>
+                    <p>Escala de trabalho${store.name.trim() && store.name !== state.company.name ? `, ${escapeHtml(store.name)}` : ''}${escapeHtml(place)}${sector ? `, setor ${escapeHtml(sector.name)}` : ''}</p>
+                  </div>
+                  <div class="print-week">${fullDate(dates[0])} a ${fullDate(dates[6])}</div>
+                </div>
+              </td></tr>
+              <tr>
+                <th>Nome</th>
+                ${dates.map((iso, d) => `<th>${FULL_DAY_NAMES[d]}<small>${formatShortBr(iso)}</small></th>`).join('')}
+                <th>Horas</th>
+              </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+            <div class="print-foot">
+              <span>${[...used.values()].map(sh => `${escapeHtml(sh.name)}: ${sh.start}–${sh.end}, pausa de ${Number(sh.breakMinutes) || 0} min`).join('. ')}${holRest ? `${used.size ? '. ' : ''}Feriado: descanso do feriado, à parte das 2 folgas da semana` : ''}</span>
+              <span style="white-space:nowrap">Emitida em ${fullDate(toIsoDate(new Date()))}</span>
+            </div>
+            <div class="print-sign">Responsável pela escala</div>
+          </section>`;
+      }).join('');
+    }
+
+    function printScheduleNow() {
+      const root = document.getElementById('printRoot');
+      const pageTitle = document.title;
+      root.innerHTML = renderPrintSheets();
+      document.title = `Escala ${state.company.name} ${state.weekStartIso}`; // vira o nome sugerido do PDF
+      window.addEventListener('afterprint', () => {
+        root.innerHTML = '';
+        document.title = pageTitle;
+      }, { once: true });
+      window.print();
+    }
+
+    /* =========================================================================
+       10. EQUIPE, AJUSTES E ESTRUTURA DA PÁGINA
+    ========================================================================= */
+    function renderPersonPanel() {
+      const p = ui.person;
+      const store = getStoreById(p.storeId);
+      const set = f => `app.setPerson('${f}', this.value)`;
+      const num = (f, max, label) => `<label class="field">${label}<input type="number" class="in" min="0" max="${max}" value="${p[f]}" oninput="${set(f)}" /></label>`;
+      return panelShell(p.id ? p.savedName : 'Nova pessoa', '', `
+        <form class="stack" style="gap:16px" onsubmit="app.savePerson(event)">
+          <label class="field">Nome<input id="personName" type="text" class="in" required value="${escapeHtml(p.name)}" oninput="${set('name')}" /></label>
+          ${state.stores.length > 1 ? `<label class="field">Loja
+            <select id="personStore" class="in" onchange="app.setPersonStore(this.value)">${state.stores.map(s => `<option value="${s.id}" ${s.id === p.storeId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}</select></label>` : ''}
+          <div class="two">
+            <label class="field">Setor<select class="in" onchange="${set('sectorId')}">${state.sectors.map(s => `<option value="${s.id}" ${s.id === p.sectorId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}</select></label>
+            <label class="field">Turno de costume<select class="in" onchange="${set('defaultShiftId')}">${store.shifts.map(s => `<option value="${s.id}" ${s.id === p.defaultShiftId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}</select></label>
+          </div>
+          <label class="field">Sexo
+            <select class="in" onchange="${set('gender')}">
+              ${[['', 'Não informado'], ['F', 'Feminino'], ['M', 'Masculino']].map(([v, l]) => `<option value="${v}" ${v === (p.gender || '') ? 'selected' : ''}>${l}</option>`).join('')}
+            </select>
+            <small>Muda a regra de folga aos domingos. Sem informar, usamos a mais protetora: domingos alternados.</small>
+          </label>
+          <details ${Number(p.prevConsecDays) || Number(p.prevConsecSundays) ? 'open' : ''}>
+            <summary>Já vinha trabalhando antes de usar o sistema?</summary>
+            <div class="stack">
+              <p class="text">Até o domingo, ${formatShortBr(addDaysIso(p.histWeekIso || state.weekStartIso, -1))}. Depois disso o sistema conta sozinho.</p>
+              <div class="two">${num('prevConsecDays', 6, 'Dias seguidos')}${num('prevConsecSundays', 4, 'Domingos seguidos')}</div>
+            </div>
+          </details>
+          <div class="between">
+            <button type="submit" class="btn main">Salvar</button>
+            ${p.id ? '<button type="button" class="link danger" onclick="app.removePerson()">Tirar da equipe</button>' : ''}
+          </div>
+        </form>`);
+    }
+
+    function renderTeam() {
+      const n = state.employees.length;
+      const multi = state.stores.length > 1;
+      const list = words => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} e ${words.at(-1)}`;
+      const groups = state.stores.flatMap(store => state.sectors.map(sector => ({ store, sector, team: teamOf(store, sector) }))).filter(g => g.team.length);
+      const row = (emp, store) => {
+        const sh = getShiftById(store, emp.defaultShiftId);
+        const cells = getEmpWeekCells(emp.id);
+        const shut = d => isDayClosed(store, state.weekStartIso, d);
+        const holRest = d => isHolidayRest(store, state.weekStartIso, d, cells[d]);
+        const off = list(DAY_NAMES.filter((_, d) => cells[d].type === 'OFF' && !shut(d) && !holRest(d)).map(x => x.toLowerCase()));
+        const hol = list(DAY_NAMES.filter((_, d) => holRest(d)).map(x => x.toLowerCase()));
+        const offText = [off && `folga ${off}`, hol && `feriado ${hol}`].filter(Boolean).join('; ');
+        // Dias desta semana em outro turno (mudança à mão na Escala): mostrado para Equipe e Escala baterem.
+        const elsewhere = new Map();
+        cells.forEach((c, d) => {
+          if (c.type !== 'SHIFT' || c.shiftId === emp.defaultShiftId || shut(d)) return;
+          const name = getShiftById(store, c.shiftId)?.name || 'outro turno';
+          elsewhere.set(name, (elsewhere.get(name) || 0) + 1);
+        });
+        const otherText = [...elsewhere].map(([name, k]) => `${k} ${k > 1 ? 'dias' : 'dia'} em ${name}`).join(', ');
+        return `
+          <tr class="${ui.person?.id === emp.id ? 'sel' : ''}">
+            <th scope="row" class="who-name">${escapeHtml(emp.name)}${emp.gender ? '' : ' <span class="tag">Falta informar o sexo</span>'}<small>${escapeHtml(sh?.name || '')}${otherText ? ` (${escapeHtml(otherText)})` : ''}${offText ? `, ${offText}` : ''}</small></th>
+            <td>${escapeHtml(sh?.name || '')} <span class="muted">${sh ? `${sh.start} às ${sh.end}` : ''}</span>${otherText ? `<div class="muted" style="font-size:14px">Nesta semana: ${escapeHtml(otherText)}</div>` : ''}</td>
+            <td><div class="days-off"><span class="strip" aria-hidden="true">${cells.map((c, d) => `<i class="${shut(d) ? 'shut' : holRest(d) ? 'hol' : c.type === 'OFF' ? 'off' : c.type === 'ABSENT' ? 'gone' : ''}"></i>`).join('')}</span>${off || '<span class="muted">sem folga marcada</span>'}${hol ? `<span class="muted">feriado ${hol}</span>` : ''}</div></td>
+            <td><button type="button" id="p-${emp.id}" class="link" aria-label="Editar ${escapeHtml(emp.name)}" onclick="app.editPerson('${emp.id}')">Editar</button></td>
+          </tr>`;
+      };
+      return `
+        <div class="between">
+          <h1>${n === 0 ? 'Equipe' : n === 1 ? '1 pessoa na equipe' : `${n} pessoas na equipe`}</h1>
+          ${n ? '<button type="button" id="personAdd" class="btn main" onclick="app.newPerson()">Adicionar pessoa</button>' : ''}
+        </div>
+        <div class="split">
+          <div class="stack">
+            ${n ? `<div class="card" style="overflow:hidden"><table class="people">
+              <thead><tr><th scope="col">Nome</th><th scope="col">Turno de costume</th><th scope="col">Folgas, ${formatWeek(state.weekStartIso)}</th><th scope="col"><span class="sr">Editar</span></th></tr></thead>
+              ${groups.map(({ store, sector, team }) => `
+                <tbody>
+                  <tr class="group"><th colspan="4" scope="rowgroup"><h2>${escapeHtml(sector.name)}</h2>${multi ? `${escapeHtml(store.name)}, ` : ''}${team.length === 1 ? '1 pessoa' : `${team.length} pessoas`}</th></tr>
+                  ${team.map(emp => row(emp, store)).join('')}
+                </tbody>`).join('')}
+            </table></div>` : renderBlank('Quem trabalha com você?', 'Adicione a primeira pessoa. A escala é montada na hora.', '<button type="button" id="personAdd" class="btn main big" onclick="app.newPerson()">Adicionar pessoa</button>')}
+          </div>
+          ${ui.person ? renderPersonPanel() : ''}
+        </div>`;
+    }
+
+    function renderSettings() {
+      const i = Math.max(0, state.stores.findIndex(s => s.id === state.activeConfigStoreId));
+      const st = state.stores[i];
+      const multi = state.stores.length > 1;
+      const time = (d, f, all) => `<input type="time" class="in" aria-label="${all ? 'Segunda a sábado' : FULL_DAY_NAMES[d.dayIdx]}, ${f === 'start' ? 'abre' : 'fecha'} às" value="${d[f]}" onchange="app.${all ? `updateStoreWeekday(${i}, '${f}', this.value)` : `updateStoreDay(${i}, ${d.dayIdx}, '${f}', this.value)`}" />`;
+      const hours = (d, all) => d.open ? `<div class="row" style="gap:8px">${time(d, 'start', all)}<span>às</span>${time(d, 'end', all)}</div>` : '<span class="muted">Fechada</span>';
+      const dayRow = d => `<div class="hour"><label class="check"><input type="checkbox" id="open-${d.dayIdx}" ${d.open ? 'checked' : ''} onchange="app.updateStoreDay(${i}, ${d.dayIdx}, 'open', this.checked)" />${FULL_DAY_NAMES[d.dayIdx]}</label>${hours(d)}</div>`;
+      const weekdays = st.operatingDays.slice(0, 6);
+      const uneven = weekdays.some(d => !d.open || d.start !== weekdays[0].start || d.end !== weekdays[0].end);
+      const phase = phaseForWeek(state.weekStartIso);
+      const lim = getPhaseLimits(phase);
+      const cities = state.cities.map(cityLabel).filter(Boolean);
+      // Com uma loja só, empresa e loja costumam ser o mesmo nome: um campo basta.
+      const oneName = !multi && state.company.name === st.name;
+      const sec = (title, note, body) => `<section class="sec"><div><h2>${title}</h2>${note}</div><div class="stack">${body}</div></section>`;
+      return `
+        <div class="between">
+          <h1 id="storeTitle">${escapeHtml(st.name)}</h1>
+          <div class="row">
+            ${multi ? `<select id="configStore" aria-label="Loja" class="in slim" onchange="app.setConfigStore(this.value)">${state.stores.map(s => `<option value="${s.id}" ${s === st ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}</select>` : ''}
+            <button type="button" class="btn" onclick="app.addStore()">Adicionar loja</button>
+          </div>
+        </div>
+        <div class="card">
+          ${sec('Loja', 'O nome sai na escala impressa.', `
+            ${oneName
+              ? `<label class="field">Nome da loja<input type="text" class="in" value="${escapeHtml(st.name)}" oninput="app.setFirstStoreName(this.value)" /></label>`
+              : `<div class="two">
+                  <label class="field">Empresa<input type="text" class="in" value="${escapeHtml(state.company.name)}" oninput="app.updateCompanyName(this.value)" /></label>
+                  <label class="field">Loja<input type="text" class="in" value="${escapeHtml(st.name)}" oninput="app.updateStoreName(${i}, this.value)" /></label>
+                </div>`}
+            <div class="two">
+              <label class="field">Cidade<input type="text" class="in" value="${escapeHtml(cityLabel(getCityById(st.cityId)))}" placeholder="Ex.: Caruaru, PE" oninput="app.updateStoreCity(${i}, this.value)" onchange="app.mergeCities()" /></label>
+              <label class="field">Ramo<select id="segment" class="in" onchange="app.updateStoreSegment(${i}, this.value)">
+                <option value="comercio" ${st.segment === 'comercio' ? 'selected' : ''}>Comércio</option>
+                <option value="servicos" ${st.segment !== 'comercio' ? 'selected' : ''}>Serviços ou indústria</option>
+              </select></label>
+            </div>`)}
+          ${sec('Horário', 'Quando a loja abre e fecha.', `
+            <div>${uneven || ui.dayByDay ? st.operatingDays.map(dayRow).join('') : `
+              <div class="hour"><span class="check">Segunda a sábado</span>${hours(weekdays[0], true)}</div>
+              ${dayRow(st.operatingDays[6])}`}</div>
+            ${uneven || ui.dayByDay ? '' : '<div><button type="button" class="btn" onclick="app.showDayByDay()">Horário diferente em algum dia</button></div>'}`)}
+          ${sec('Turnos', `A lei permite ${lim.dailyLimitStr} por dia e ${lim.weeklyHours}h por semana.${phase === 'phase1' ? ' Em 16/12/2027 passa para 8h e 40h.' : ''}`, `
+            ${state.company.phase === 'phase2' && autoPhase(state.weekStartIso) === 'phase1' ? `
+              <div class="good between"><span>Sua empresa já usa o limite de 2027.</span><button type="button" class="btn clear" onclick="app.useAutoPhase()">Usar o limite atual</button></div>` : ''}
+            ${renderWorkMode(i)}
+            <div id="modeNote_${i}" role="status">${renderModeNote(i)}</div>
+            ${renderShiftRows(i)}
+            <div class="row">
+              ${st.workMode === 'single' ? '' : `<button type="button" class="btn" onclick="app.addStoreShift(${i})">Adicionar turno</button>`}
+              ${multi ? `<button type="button" class="link" onclick="app.replicateStoreToAll(${i})">Usar horários e turnos em todas as lojas</button>` : ''}
+            </div>`)}
+          ${sec('Setores', `Quantas pessoas cada setor precisa${anyStoreWithShifts() ? ', por dia ou em cada turno' : ' por dia'}.${multi ? ' Vale para todas as lojas.' : ''}`, `
+            <div class="lines">${state.sectors.map((x, s) => `<div>${renderSectorRow(x, s)}</div>`).join('')}</div>
+            <div><button type="button" class="btn" onclick="app.addSector()">Adicionar setor</button></div>`)}
+          ${sec('Feriados', 'Escolha se a loja abre ou fecha em cada um.', `
+            <div>${state.holidays.map((h, n) => ({ h, n })).sort((a, b) => a.h.date.localeCompare(b.h.date)).map(({ h, n }) => `
+              <div class="hol">
+                <time datetime="${h.date}">${formatShortBr(h.date)}<small>${h.date.slice(0, 4)}</small></time>
+                <div><strong>${escapeHtml(h.name)}</strong>${h.scope !== 'NATIONAL' && h.cityId ? `<div class="muted" style="font-size:14px">${escapeHtml(cityLabel(getCityById(h.cityId)) || 'Uma cidade')}</div>` : ''}</div>
+                <select id="hol-${h.id}" aria-label="${escapeHtml(h.name)}" class="in slim" onchange="app.setHolidayRule(${n}, this.value)">
+                  <option value="CLOSED" ${h.rule === 'CLOSED' ? 'selected' : ''}>Loja fechada</option>
+                  <option value="OPEN_COMP" ${h.rule !== 'CLOSED' ? 'selected' : ''}>Loja aberta</option>
+                </select>
+                <button type="button" class="btn icon bare" aria-label="Excluir feriado ${escapeHtml(h.name)}" onclick="app.removeHoliday(${n})">${ICON.close}</button>
+              </div>`).join('')}</div>
+            <details>
+              <summary>Adicionar feriado</summary>
+              <form class="stack" style="padding-top:8px" onsubmit="app.addHoliday(event)">
+                <div class="two">
+                  <label class="field">Nome<input id="holName" type="text" class="in" required /></label>
+                  <label class="field">Data<input id="holDate" type="date" class="in" required /></label>
+                  <label class="field">Vale para<select id="holCity" class="in"><option value="">Todas as lojas</option>${cities.map(c => `<option>${escapeHtml(c)}</option>`).join('')}</select></label>
+                  <label class="field">Neste dia<select id="holRule" class="in"><option value="CLOSED">Loja fechada</option><option value="OPEN_COMP">Loja aberta</option></select></label>
+                </div>
+                <div><button type="submit" class="btn main">Salvar feriado</button></div>
+              </form>
+            </details>`)}
+        </div>
+        ${state.auditLog.length ? `
+          <details>
+            <summary>Ver mudanças que a lei bloqueou (${state.auditLog.length})</summary>
+            <div class="card pad">${state.auditLog.map(l => `
+              <div class="line"><strong>${escapeHtml(l.empName)}</strong> <span class="muted">${escapeHtml(l.timestamp)}, ${escapeHtml(l.action)}</span>${l.violations.map(v => `<div class="text">${escapeHtml(v)}</div>`).join('')}</div>`).join('')}</div>
+          </details>` : ''}
+        ${multi ? `<div><button type="button" class="link danger" onclick="app.removeStore(${i})">Excluir ${escapeHtml(st.name)}</button></div>` : ''}`;
+    }
+
+    function renderMainAppScreen() {
+      const tabs = [['schedule', 'Escala', renderSchedule], ['team', 'Equipe', renderTeam], ['settings', 'Ajustes', renderSettings]];
+      const cur = tabs.find(t => t[0] === state.activeTab) || tabs[0];
+      return `
+        <header class="top"><div>
+          <div class="logo">${LOGO}EscalaFácil</div>
+          <nav class="nav" aria-label="Principal">
+            ${tabs.map(([id, label]) => `<button type="button" id="tab-${id}" ${id === cur[0] ? 'aria-current="page"' : ''} onclick="app.setTab('${id}')">${ICON[id]}${label}</button>`).join('')}
+          </nav>
+          <div id="cloudStatusBadge" class="saved" role="status"></div>
+          <button type="button" class="link" onclick="app.logout()">Sair</button>
+        </div></header>
+        <main class="wrap ${cur[0] === 'schedule' ? '' : 'narrow'}">${cur[2]()}</main>`;
+    }
+
+    function render() {
+      const root = document.getElementById('appRoot');
+      const keep = ui.focusId || document.activeElement?.id;
+      ui.focusId = null;
+      if (ui.screen === 'auth') root.innerHTML = renderAuthScreen();
+      else if (ui.screen === 'onboarding') root.innerHTML = renderOnboardingScreen();
+      else {
+        ensureWeek(state.weekStartIso);
+        enforceRules();
+        root.innerHTML = renderMainAppScreen();
+      }
+      // A tela é refeita inteira: devolve o foco para quem usa teclado ou leitor de tela.
+      if (keep && !document.getElementById('modalRoot').innerHTML) document.getElementById(keep)?.focus({ preventScroll: true });
+      updateCloudBadge();
+      persistIfChanged();
+    }
+
+    /* =========================================================================
+       11. AÇÕES (window.app)
+    ========================================================================= */
+    function rememberWeek() {
+      ui.undo = { week: state.weekStartIso, json: JSON.stringify(state.schedulesByWeek[state.weekStartIso] || {}) };
+    }
+
+    // Toda mudança manual na escala passa por aqui, com a trava legal.
+    function commitCells(emp, cand) {
+      if (newViolations(emp, getEmpWeekCells(emp.id), cand).length) return showToast('A lei não permite essa mudança.');
+      rememberWeek();
+      state.schedulesByWeek[state.weekStartIso][emp.id] = cand;
+      window.app.closePanel();
+      scheduleCloudSave();
+      showToast('Escala atualizada.');
+    }
+
+    const AUTH_ERRORS = {
+      'auth/email-already-in-use': 'Este e-mail já tem conta. Toque em "Já tenho conta".',
+      'auth/invalid-email': 'E-mail inválido. Confira e tente de novo.',
+      'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.',
+      'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos.',
+      'auth/network-request-failed': 'Sem internet. Confira a conexão e tente de novo.',
+    };
+
+    window.app = {
+      closeModal,
+      runModalAction(i) {
+        const action = modalActions[i];
+        modalCancel = null;
+        closeModal();
+        if (action) action.run();
+      },
+
+      // Conta
+      setAuthMode(mode) { ui.authMode = mode; ui.authError = ''; ui.authInfo = ''; render(); },
+      togglePassword(btn) {
+        const input = document.getElementById('authPassword');
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.textContent = show ? 'Ocultar' : 'Mostrar';
+        btn.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha');
+      },
+      setAuthEmail(val) { ui.authEmail = val.trim(); },
+      async resetPassword() {
+        const email = document.getElementById('authEmail').value.trim();
+        ui.authEmail = email;
+        ui.authError = '';
+        ui.authInfo = '';
+        if (!email) {
+          ui.authError = 'Digite seu e-mail e toque de novo em "Esqueci a senha".';
+          render();
+          return;
+        }
+        try {
+          await sendPasswordResetEmail(auth, email);
+        } catch (err) {
+          // Conta inexistente recebe a mesma resposta, para não revelar quem tem cadastro.
+          if (err.code !== 'auth/user-not-found') ui.authError = AUTH_ERRORS[err.code] || 'Não foi possível enviar o e-mail. Tente novamente.';
+        }
+        if (!ui.authError) ui.authInfo = `Se houver uma conta com ${email}, enviamos um link para criar uma nova senha. Confira também o spam.`;
+        render();
+      },
+      async submitAuthForm(ev) {
+        ev.preventDefault();
+        const email = document.getElementById('authEmail').value.trim();
+        const pass = document.getElementById('authPassword').value;
+        ui.authEmail = email;
+        ui.authError = '';
+        ui.authInfo = '';
+        if (!firebaseAvailable || !auth) {
+          ui.authError = 'Não foi possível conectar. Recarregue a página.';
+          render();
+          return;
+        }
+        ui.authLoading = true;
+        render();
+        try {
+          if (ui.authMode === 'login') await signInWithEmailAndPassword(auth, email, pass);
+          else await createUserWithEmailAndPassword(auth, email, pass);
+        } catch (err) {
+          ui.authError = AUTH_ERRORS[err.code] || (ui.authMode === 'login' ? 'E-mail ou senha incorretos.' : 'Não foi possível criar a conta. Tente novamente.');
+          ui.authLoading = false;
+          render();
+        }
+      },
+      async logout() {
+        if (firebaseAvailable && auth) {
+          if (saveDebounceTimer) await saveCloudImmediate();
+          detachWorkspaceListener();
+          await signOut(auth);
+        }
+        currentUser = null;
+        Object.assign(ui, { screen: 'auth', authLoading: false, panel: null, person: null, undo: null });
+        render();
+      },
+
+      // Primeiro acesso
+      goOnboardingStep(n) {
+        state.onboardingStep = Math.min(3, Math.max(1, n));
+        render();
+        window.scrollTo({ top: 0 });
+      },
+      setFirstStoreName(val) { state.company.name = val; this.updateStoreName(0, val); },
+      setFirstStoreHours(field, val) {
+        if (!val) return;
+        const store = state.stores[0];
+        store.operatingDays.forEach(d => { d[field] = val; });
+        // Enquanto a pessoa não escolheu o modo, ele acompanha o horário: cabe num turno ou não.
+        if (!ui.modeChosen) {
+          const lim = getPhaseLimits(phaseForWeek(thisWeek())).dailyLimitMin;
+          store.workMode = suggestShifts(store.operatingDays[0].start, store.operatingDays[0].end, lim).length > 1 ? 'shifts' : 'single';
+          document.querySelectorAll('input[name=workMode_0]').forEach(r => { r.checked = r.value === store.workMode; });
+        }
+        applySuggestedShifts(store);
+        const note = document.getElementById('modeNote_0');
+        if (note) note.innerHTML = renderModeNote(0);
+        scheduleCloudSave();
+      },
+      // Um horário só ou por turnos.
+      setStoreWorkMode(stIdx, mode) {
+        const store = state.stores[stIdx];
+        if (!store || store.workMode === mode) return;
+        const lim = getPhaseLimits(phaseForWeek(thisWeek())).dailyLimitMin;
+        // No primeiro acesso ainda não há escala: os turnos são sugeridos de novo.
+        if (!state.onboardingCompleted) {
+          ui.modeChosen = true;
+          store.workMode = mode;
+          applySuggestedShifts(store);
+          scheduleCloudSave();
+          render();
+          return;
+        }
+        if (mode === 'shifts') {
+          store.workMode = 'shifts';
+          let msg = 'A loja agora trabalha por turnos.';
+          if (store.shifts.length < 2) {
+            const sh = secondShiftFor(store, lim);
+            store.shifts.push(sh);
+            fitShift(sh);
+            msg = `Turno ${sh.name} criado: ${sh.start} às ${sh.end}. Escolha em Equipe quem trabalha nele.`;
+          }
+          scheduleCloudSave();
+          render();
+          showToast(msg);
+          return;
+        }
+        const [keep, ...extra] = store.shifts;
+        const finish = () => {
+          store.workMode = 'single';
+          scheduleCloudSave();
+          render();
+        };
+        if (!extra.length) return finish();
+        const people = state.employees.filter(e => e.storeId === store.id);
+        const moved = people.filter(e => extra.some(sh => e.defaultShiftId === sh.id
+          || futureWeeks().some(wk => (state.schedulesByWeek[wk][e.id] || []).some(c => c.shiftId === sh.id)))).length;
+        openConfirmModal({
+          title: 'Trabalhar com um horário só?',
+          text: `${extra.length > 1 ? `Os turnos ${extra.map(sh => sh.name).join(', ')} serão removidos` : `O turno ${extra[0].name} será removido`}. `
+            + `${moved ? `${moved} ${moved > 1 ? 'pessoas passam' : 'pessoa passa'} para ${keep.name} (${keep.start} às ${keep.end}). Os dias que ficariam fora da lei são remanejados.` : `Fica só ${keep.name} (${keep.start} às ${keep.end}).`}`,
+          actions: [{
+            label: 'Usar um horário só',
+            run: () => {
+              archiveShifts(extra);
+              store.shifts = [keep];
+              const dropped = remapShifts(people, () => keep.id);
+              finish();
+              if (dropped) showToast(`${dropped} ${dropped > 1 ? 'dias remanejados' : 'dia remanejado'} na troca de turno.`);
+            },
+          }],
+          onCancel: () => render(),
+        });
+      },
+      toggleFirstStoreSunday(open) {
+        const store = state.stores[0];
+        Object.assign(store.operatingDays[6], { open, start: store.operatingDays[0].start, end: store.operatingDays[0].end });
+        store.opensSunday = open;
+        scheduleCloudSave();
+      },
+      // Um nome por linha. Quem já existe mantém o cadastro, mesmo quando o nome é corrigido.
+      setSectorNames(sectorId, text) {
+        const names = text.split('\n').map(x => x.trim()).filter(Boolean);
+        const pool = state.employees.filter(e => e.sectorId === sectorId);
+        const rest = state.employees.filter(e => e.sectorId !== sectorId);
+        const take = test => { const i = pool.findIndex(test); return i < 0 ? null : pool.splice(i, 1)[0]; };
+        const found = names.map(n => take(e => e.name === n));
+        const team = names.map((name, i) => {
+          const emp = found[i] || pool.shift();
+          if (emp) { emp.name = name; return emp; }
+          return null;
+        });
+        team.forEach((emp, i) => { if (!emp) team[i] = newEmployee(names[i], state.stores[0], sectorId, [...rest, ...team.filter(Boolean)]); });
+        state.employees = [...rest, ...team];
+        scheduleCloudSave();
+      },
+      async finishOnboarding() {
+        if (!state.employees.length) return showToast('Escreva o nome de pelo menos uma pessoa.');
+        state.company.name = state.company.name.trim() || 'Minha empresa';
+        state.stores.forEach((s, i) => { s.name = s.name.trim() || (i ? `Loja ${i + 1}` : state.company.name); });
+        state.sectors.forEach((s, i) => { s.name = s.name.trim() || (i ? `Setor ${i + 1}` : 'Equipe'); });
+        normalizeCities();
+        state.onboardingCompleted = true;
+        state.activeTab = 'schedule';
+        state.activeScheduleStoreId = state.stores.length > 1 ? 'ALL' : state.stores[0].id;
+        generateAllSchedulesForWeek(state.weekStartIso);
+        ui.screen = 'app';
+        render();
+        window.scrollTo({ top: 0 });
+        if (!await saveCloudImmediate()) showToast('Escala montada. Ainda não foi possível salvar; confira a internet.');
+      },
+
+      // Navegação
+      setTab(tab) {
+        if (state.activeTab === 'settings') normalizeCities();
+        state.activeTab = tab;
+        Object.assign(ui, { panel: null, person: null, undo: null });
+        render();
+        window.scrollTo({ top: 0 });
+      },
+      setScheduleStore(id) { state.activeScheduleStoreId = id; ui.panel = null; render(); },
+      setConfigStore(id) { state.activeConfigStoreId = id; ui.dayByDay = false; render(); },
+      setWeek(iso) { state.weekStartIso = iso; Object.assign(ui, { panel: null, undo: null, phoneDay: null }); render(); },
+      shiftWeek(days) { this.setWeek(addDaysIso(state.weekStartIso, days)); },
+      goThisWeek() { ui.focusId = 'weekNext'; this.setWeek(thisWeek()); },
+      setPhoneDay(d) { ui.phoneDay = d; render(); },
+
+      // Painel lateral
+      openPanel(panel) { ui.returnTo = document.activeElement?.id; ui.panel = panel; ui.focusId = 'panelTitle'; render(); },
+      openCell(empId, d) { this.openPanel({ kind: 'edit', empId, d }); },
+      openCover(storeId, sectorId, d, shiftId = '') { this.openPanel({ kind: 'cover', storeId, sectorId, d, shiftId }); },
+      openLaw() { this.openPanel({ kind: 'law' }); },
+      showAllCover() { ui.panel.all = true; render(); },
+      runPanelAction(i) { panelActions[i]?.(); },
+      closePanel() { ui.panel = null; ui.person = null; ui.focusId = ui.returnTo; render(); },
+
+      // Escala
+      undo() {
+        if (!ui.undo) return;
+        const old = JSON.parse(ui.undo.json);
+        state.schedulesByWeek[ui.undo.week] = old;
+        ui.undo = null;
+        ui.panel = null;
+        scheduleCloudSave();
+        render();
+        showToast('Mudança desfeita.');
+      },
+      replanPerson(empId) {
+        rememberWeek();
+        const ok = fixPerson(state.employees.find(e => e.id === empId), state.weekStartIso);
+        this.closePanel();
+        scheduleCloudSave();
+        showToast(ok ? 'Semana refeita dentro da lei.' : 'Não há combinação dentro da lei. Confira turnos e horários em Ajustes.');
+      },
+      regenerateWeek() {
+        const people = getScheduleEmployees();
+        if (!people.length) return showToast('Cadastre a equipe antes de montar a escala.');
+        const adjusted = people.reduce((n, e) => n + getEmpWeekCells(e.id).filter(c => c.manual || c.type === 'ABSENT').length, 0);
+        const run = keepManual => () => {
+          rememberWeek();
+          planWeek(state.weekStartIso, people, keepManual);
+          ui.panel = null;
+          scheduleCloudSave();
+          render();
+          showToast('Escala refeita.');
+        };
+        openConfirmModal({
+          title: 'Refazer a escala desta semana?',
+          text: adjusted
+            ? `Você mudou ${adjusted} ${adjusted > 1 ? 'dias' : 'dia'} à mão nesta semana. Dá para manter essas mudanças e refazer só o resto.`
+            : 'A semana será montada de novo para toda a equipe. Você pode desfazer depois.',
+          actions: adjusted
+            ? [{ label: 'Manter mudanças', run: run(true) }, { label: 'Refazer tudo', run: run(false) }]
+            : [{ label: 'Refazer', run: run(false) }],
+        });
+      },
+      printSchedule() {
+        const people = getScheduleEmployees();
+        if (!people.length) return showToast('Não há ninguém na escala para imprimir.');
+        const irregular = people.filter(e => !validateCandidateWeek(e, getEmpWeekCells(e.id)).valid).length;
+        if (irregular && state.weekStartIso >= thisWeek()) {
+          const overLimit = !!longShift();
+          return openConfirmModal({
+            title: 'Corrija antes de imprimir',
+            text: overLimit ? 'Há turno acima do limite da lei nesta semana.' : `${irregular} ${irregular > 1 ? 'pessoas estão' : 'pessoa está'} fora da regra da escala 5x2.`,
+            actions: [overLimit ? { label: 'Ajustar turnos', run: () => this.setTab('settings') } : { label: 'Ver e corrigir', run: () => this.openLaw() }],
+            cancelLabel: 'Voltar',
+          });
+        }
+        const gaps = listGaps().length;
+        if (!irregular && !gaps) return printScheduleNow();
+        openConfirmModal({
+          title: 'Imprimir mesmo assim?',
+          text: [irregular && `${irregular} ${irregular > 1 ? 'pessoas estão' : 'pessoa está'} fora da regra.`, gaps && `Ainda ${gaps > 1 ? `há ${gaps} faltas` : 'há 1 falta'} de gente na semana.`].filter(Boolean).join(' '),
+          actions: [{ label: 'Imprimir', run: printScheduleNow }],
+          cancelLabel: 'Voltar',
+        });
+      },
+
+      // Arrastar um dia sobre outro, na mesma pessoa, troca os dois
+      swapDays(empId, a, b) {
+        const cells = getEmpWeekCells(empId).map(c => ({ ...c }));
+        [cells[a], cells[b]] = [{ ...cells[b], manual: true }, { ...cells[a], manual: true }];
+        return cells;
+      },
+      onCellDragStart(ev, empId, fromDay) {
+        ui.dragPayload = { empId, fromDay };
+        ev.dataTransfer.effectAllowed = 'move';
+      },
+      onCellDragOver(ev, empId, toDay) {
+        const p = ui.dragPayload;
+        if (!p || p.empId !== empId || p.fromDay === toDay) return;
+        ev.preventDefault();
+        const emp = state.employees.find(e => e.id === empId);
+        const ok = !newViolations(emp, getEmpWeekCells(empId), this.swapDays(empId, p.fromDay, toDay)).length;
+        ev.currentTarget.classList.toggle('drag-valid', ok);
+        ev.currentTarget.classList.toggle('drag-invalid', !ok);
+      },
+      onCellDragLeave(ev) { ev.currentTarget.classList.remove('drag-valid', 'drag-invalid'); },
+      onCellDrop(ev, empId, toDay) {
+        ev.preventDefault();
+        this.onCellDragLeave(ev);
+        const p = ui.dragPayload;
+        ui.dragPayload = null;
+        if (!p || p.empId !== empId || p.fromDay === toDay) return;
+        const emp = state.employees.find(e => e.id === empId);
+        const cells = this.swapDays(empId, p.fromDay, toDay);
+        const blocked = newViolations(emp, getEmpWeekCells(empId), cells);
+        if (!blocked.length) return commitCells(emp, cells);
+        logAuditBlock(emp, `Trocar ${DAY_NAMES[p.fromDay]} e ${DAY_NAMES[toDay]}`, blocked);
+        scheduleCloudSave();
+        openConfirmModal({ title: 'A lei não permite essa troca', list: blocked, cancelLabel: 'Entendi' });
+      },
+
+      // Equipe
+      newPerson() {
+        const store = state.activeScheduleStoreId === 'ALL' ? state.stores[0] : getStoreById(state.activeScheduleStoreId);
+        ui.returnTo = 'personAdd';
+        ui.person = { ...newEmployee('', store, state.sectors[0].id, state.employees), id: null };
+        ui.focusId = 'personName';
+        render();
+      },
+      editPerson(id) {
+        const emp = state.employees.find(e => e.id === id);
+        ui.returnTo = `p-${id}`;
+        ui.person = { ...emp, savedName: emp.name };
+        ui.focusId = 'panelTitle';
+        render();
+      },
+      setPerson(field, val) { ui.person[field] = val; },
+      setPersonStore(id) {
+        ui.person.storeId = id;
+        ui.person.defaultShiftId = shiftMapper(getStoreById(id).shifts)(ui.person.defaultShiftId);
+        render();
+      },
+      savePerson(ev) {
+        ev.preventDefault();
+        const { savedName, ...p } = ui.person;
+        p.name = p.name.trim();
+        if (!p.name) return showToast('Escreva o nome da pessoa.');
+        p.prevConsecDays = Math.min(6, Math.max(0, Number(p.prevConsecDays) || 0));
+        p.prevConsecSundays = Math.min(4, Math.max(0, Number(p.prevConsecSundays) || 0));
+        // O turno escolhido tem de existir na loja escolhida (outro aparelho pode ter apagado).
+        const store = getStoreById(p.storeId);
+        p.storeId = store.id;
+        if (!store.shifts.some(sh => sh.id === p.defaultShiftId)) p.defaultShiftId = shiftMapper(store.shifts)(p.defaultShiftId);
+        let emp = state.employees.find(e => e.id === p.id);
+        let msg = `${p.name} entrou na equipe.`;
+        let resync = false;
+        if (emp) {
+          resync = emp.storeId !== p.storeId || emp.defaultShiftId !== p.defaultShiftId;
+        } else {
+          if (p.id) return this.closePanel(); // excluída em outro aparelho
+          emp = { id: uid('emp') };
+          state.employees.push(emp);
+          delete p.id;
+        }
+        if ((Number(emp.prevConsecDays) || 0) !== p.prevConsecDays || (Number(emp.prevConsecSundays) || 0) !== p.prevConsecSundays) p.histWeekIso = state.weekStartIso;
+        // Primeiro o cadastro; depois a escala, de hoje em diante, vai inteira para o turno escolhido.
+        Object.assign(emp, p);
+        if (resync) {
+          const dropped = remapShifts([emp], () => emp.defaultShiftId);
+          const sh = getShiftById(store, emp.defaultShiftId);
+          msg = `Salvo. Escala atualizada para o turno ${sh?.name || ''}${state.stores.length > 1 ? `, em ${store.name}` : ''}.`
+            + (dropped ? ` ${dropped} ${dropped > 1 ? 'dias precisaram mudar' : 'dia precisou mudar'} para seguir a lei.` : '');
+        } else if (p.id) {
+          msg = 'Salvo.';
+        }
+        this.closePanel();
+        scheduleCloudSave();
+        showToast(msg);
+      },
+      removePerson() {
+        const emp = state.employees.find(e => e.id === ui.person?.id);
+        if (!emp) return this.closePanel();
+        openConfirmModal({
+          title: `Tirar ${emp.name} da equipe?`,
+          text: 'A pessoa e todas as escalas dela, inclusive as passadas, serão apagadas. Não dá para desfazer.',
+          actions: [{
+            label: 'Tirar da equipe',
+            run: () => {
+              state.employees = state.employees.filter(e => e !== emp);
+              Object.values(state.schedulesByWeek).forEach(week => { delete week[emp.id]; });
+              ui.returnTo = 'personAdd';
+              this.closePanel();
+              scheduleCloudSave();
+            },
+          }],
+        });
+      },
+
+      // Loja
+      updateCompanyName(val) { state.company.name = val; scheduleCloudSave(); },
+      updateStoreName(idx, val) {
+        state.stores[idx].name = val;
+        const title = document.getElementById('storeTitle');
+        if (title) title.textContent = val;
+        scheduleCloudSave();
+      },
+      updateStoreCity(idx, val) {
+        const [, name, uf] = val.trim().match(/^(.*?)(?:\s*[,/-]\s*([A-Za-z]{2}))?$/);
+        Object.assign(ownCityForStore(state.stores[idx]), { name: name.trim(), uf: (uf || '').toUpperCase() });
+        scheduleCloudSave();
+      },
+      // Duas lojas na mesma cidade dividem os mesmos feriados.
+      mergeCities() { normalizeCities(); scheduleCloudSave(); },
+      updateStoreSegment(idx, val) { state.stores[idx].segment = val; scheduleCloudSave(); },
+      addStore() {
+        const n = state.stores.length + 1;
+        const src = state.stores[0];
+        const store = {
+          id: uid('store'),
+          name: `Loja ${n}`,
+          cityId: src.cityId,
+          segment: src.segment,
+          manager: '',
+          opensSunday: src.opensSunday,
+          operatingDays: src.operatingDays.map(d => ({ ...d })),
+          shifts: src.shifts.map(sh => ({ ...sh, id: uid('sh') })),
+          workMode: src.workMode,
+        };
+        state.stores.push(store);
+        state.setupProfile.companyMode = 'multi';
+        state.activeConfigStoreId = store.id;
+        state.activeScheduleStoreId = 'ALL';
+        ui.dayByDay = false;
+        scheduleCloudSave();
+        render();
+        showToast('Loja criada com os horários e turnos da primeira. Mude o que precisar.');
+      },
+      removeStore(idx) {
+        if (state.stores.length < 2) return;
+        const gone = state.stores[idx];
+        const target = state.stores.find((_, i) => i !== idx);
+        const people = state.employees.filter(e => e.storeId === gone.id).length;
+        openConfirmModal({
+          title: `Excluir ${gone.name}?`,
+          text: people
+            ? `${people} ${people > 1 ? 'pessoas passam' : 'pessoa passa'} para ${target.name}, no turno equivalente. Os dias que ficariam fora da lei são remanejados.`
+            : 'Os horários e turnos desta loja serão apagados.',
+          actions: [{
+            label: 'Excluir loja',
+            run: () => {
+              const dropped = removeStoreAt(idx);
+              scheduleCloudSave();
+              render();
+              if (dropped) showToast(`${dropped} ${dropped > 1 ? 'dias remanejados' : 'dia remanejado'} na mudança.`);
+            },
+          }],
+        });
+      },
+      showDayByDay() { ui.dayByDay = true; render(); },
+      updateStoreWeekday(stIdx, field, val) {
+        if (!val) return;
+        state.stores[stIdx].operatingDays.forEach(d => { if (d.dayIdx < 6) d[field] = val; });
+        this.refreshShiftProblems(stIdx);
+        scheduleCloudSave();
+      },
+      updateStoreDay(stIdx, dayIdx, field, val) {
+        const store = state.stores[stIdx];
+        if (field !== 'open') {
+          if (!val) return;
+          store.operatingDays[dayIdx][field] = val;
+          ui.dayByDay = ui.dayByDay || dayIdx < 6;
+          this.refreshShiftProblems(stIdx);
+          scheduleCloudSave();
+          return;
+        }
+        const apply = v => {
+          store.operatingDays[dayIdx].open = v;
+          if (dayIdx === 6) store.opensSunday = v;
+        };
+        if (!val && store.operatingDays.filter(d => d.open).length === 1) { render(); return showToast('A loja precisa abrir pelo menos um dia.'); }
+        ui.dayByDay = ui.dayByDay || dayIdx < 6;
+        apply(val);
+        const affected = val ? 0 : countFutureShifts((emp, c, d, wk) => emp.storeId === store.id && d === dayIdx && isClosedShift(emp, c, d, wk));
+        if (affected) {
+          openConfirmModal({
+            title: `Fechar ${store.name} ${onDay(dayIdx)}?`,
+            text: `${affected} ${affected > 1 ? 'dias já escalados serão remanejados' : 'dia já escalado será remanejado'}, desta semana em diante, mantendo 2 folgas por pessoa.`,
+            actions: [{ label: 'Fechar e refazer', run: () => { releaseClosedDays(); scheduleCloudSave(); render(); } }],
+            onCancel: () => { apply(true); render(); },
+          });
+          return;
+        }
+        scheduleCloudSave();
+        render();
+        if (val) offerReplanFutureWeeks(`${store.name} passa a abrir ${onDay(dayIdx)}`, 'As escalas já montadas ainda não têm ninguém neste dia. Quer refazer as semanas de hoje em diante para incluí-lo?');
+      },
+      refreshShiftProblems(stIdx) {
+        const store = state.stores[stIdx];
+        const line = document.getElementById(`dayline_${stIdx}`);
+        if (line) line.innerHTML = renderDayline(store);
+        const note = document.getElementById(`modeNote_${stIdx}`);
+        if (note) note.innerHTML = renderModeNote(stIdx);
+        store.shifts.forEach((sh, i) => {
+          const el = document.getElementById(`shiftProblem_${stIdx}_${i}`);
+          if (el) el.innerHTML = renderShiftProblem(sh, store, stIdx, i);
+        });
+      },
+
+      // Turnos
+      updateStoreShiftField(stIdx, shIdx, field, val) {
+        if ((field === 'start' || field === 'end') && !val) return;
+        state.stores[stIdx].shifts[shIdx][field] = field === 'breakMinutes' ? Math.max(0, Number(val) || 0) : val;
+        this.refreshShiftProblems(stIdx);
+        scheduleCloudSave();
+      },
+      // Ao sair do campo, o turno volta para o limite da lei.
+      lockShift(stIdx, shIdx) {
+        const sh = state.stores[stIdx]?.shifts[shIdx];
+        if (!sh || !fitShift(sh)) return;
+        const row = document.getElementById(`shEnd_${sh.id}`)?.closest('.ln');
+        if (row) {
+          document.getElementById(`shEnd_${sh.id}`).value = sh.end;
+          row.querySelector('input[type=number]').value = sh.breakMinutes;
+        }
+        this.refreshShiftProblems(stIdx);
+        scheduleCloudSave();
+        showToast(`Ajustado para ${sh.start} às ${sh.end}, com pausa de ${sh.breakMinutes} min: é o limite da lei.`);
+      },
+      autoFixStoreShift(stIdx, shIdx) {
+        const sh = state.stores[stIdx].shifts[shIdx];
+        const lim = getPhaseLimits(phaseForWeek(state.weekStartIso)).dailyLimitMin;
+        sh.end = minutesToTime(timeToMinutes(sh.start) + lim + (Number(sh.breakMinutes) || 0));
+        ui.focusId = `shEnd_${sh.id}`;
+        scheduleCloudSave();
+        render();
+      },
+      addStoreShift(stIdx) {
+        const store = state.stores[stIdx];
+        if (store.workMode === 'single') return;
+        const n = store.shifts.length + 1;
+        const lim = getPhaseLimits(phaseForWeek(state.weekStartIso)).dailyLimitMin;
+        store.shifts.push({ id: uid('sh'), name: `Turno ${n}`, code: `T${n}`, start: '09:00', end: minutesToTime(540 + lim + 60), breakMinutes: 60, color: '#063729' });
+        scheduleCloudSave();
+        render();
+      },
+      removeStoreShift(stIdx, shIdx) {
+        const store = state.stores[stIdx];
+        if (store.shifts.length <= 1) return;
+        const gone = store.shifts[shIdx];
+        const target = store.shifts.find((_, i) => i !== shIdx);
+        const users = state.employees.filter(e => e.defaultShiftId === gone.id
+          || futureWeeks().some(wk => (state.schedulesByWeek[wk][e.id] || []).some(c => c.shiftId === gone.id)));
+        const run = () => {
+          archiveShifts([gone]);
+          store.shifts.splice(shIdx, 1);
+          const dropped = remapShifts(users, id => (id === gone.id ? target.id : id));
+          scheduleCloudSave();
+          render();
+          if (dropped) showToast(`${dropped} ${dropped > 1 ? 'dias remanejados' : 'dia remanejado'} na troca de turno.`);
+        };
+        if (!users.length) return run();
+        openConfirmModal({
+          title: `Excluir o turno ${gone.name}?`,
+          text: `${users.length} ${users.length > 1 ? 'pessoas passam' : 'pessoa passa'} para ${target.name} (${target.start} às ${target.end}). Os dias que ficariam fora da lei são remanejados.`,
+          actions: [{ label: 'Excluir turno', run }],
+        });
+      },
+      replicateStoreToAll(srcIdx) {
+        const src = state.stores[srcIdx];
+        openConfirmModal({
+          title: `Usar horários e turnos de ${src.name} em todas as lojas?`,
+          text: 'Os horários e turnos das outras lojas serão trocados. Os dias que ficariam fora da lei são remanejados.',
+          actions: [{
+            label: 'Usar em todas',
+            run: () => {
+              state.stores.forEach((st, i) => {
+                if (i === srcIdx) return;
+                st.opensSunday = src.opensSunday;
+                st.workMode = src.workMode;
+                st.operatingDays = src.operatingDays.map(d => ({ ...d }));
+                const oldShifts = st.shifts;
+                st.shifts = src.shifts.map(sh => ({ ...sh, id: uid('sh') }));
+                archiveShifts(oldShifts);
+                remapShifts(state.employees.filter(e => e.storeId === st.id), shiftMapper(st.shifts));
+              });
+              releaseClosedDays();
+              scheduleCloudSave();
+              render();
+              showToast('Horários e turnos copiados.');
+            },
+          }],
+        });
+      },
+      useAutoPhase() { state.company.phase = 'phase1'; scheduleCloudSave(); render(); },
+
+      // Setores
+      updateSectorName(idx, val) { state.sectors[idx].name = val; scheduleCloudSave(); },
+      setSectorMin(idx, val) { state.sectors[idx].minStaff = Math.max(1, Math.round(Number(val)) || 1); scheduleCloudSave(); },
+      setSectorStaffMode(idx, val) {
+        const sec = state.sectors[idx];
+        sec.staffMode = val === 'shift' ? 'shift' : 'day';
+        scheduleCloudSave();
+        render();
+        if (state.onboardingCompleted) {
+          offerReplanFutureWeeks(sec.staffMode === 'shift' ? `${sec.name || 'Setor'}: mínimo em cada turno` : `${sec.name || 'Setor'}: mínimo no dia todo`,
+            `Quer refazer as escalas de hoje em diante com essa regra? Cada pessoa continua no turno cadastrado em Equipe${sec.staffMode === 'shift' ? '; turno sem gente aparece como falta' : ''}.`);
+        }
+      },
+      // Ao sair do campo: a tela (e o aviso de faltas) passa a usar o mínimo novo.
+      commitSectorMin() { render(); },
+      addSector() {
+        state.sectors.push({ id: uid('sec'), name: state.onboardingCompleted ? `Setor ${state.sectors.length + 1}` : '', minStaff: 1, staffMode: 'day' });
+        state.setupProfile.sectorMode = 'multi';
+        scheduleCloudSave();
+        render();
+      },
+      removeSector(idx) {
+        if (state.sectors.length <= 1) return;
+        const gone = state.sectors[idx];
+        const target = state.sectors.find((_, i) => i !== idx);
+        const people = state.employees.filter(e => e.sectorId === gone.id).length;
+        const run = () => { removeSectorAt(idx); scheduleCloudSave(); render(); };
+        if (!people) return run();
+        openConfirmModal({
+          title: `Excluir o setor ${gone.name}?`,
+          text: `${people} ${people > 1 ? 'pessoas passam' : 'pessoa passa'} para ${target.name || 'o outro setor'}. A escala é mantida.`,
+          actions: [{ label: 'Excluir setor', run }],
+        });
+      },
+
+      // Feriados
+      addHoliday(ev) {
+        ev.preventDefault();
+        const label = document.getElementById('holCity').value;
+        const city = label && state.cities.find(c => cityLabel(c) === label);
+        if (label && !city) { render(); return showToast('A cidade mudou. Escolha de novo.'); }
+        state.holidays.push({
+          id: uid('hol'),
+          date: document.getElementById('holDate').value,
+          name: document.getElementById('holName').value.trim() || 'Feriado',
+          scope: city ? 'MUNICIPAL' : 'NATIONAL',
+          cityId: city ? city.id : '',
+          rule: document.getElementById('holRule').value,
+        });
+        this.holidayChanged('Feriado salvo.');
+      },
+      setHolidayRule(idx, rule) {
+        const h = state.holidays[idx];
+        h.rule = rule;
+        this.holidayChanged(rule === 'CLOSED' ? 'Loja fechada neste feriado.' : 'Loja aberta neste feriado.');
+        if (rule === 'OPEN_COMP') offerReplanFutureWeeks(`Loja aberta em ${formatShortBr(h.date)} (${h.name})`, 'As escalas já montadas ainda não têm ninguém neste feriado. Quer refazer as semanas de hoje em diante para incluí-lo?');
+      },
+      holidayChanged(msg) {
+        const released = releaseClosedDays();
+        scheduleCloudSave();
+        render();
+        showToast(released ? `${msg} ${released} ${released > 1 ? 'dias remanejados' : 'dia remanejado'}.` : msg);
+      },
+      removeHoliday(idx) { state.holidays.splice(idx, 1); scheduleCloudSave(); render(); },
+    };
+
+    /* =========================================================================
+       12. BOOTSTRAP DA APLICAÇÃO
+    ========================================================================= */
+    window.onload = function () {
+      if (firebaseAvailable && auth) {
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          ui.authLoading = false;
+          if (user) {
+            attachWorkspaceListener(user);
+          } else {
+            detachWorkspaceListener();
+            ui.screen = 'auth';
+            render();
+          }
+        });
+      } else {
+        ui.screen = 'auth';
+        render();
+      }
+    };
+  </script>
+</body>
+</html>
+
+==================================================================
+ARQUIVO: firestore.rules
+==================================================================
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /workspaces/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}
+
+
+==================================================================
+ARQUIVO: firebase.json
+==================================================================
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "hosting": {
+    "public": "public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      }
+    ]
+  }
+}
+
+==================================================================
+ARQUIVO: .firebaserc
+==================================================================
+{
+  "projects": {
+    "default": "escalafacil-5x2"
+  }
+}
+
+

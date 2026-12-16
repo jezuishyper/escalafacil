@@ -16,9 +16,11 @@
         ".git",
         "*.local",
         "src",
+        "testes",
         "**/*.test.*",
         "tsconfig*.json",
-        "vitest.config.ts"
+        "vitest.config.ts",
+        "empacotar.mjs"
       ],
       "predeploy": [
         "npm run build -w packages/motor",

@@ -46,8 +46,9 @@ export const linhaDe = (ctx: Contexto, semana: string, colaboradorId: string): C
 
 export const semanaVazia = (): Celula[] => Array.from({ length: 7 }, () => ({ tipo: 'FOLGA', turnoId: '' }));
 
-/** Pacote da semana (pela data do domingo). */
-export const pacoteDaSemana = (ctx: Contexto, segunda: string): PacoteRegras => escolherPacote(ctx.pacotes, somarDias(segunda, 6));
+/** Pacote da semana (ver escolherPacote: semana da virada e antecipação). */
+export const pacoteDaSemana = (ctx: Contexto, segunda: string): PacoteRegras =>
+  escolherPacote(ctx.pacotes, segunda, { antecipar: !!ctx.loja.anteciparFase40h });
 /** Pacote de hoje: para conferir turnos fora de uma semana (como são editados hoje). */
 export const pacoteDeHoje = (ctx: Contexto): PacoteRegras => pacoteDaSemana(ctx, segundaDaSemana(ctx.hoje));
 
@@ -107,6 +108,10 @@ export const externasNoDia = (ctx: Contexto, colaboradorId: string, dataIso: str
 
 export const minutosExternos = (ctx: Contexto, colaboradorId: string, dataIso: string): number =>
   externasNoDia(ctx, colaboradorId, dataIso).reduce((s, j) => s + minutosLiquidos(j), 0);
+
+/** A pessoa tem jornada em outra loja no dia (modo compartilhada). */
+export const temExterna = (ctx: Contexto, colaboradorId: string, segunda: string, d: number): boolean =>
+  externasNoDia(ctx, colaboradorId, somarDias(segunda, d)).length > 0;
 
 /** A pessoa trabalhou no dia: turno nesta loja ou jornada em outra. */
 export function trabalhou(ctx: Contexto, colaboradorId: string, segunda: string, d: number, cel: Celula | undefined): boolean {

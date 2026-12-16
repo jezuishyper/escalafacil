@@ -29,9 +29,8 @@ const ABRANGENCIA: Record<string, 'NACIONAL' | 'ESTADUAL' | 'MUNICIPAL'> = { NAT
 
 export function paraEntrada(estado: any, segunda: string, hoje: string): EntradaMotor {
   const loja = estado.stores[0];
-  const pacotes: PacoteRegras[] = estado.company.phase === 'phase2'
-    ? [{ ...PACOTE_FASE2, inicio: '2000-01-01' }]
-    : [PACOTE_FASE1, PACOTE_FASE2];
+  // A empresa do legado que escolheu o limite menor vira a opção da loja de adiantar a fase de 40h.
+  const pacotes: PacoteRegras[] = [PACOTE_FASE1, PACOTE_FASE2];
   const semanas = Object.keys(estado.schedulesByWeek ?? {});
   const offset = (w: string) => Math.round((Date.parse(w) - Date.parse(segunda)) / 604800000);
   const antes = Math.max(0, ...semanas.map(w => -offset(w) - 1));
@@ -50,6 +49,7 @@ export function paraEntrada(estado: any, segunda: string, hoje: string): Entrada
       modo: loja.workMode === 'single' ? 'unico' : 'turnos',
       setores: estado.sectors.map((s: any) => ({ id: s.id, nome: s.name, minimo: s.minStaff, modoMinimo: s.staffMode === 'shift' ? 'turno' : 'dia' })),
       turnosArquivados: (estado.archivedShifts ?? []).map(paraTurno),
+      ...(estado.company.phase === 'phase2' ? { anteciparFase40h: true } : {}),
     },
     feriados: estado.holidays.map((h: any) => ({
       id: h.id, data: h.date, nome: h.name, abrangencia: ABRANGENCIA[h.scope] ?? 'MUNICIPAL', regra: h.rule, ...(h.cityId ? { cidadeId: h.cityId } : {}),

@@ -15,14 +15,21 @@ const F: Celula = { tipo: 'FOLGA', turnoId: '' };
 
 describe('escolherPacote', () => {
   const real = [{ ...PACOTE_FASE1, inicio: '2026-12-16' }, PACOTE_FASE2];
-  it('usa 42h até a semana que termina antes de 16/12/2027', () => {
-    expect(escolherPacote(real, '2027-12-12').id).toBe('phase1');
+  it('usa 42h até a semana de 06 a 12/12/2027', () => {
+    expect(escolherPacote(real, '2027-12-06').id).toBe('phase1');
   });
-  it('a semana que contém 16/12/2027 já usa 40h', () => {
-    expect(escolherPacote(real, '2027-12-19').id).toBe('phase2');
+  it('semana da virada (13 a 19/12/2027, metade em cada fase): usa a mais restritiva, 40h, na semana inteira', () => {
+    expect(escolherPacote(real, '2027-12-13').id).toBe('phase2');
+  });
+  it('a primeira semana de 42h é a que contém 16/12/2026', () => {
+    expect(escolherPacote(real, '2026-12-14').id).toBe('phase1');
   });
   it('recusa semana sem pacote vigente', () => {
-    expect(() => escolherPacote(real, '2026-12-13')).toThrow('Nenhum pacote');
+    expect(() => escolherPacote(real, '2026-12-07')).toThrow('Nenhum pacote');
+  });
+  it('loja que adiantou a fase usa 40h já em 2026', () => {
+    expect(escolherPacote(real, '2026-12-14', { antecipar: true }).id).toBe('phase2');
+    expect(escolherPacote(real, '2028-01-03', { antecipar: true }).id).toBe('phase2');
   });
 });
 
@@ -85,5 +92,34 @@ describe('turnos', () => {
     expect(r).toEqual({ mudou: true, turno: { ...turno, pausaMin: 60, fim: '16:24' } });
     expect(turno.pausaMin).toBe(30);
     expect(ajustarTurno(turno, [PACOTE_FASE1, PACOTE_FASE2], '2027-12-16').turno.fim).toBe('16:00');
+  });
+});
+
+describe('fase da lei na validação', () => {
+  const D = (id: string): Celula => ({ tipo: 'TURNO', turnoId: id });
+  it('semana da virada (13 a 19/12/2027): 40h e 8h na semana inteira, inclusive segunda e terça', () => {
+    const e = entradaDe('fase2-turno-8h24');
+    e.pacotes = [{ ...PACOTE_FASE1, inicio: '2026-12-16' }, PACOTE_FASE2];
+    e.semana = { ana: [D('sh_d'), D('sh_d'), D('sh_d'), D('sh_d'), D('sh_d'), F, F] }; // 5 x 8h24 = 42h
+    const { problemas, resumo } = validarSemana(e);
+    expect(resumo.pacote).toBe('phase2');
+    expect(problemas.map(p => p.mensagem)).toEqual(expect.arrayContaining([
+      'O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.',
+      'Seriam 42h na semana. O máximo é 40h.',
+    ]));
+  });
+
+  it('adiantar a fase de 40h: desligado por padrão, ligado na configuração da loja', () => {
+    const e = entradaDe('fase1-ultima-semana');
+    e.segunda = '2026-12-14';
+    e.hoje = '2026-12-14';
+    e.semana = { ana: [D('sh_d'), D('sh_d'), D('sh_d'), D('sh_d'), D('sh_d'), F, F] };
+    expect(e.loja.anteciparFase40h).toBeUndefined();
+    expect(validarSemana(e).resumo.pacote).toBe('phase1');
+    expect(validarSemana(e).problemas).toEqual([]);
+
+    const adiantada = { ...e, loja: { ...e.loja, anteciparFase40h: true } };
+    expect(validarSemana(adiantada).resumo.pacote).toBe('phase2');
+    expect(validarSemana(adiantada).problemas.map(p => p.mensagem)).toContain('Seriam 42h na semana. O máximo é 40h.');
   });
 });

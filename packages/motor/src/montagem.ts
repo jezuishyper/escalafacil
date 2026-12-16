@@ -1,6 +1,6 @@
 // Montagem automática, busca de combinação e correção de uma pessoa (portadas do legado:
 // planWeek, searchWeek e fixPerson). Trabalham sobre o contexto da execução.
-import { abreNo, diaFechado, lojaNoDia, pacoteDaSemana, semanaVazia, turnosNoDia, type Contexto } from './contexto.js';
+import { abreNo, diaFechado, lojaNoDia, pacoteDaSemana, semanaVazia, temExterna, turnosNoDia, type Contexto } from './contexto.js';
 import { numeroDaSemana, somarDias } from './datas.js';
 import { novasOcorrencias, semanasDesdeDomingo, validar } from './regras.js';
 import type { Celula, Colaborador, ConfigLoja, Linhas, Setor } from './tipos.js';
@@ -75,10 +75,13 @@ export function montar(ctx: Contexto, segunda: string, pessoas: Colaborador[], m
     // O turno cadastrado manda: a montagem nunca põe a pessoa em outro turno.
     const cabeNoDia = (d: number, proprio: string) => !porTurno || turnosNoDia(lojaNoDia(ctx, segunda, d), d).some(t => t.id === proprio);
     const falta = (d: number, proprio: string) => (porTurno ? cabeNoDia(d, proprio) && contar(d, proprio) < minimo : contar(d) < minimo);
-    const ocupados = (c: Colaborador) => linhaObrigatoria(semana, c.id).filter(x => x.tipo !== 'FOLGA').length;
+    // Dia em outra loja (modo compartilhada) também ocupa um dos dias de trabalho da pessoa.
+    const ocupados = (c: Colaborador) => linhaObrigatoria(semana, c.id)
+      .filter((x, d) => x.tipo !== 'FOLGA' || temExterna(ctx, c.id, segunda, d)).length;
     const tentar = (c: Colaborador, d: number): boolean => {
       const linha = linhaObrigatoria(semana, c.id);
-      if (linha[d]?.tipo !== 'FOLGA' || travados.has(`${c.id}|${d}`) || ocupados(c) >= diasDeTrabalho || diaFechado(ctx, segunda, d)) return false;
+      if (linha[d]?.tipo !== 'FOLGA' || travados.has(`${c.id}|${d}`) || ocupados(c) >= diasDeTrabalho
+        || diaFechado(ctx, segunda, d) || temExterna(ctx, c.id, segunda, d)) return false;
       const candidata = linha.map(x => ({ ...x }));
       candidata[d] = { tipo: 'TURNO', turnoId: turnoDe(c) };
       if (novasOcorrencias(ctx, c, linha, candidata, segunda).length) return false;
@@ -134,7 +137,8 @@ export function buscar(ctx: Contexto, c: Colaborador, segunda: string, manterDia
     return (!!x && somarDias(segunda, d) < ctx.hoje) || (!fechado(d) && !!x && manterDia(x, d));
   };
   const base = semanaVazia().map((folga, d) => (fixo(d) ? { ...(velha[d] ?? folga) } : folga));
-  const livres = [0, 1, 2, 3, 4, 5, 6].filter(d => !fechado(d) && !fixo(d));
+  // Dia em que a pessoa já está em outra loja não entra na busca.
+  const livres = [0, 1, 2, 3, 4, 5, 6].filter(d => !fechado(d) && !fixo(d) && !temExterna(ctx, c.id, segunda, d));
   const setor = loja.setores.find(s => s.id === c.setorId);
   const minimo = setor?.minimo || 1;
   const porTurno = modoMinimoEfetivo(loja, setor) === 'turno';

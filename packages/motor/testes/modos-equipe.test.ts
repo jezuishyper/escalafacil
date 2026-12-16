@@ -60,3 +60,70 @@ describe('modo compartilhada (horas em outra loja)', () => {
     // Em aberto: a cota da 5x2 ainda não desconta os dias em outra loja, então pode sobrar "folgas-demais".
   });
 });
+
+describe('modo compartilhada: a regra é da pessoa, não da loja', () => {
+  const m = { tipo: 'TURNO' as const, turnoId: 'sh_m' };
+  const f = { tipo: 'FOLGA' as const, turnoId: '' };
+  const curta = (data: string) => ({ data, inicio: '08:00', fim: '10:00', pausaMin: 0, lojaId: 'loja_2' });
+
+  describe('dia em outra loja tira uma das 2 folgas da 5x2', () => {
+    it('5 dias aqui + 1 em outra loja = só 1 folga', () => {
+      const e = com({ ana: [curta('2026-12-19')] }); // sábado em outra loja
+      const p = validarSemana(e).problemas.find(x => x.colaboradorId === 'ana' && x.regra === 'regime-5x2');
+      expect(p?.mensagem).toBe('Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.');
+    });
+
+    it('4 dias aqui + 1 em outra loja fecha a 5x2', () => {
+      const e = com({ ana: [curta('2026-12-19')] });
+      e.semana = { ana: [m, m, m, m, f, f, f] };
+      expect(regrasDaAna(e)).toEqual([]);
+    });
+
+    it('a montagem escala só os dias que faltam e nunca no dia em outra loja', () => {
+      const e = com({ ana: [curta('2026-12-16')] }); // quarta em outra loja
+      e.semana = {};
+      const ana = montarSemana(e).ana ?? [];
+      expect(ana[2]?.tipo).toBe('FOLGA');
+      expect(ana.filter(x => x.tipo === 'TURNO')).toHaveLength(4);
+      expect(regrasDaAna({ ...e, semana: { ana } })).toEqual([]);
+    });
+  });
+
+  describe('domingo em outra loja conta no rodízio de domingos', () => {
+    const domingoAberto = (): EntradaMotor => {
+      const c = CENARIOS.find(x => x.nome === 'comercio-domingo-aberto');
+      if (!c) throw new Error('cenário sumiu');
+      return paraEntrada(c.estado, c.semana, c.hoje);
+    };
+
+    it('mulher: domingo passado em outra loja e este aqui = 2 seguidos (quinzenal)', () => {
+      const e = { ...domingoAberto(), semanaAnterior: {}, horasExternas: { ana: [curta('2026-12-13')] } };
+      e.semana = { ana: [m, m, m, m, f, f, m] };
+      const p = validarSemana(e).problemas.find(x => x.colaboradorId === 'ana' && x.regra === 'domingo');
+      expect(p?.mensagem).toBe('Seriam 2 domingos seguidos. A lei dá às mulheres folga em domingos alternados.');
+    });
+
+    it('mulher: domingo passado aqui e este em outra loja também conta', () => {
+      const e = { ...domingoAberto(), horasExternas: { ana: [curta('2026-12-20')] } };
+      e.semanaAnterior = { ana: [m, m, m, m, f, f, m] };
+      e.semana = { ana: [f, m, m, m, m, f, f] };
+      expect(validarSemana(e).problemas.find(x => x.colaboradorId === 'ana' && x.regra === 'domingo')?.mensagem)
+        .toBe('Seriam 2 domingos seguidos. A lei dá às mulheres folga em domingos alternados.');
+    });
+
+    it('homem no comércio: 2 domingos em outra loja + este aqui = 3 (máximo 2)', () => {
+      const e = { ...domingoAberto(), semanaAnterior: {}, horasExternas: { bruno: [curta('2026-12-06'), curta('2026-12-13')] } };
+      e.maisSemanasAnteriores = [];
+      e.semana = { bruno: [m, m, m, m, f, f, m] };
+      expect(validarSemana(e).problemas.find(x => x.colaboradorId === 'bruno' && x.regra === 'domingo')?.mensagem)
+        .toBe('Seriam 3 domingos seguidos. O máximo é 2.');
+    });
+
+    it('a montagem não põe no domingo a mulher que trabalhou o domingo passado em outra loja', () => {
+      const e = { ...domingoAberto(), semanaAnterior: {}, semana: {}, horasExternas: { ana: [curta('2026-12-13')], duda: [curta('2026-12-13')] } };
+      const linhas = montarSemana(e);
+      expect(linhas.ana?.[6]?.tipo).toBe('FOLGA');
+      expect(linhas.duda?.[6]?.tipo).toBe('FOLGA');
+    });
+  });
+});

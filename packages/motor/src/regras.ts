@@ -2,7 +2,7 @@
 // Cada função recebe o contexto da execução; nada aqui lê relógio, banco ou tela.
 import {
   abreNo, contaComoFeriado, diaFechado, externasNoDia, feriadoNaData, intervalosExternos, linhaDe,
-  minutosExternos, pacoteDaSemana, pacoteDeHoje, trabalhou, turnoPorId, type Contexto, type LojaNaData,
+  minutosExternos, pacoteDaSemana, pacoteDeHoje, temExterna, trabalhou, turnoPorId, type Contexto, type LojaNaData,
 } from './contexto.js';
 import { diaMesBr, somarDias } from './datas.js';
 import type { PacoteRegras } from './pacote.js';
@@ -78,7 +78,8 @@ export function historico(ctx: Contexto, c: Colaborador, segunda: string): Histo
         diasAbertos = false;
       }
     }
-    if (linha[6]?.tipo === 'TURNO') { if (domingosAbertos) domingos++; } else domingosAbertos = false;
+    // A regra é da pessoa: domingo trabalhado em outra loja também conta.
+    if (linha[6]?.tipo === 'TURNO' || temExterna(ctx, c.id, anteriorIso, 6)) { if (domingosAbertos) domingos++; } else domingosAbertos = false;
     atual = anteriorIso;
     if (!diasAbertos && !domingosAbertos) break;
   }
@@ -88,7 +89,8 @@ export function historico(ctx: Contexto, c: Colaborador, segunda: string): Histo
 /** Domingos seguidos se a pessoa trabalhar no domingo desta semana. */
 export function domingosSeguidos(ctx: Contexto, c: Colaborador, segunda: string): number {
   let seq = historico(ctx, c, segunda).domingos + 1;
-  for (let w = somarDias(segunda, 7); linhaDe(ctx, w, c.id)?.[6]?.tipo === 'TURNO'; w = somarDias(w, 7)) seq++;
+  const domingoTrabalhado = (w: string) => linhaDe(ctx, w, c.id)?.[6]?.tipo === 'TURNO' || temExterna(ctx, c.id, w, 6);
+  for (let w = somarDias(segunda, 7); domingoTrabalhado(w); w = somarDias(w, 7)) seq++;
   return seq;
 }
 
@@ -107,7 +109,9 @@ function seguidosNoComeco(ctx: Contexto, c: Colaborador, segunda: string): numbe
  */
 export function cota(ctx: Contexto, c: Colaborador, celulas: Celula[], segunda: string) {
   const p = pacoteDaSemana(ctx, segunda);
-  const ocupado = (d: number) => celulas[d]?.tipo === 'TURNO' || celulas[d]?.tipo === 'AUSENCIA';
+  // A regra é da pessoa: dia trabalhado em outra loja também é dia de trabalho na 5x2.
+  const externo = (d: number) => temExterna(ctx, c.id, segunda, d);
+  const ocupado = (d: number) => celulas[d]?.tipo === 'TURNO' || celulas[d]?.tipo === 'AUSENCIA' || externo(d);
   let feriados = 0;
   const abertos: number[] = [];
   for (let d = 0; d < 7; d++) {
@@ -128,7 +132,7 @@ export function cota(ctx: Contexto, c: Colaborador, celulas: Celula[], segunda: 
     const cabe = (mascara: number) => {
       let seq = antes;
       for (let d = 0; d < 7; d++) {
-        seq = abertos.some((x, i) => x === d && (mascara >> i & 1)) ? seq + 1 : 0;
+        seq = abertos.some((x, i) => x === d && (mascara >> i & 1)) || externo(d) ? seq + 1 : 0;
         if (seq > p.maxDiasSeguidos) return false;
       }
       return seq + (seq ? depois : 0) <= p.maxDiasSeguidos;
@@ -225,14 +229,6 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
       minutos += liquido;
       limitados += Math.min(liquido, p.limiteDiarioMin);
       if (turno) usados.set(turno.id, turno);
-      if (d === 6) {
-        const seq = domingosSeguidos(ctx, c, segunda);
-        const max = maxDomingosSeguidos(c, ctx.loja.segmento, p);
-        if (seq > max) {
-          add('sunday', seq, `Seriam ${seq} domingos seguidos. ${c.sexo === 'F' ? 'A lei dá às mulheres folga em domingos alternados.'
-            : c.sexo === 'M' ? `O máximo é ${max}.` : 'Informe o sexo em Equipe, porque a regra muda.'}`);
-        }
-      }
     } else {
       if (cel.tipo === 'FOLGA') folgas++;
       // Jornada em outra loja (modo compartilhada) também conta como dia trabalhado na sequência.
@@ -247,6 +243,15 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
       minutos += externos;
       limitados += Math.min(externos, p.limiteDiarioMin);
     }
+    // Domingo trabalhado aqui ou em outra loja: o rodízio de domingos é da pessoa.
+    if (d === 6 && (cel.tipo === 'TURNO' || externasNoDia(ctx, c.id, data).length)) {
+      const seq = domingosSeguidos(ctx, c, segunda);
+      const max = maxDomingosSeguidos(c, ctx.loja.segmento, p);
+      if (seq > max) {
+        add('sunday', seq, `Seriam ${seq} domingos seguidos. ${c.sexo === 'F' ? 'A lei dá às mulheres folga em domingos alternados.'
+          : c.sexo === 'M' ? `O máximo é ${max}.` : 'Informe o sexo em Equipe, porque a regra muda.'}`);
+      }
+    }
   }
 
   // Continua a sequência na semana seguinte, se ela já estiver escalada.
@@ -257,11 +262,13 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
 
   // Regime 5x2
   const q = cota(ctx, c, celulas, segunda);
-  const escalados = celulas.filter(x => x?.tipo === 'TURNO' || x?.tipo === 'AUSENCIA').length;
+  // Dia em outra loja (modo compartilhada) também tira uma das folgas.
+  const diasExternos = [0, 1, 2, 3, 4, 5, 6].filter(d => celulas[d]?.tipo !== 'TURNO' && celulas[d]?.tipo !== 'AUSENCIA' && temExterna(ctx, c.id, segunda, d)).length;
+  const escalados = celulas.filter(x => x?.tipo === 'TURNO' || x?.tipo === 'AUSENCIA').length + diasExternos;
   const resto = 7 - escalados - q.feriados;
   const dias = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'} de trabalho`;
   const texto5x2 = `${q.feriados ? 'Na semana com feriado' : 'Na escala 5x2'} são ${dias(q.min)}${q.feriados ? ', o feriado' : ''} e ${7 - q.min - q.feriados} folgas.`;
-  if (diasTrabalhados > 0 && escalados > q.max) {
+  if ((diasTrabalhados > 0 || diasExternos > 0) && escalados > q.max) {
     add('regime', escalados - q.max, `${resto > 0 ? 'Ficaria só 1 folga' : 'Ficaria sem folga'} na semana. ${texto5x2}`);
   }
   if (escalados < q.min) add('idle', q.min - escalados, `Seriam ${resto} folgas na semana. ${texto5x2}`);
@@ -340,7 +347,8 @@ export function novasOcorrencias(ctx: Contexto, c: Colaborador, atual: Celula[],
 /** Semanas desde o último domingo trabalhado (até 8), para o rodízio de domingos. */
 export function semanasDesdeDomingo(ctx: Contexto, c: Colaborador, segunda: string): number {
   for (let n = 1; n <= 8; n++) {
-    if (linhaDe(ctx, somarDias(segunda, -7 * n), c.id)?.[6]?.tipo === 'TURNO') return n;
+    const w = somarDias(segunda, -7 * n);
+    if (linhaDe(ctx, w, c.id)?.[6]?.tipo === 'TURNO' || temExterna(ctx, c.id, w, 6)) return n;
   }
   return Number(c.domingosSeguidosAntes) > 0 ? 8 : 9;
 }

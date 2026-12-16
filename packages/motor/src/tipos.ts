@@ -66,6 +66,8 @@ export type ConfigLoja = {
   turnosArquivados?: Turno[];
   /** Versões anteriores do horário e dos turnos, em ordem. */
   versoes?: VersaoLoja[];
+  /** Adiantar a fase seguinte da lei (ex.: 40h antes de 16/12/2027). Padrão: desligado. */
+  anteciparFase40h?: boolean;
 };
 
 export type RegraFeriado = 'CLOSED' | 'OPEN_COMP' | 'OPEN_NORMAL';

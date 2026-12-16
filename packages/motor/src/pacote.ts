@@ -1,5 +1,6 @@
 // Pacote de regras: os parâmetros da lei, com vigência. Os valores vêm da caixa Regras
 // (scripts/sementes/regras.ts); aqui ficam só o formato e a escolha pela vigência.
+import { somarDias } from './datas.js';
 
 export type PacoteRegras = {
   id: string;
@@ -30,13 +31,27 @@ export type PacoteRegras = {
   };
 };
 
+/** Mais restritivo primeiro: menor limite semanal, depois menor limite diário, depois a versão mais nova. */
+const maisRestritivo = (a: PacoteRegras, b: PacoteRegras) =>
+  a.limiteSemanalMin - b.limiteSemanalMin || a.limiteDiarioMin - b.limiteDiarioMin || b.versao - a.versao;
+
+export type OpcoesPacote = {
+  /** A loja escolheu adiantar a fase seguinte (ex.: 40h antes de 16/12/2027). */
+  antecipar?: boolean;
+};
+
 /**
- * Pacote que vale para a semana: o de início mais recente que já começou até o domingo dela
- * (a semana que contém a data de início já usa o pacote novo).
+ * Pacote que vale para a semana (segunda a domingo).
+ * - Semana inteira numa fase: o pacote dessa fase.
+ * - Semana com dias em duas fases (ex.: 13 a 19/12/2027): o mais restritivo, na semana inteira,
+ *   até o advogado confirmar outra leitura (ver docs/revisao-advogado.md).
+ * - Loja que adiantou a fase: o mais restritivo entre o vigente e os que ainda vão começar.
  */
-export function escolherPacote(pacotes: readonly PacoteRegras[], domingoIso: string): PacoteRegras {
-  const validos = pacotes.filter(p => p.inicio <= domingoIso && (!p.fim || p.fim >= domingoIso));
-  const escolhido = [...validos].sort((a, b) => (a.inicio < b.inicio ? 1 : a.inicio > b.inicio ? -1 : b.versao - a.versao))[0];
-  if (!escolhido) throw new Error(`Nenhum pacote de regras vale para a semana que termina em ${domingoIso}.`);
-  return escolhido;
+export function escolherPacote(pacotes: readonly PacoteRegras[], segundaIso: string, opcoes: OpcoesPacote = {}): PacoteRegras {
+  const domingoIso = somarDias(segundaIso, 6);
+  const tocaASemana = (p: PacoteRegras) => p.inicio <= domingoIso && (!p.fim || p.fim >= segundaIso);
+  const vigentes = pacotes.filter(tocaASemana);
+  if (!vigentes.length) throw new Error(`Nenhum pacote de regras vale para a semana de ${segundaIso}.`);
+  const candidatos = opcoes.antecipar ? [...vigentes, ...pacotes.filter(p => p.inicio > domingoIso)] : vigentes;
+  return [...candidatos].sort(maisRestritivo)[0] as PacoteRegras;
 }

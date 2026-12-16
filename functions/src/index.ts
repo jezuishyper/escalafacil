@@ -21,7 +21,9 @@ initializeApp();
 const db = getFirestore();
 const auth = getAuth();
 
-const contexto = (req: CallableRequest): Contexto => ({ db, auth, uid: req.auth?.uid ?? '', agora: new Date() });
+const contexto = (req: CallableRequest): Contexto => ({
+  db, auth, uid: req.auth?.uid ?? '', admin: req.auth?.token.admin === true, agora: new Date(),
+});
 type Dados = Record<string, unknown>;
 const chamavel = <R>(logica: (ctx: Contexto, dados: Dados) => Promise<R>) =>
   onCall(req => logica(contexto(req), (req.data ?? {}) as Dados));

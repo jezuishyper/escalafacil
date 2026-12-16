@@ -10,6 +10,8 @@ export type Contexto = {
   auth: Auth;
   /** uid de quem chamou (vazio = sem login). */
   uid: string;
+  /** Admin da plataforma (custom claim admin: true). Não dá acesso às empresas. */
+  admin: boolean;
   agora: Date;
 };
 
@@ -26,7 +28,35 @@ export function hojeNoFuso(agora: Date, fuso = 'America/Sao_Paulo'): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: fuso, year: 'numeric', month: '2-digit', day: '2-digit' }).format(agora);
 }
 
-export const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+export function exigirAdmin(ctx: Contexto): string {
+  const uid = exigirLogin(ctx);
+  if (!ctx.admin) throw erro('permission-denied', 'Por enquanto, só a equipe do EscalaFácil cadastra empresas.');
+  return uid;
+}
+
+export function exigirEmail(valor: unknown): string {
+  const email = exigirTexto(valor, 'o e-mail', 200).trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw erro('invalid-argument', 'E-mail inválido.');
+  return email;
+}
+
+/**
+ * Conta da pessoa pelo e-mail. Se não existir, cria e devolve o link para ela definir a senha.
+ * Conta que já existia nunca recebe link por aqui: o link troca a senha, e quem convida não pode
+ * ter esse poder sobre a conta de outra pessoa. Ela entra com a senha dela (ou "esqueci a senha").
+ * O link é do Firebase: vale uma vez só e expira em 1 hora.
+ */
+export async function contaPorEmail(ctx: Contexto, email: string, nome: string): Promise<{ uid: string; link?: string }> {
+  try {
+    return { uid: (await ctx.auth.getUserByEmail(email)).uid };
+  } catch (e) {
+    if ((e as { code?: string }).code !== 'auth/user-not-found') throw e;
+  }
+  const { uid } = await ctx.auth.createUser({ email, displayName: nome });
+  return { uid, link: await ctx.auth.generatePasswordResetLink(email) };
+}
+
+export const DATA_ISO =/^\d{4}-\d{2}-\d{2}$/;
 
 export function exigirTexto(valor: unknown, campo: string, max = 120): string {
   if (typeof valor !== 'string' || !valor.trim() || valor.length > max) {
@@ -77,7 +107,9 @@ export async function lojaGravavel(ctx: Contexto, org: string, loja: string, fon
   const dados = snap.data() as Loja | undefined;
   if (!dados) throw erro('not-found', 'Loja não encontrada.');
   if (!['teste', 'ativa'].includes(dados.assinatura.status)) {
-    throw erro('failed-precondition', 'A assinatura desta loja está suspensa: ela fica só para consulta até ser regularizada.');
+    throw erro('failed-precondition', dados.assinatura.status === 'cancelada'
+      ? `A assinatura da loja ${dados.nome} foi cancelada: ela fica só para consulta.`
+      : `A assinatura da loja ${dados.nome} está suspensa: ela fica só para consulta até ser regularizada.`);
   }
   return dados;
 }

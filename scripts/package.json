@@ -8,7 +8,9 @@
     "sementes:emulador": "node sementes/carregar.ts --destino emulador",
     "sementes:dev": "node sementes/carregar.ts --destino dev",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "admin:dev": "node admin.ts --destino dev",
+    "admin:emulador": "node admin.ts --destino emulador"
   },
   "dependencies": {
     "@escalafacil/motor": "*",

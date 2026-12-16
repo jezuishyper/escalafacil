@@ -1,27 +1,35 @@
-// Caixa Empresa: criar empresa no primeiro acesso e trocar o modo de equipe.
+// Caixa Empresa: criar empresa (admin da plataforma) e trocar o modo de equipe.
 import type { Empresa, Membro, ModoEquipe } from '@escalafacil/tipos';
 import { FieldValue } from 'firebase-admin/firestore';
 import { registrar } from './auditoria.js';
-import { erro, exigirLogin, exigirPapel, exigirTexto, hojeNoFuso, type Contexto } from './comum.js';
+import { contaPorEmail, erro, exigirAdmin, exigirEmail, exigirPapel, exigirTexto, hojeNoFuso, type Contexto } from './comum.js';
 import { gravarLojaNova, validarLoja } from './lojas.js';
 
-/** Cria a empresa, a primeira loja e o membro dono (quem chamou). */
-export async function criarEmpresa(ctx: Contexto, dados: { nome?: unknown; cnpjRaiz?: unknown; loja?: unknown }): Promise<{ org: string; lojaId: string }> {
-  const uid = exigirLogin(ctx);
+/**
+ * Cria a empresa, a primeira loja e o dono. Só o admin da plataforma chama (o cadastro aberto
+ * entra com o Asaas). O admin não vira membro: o dono é a pessoa do e-mail informado.
+ * Se a conta do dono foi criada agora, devolve o link para ele definir a senha.
+ */
+export async function criarEmpresa(ctx: Contexto, dados: { nome?: unknown; cnpjRaiz?: unknown; loja?: unknown; dono?: unknown }): Promise<{ org: string; lojaId: string; donoUid: string; link?: string }> {
+  const admin = exigirAdmin(ctx);
   const nome = exigirTexto(dados.nome, 'o nome da empresa', 120);
   const cnpjRaiz = typeof dados.cnpjRaiz === 'string' ? dados.cnpjRaiz.replace(/\D/g, '').slice(0, 8) : '';
   const loja = validarLoja(dados.loja);
-  const usuario = await ctx.auth.getUser(uid);
+  const d = (dados.dono ?? {}) as { email?: unknown; nome?: unknown };
+  const email = exigirEmail(d.email);
+  const nomeDono = exigirTexto(d.nome, 'o nome do dono', 120);
+  const conta = await contaPorEmail(ctx, email, nomeDono);
   const orgRef = ctx.db.collection('orgs').doc();
-  return ctx.db.runTransaction(async tx => {
+  const lojaId = await ctx.db.runTransaction(async tx => {
     const lojaId = await gravarLojaNova(ctx.db, tx, orgRef.id, loja, ctx.agora);
     const empresa: Omit<Empresa, 'criadaEm'> = { nome, cnpjRaiz, modoEquipe: 'independentes' };
     tx.set(orgRef, { ...empresa, criadaEm: FieldValue.serverTimestamp() });
-    const dono: Membro = { nome: usuario.displayName ?? nome, email: usuario.email ?? '', papel: 'dono', lojas: [], ativo: true };
-    tx.set(orgRef.collection('members').doc(uid), dono);
-    registrar(ctx.db, tx, orgRef.id, { quem: uid, oQue: 'criou a empresa', lojaId, detalhes: { nome } });
-    return { org: orgRef.id, lojaId };
+    const dono: Membro = { nome: nomeDono, email, papel: 'dono', lojas: [], ativo: true };
+    tx.set(orgRef.collection('members').doc(conta.uid), dono);
+    registrar(ctx.db, tx, orgRef.id, { quem: admin, oQue: 'criou a empresa', lojaId, detalhes: { nome, dono: email } });
+    return lojaId;
   });
+  return { org: orgRef.id, lojaId, donoUid: conta.uid, ...(conta.link ? { link: conta.link } : {}) };
 }
 
 /** Troca o modo de equipe. Para "independentes", recusa se houver cobertura pedida ou aprovada de hoje em diante. */

@@ -15,7 +15,9 @@ export const auth = getAuth();
 
 /** Quarta, 16/12/2026, meio-dia em São Paulo. */
 export const AGORA = new Date('2026-12-16T15:00:00Z');
-export const ctx = (uid: string, agora = AGORA): Contexto => ({ db, auth, uid, agora });
+export const ctx = (uid: string, agora = AGORA, admin = false): Contexto => ({ db, auth, uid, admin, agora });
+/** Admin da plataforma (claim admin: true). */
+export const ctxAdmin = (): Contexto => ctx('admin', AGORA, true);
 
 export async function limpar(): Promise<void> {
   const host = process.env.FIRESTORE_EMULATOR_HOST;

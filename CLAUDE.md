@@ -42,7 +42,7 @@ Firebase Auth, Firestore (cache offline com `persistentLocalCache`), Cloud Stora
 | `supervisor` | Lojas da lista dele | Montar, publicar, aprovar coberturas, relatórios dessas lojas |
 | `gerente` | Lojas da lista dele (normalmente 1) | Equipe, montar, publicar, pedir cobertura |
 | `leitura` | Lojas da lista dele | Ver escalas e baixar PDFs |
-| admin da plataforma | Nada por padrão | Regras, feriados, convenções (custom claim `admin: true`) |
+| admin da plataforma | Nada por padrão | Regras, feriados, convenções e cadastrar empresas (`criarEmpresa`, até entrar o Asaas). Custom claim `admin: true`, dado com `npm run admin:dev -w scripts -- --email ...` |
 
 Papéis e listas de lojas **só o servidor grava**.
 

@@ -1,0 +1,83 @@
+// Peças comuns das funções: quem está chamando, que papel tem, data de hoje e erros em português.
+import type { Firestore, Transaction } from 'firebase-admin/firestore';
+import type { Auth } from 'firebase-admin/auth';
+import { HttpsError } from 'firebase-functions/v2/https';
+import type { Loja, Membro, Papel } from '@escalafacil/tipos';
+
+/** Tudo que uma função precisa do mundo de fora: banco, autenticação, quem chamou e o relógio. */
+export type Contexto = {
+  db: Firestore;
+  auth: Auth;
+  /** uid de quem chamou (vazio = sem login). */
+  uid: string;
+  agora: Date;
+};
+
+export const erro = (codigo: ConstructorParameters<typeof HttpsError>[0], mensagem: string, detalhes?: unknown): HttpsError =>
+  new HttpsError(codigo, mensagem, detalhes);
+
+export function exigirLogin(ctx: Contexto): string {
+  if (!ctx.uid) throw erro('unauthenticated', 'Entre na sua conta para continuar.');
+  return ctx.uid;
+}
+
+/** Data de hoje no fuso da loja (padrão: São Paulo), em ISO. */
+export function hojeNoFuso(agora: Date, fuso = 'America/Sao_Paulo'): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: fuso, year: 'numeric', month: '2-digit', day: '2-digit' }).format(agora);
+}
+
+export const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+export function exigirTexto(valor: unknown, campo: string, max = 120): string {
+  if (typeof valor !== 'string' || !valor.trim() || valor.length > max) {
+    throw erro('invalid-argument', `Preencha ${campo} (até ${max} caracteres).`);
+  }
+  return valor.trim();
+}
+
+export function exigirData(valor: unknown, campo: string): string {
+  if (typeof valor !== 'string' || !DATA_ISO.test(valor) || Number.isNaN(Date.parse(`${valor}T12:00:00Z`))) {
+    throw erro('invalid-argument', `${campo} precisa ser uma data no formato AAAA-MM-DD.`);
+  }
+  return valor;
+}
+
+export function exigirSegunda(valor: unknown): string {
+  const data = exigirData(valor, 'A semana');
+  if (new Date(`${data}T12:00:00Z`).getUTCDay() !== 1) throw erro('invalid-argument', 'A semana precisa começar numa segunda-feira.');
+  return data;
+}
+
+type Leitor = Pick<Transaction, 'get'> | Firestore;
+const ler = (fonte: Leitor, ref: FirebaseFirestore.DocumentReference) =>
+  'runTransaction' in fonte ? ref.get() : (fonte as Transaction).get(ref);
+
+/** Membro ativo da empresa, ou erro. */
+export async function membroAtivo(ctx: Contexto, org: string, fonte: Leitor = ctx.db): Promise<Membro> {
+  const uid = exigirLogin(ctx);
+  const snap = await ler(fonte, ctx.db.doc(`orgs/${org}/members/${uid}`));
+  const m = snap.data() as Membro | undefined;
+  if (!m?.ativo) throw erro('permission-denied', 'Você não tem acesso a esta empresa.');
+  return m;
+}
+
+export const acessaLoja = (m: Membro, loja: string): boolean => m.papel === 'dono' || m.lojas.includes(loja);
+
+/** Membro ativo com um dos papéis e acesso à loja (quando informada), ou erro. */
+export async function exigirPapel(ctx: Contexto, org: string, papeis: Papel[], loja?: string, fonte: Leitor = ctx.db): Promise<Membro> {
+  const m = await membroAtivo(ctx, org, fonte);
+  if (!papeis.includes(m.papel)) throw erro('permission-denied', 'Seu papel não permite esta ação.');
+  if (loja && !acessaLoja(m, loja)) throw erro('permission-denied', 'Você não tem acesso a esta loja.');
+  return m;
+}
+
+/** Loja existente e com assinatura em dia (loja suspensa fica só em leitura). */
+export async function lojaGravavel(ctx: Contexto, org: string, loja: string, fonte: Leitor = ctx.db): Promise<Loja> {
+  const snap = await ler(fonte, ctx.db.doc(`orgs/${org}/lojas/${loja}`));
+  const dados = snap.data() as Loja | undefined;
+  if (!dados) throw erro('not-found', 'Loja não encontrada.');
+  if (!['teste', 'ativa'].includes(dados.assinatura.status)) {
+    throw erro('failed-precondition', 'A assinatura desta loja está suspensa: ela fica só para consulta até ser regularizada.');
+  }
+  return dados;
+}

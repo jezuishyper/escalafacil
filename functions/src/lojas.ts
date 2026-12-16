@@ -1,0 +1,56 @@
+// Caixa Loja: criar loja (dono). A assinatura começa em "teste".
+import type { Firestore, Transaction } from 'firebase-admin/firestore';
+import type { DocFeriados, Loja } from '@escalafacil/tipos';
+import { registrar } from './auditoria.js';
+import { erro, exigirPapel, exigirTexto, hojeNoFuso, type Contexto } from './comum.js';
+import { configInicial, feriadosDaLoja } from './padroes.js';
+
+export type DadosLoja = {
+  nome: string; cidade: string; cidadeId: string; uf: string; segmento: 'comercio' | 'servicos'; cnpj?: string; fuso?: string;
+};
+
+export const LIMITE_LOJAS = 50;
+
+export function validarLoja(d: unknown): DadosLoja {
+  const x = (d ?? {}) as Record<string, unknown>;
+  if (x.segmento !== 'comercio' && x.segmento !== 'servicos') throw erro('invalid-argument', 'Escolha o segmento: comércio ou serviços.');
+  const uf = exigirTexto(x.uf, 'a UF', 2).toUpperCase();
+  if (!/^[A-Z]{2}$/.test(uf)) throw erro('invalid-argument', 'A UF tem 2 letras (ex.: SP).');
+  return {
+    nome: exigirTexto(x.nome, 'o nome da loja', 80),
+    cidade: exigirTexto(x.cidade, 'a cidade', 80),
+    cidadeId: exigirTexto(x.cidadeId ?? x.cidade, 'a cidade', 80),
+    uf,
+    segmento: x.segmento,
+    cnpj: typeof x.cnpj === 'string' ? x.cnpj.replace(/\D/g, '').slice(0, 14) : '',
+    fuso: typeof x.fuso === 'string' && x.fuso ? x.fuso : 'America/Sao_Paulo',
+  };
+}
+
+/** Grava loja e configuração inicial na transação. Devolve o id da loja. */
+export async function gravarLojaNova(db: Firestore, tx: Transaction, org: string, d: DadosLoja, agora: Date): Promise<string> {
+  const ano = Number(hojeNoFuso(agora, d.fuso).slice(0, 4));
+  const listas = await Promise.all([ano, ano + 1].map(a => tx.get(db.doc(`feriados/nacional_${a}`))));
+  const ref = db.collection(`orgs/${org}/lojas`).doc();
+  const loja: Loja = {
+    nome: d.nome, cidade: d.cidade, cidadeId: d.cidadeId, uf: d.uf, segmento: d.segmento,
+    cnpj: d.cnpj ?? '', fuso: d.fuso ?? 'America/Sao_Paulo', assinatura: { status: 'teste', plano: 'mensal' },
+  };
+  tx.set(ref, loja);
+  tx.set(ref.collection('config').doc('atual'), configInicial(feriadosDaLoja(listas.map(s => s.data() as DocFeriados | undefined))));
+  return ref.id;
+}
+
+export async function criarLoja(ctx: Contexto, dados: { org?: unknown; loja?: unknown }): Promise<{ lojaId: string }> {
+  const org = exigirTexto(dados.org, 'a empresa', 60);
+  const d = validarLoja(dados.loja);
+  return ctx.db.runTransaction(async tx => {
+    await exigirPapel(ctx, org, ['dono'], undefined, tx);
+    const total = await tx.get(ctx.db.collection(`orgs/${org}/lojas`).count());
+    if (total.data().count >= LIMITE_LOJAS) throw erro('resource-exhausted', `Limite de ${LIMITE_LOJAS} lojas por empresa.`);
+    const lojaId = await gravarLojaNova(ctx.db, tx, org, d, ctx.agora);
+    registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: 'criou a loja', lojaId, detalhes: { nome: d.nome } });
+    return { lojaId };
+  });
+}
+

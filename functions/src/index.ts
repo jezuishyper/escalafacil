@@ -1,6 +1,43 @@
-// Cloud Functions v2 do EscalaFácil.
-// As funções entram na Etapa 3 (criarEmpresa, publicarSemana, ...).
+// Cloud Functions v2 do EscalaFácil. Cada função confere papel e loja de quem chama
+// e grava na Auditoria. A lógica fica nos módulos; aqui só a ligação com o Firebase.
+import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
+import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
+import type { Contexto } from './comum.js';
+import { aprovarCobertura as aprovar, pedirCobertura as pedir } from './coberturas.js';
+import { alterarModoEquipe as alterarModo, criarEmpresa as criarEmp } from './empresa.js';
+import { criarLoja as criarLj } from './lojas.js';
+import { alterarAcesso as alterarAc, convidarMembro as convidar } from './membros.js';
+import { publicarSemana as publicar, reabrirSemana as reabrir } from './publicar.js';
+import { atualizarResumo } from './resumos.js';
 
 // São Paulo: mais perto dos clientes. Teto de instâncias para conter custo.
 setGlobalOptions({ region: 'southamerica-east1', maxInstances: 10 });
+
+initializeApp();
+const db = getFirestore();
+const auth = getAuth();
+
+const contexto = (req: CallableRequest): Contexto => ({ db, auth, uid: req.auth?.uid ?? '', agora: new Date() });
+type Dados = Record<string, unknown>;
+const chamavel = <R>(logica: (ctx: Contexto, dados: Dados) => Promise<R>) =>
+  onCall(req => logica(contexto(req), (req.data ?? {}) as Dados));
+
+export const criarEmpresa = chamavel(criarEmp);
+export const criarLoja = chamavel(criarLj);
+export const convidarMembro = chamavel(convidar);
+export const alterarAcesso = chamavel(alterarAc);
+export const alterarModoEquipe = chamavel(alterarModo);
+export const publicarSemana = chamavel(publicar);
+export const reabrirSemana = chamavel(reabrir);
+export const pedirCobertura = chamavel(pedir);
+export const aprovarCobertura = chamavel(aprovar);
+
+/** Atualiza resumos/{semana} quando a semana ou uma linha dela muda. */
+export const gerarResumo = onDocumentWritten('orgs/{org}/lojas/{loja}/semanas/{semana}', ev =>
+  atualizarResumo(db, ev.params.org, ev.params.loja, ev.params.semana, new Date()));
+export const gerarResumoDaLinha = onDocumentWritten('orgs/{org}/lojas/{loja}/semanas/{semana}/linhas/{colab}', ev =>
+  atualizarResumo(db, ev.params.org, ev.params.loja, ev.params.semana, new Date()));

@@ -23,6 +23,7 @@ escalafacil/
   CLAUDE.md
   legado/                 sistema antigo (index.html, regras, auditorias) — não editar
   packages/motor/         motor de regras: TypeScript puro, sem Firebase, sem DOM (vitest)
+  packages/tipos/         tipos de todas as caixas, compartilhados por app e Functions (só `import type`)
   functions/              Cloud Functions v2 (TypeScript), importa @escalafacil/motor
   apps/web/               app (Vite + TypeScript, sem framework, telas portadas do legado)
   tests/regras/           testes das regras de acesso no emulador (@firebase/rules-unit-testing)
@@ -62,9 +63,9 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 | Coberturas | E/coberturas/{id} | pedido, aprovação, dia, turno, lojaBase, lojaDestino, status | servidor | `functions/src/coberturas.ts` · `telas/coberturas.ts` |
 | Disponibilidade | E/disponibilidade/{loja_semana} | nome, função, horas livres | servidor | `functions/src/coberturas.ts` |
 | Auditoria | E/auditoria/{id} | quem, o quê, quando, loja | servidor | `functions/src/auditoria.ts` · `telas/historico.ts` |
-| Loja | L | nome, cidade, uf, segmento, cnpj, fuso, assinatura{status,plano} | servidor | `functions/src/lojas.ts` · `telas/loja.ts` |
-| Configuração | L/config/atual | horários, turnos, setores, mínimos, pacoteRegras, convencao, historico[] | dono, supervisor | `telas/loja.ts` |
-| Colaboradores | L/colaboradores/{colab} | nome, funcao, setor, turnoPadrao, sexo, telefone, consentimentoWhatsApp, ativo, historicoLojas[] | gerente, dono | `telas/equipe.ts` |
+| Loja | L | nome, cidade, cidadeId, uf, segmento, cnpj, fuso, assinatura{status,plano} | servidor | `functions/src/lojas.ts` · `telas/loja.ts` |
+| Configuração | L/config/atual | dias (horários), turnos, modo, setores (mínimos), feriados (regra de cada um), turnosArquivados, pacoteRegras, anteciparFase40h, convencao, historico[] | dono, supervisor | `telas/loja.ts` |
+| Colaboradores | L/colaboradores/{colab} | nome, funcao, setor, turnoPadrao, sexo, telefone, consentimentoWhatsApp, ativo, historicoLojas[], diasSeguidosAntes, domingosSeguidosAntes, semanaDoHistorico | gerente, dono | `telas/equipe.ts` |
 | Semanas | L/semanas/{semana} | status (rascunho/publicada), versao, pacoteUsado, publicadaPor | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
 | Linhas da semana | L/semanas/{semana}/linhas/{colab} | dias[7], ausencias, versao, atualizadoPor | gerente, só em rascunho | `telas/escala.ts` · `packages/motor` |
 | Publicações | L/publicacoes/{id} | retrato fechado, hash, pacote, pdf | servidor | `functions/src/publicar.ts` |
@@ -75,7 +76,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 | Feriados | feriados/{cidade_ano} | feriados nacionais, estaduais, municipais | admin | `scripts/sementes/feriados.ts` |
 | Eventos de pagamento | webhookEvents/{id} | eventos do Asaas processados | servidor | `functions/src/asaas.ts` (fase 2) |
 
-`{semana}` = data da segunda-feira em ISO (`2026-12-14`). Se criar ou mudar uma caixa, **atualize esta tabela no mesmo commit**.
+`{semana}` = data da segunda-feira em ISO (`2026-12-14`). Os tipos de cada caixa ficam em `packages/tipos/src/index.ts`. Se criar ou mudar uma caixa, **atualize esta tabela e os tipos no mesmo commit**.
 
 ## Regras de trabalho (validadas por advogado trabalhista em 16/12/2026)
 | Parâmetro | 16/12/2026 a 15/12/2027 | A partir de 16/12/2027 |

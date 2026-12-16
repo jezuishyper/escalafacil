@@ -1,0 +1,219 @@
+// Tipos das caixas do banco (ver o mapa no CLAUDE.md). Prefixos: E = orgs/{org}, L = E/lojas/{loja}.
+// Datas e horas gravadas pelo servidor são Timestamp do Firestore; aqui aparecem como `Carimbo`
+// para o tipo servir tanto ao SDK do navegador quanto ao Admin SDK.
+
+/** Timestamp do Firestore (web ou admin). */
+export type Carimbo = { seconds: number; nanoseconds: number; toDate(): Date };
+
+/** Data ISO "AAAA-MM-DD". */
+export type DataIso = string;
+/** Horário "HH:MM". */
+export type Horario = string;
+
+// ---------- Empresa (E) ----------
+export type ModoEquipe = 'independentes' | 'compartilhada';
+
+/** orgs/{org} — escreve: servidor. */
+export type Empresa = {
+  nome: string;
+  cnpjRaiz: string;
+  modoEquipe: ModoEquipe;
+  criadaEm: Carimbo;
+};
+
+export type Papel = 'dono' | 'supervisor' | 'gerente' | 'leitura';
+
+/** orgs/{org}/members/{uid} — escreve: servidor. */
+export type Membro = {
+  nome: string;
+  email: string;
+  papel: Papel;
+  /** Lojas que a pessoa vê (o dono vê todas, a lista não importa). */
+  lojas: string[];
+  ativo: boolean;
+};
+
+/** orgs/{org}/grupos/{grupo} — escreve: dono. */
+export type Grupo = { nome: string; lojas: string[] };
+
+/** orgs/{org}/jornadas/{colab_semana} — horas da pessoa em todas as lojas. Escreve: servidor. */
+export type Jornada = {
+  colaboradorId: string;
+  lojaBase: string;
+  semana: DataIso;
+  /** lojaId → minutos trabalhados na semana. */
+  minutosPorLoja: Record<string, number>;
+  /** Jornadas fora da loja base (entram no motor como horasExternas). */
+  dias: { data: DataIso; lojaId: string; inicio: Horario; fim: Horario; pausaMin: number }[];
+  atualizadoEm: Carimbo;
+};
+
+export type StatusCobertura = 'pedida' | 'aprovada' | 'recusada' | 'cancelada';
+
+/** orgs/{org}/coberturas/{id} — escreve: servidor. */
+export type Cobertura = {
+  colaboradorId: string;
+  lojaBase: string;
+  lojaDestino: string;
+  dia: DataIso;
+  turnoId: string;
+  status: StatusCobertura;
+  pedidaPor: string;
+  pedidaEm: Carimbo;
+  aprovadaPor?: string;
+  aprovadaEm?: Carimbo;
+  motivo?: string;
+};
+
+/** orgs/{org}/disponibilidade/{loja_semana} — quem tem horas livres para cobrir. Escreve: servidor. */
+export type Disponibilidade = {
+  lojaId: string;
+  semana: DataIso;
+  pessoas: { colaboradorId: string; nome: string; funcao: string; minutosLivres: number }[];
+};
+
+/** orgs/{org}/auditoria/{id} — escreve: servidor. */
+export type RegistroAuditoria = {
+  quem: string;
+  oQue: string;
+  quando: Carimbo;
+  lojaId?: string;
+  detalhes?: Record<string, unknown>;
+};
+
+// ---------- Loja (L) ----------
+export type StatusAssinatura = 'teste' | 'ativa' | 'suspensa' | 'cancelada';
+
+/** orgs/{org}/lojas/{loja} — escreve: servidor. */
+export type Loja = {
+  nome: string;
+  cidade: string;
+  /** Id da cidade usada nos feriados municipais. */
+  cidadeId: string;
+  uf: string;
+  segmento: 'comercio' | 'servicos';
+  cnpj: string;
+  fuso: string;
+  assinatura: { status: StatusAssinatura; plano: string };
+};
+
+export type DiaFuncionamento = { dia: number; aberto: boolean; inicio: Horario; fim: Horario };
+export type Turno = { id: string; nome: string; codigo: string; inicio: Horario; fim: Horario; pausaMin: number; cor?: string; base?: string };
+export type Setor = { id: string; nome: string; minimo: number; modoMinimo: 'dia' | 'turno' };
+export type RegraFeriado = 'CLOSED' | 'OPEN_COMP' | 'OPEN_NORMAL';
+export type FeriadoDaLoja = { id: string; data: DataIso; nome: string; regra: RegraFeriado; abrangencia: 'NACIONAL' | 'ESTADUAL' | 'MUNICIPAL' };
+
+/** orgs/{org}/lojas/{loja}/config/atual — escreve: dono, supervisor. */
+export type ConfigLoja = {
+  dias: DiaFuncionamento[];
+  turnos: Turno[];
+  modo: 'unico' | 'turnos';
+  setores: Setor[];
+  /** Feriados da loja e a regra de cada um (fechada, aberta contando, dia normal). */
+  feriados: FeriadoDaLoja[];
+  turnosArquivados: Turno[];
+  pacoteRegras: string;
+  anteciparFase40h: boolean;
+  convencao?: string;
+  /** Versões anteriores de dias, turnos e modo (até a data `ate`). */
+  historico: { ate: DataIso; dias: DiaFuncionamento[]; turnos: Turno[]; modo: 'unico' | 'turnos' }[];
+};
+
+export type Sexo = 'M' | 'F' | '';
+
+/** orgs/{org}/lojas/{loja}/colaboradores/{colab} — escreve: gerente, dono. */
+export type Colaborador = {
+  nome: string;
+  funcao: string;
+  setor: string;
+  turnoPadrao: string;
+  sexo: Sexo;
+  telefone: string;
+  consentimentoWhatsApp: boolean;
+  ativo: boolean;
+  historicoLojas: { ate: DataIso; lojaId: string }[];
+  diasSeguidosAntes?: number;
+  domingosSeguidosAntes?: number;
+  semanaDoHistorico?: DataIso;
+};
+
+export type StatusSemana = 'rascunho' | 'publicada';
+
+/** orgs/{org}/lojas/{loja}/semanas/{segunda} — rascunho pelo gerente; publicar só o servidor. */
+export type Semana = {
+  status: StatusSemana;
+  versao: number;
+  pacoteUsado: string;
+  publicadaPor: string;
+  publicadaEm?: Carimbo;
+  motivoReabertura?: string;
+};
+
+export type Celula = { tipo: 'TURNO' | 'FOLGA' | 'AUSENCIA'; turnoId: string; manual?: boolean };
+
+/** orgs/{org}/lojas/{loja}/semanas/{segunda}/linhas/{colab} — gerente, só em rascunho. */
+export type LinhaDaSemana = {
+  dias: Celula[]; // 7: segunda a domingo
+  ausencias: { dia: number; motivo: string }[];
+  /** Sobe 1 a cada gravação: avisa quando outro gerente mudou antes. */
+  versao: number;
+  atualizadoPor: string;
+};
+
+/** orgs/{org}/lojas/{loja}/publicacoes/{id} — retrato fechado da semana. Escreve: servidor. */
+export type Publicacao = {
+  semana: DataIso;
+  versao: number;
+  linhas: Record<string, Celula[]>;
+  hash: string;
+  pacote: string;
+  pdf?: string;
+  publicadaPor: string;
+  publicadaEm: Carimbo;
+  motivo?: string;
+};
+
+/** orgs/{org}/lojas/{loja}/resumos/{semana} — escreve: servidor. */
+export type Resumo = {
+  semana: DataIso;
+  status: StatusSemana | 'vazia';
+  minutosPorColaborador: Record<string, number>;
+  alertas: number;
+  bloqueios: number;
+  coberturas: number;
+  atualizadoEm: Carimbo;
+};
+
+// ---------- Caixas da plataforma ----------
+/** regras/{pacote} — escreve: admin. Mesmo formato de PacoteRegras do motor, mais o nome do conjunto. */
+export type DocRegras = {
+  conjunto: string;
+  id: string;
+  versao: number;
+  inicio: DataIso;
+  fim?: DataIso;
+  limiteSemanalMin: number;
+  limiteDiarioMin: number;
+  divisorSalarioHora: number;
+  folgasPorSemana: number;
+  maxDiasSeguidos: number;
+  descansoMin: { semFolga: number; umaFolga: number; duasFolgas: number };
+  domingosSeguidos: { homemComercio: number; homemServicos: number; mulher: number; naoInformado: number };
+  pausa: { acimaDeMinCurta: number; pausaCurtaMin: number; acimaDeMinLonga: number; pausaLongaMin: number; pausaMaximaMin: number };
+  validadoPor?: string;
+};
+
+/** convencoes/{id} — escreve: admin. */
+export type Convencao = { nome: string; uf: string; ajustes: Record<string, unknown>; revisadaEm: DataIso; revisadaPor: string };
+
+/** feriados/{cidade_ano} — escreve: admin. "nacional_2026", "sp_2026", "3550308_2026". */
+export type DocFeriados = {
+  abrangencia: 'NACIONAL' | 'ESTADUAL' | 'MUNICIPAL';
+  ano: number;
+  uf?: string;
+  cidadeId?: string;
+  lista: { data: DataIso; nome: string; regraPadrao: RegraFeriado }[];
+};
+
+/** webhookEvents/{id} — escreve: servidor (fase 2). */
+export type EventoPagamento = { tipo: string; recebidoEm: Carimbo; processado: boolean };

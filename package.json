@@ -4,8 +4,11 @@
   "type": "module",
   "workspaces": [
     "packages/motor",
+    "packages/tipos",
     "functions",
-    "apps/web"
+    "apps/web",
+    "scripts",
+    "tests/regras"
   ],
   "engines": {
     "node": ">=24"
@@ -15,7 +18,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "test": "npm test --workspaces --if-present",
-    "emuladores": "firebase emulators:start"
+    "emuladores": "firebase emulators:start",
+    "test:regras": "npm test -w tests/regras"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

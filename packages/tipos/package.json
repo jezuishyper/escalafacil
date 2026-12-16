@@ -1,0 +1,14 @@
+{
+  "name": "@escalafacil/tipos",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tipos das caixas do banco (Firestore e Storage), compartilhados entre app e Functions. Só tipos: use sempre `import type`.",
+  "type": "module",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": { "types": "./src/index.ts" }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

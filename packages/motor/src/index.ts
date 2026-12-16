@@ -12,7 +12,7 @@ export * from './tipos.js';
 export type { PacoteRegras } from './pacote.js';
 export { escolherPacote } from './pacote.js';
 export { segundaDaSemana, somarDias } from './datas.js';
-export { formatarHoras, minutosLiquidos } from './tempo.js';
+export { formatarHoras, minutosLiquidos, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraHorario, paraMinutos } from './tempo.js';
 
 function colaborador(entrada: EntradaMotor, id: string) {
   const c = entrada.colaboradores.find(x => x.id === id);
@@ -109,3 +109,4 @@ export function ajustarTurno(turno: Turno, pacotes: PacoteRegras[], hoje: string
 }
 
 export { paraEntrada, paraPacote, semanasParaLer, SEMANAS_ANTES, SEMANAS_DEPOIS, type DadosDaLoja } from './banco.js';
+export { diasDaSemana, faltasDaSemana, type DiaDaLoja, type Falta } from './visao.js';

@@ -36,6 +36,21 @@ function sortearSemana(sortear: () => number, proprio: string, turnos: string[])
   });
 }
 
+/** Semanas que cada pessoa tem validadas: a da escala, as escritas à mão e as sorteadas. */
+export function semanasParaValidar(c: Cenario): Record<string, Celula[][]> {
+  const sortear = sorteador(c.nome);
+  const st = c.estado;
+  const ids = st.stores[0].shifts.map((sh: any) => sh.id);
+  return Object.fromEntries(st.employees.map((e: any) => {
+    const semanas: Celula[][] = [];
+    const atual = st.schedulesByWeek[c.semana]?.[e.id];
+    if (atual) semanas.push(atual);
+    semanas.push(...(c.semanasAMao?.[e.id] ?? []));
+    for (let i = 0; i < (c.sorteios ?? 0); i++) semanas.push(sortearSemana(sortear, e.defaultShiftId, ids));
+    return [e.id, semanas];
+  }));
+}
+
 const resumoValidacao = (r: any) => ({
   valid: r.valid, structuralValid: r.structuralValid, issues: r.issues, warnings: r.warnings,
   workedDays: r.workedDays, offDays: r.offDays, maxConsec: r.maxConsec, totalMinutes: r.totalMinutes,
@@ -76,16 +91,10 @@ export function executarNoLegado(c: Cenario) {
   }]));
 
   // 3. Validação de semanas (da escala, à mão e sorteadas) e cota 5x2
-  const sortear = sorteador(c.nome);
-  const ids = loja.shifts.map((sh: any) => sh.id);
+  const paraValidar = semanasParaValidar(c);
   const validacoes: Record<string, unknown[]> = {};
   for (const e of st.employees) {
-    const semanas: Celula[][] = [];
-    const atual = st.schedulesByWeek[sem]?.[e.id];
-    if (atual) semanas.push(atual);
-    semanas.push(...(c.semanasAMao?.[e.id] ?? []));
-    for (let i = 0; i < (c.sorteios ?? 0); i++) semanas.push(sortearSemana(sortear, e.defaultShiftId, ids));
-    validacoes[e.id] = semanas.map(cel => ({
+    validacoes[e.id] = (paraValidar[e.id] ?? []).map(cel => ({
       semana: textoDaSemana(cel),
       resultado: resumoValidacao(L.validateCandidateWeek(e, cel, sem)),
       cota: L.weekQuota(e, cel, sem),

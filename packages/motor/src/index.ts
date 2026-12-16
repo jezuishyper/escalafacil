@@ -1,3 +1,109 @@
-// Ponto de entrada do motor de regras.
-// Na Etapa 1 entram aqui validarSemana, montarSemana, sugerirCorrecao e simular.
-export { segundaDaSemana } from './datas.js';
+// Motor de regras do EscalaFácil: funções puras. Mesmas entradas, mesma saída.
+// Recebe os dados de uma loja por vez e a data de hoje como parâmetro.
+import { criarContexto, linhaDe, pacoteDaSemana, semanaVazia } from './contexto.js';
+import { somarDias } from './datas.js';
+import { corrigir, montar } from './montagem.js';
+import type { PacoteRegras } from './pacote.js';
+import { paraProblema } from './problemas.js';
+import { ajustarTurnoNoContexto, alertasDoTurno, novasOcorrencias, validar } from './regras.js';
+import type { Celula, EntradaMotor, Linhas, Problema, ResumoSemana, SaidaValidacao, Turno } from './tipos.js';
+
+export * from './tipos.js';
+export type { PacoteRegras } from './pacote.js';
+export { escolherPacote } from './pacote.js';
+export { segundaDaSemana, somarDias } from './datas.js';
+export { formatarHoras, minutosLiquidos } from './tempo.js';
+
+function colaborador(entrada: EntradaMotor, id: string) {
+  const c = entrada.colaboradores.find(x => x.id === id);
+  if (!c) throw new Error(`Colaborador ${id} não está na loja.`);
+  return c;
+}
+
+/** Confere a semana de todas as pessoas com escala nela. */
+export function validarSemana(entrada: EntradaMotor): SaidaValidacao {
+  const ctx = criarContexto(entrada);
+  const pacote = pacoteDaSemana(ctx, entrada.segunda);
+  const problemas: Problema[] = [];
+  const resumo: ResumoSemana = { segunda: entrada.segunda, pacote: pacote.id, porColaborador: {}, bloqueios: 0, alertas: 0 };
+  for (const c of ctx.colaboradores) {
+    const linha = linhaDe(ctx, entrada.segunda, c.id);
+    if (!linha) continue;
+    const v = validar(ctx, c, linha, entrada.segunda);
+    v.ocorrencias.forEach(o => problemas.push(paraProblema(o, c.id)));
+    resumo.porColaborador[c.id] = {
+      minutosTrabalhados: v.minutos,
+      diasTrabalhados: v.diasTrabalhados,
+      folgas: v.folgas,
+      maxDiasSeguidos: v.maxSeguidos,
+      valido: v.valido,
+      valido5x2: v.valido5x2,
+      avisos: v.avisos,
+    };
+  }
+  resumo.bloqueios = problemas.filter(p => p.gravidade === 'bloqueia').length;
+  resumo.alertas = problemas.filter(p => p.gravidade === 'alerta').length;
+  return { problemas, resumo };
+}
+
+export type OpcoesMontagem = {
+  /** Manter mudanças feitas à mão e ausências. Padrão: não. */
+  manterManual?: boolean;
+  /** Montar só estas pessoas. Padrão: todas. */
+  colaboradores?: string[];
+};
+
+/** Monta a semana automaticamente. Dias que já passaram ficam como estão. */
+export function montarSemana(entrada: EntradaMotor, opcoes: OpcoesMontagem = {}): Linhas {
+  const ctx = criarContexto(entrada);
+  const pessoas = opcoes.colaboradores
+    ? ctx.colaboradores.filter(c => opcoes.colaboradores?.includes(c.id))
+    : ctx.colaboradores;
+  montar(ctx, entrada.segunda, pessoas, opcoes.manterManual ?? false);
+  return ctx.semanas.get(entrada.segunda) ?? {};
+}
+
+export type Correcao = {
+  corrigiu: boolean;
+  semana: Celula[];
+  /** Presente quando a correção também mudou a semana seguinte. */
+  semanaSeguinte?: Celula[];
+};
+
+/** Refaz a semana de uma pessoa até ficar dentro da regra, mexendo no mínimo possível. */
+export function sugerirCorrecao(entrada: EntradaMotor, colaboradorId: string): Correcao {
+  const ctx = criarContexto(entrada);
+  const c = colaborador(entrada, colaboradorId);
+  if (!linhaDe(ctx, entrada.segunda, c.id)) (ctx.semanas.get(entrada.segunda) ?? {})[c.id] = semanaVazia();
+  const seguinteAntes = JSON.stringify(entrada.semanaSeguinte?.[c.id] ?? null);
+  const corrigiu = corrigir(ctx, c, entrada.segunda);
+  const semana = linhaDe(ctx, entrada.segunda, c.id) ?? semanaVazia();
+  const seguinte = linhaDe(ctx, somarDias(entrada.segunda, 7), c.id);
+  const mudouSeguinte = seguinte && JSON.stringify(seguinte) !== seguinteAntes;
+  return { corrigiu, semana, ...(mudouSeguinte ? { semanaSeguinte: seguinte } : {}) };
+}
+
+/** Mostra o que uma mudança na semana de uma pessoa cria de problema novo, sem gravar nada. */
+export function simular(entrada: EntradaMotor, colaboradorId: string, candidata: Celula[]): { problemasNovos: Problema[]; problemas: Problema[] } {
+  const ctx = criarContexto(entrada);
+  const c = colaborador(entrada, colaboradorId);
+  const atual = linhaDe(ctx, entrada.segunda, c.id) ?? semanaVazia();
+  return {
+    problemasNovos: novasOcorrencias(ctx, c, atual, candidata, entrada.segunda).map(o => paraProblema(o, c.id)),
+    problemas: validar(ctx, c, candidata, entrada.segunda).ocorrencias.map(o => paraProblema(o, c.id)),
+  };
+}
+
+/** Alertas do turno (limite diário e pausas) pelo pacote informado. */
+export function conferirTurno(turno: Turno, pacote: PacoteRegras): Problema[] {
+  return alertasDoTurno(turno, pacote).map(o => paraProblema(o, ''));
+}
+
+/** Deixa o turno no limite da lei vigente hoje. Devolve uma cópia. */
+export function ajustarTurno(turno: Turno, pacotes: PacoteRegras[], hoje: string): { turno: Turno; mudou: boolean } {
+  const ctx = criarContexto({
+    segunda: hoje, hoje, pacotes, loja: { id: '', cidadeId: '', segmento: 'comercio', dias: [], turnos: [], modo: 'unico', setores: [] },
+    feriados: [], colaboradores: [], semanaAnterior: {}, semana: {}, semanaSeguinte: {}, horasExternas: {},
+  });
+  return ajustarTurnoNoContexto(ctx, turno);
+}

@@ -30,3 +30,21 @@ export function segundaDaSemana(iso: string): string {
   data.setUTCDate(data.getUTCDate() - voltar);
   return escreverDataIso(data);
 }
+
+/** Soma dias a uma data ISO. */
+export function somarDias(iso: string, dias: number): string {
+  const data = lerDataIso(iso);
+  data.setUTCDate(data.getUTCDate() + dias);
+  return escreverDataIso(data);
+}
+
+/** "2026-12-16" → "16/12". */
+export function diaMesBr(iso: string): string {
+  const [, m, d] = iso.split('-');
+  return `${d}/${m}`;
+}
+
+/** Número da semana desde 01/01/1970 (arredondado), usado para variar o rodízio de semana a semana. */
+export function numeroDaSemana(segundaIso: string): number {
+  return Math.round(lerDataIso(segundaIso).getTime() / 604800000);
+}

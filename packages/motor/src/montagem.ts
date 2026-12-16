@@ -1,0 +1,220 @@
+// Montagem automática, busca de combinação e correção de uma pessoa (portadas do legado:
+// planWeek, searchWeek e fixPerson). Trabalham sobre o contexto da execução.
+import { abreNo, diaFechado, lojaNoDia, pacoteDaSemana, semanaVazia, turnosNoDia, type Contexto } from './contexto.js';
+import { numeroDaSemana, somarDias } from './datas.js';
+import { novasOcorrencias, semanasDesdeDomingo, validar } from './regras.js';
+import type { Celula, Colaborador, ConfigLoja, Linhas, Setor } from './tipos.js';
+
+/** Decide se um dia já escalado fica como está. */
+export type ManterDia = (cel: Celula, d: number) => boolean;
+
+const manterPadrao: ManterDia = c => !!c.manual || c.tipo === 'AUSENCIA';
+
+/** O mínimo do setor conta por turno só se a loja trabalha por turnos e tem mais de um. */
+export function modoMinimoEfetivo(loja: ConfigLoja, setor: Setor | undefined): 'turno' | 'dia' {
+  return setor?.modoMinimo === 'turno' && loja.modo === 'turnos' && loja.turnos.length > 1 ? 'turno' : 'dia';
+}
+
+function semanaNoContexto(ctx: Contexto, segunda: string): Linhas {
+  let semana = ctx.semanas.get(segunda);
+  if (!semana) {
+    semana = {};
+    ctx.semanas.set(segunda, semana);
+  }
+  return semana;
+}
+
+const linhaObrigatoria = (semana: Linhas, id: string): Celula[] => {
+  const linha = semana[id];
+  if (!linha) throw new Error(`Sem escala para ${id}.`);
+  return linha;
+};
+
+/**
+ * Monta a semana das pessoas indicadas, por setor:
+ * 1º cobre o mínimo do domingo, em rodízio; 2º completa os dias de trabalho de cada pessoa,
+ * sempre no dia com menos gente no setor e no turno.
+ */
+export function montar(ctx: Contexto, segunda: string, pessoas: Colaborador[], manterManual = false, manterDia: ManterDia = manterPadrao): void {
+  const semana = semanaNoContexto(ctx, segunda);
+  const nSemana = numeroDaSemana(segunda);
+  const diasDeTrabalho = 7 - pacoteDaSemana(ctx, segunda).folgasPorSemana;
+  const loja = ctx.loja;
+
+  const travados = new Set<string>();
+  pessoas.forEach(c => {
+    const velha = semana[c.id] ?? [];
+    semana[c.id] = semanaVazia().map((folga, d) => {
+      const anterior = velha[d];
+      // Dia que já passou fica como foi registrado, mesmo com a loja fechada hoje.
+      const passado = !!anterior && somarDias(segunda, d) < ctx.hoje;
+      const manter = passado || (manterManual && !!anterior && manterDia(anterior, d) && !diaFechado(ctx, segunda, d));
+      if (manter) travados.add(`${c.id}|${d}`);
+      return manter && anterior ? { ...anterior } : folga;
+    });
+  });
+
+  const grupos = new Map<string, Colaborador[]>();
+  pessoas.forEach(c => {
+    const lista = grupos.get(c.setorId) ?? [];
+    lista.push(c);
+    grupos.set(c.setorId, lista);
+  });
+
+  grupos.forEach(membros => {
+    const setorId = membros[0]?.setorId ?? '';
+    const setor = loja.setores.find(s => s.id === setorId);
+    const minimo = setor?.minimo || 1;
+    const porTurno = modoMinimoEfetivo(loja, setor) === 'turno';
+    const colegas = ctx.colaboradores.filter(e => e.setorId === setorId);
+    const turnoDe = (c: Colaborador) => (loja.turnos.find(t => t.id === c.turnoPadraoId) ?? loja.turnos[0])?.id ?? '';
+    const contar = (d: number, turnoId?: string) => colegas.filter(e => {
+      const x = semana[e.id]?.[d];
+      return x?.tipo === 'TURNO' && (!turnoId || x.turnoId === turnoId);
+    }).length;
+    // O turno cadastrado manda: a montagem nunca põe a pessoa em outro turno.
+    const cabeNoDia = (d: number, proprio: string) => !porTurno || turnosNoDia(lojaNoDia(ctx, segunda, d), d).some(t => t.id === proprio);
+    const falta = (d: number, proprio: string) => (porTurno ? cabeNoDia(d, proprio) && contar(d, proprio) < minimo : contar(d) < minimo);
+    const ocupados = (c: Colaborador) => linhaObrigatoria(semana, c.id).filter(x => x.tipo !== 'FOLGA').length;
+    const tentar = (c: Colaborador, d: number): boolean => {
+      const linha = linhaObrigatoria(semana, c.id);
+      if (linha[d]?.tipo !== 'FOLGA' || travados.has(`${c.id}|${d}`) || ocupados(c) >= diasDeTrabalho || diaFechado(ctx, segunda, d)) return false;
+      const candidata = linha.map(x => ({ ...x }));
+      candidata[d] = { tipo: 'TURNO', turnoId: turnoDe(c) };
+      if (novasOcorrencias(ctx, c, linha, candidata, segunda).length) return false;
+      semana[c.id] = candidata;
+      return true;
+    };
+
+    [...membros]
+      .sort((a, b) => semanasDesdeDomingo(ctx, b, segunda) - semanasDesdeDomingo(ctx, a, segunda))
+      .forEach(c => { if (falta(6, turnoDe(c))) tentar(c, 6); });
+
+    // Domingo só entra além do mínimo se a loja abre menos dias que os de trabalho, de segunda a sábado.
+    const dias = [0, 1, 2, 3, 4, 5];
+    if ([0, 1, 2, 3, 4, 5].filter(d => abreNo(ctx, segunda, d)).length < diasDeTrabalho) dias.push(6);
+
+    membros.forEach((c, idx) => {
+      const pendentes = new Set(dias);
+      while (pendentes.size && ocupados(c) < diasDeTrabalho) {
+        // Primeiro o dia em que falta gente no turno da pessoa; por último o dia cujo horário não comporta esse turno.
+        const proprio = turnoDe(c);
+        const precisa = (d: number) => (!cabeNoDia(d, proprio) ? 2 : falta(d, proprio) ? 0 : 1);
+        const nota = (d: number) => [precisa(d), contar(d, proprio), contar(d), (d + idx + nSemana) % 7];
+        const ordenados = [...pendentes].map(d => ({ d, s: nota(d) }))
+          .sort((a, b) => a.s.reduce((acc, v, i) => acc || v - (b.s[i] ?? 0), 0));
+        const melhor = ordenados[0]?.d ?? 0;
+        pendentes.delete(melhor);
+        tentar(c, melhor);
+      }
+    });
+
+    // A escolha dia a dia pode sobrar folga quando existe combinação que fecha: testa todas,
+    // no turno cadastrado e sem tocar nos dias mantidos nem nas outras semanas.
+    membros.forEach(c => {
+      if (validar(ctx, c, linhaObrigatoria(semana, c.id), segunda).valido5x2) return;
+      const achada = buscar(ctx, c, segunda, (_x, d) => travados.has(`${c.id}|${d}`));
+      if (achada) semana[c.id] = achada;
+    });
+  });
+}
+
+/**
+ * Quando a montagem dia a dia não fecha as folgas, testa todas as combinações da semana,
+ * sempre no turno cadastrado da pessoa (nunca em outro). Devolve null se nenhuma fecha.
+ */
+export function buscar(ctx: Contexto, c: Colaborador, segunda: string, manterDia: ManterDia): Celula[] | null {
+  const loja = ctx.loja;
+  const semana = semanaNoContexto(ctx, segunda);
+  const velha = linhaObrigatoria(semana, c.id);
+  const fechado = (d: number) => diaFechado(ctx, segunda, d);
+  // Dia que já passou e foi registrado nunca muda; os outros mantidos seguem `manterDia`.
+  const fixo = (d: number) => {
+    const x = velha[d];
+    return (!!x && somarDias(segunda, d) < ctx.hoje) || (!fechado(d) && !!x && manterDia(x, d));
+  };
+  const base = semanaVazia().map((folga, d) => (fixo(d) ? { ...(velha[d] ?? folga) } : folga));
+  const livres = [0, 1, 2, 3, 4, 5, 6].filter(d => !fechado(d) && !fixo(d));
+  const setor = loja.setores.find(s => s.id === c.setorId);
+  const minimo = setor?.minimo || 1;
+  const porTurno = modoMinimoEfetivo(loja, setor) === 'turno';
+  const colegas = ctx.colaboradores.filter(e => e.id !== c.id && e.setorId === c.setorId);
+  // Quantos colegas já estão no dia (por dia) ou no mesmo turno do dia (por turno).
+  const outros = livres.map(d => loja.turnos.map(t => colegas.filter(e => {
+    const x = semana[e.id]?.[d];
+    return x?.tipo === 'TURNO' && (!porTurno || x.turnoId === t.id);
+  }).length));
+  const proprio = loja.turnos.find(t => t.id === c.turnoPadraoId) ?? loja.turnos[0];
+  if (!proprio) return null;
+  const indice = loja.turnos.indexOf(proprio);
+  let melhor: { candidata: Celula[]; nota: number } | null = null;
+  for (let mascara = 0; mascara < 2 ** livres.length; mascara++) {
+    const candidata = base.map(x => ({ ...x }));
+    let nota = 0;
+    livres.forEach((d, i) => {
+      if (!(mascara >> i & 1)) return;
+      candidata[d] = { tipo: 'TURNO', turnoId: proprio.id };
+      const n = outros[i]?.[indice] ?? 0;
+      const conta = !porTurno || turnosNoDia(lojaNoDia(ctx, segunda, d), d).some(x => x.id === proprio.id);
+      nota += (conta && n < minimo ? 10 : 0) - n;
+    });
+    // Vale a regra da 5x2; alerta do próprio turno (ex.: turno de 9h) não impede a montagem.
+    if ((!melhor || nota > melhor.nota) && validar(ctx, c, candidata, segunda).valido5x2) melhor = { candidata, nota };
+  }
+  return melhor?.candidata ?? null;
+}
+
+/**
+ * Refaz a semana de uma pessoa até ficar dentro da regra, mexendo no mínimo possível.
+ * Se algo falhar no meio, devolve as duas semanas como estavam.
+ */
+export function corrigir(ctx: Contexto, c: Colaborador, segunda: string): boolean {
+  const semana = semanaNoContexto(ctx, segunda);
+  const depois = ctx.semanas.get(somarDias(segunda, 7));
+  const velha = semana[c.id];
+  const proximaVelha = depois?.[c.id];
+  try {
+    return passosDaCorrecao(ctx, c, segunda);
+  } catch (erro) {
+    if (velha) semana[c.id] = velha;
+    if (depois && proximaVelha) depois[c.id] = proximaVelha;
+    throw erro;
+  }
+}
+
+function passosDaCorrecao(ctx: Contexto, c: Colaborador, segunda: string): boolean {
+  const semana = semanaNoContexto(ctx, segunda);
+  const velha = linhaObrigatoria(semana, c.id);
+  const passou = (d: number) => somarDias(segunda, d) < ctx.hoje;
+  const tentativas: ManterDia[] = [
+    (x, d) => passou(d) || !!x.manual || x.tipo === 'AUSENCIA',
+    (x, d) => passou(d) || x.tipo === 'AUSENCIA',
+    x => x.tipo === 'AUSENCIA',
+  ];
+  // Só no turno cadastrado. Se não fechar, devolve false: nunca troca o turno da pessoa.
+  for (const manter of tentativas) {
+    semana[c.id] = velha;
+    montar(ctx, segunda, [c], true, manter);
+    if (validar(ctx, c, linhaObrigatoria(semana, c.id), segunda).valido5x2) return true;
+    semana[c.id] = velha;
+    const achada = buscar(ctx, c, segunda, manter);
+    if (achada) {
+      semana[c.id] = achada;
+      return true;
+    }
+  }
+  semana[c.id] = velha;
+  // Só fecha mexendo também na semana seguinte: acerta esta primeiro e refaz a outra em cima dela.
+  const seguinteIso = somarDias(segunda, 7);
+  const depois = ctx.semanas.get(seguinteIso);
+  const proximaVelha = depois?.[c.id];
+  if (!depois || !proximaVelha) return false;
+  // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- tira a pessoa da semana seguinte só durante a tentativa
+  delete depois[c.id];
+  const ok = corrigir(ctx, c, segunda);
+  depois[c.id] = proximaVelha;
+  if (ok && (validar(ctx, c, proximaVelha, seguinteIso).valido5x2 || corrigir(ctx, c, seguinteIso))) return true;
+  semana[c.id] = velha;
+  depois[c.id] = proximaVelha;
+  return false;
+}

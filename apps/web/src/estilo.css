@@ -1,0 +1,32 @@
+/* Identidade visual do legado (ver CLAUDE.md). */
+:root {
+  --pine: #063729;
+  --pine2: #0e4636;
+  --lime: #8eeb5b;
+  --off: #ddf8cb;
+  --bg: #f6f8f6;
+  --line: #dde5e0;
+  --warn: #ffe6d1;
+  --warnInk: #5e2503;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--pine);
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+h1 {
+  font-family: 'Urbanist', 'Plus Jakarta Sans', sans-serif;
+  font-weight: 800;
+}
+
+.provisoria {
+  max-width: 480px;
+  margin: 15vh auto 0;
+  padding: 24px;
+  text-align: center;
+}

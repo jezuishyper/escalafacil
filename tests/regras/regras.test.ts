@@ -52,6 +52,18 @@ describe('2. membro desativado perde o acesso', () => {
   });
 });
 
+describe('2b. desativar corta o acesso na hora', () => {
+  it('o gerente lê e grava; o servidor desativa; a próxima leitura e gravação já falham', async () => {
+    const g = db('ger1');
+    await assertSucceeds(getDoc(doc(g, L('loja1', `/semanas/${SEMANA}/linhas/ana`))));
+    await assertSucceeds(setDoc(doc(g, L('loja1', `/semanas/${SEMANA}/linhas/ana`)), linha(2, 'ger1')));
+    await amb.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), 'orgs/A/members/ger1'), { ativo: false }));
+    await assertFails(getDoc(doc(g, L('loja1', `/semanas/${SEMANA}/linhas/ana`))));
+    await assertFails(setDoc(doc(g, L('loja1', `/semanas/${SEMANA}/linhas/ana`)), linha(3, 'ger1')));
+    await assertFails(getBytes(ref(amb.authenticatedContext('ger1').storage(), 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
+  });
+});
+
 describe('3. ninguém muda o próprio papel ou a lista de lojas', () => {
   it('gerente não vira dono nem ganha loja', async () => {
     const g = db('ger1');
@@ -137,6 +149,15 @@ describe('7. ninguém grava coberturas, jornadas, resumos, publicações ou audi
       await assertFails(deleteDoc(doc(c, caminho)));
     }
   });
+  it('ninguém muda plano nem status da assinatura (nem reativa loja suspensa)', async () => {
+    for (const uid of ['dono_a', 'sup_a', 'ger1', 'ger3']) {
+      const c = db(uid);
+      await assertFails(updateDoc(doc(c, L('loja3')), { 'assinatura.status': 'ativa' }));
+      await assertFails(updateDoc(doc(c, L('loja1')), { 'assinatura.plano': 'gratis' }));
+      await assertFails(updateDoc(doc(c, L('loja1')), { 'assinatura.status': 'suspensa' }));
+      await assertFails(updateDoc(doc(c, 'orgs/A'), { modoEquipe: 'compartilhada' }));
+    }
+  });
   it('nem o PDF no Storage', async () => {
     await assertFails(uploadString(ref(amb.authenticatedContext('dono_a').storage(), 'orgs/A/lojas/loja1/pdf/novo.pdf'), 'x'));
   });
@@ -164,11 +185,17 @@ describe('9. empresa A não enxerga empresa B', () => {
     await assertFails(getDoc(doc(d, 'orgs/B/members/dono_b')));
     await assertFails(setDoc(doc(d, 'orgs/B/lojas/loja1/colaboradores/x'), colaborador));
   });
-  it('dono da B não lê a A, mesmo com loja de mesmo nome', async () => {
+  it('dono da B não lê nada da A, mesmo com loja de mesmo nome', async () => {
     const d = db('dono_b');
     await assertSucceeds(getDoc(doc(d, 'orgs/B/lojas/loja1')));
-    await assertFails(getDoc(doc(d, L('loja1'))));
+    for (const caminho of [
+      'orgs/A', 'orgs/A/members/dono_a', 'orgs/A/coberturas/c1', 'orgs/A/jornadas/ana_2026-12-14', 'orgs/A/auditoria/a1',
+      L('loja1'), L('loja1', '/colaboradores/ana'), L('loja1', `/semanas/${SEMANA}`), L('loja1', `/semanas/${SEMANA}/linhas/ana`),
+      L('loja1', `/resumos/${SEMANA}`), L('loja1', '/publicacoes/p1'),
+    ]) await assertFails(getDoc(doc(d, caminho)));
     await assertFails(getDocs(collection(d, L('loja1', '/colaboradores'))));
+    await assertFails(getDocs(collection(d, 'orgs/A/members')));
+    await assertFails(getBytes(ref(amb.authenticatedContext('dono_b').storage(), 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
   });
 });
 

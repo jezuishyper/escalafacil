@@ -1,0 +1,1181 @@
+{
+ "cenario": "empresa-escolheu-fase2",
+ "hoje": "2026-12-14",
+ "semana": "2026-12-14",
+ "lei": {
+  "fase": "phase2",
+  "limites": {
+   "code": "phase2",
+   "weeklyHours": 40,
+   "weeklyMaxMin": 2400,
+   "dailyLimitMin": 480,
+   "dailyLimitStr": "8h"
+  }
+ },
+ "turnos": [
+  {
+   "id": "sh_d",
+   "liquido": 504,
+   "alertasNaSemana": [
+    {
+     "key": "shift-daily:sh_d",
+     "size": 504,
+     "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia."
+    }
+   ],
+   "alertasHoje": [
+    {
+     "key": "shift-daily:sh_d",
+     "size": 504,
+     "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia."
+    }
+   ],
+   "fitShift": {
+    "mudou": true,
+    "end": "17:00",
+    "breakMinutes": 60
+   }
+  }
+ ],
+ "dias": [
+  {
+   "d": 0,
+   "iso": "2026-12-14",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 1,
+   "iso": "2026-12-15",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 2,
+   "iso": "2026-12-16",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 3,
+   "iso": "2026-12-17",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 4,
+   "iso": "2026-12-18",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 5,
+   "iso": "2026-12-19",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 6,
+   "iso": "2026-12-20",
+   "feriado": null,
+   "fechado": false
+  }
+ ],
+ "historico": {
+  "ana": {
+   "consec": 0,
+   "sundays": 0,
+   "last": null,
+   "sundayStreak": 1,
+   "maxConsecSundays": 1
+  },
+  "bruno": {
+   "consec": 0,
+   "sundays": 0,
+   "last": null,
+   "sundayStreak": 1,
+   "maxConsecSundays": 2
+  },
+  "caio": {
+   "consec": 0,
+   "sundays": 0,
+   "last": null,
+   "sundayStreak": 1,
+   "maxConsecSundays": 1
+  },
+  "duda": {
+   "consec": 0,
+   "sundays": 0,
+   "last": null,
+   "sundayStreak": 1,
+   "maxConsecSundays": 1
+  },
+  "edu": {
+   "consec": 0,
+   "sundays": 0,
+   "last": null,
+   "sundayStreak": 1,
+   "maxConsecSundays": 2
+  }
+ },
+ "validacoes": {
+  "ana": [
+   {
+    "semana": "DDDDD--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "weekly",
+       "size": 2520,
+       "text": "Seriam 42h na semana. O máximo é 40h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2520
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "DDAD-DD",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "weekly",
+       "size": 2520,
+       "text": "Seriam 42h na semana. O máximo é 40h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 1,
+     "maxConsec": 2,
+     "totalMinutes": 2520
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "-DD-ADA",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 2,
+     "maxConsec": 2,
+     "totalMinutes": 1512
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "D-DDD-D",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "weekly",
+       "size": 2520,
+       "text": "Seriam 42h na semana. O máximo é 40h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 3,
+     "totalMinutes": 2520
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "D-D-D-D",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 1,
+     "totalMinutes": 2016
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   }
+  ],
+  "bruno": [
+   {
+    "semana": "-DDDDAD",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "weekly",
+       "size": 2520,
+       "text": "Seriam 42h na semana. O máximo é 40h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 1,
+     "maxConsec": 4,
+     "totalMinutes": 2520
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "-DDD-DD",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "weekly",
+       "size": 2520,
+       "text": "Seriam 42h na semana. O máximo é 40h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 3,
+     "totalMinutes": 2520
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "DDA---D",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 3,
+     "maxConsec": 2,
+     "totalMinutes": 1512
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "A--D--D",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 2,
+       "text": "Seriam 4 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 2,
+     "offDays": 4,
+     "maxConsec": 1,
+     "totalMinutes": 1008
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   }
+  ],
+  "caio": [
+   {
+    "semana": "ADDDD-D",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "weekly",
+       "size": 2520,
+       "text": "Seriam 42h na semana. O máximo é 40h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 1,
+     "maxConsec": 4,
+     "totalMinutes": 2520
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "---DDA-",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 2,
+       "text": "Seriam 4 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 2,
+     "offDays": 4,
+     "maxConsec": 2,
+     "totalMinutes": 1008
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "DDDD-A-",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 2,
+     "maxConsec": 4,
+     "totalMinutes": 2016
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "DDDD-A-",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 2,
+     "maxConsec": 4,
+     "totalMinutes": 2016
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   }
+  ],
+  "duda": [
+   {
+    "semana": "DDDD-D-",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "weekly",
+       "size": 2520,
+       "text": "Seriam 42h na semana. O máximo é 40h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 4,
+     "totalMinutes": 2520
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "D-ADADD",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 1,
+     "maxConsec": 2,
+     "totalMinutes": 2016
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "--D-DDD",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 3,
+     "totalMinutes": 2016
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "D-D-DDD",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "weekly",
+       "size": 2520,
+       "text": "Seriam 42h na semana. O máximo é 40h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 3,
+     "totalMinutes": 2520
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   }
+  ],
+  "edu": [
+   {
+    "semana": "D-DD---",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 2,
+       "text": "Seriam 4 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 4,
+     "maxConsec": 2,
+     "totalMinutes": 1512
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "D-ADDDA",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 1,
+     "maxConsec": 3,
+     "totalMinutes": 2016
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "----D-D",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 3,
+       "text": "Seriam 5 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 2,
+     "offDays": 5,
+     "maxConsec": 1,
+     "totalMinutes": 1008
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "DDD-D-D",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-daily:sh_d",
+       "size": 504,
+       "text": "O turno Dia todo tem 8h24 de trabalho. O limite é 8h por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "weekly",
+       "size": 2520,
+       "text": "Seriam 42h na semana. O máximo é 40h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 3,
+     "totalMinutes": 2520
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   }
+  ]
+ },
+ "montagem": {
+  "ana": {
+   "semana": "D--DDDD",
+   "valid": false,
+   "structuralValid": true,
+   "issues": [
+    "shift-daily:sh_d",
+    "weekly"
+   ]
+  },
+  "bruno": {
+   "semana": "-DDDDD-",
+   "valid": false,
+   "structuralValid": true,
+   "issues": [
+    "shift-daily:sh_d",
+    "weekly"
+   ]
+  },
+  "caio": {
+   "semana": "DDDDD--",
+   "valid": false,
+   "structuralValid": true,
+   "issues": [
+    "shift-daily:sh_d",
+    "weekly"
+   ]
+  },
+  "duda": {
+   "semana": "DDDD-D-",
+   "valid": false,
+   "structuralValid": true,
+   "issues": [
+    "shift-daily:sh_d",
+    "weekly"
+   ]
+  },
+  "edu": {
+   "semana": "DDD-DD-",
+   "valid": false,
+   "structuralValid": true,
+   "issues": [
+    "shift-daily:sh_d",
+    "weekly"
+   ]
+  }
+ },
+ "montagemMantendo": null,
+ "trocas": {
+  "ana": [
+   {
+    "d": 0,
+    "para": "---DDDD",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "DD-DDDD",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 50h24 na semana. O máximo é 40h."
+    ]
+   },
+   {
+    "d": 2,
+    "para": "D-DDDDD",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 50h24 na semana. O máximo é 40h."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "D---DDD",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "D--D-DD",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "D--DD-D",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "D--DDD-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   }
+  ],
+  "bruno": [
+   {
+    "d": 0,
+    "para": "DDDDDD-",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 50h24 na semana. O máximo é 40h."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "--DDDD-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 2,
+    "para": "-D-DDD-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "-DD-DD-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "-DDD-D-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "-DDDD--",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "-DDDDDD",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 50h24 na semana. O máximo é 40h."
+    ]
+   }
+  ],
+  "caio": [
+   {
+    "d": 0,
+    "para": "-DDDD--",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "D-DDD--",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 2,
+    "para": "DD-DD--",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "DDD-D--",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "DDDD---",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "DDDDDD-",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 50h24 na semana. O máximo é 40h."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "DDDDD-D",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 50h24 na semana. O máximo é 40h."
+    ]
+   }
+  ],
+  "duda": [
+   {
+    "d": 0,
+    "para": "-DDD-D-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "D-DD-D-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 2,
+    "para": "DD-D-D-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "DDD--D-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "DDDDDD-",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 50h24 na semana. O máximo é 40h."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "DDDD---",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "DDDD-DD",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 50h24 na semana. O máximo é 40h."
+    ]
+   }
+  ],
+  "edu": [
+   {
+    "d": 0,
+    "para": "-DD-DD-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "D-D-DD-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 2,
+    "para": "DD--DD-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "DDDDDD-",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 50h24 na semana. O máximo é 40h."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "DDD--D-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "DDD-D--",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "DDD-DDD",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 50h24 na semana. O máximo é 40h."
+    ]
+   }
+  ]
+ },
+ "busca": {
+  "ana": "D--DDDD",
+  "bruno": "-DDDD-D",
+  "caio": "DDDD--D",
+  "duda": "DDDD--D",
+  "edu": "DDD-D-D"
+ },
+ "correcao": [
+  {
+   "id": "ana",
+   "tipo": "cheia",
+   "antes": "DDDDDDD",
+   "ok": true,
+   "depois": "D--DDDD",
+   "seguinte": null
+  },
+  {
+   "id": "ana",
+   "tipo": "vazia",
+   "antes": "--D----",
+   "ok": true,
+   "depois": "D--DDDD",
+   "seguinte": null
+  },
+  {
+   "id": "ana",
+   "tipo": "manual",
+   "antes": "DDDDDD*-",
+   "ok": true,
+   "depois": "D--DDD*D",
+   "seguinte": null
+  },
+  {
+   "id": "bruno",
+   "tipo": "cheia",
+   "antes": "DDDDDDD",
+   "ok": true,
+   "depois": "-DDDDD-",
+   "seguinte": null
+  },
+  {
+   "id": "bruno",
+   "tipo": "vazia",
+   "antes": "--D----",
+   "ok": true,
+   "depois": "-DDDDD-",
+   "seguinte": null
+  },
+  {
+   "id": "bruno",
+   "tipo": "manual",
+   "antes": "DDDDDD*-",
+   "ok": true,
+   "depois": "-DDDDD*-",
+   "seguinte": null
+  },
+  {
+   "id": "caio",
+   "tipo": "cheia",
+   "antes": "DDDDDDD",
+   "ok": true,
+   "depois": "DDDDD--",
+   "seguinte": null
+  },
+  {
+   "id": "caio",
+   "tipo": "vazia",
+   "antes": "--D----",
+   "ok": true,
+   "depois": "DDDDD--",
+   "seguinte": null
+  },
+  {
+   "id": "caio",
+   "tipo": "manual",
+   "antes": "DDDDDD*-",
+   "ok": true,
+   "depois": "DD-DDD*-",
+   "seguinte": null
+  }
+ ],
+ "correcaoNoEstado": []
+}

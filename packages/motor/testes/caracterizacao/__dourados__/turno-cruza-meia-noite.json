@@ -1,0 +1,1653 @@
+{
+ "cenario": "turno-cruza-meia-noite",
+ "hoje": "2026-12-14",
+ "semana": "2026-12-14",
+ "lei": {
+  "fase": "phase1",
+  "limites": {
+   "code": "phase1",
+   "weeklyHours": 42,
+   "weeklyMaxMin": 2520,
+   "dailyLimitMin": 504,
+   "dailyLimitStr": "8h24"
+  }
+ },
+ "turnos": [
+  {
+   "id": "sh_f",
+   "liquido": 420,
+   "alertasNaSemana": [],
+   "alertasHoje": [],
+   "fitShift": {
+    "mudou": false,
+    "end": "22:00",
+    "breakMinutes": 60
+   }
+  },
+  {
+   "id": "sh_n",
+   "liquido": 420,
+   "alertasNaSemana": [],
+   "alertasHoje": [],
+   "fitShift": {
+    "mudou": false,
+    "end": "06:00",
+    "breakMinutes": 60
+   }
+  }
+ ],
+ "dias": [
+  {
+   "d": 0,
+   "iso": "2026-12-14",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 1,
+   "iso": "2026-12-15",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 2,
+   "iso": "2026-12-16",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 3,
+   "iso": "2026-12-17",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 4,
+   "iso": "2026-12-18",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 5,
+   "iso": "2026-12-19",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 6,
+   "iso": "2026-12-20",
+   "feriado": null,
+   "fechado": false
+  }
+ ],
+ "historico": {
+  "ana": {
+   "consec": 0,
+   "sundays": 0,
+   "last": {
+    "day": -3,
+    "shiftId": "sh_n"
+   },
+   "sundayStreak": 1,
+   "maxConsecSundays": 1
+  },
+  "bruno": {
+   "consec": 5,
+   "sundays": 1,
+   "last": {
+    "day": -1,
+    "shiftId": "sh_f"
+   },
+   "sundayStreak": 2,
+   "maxConsecSundays": 2
+  },
+  "caio": {
+   "consec": 3,
+   "sundays": 1,
+   "last": {
+    "day": -1,
+    "shiftId": "sh_n"
+   },
+   "sundayStreak": 2,
+   "maxConsecSundays": 1
+  }
+ },
+ "validacoes": {
+  "ana": [
+   {
+    "semana": "NFNNN--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "rest:1",
+       "size": 180,
+       "text": "Só 8h de descanso entre Seg e Ter. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "FNFNF--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "rest:0",
+       "size": 180,
+       "text": "Só 56h de descanso entre Sex e Seg, com 2 folgas no meio. O mínimo é 59h.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:2",
+       "size": 180,
+       "text": "Só 8h de descanso entre Ter e Qua. O mínimo é 11h.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:4",
+       "size": 180,
+       "text": "Só 8h de descanso entre Qui e Sex. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "N-FNNN-",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "rest:2",
+       "size": 180,
+       "text": "Só 32h de descanso entre Seg e Qua, com 1 folga no meio. O mínimo é 35h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 4,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "NN-N-NF",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "rest:6",
+       "size": 180,
+       "text": "Só 8h de descanso entre Sáb e Dom. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 2,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "FFFFF--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "rest:0",
+       "size": 180,
+       "text": "Só 56h de descanso entre Sex e Seg, com 2 folgas no meio. O mínimo é 59h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "NNNNN--",
+    "resultado": {
+     "valid": true,
+     "structuralValid": true,
+     "issues": [],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "F-N-NFN",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "rest:0",
+       "size": 180,
+       "text": "Só 56h de descanso entre Sex e Seg, com 2 folgas no meio. O mínimo é 59h.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:5",
+       "size": 180,
+       "text": "Só 8h de descanso entre Sex e Sáb. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 3,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "-AFAN-F",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "rest:6",
+       "size": 180,
+       "text": "Só 32h de descanso entre Sex e Dom, com 1 folga no meio. O mínimo é 35h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 2,
+     "maxConsec": 1,
+     "totalMinutes": 1260
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "NN-NA--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 3,
+     "maxConsec": 2,
+     "totalMinutes": 1260
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "NNNN-NN",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 6,
+     "offDays": 1,
+     "maxConsec": 4,
+     "totalMinutes": 2520
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "AN-N--N",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 3,
+     "maxConsec": 1,
+     "totalMinutes": 1260
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "NNNN--A",
+    "resultado": {
+     "valid": true,
+     "structuralValid": true,
+     "issues": [],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 2,
+     "maxConsec": 4,
+     "totalMinutes": 1680
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "--FF---",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 3,
+       "text": "Seriam 5 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 2,
+     "offDays": 5,
+     "maxConsec": 2,
+     "totalMinutes": 840
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "NNNNA-N",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 1,
+     "maxConsec": 4,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "NA---NN",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 3,
+     "maxConsec": 2,
+     "totalMinutes": 1260
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   }
+  ],
+  "bruno": [
+   {
+    "semana": "NFNNN--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "consec",
+       "size": 10,
+       "text": "Seriam 10 dias seguidos de trabalho. O máximo é 6.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:1",
+       "size": 180,
+       "text": "Só 8h de descanso entre Seg e Ter. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 10,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "FNFNF--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "consec",
+       "size": 10,
+       "text": "Seriam 10 dias seguidos de trabalho. O máximo é 6.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:2",
+       "size": 180,
+       "text": "Só 8h de descanso entre Ter e Qua. O mínimo é 11h.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:4",
+       "size": 180,
+       "text": "Só 8h de descanso entre Qui e Sex. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 10,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "N-FNNN-",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "rest:2",
+       "size": 180,
+       "text": "Só 32h de descanso entre Seg e Qua, com 1 folga no meio. O mínimo é 35h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 6,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "NN-N-NF",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "consec",
+       "size": 7,
+       "text": "Seriam 7 dias seguidos de trabalho. O máximo é 6.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:6",
+       "size": 180,
+       "text": "Só 8h de descanso entre Sáb e Dom. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 7,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "FFFFF--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "consec",
+       "size": 10,
+       "text": "Seriam 10 dias seguidos de trabalho. O máximo é 6.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 10,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "NNNNN--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "consec",
+       "size": 10,
+       "text": "Seriam 10 dias seguidos de trabalho. O máximo é 6.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 10,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "F-N-NFN",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "rest:5",
+       "size": 180,
+       "text": "Só 8h de descanso entre Sex e Sáb. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 6,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "-NF----",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 3,
+       "text": "Seriam 5 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:2",
+       "size": 180,
+       "text": "Só 8h de descanso entre Ter e Qua. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 2,
+     "offDays": 5,
+     "maxConsec": 2,
+     "totalMinutes": 840
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "AA-F-AF",
+    "resultado": {
+     "valid": true,
+     "structuralValid": true,
+     "issues": [],
+     "warnings": [],
+     "workedDays": 2,
+     "offDays": 2,
+     "maxConsec": 1,
+     "totalMinutes": 840
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "FFN---A",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "consec",
+       "size": 8,
+       "text": "Seriam 8 dias seguidos de trabalho. O máximo é 6.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 3,
+     "maxConsec": 8,
+     "totalMinutes": 1260
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "F---FFA",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 3,
+     "maxConsec": 6,
+     "totalMinutes": 1260
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "F----FA",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 2,
+       "text": "Seriam 4 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 2,
+     "offDays": 4,
+     "maxConsec": 6,
+     "totalMinutes": 840
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "NFFFFF-",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "consec",
+       "size": 11,
+       "text": "Seriam 11 dias seguidos de trabalho. O máximo é 6.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:1",
+       "size": 180,
+       "text": "Só 8h de descanso entre Seg e Ter. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 6,
+     "offDays": 1,
+     "maxConsec": 11,
+     "totalMinutes": 2520
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "--FFFFF",
+    "resultado": {
+     "valid": true,
+     "structuralValid": true,
+     "issues": [],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "F---FF-",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 2,
+       "text": "Seriam 4 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 4,
+     "maxConsec": 6,
+     "totalMinutes": 1260
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   }
+  ],
+  "caio": [
+   {
+    "semana": "NFNNN--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "consec",
+       "size": 8,
+       "text": "Seriam 8 dias seguidos de trabalho. O máximo é 6.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:1",
+       "size": 180,
+       "text": "Só 8h de descanso entre Seg e Ter. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 8,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "FNFNF--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "consec",
+       "size": 8,
+       "text": "Seriam 8 dias seguidos de trabalho. O máximo é 6.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:0",
+       "size": 180,
+       "text": "Só 8h de descanso entre Dom e Seg. O mínimo é 11h.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:2",
+       "size": 180,
+       "text": "Só 8h de descanso entre Ter e Qua. O mínimo é 11h.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:4",
+       "size": 180,
+       "text": "Só 8h de descanso entre Qui e Sex. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 8,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "N-FNNN-",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "rest:2",
+       "size": 180,
+       "text": "Só 32h de descanso entre Seg e Qua, com 1 folga no meio. O mínimo é 35h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 4,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "NN-N-NF",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "sunday",
+       "size": 2,
+       "text": "Seriam 2 domingos seguidos. Informe o sexo em Equipe, porque a regra muda.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:6",
+       "size": 180,
+       "text": "Só 8h de descanso entre Sáb e Dom. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "FFFFF--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "consec",
+       "size": 8,
+       "text": "Seriam 8 dias seguidos de trabalho. O máximo é 6.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:0",
+       "size": 180,
+       "text": "Só 8h de descanso entre Dom e Seg. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 8,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "NNNNN--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "consec",
+       "size": 8,
+       "text": "Seriam 8 dias seguidos de trabalho. O máximo é 6.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 8,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "F-N-NFN",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "sunday",
+       "size": 2,
+       "text": "Seriam 2 domingos seguidos. Informe o sexo em Equipe, porque a regra muda.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:0",
+       "size": 180,
+       "text": "Só 8h de descanso entre Dom e Seg. O mínimo é 11h.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:5",
+       "size": 180,
+       "text": "Só 8h de descanso entre Sex e Sáb. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 4,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "N--NN-N",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "sunday",
+       "size": 2,
+       "text": "Seriam 2 domingos seguidos. Informe o sexo em Equipe, porque a regra muda.",
+       "intrinsic": false
+      },
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 4,
+     "totalMinutes": 1680
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "AFNNFAN",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "sunday",
+       "size": 2,
+       "text": "Seriam 2 domingos seguidos. Informe o sexo em Equipe, porque a regra muda.",
+       "intrinsic": false
+      },
+      {
+       "key": "regime",
+       "size": 2,
+       "text": "Ficaria sem folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:1",
+       "size": 180,
+       "text": "Só 32h de descanso entre Dom e Ter, com 1 folga no meio. O mínimo é 35h.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:4",
+       "size": 180,
+       "text": "Só 8h de descanso entre Qui e Sex. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 0,
+     "maxConsec": 4,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "A-AN---",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 2,
+       "text": "Seriam 4 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 1,
+     "offDays": 4,
+     "maxConsec": 1,
+     "totalMinutes": 420
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "N-ANNAF",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "sunday",
+       "size": 2,
+       "text": "Seriam 2 domingos seguidos. Informe o sexo em Equipe, porque a regra muda.",
+       "intrinsic": false
+      },
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:6",
+       "size": 180,
+       "text": "Só 32h de descanso entre Sex e Dom, com 1 folga no meio. O mínimo é 35h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 1,
+     "maxConsec": 4,
+     "totalMinutes": 1680
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "-NNNANN",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "sunday",
+       "size": 2,
+       "text": "Seriam 2 domingos seguidos. Informe o sexo em Equipe, porque a regra muda.",
+       "intrinsic": false
+      },
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 1,
+     "maxConsec": 3,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "N-NNNNN",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "sunday",
+       "size": 2,
+       "text": "Seriam 2 domingos seguidos. Informe o sexo em Equipe, porque a regra muda.",
+       "intrinsic": false
+      },
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 6,
+     "offDays": 1,
+     "maxConsec": 5,
+     "totalMinutes": 2520
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "------N",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "sunday",
+       "size": 2,
+       "text": "Seriam 2 domingos seguidos. Informe o sexo em Equipe, porque a regra muda.",
+       "intrinsic": false
+      },
+      {
+       "key": "idle",
+       "size": 4,
+       "text": "Seriam 6 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 1,
+     "offDays": 6,
+     "maxConsec": 1,
+     "totalMinutes": 420
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "AN-FA-N",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "sunday",
+       "size": 2,
+       "text": "Seriam 2 domingos seguidos. Informe o sexo em Equipe, porque a regra muda.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:3",
+       "size": 180,
+       "text": "Só 32h de descanso entre Ter e Qui, com 1 folga no meio. O mínimo é 35h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 2,
+     "maxConsec": 1,
+     "totalMinutes": 1260
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   }
+  ]
+ },
+ "montagem": {
+  "ana": {
+   "semana": "N--NNNN",
+   "valid": true,
+   "structuralValid": true,
+   "issues": []
+  },
+  "bruno": {
+   "semana": "-FFFFF-",
+   "valid": true,
+   "structuralValid": true,
+   "issues": []
+  },
+  "caio": {
+   "semana": "NNN-NN-",
+   "valid": true,
+   "structuralValid": true,
+   "issues": []
+  }
+ },
+ "montagemMantendo": null,
+ "trocas": {
+  "ana": [
+   {
+    "d": 0,
+    "para": "---NNNN",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "NN-NNNN",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 2,
+    "para": "N-NNNNN",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "N---NNN",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "N--N-NN",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "N--NN-N",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "N--NNN-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   }
+  ],
+  "bruno": [
+   {
+    "d": 0,
+    "para": "FFFFFF-",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 11 dias seguidos de trabalho. O máximo é 6."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "--FFFF-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 2,
+    "para": "-F-FFF-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "-FF-FF-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "-FFF-F-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "-FFFF--",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "-FFFFFF",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   }
+  ],
+  "caio": [
+   {
+    "d": 0,
+    "para": "-NN-NN-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "N-N-NN-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 2,
+    "para": "NN--NN-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "NNNNNN-",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 9 dias seguidos de trabalho. O máximo é 6."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "NNN--N-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "NNN-N--",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "NNN-NNN",
+    "novas": [
+     "Seriam 2 domingos seguidos. Informe o sexo em Equipe, porque a regra muda.",
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   }
+  ]
+ },
+ "busca": {
+  "ana": "NNNN--N",
+  "bruno": "-FFFF-F",
+  "caio": "NNN-NN-"
+ },
+ "correcao": [
+  {
+   "id": "ana",
+   "tipo": "cheia",
+   "antes": "NNNNNNN",
+   "ok": true,
+   "depois": "N--NNNN",
+   "seguinte": null
+  },
+  {
+   "id": "ana",
+   "tipo": "vazia",
+   "antes": "--N----",
+   "ok": true,
+   "depois": "N--NNNN",
+   "seguinte": null
+  },
+  {
+   "id": "ana",
+   "tipo": "manual",
+   "antes": "NNNNNN*-",
+   "ok": true,
+   "depois": "N--NNN*N",
+   "seguinte": null
+  },
+  {
+   "id": "bruno",
+   "tipo": "cheia",
+   "antes": "FFFFFFF",
+   "ok": true,
+   "depois": "-FFFFF-",
+   "seguinte": null
+  },
+  {
+   "id": "bruno",
+   "tipo": "vazia",
+   "antes": "--F----",
+   "ok": true,
+   "depois": "-FFFFF-",
+   "seguinte": null
+  },
+  {
+   "id": "bruno",
+   "tipo": "manual",
+   "antes": "FFFFFF*-",
+   "ok": true,
+   "depois": "-FFFFF*-",
+   "seguinte": null
+  },
+  {
+   "id": "caio",
+   "tipo": "cheia",
+   "antes": "NNNNNNN",
+   "ok": true,
+   "depois": "NNN-NN-",
+   "seguinte": null
+  },
+  {
+   "id": "caio",
+   "tipo": "vazia",
+   "antes": "--N----",
+   "ok": true,
+   "depois": "NNN-NN-",
+   "seguinte": null
+  },
+  {
+   "id": "caio",
+   "tipo": "manual",
+   "antes": "NNNNNN*-",
+   "ok": true,
+   "depois": "NNN-NN*-",
+   "seguinte": null
+  }
+ ],
+ "correcaoNoEstado": []
+}

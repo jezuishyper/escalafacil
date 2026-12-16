@@ -1,0 +1,1636 @@
+{
+ "cenario": "feriados-precedencia-e-cidade",
+ "hoje": "2026-12-14",
+ "semana": "2026-12-14",
+ "lei": {
+  "fase": "phase1",
+  "limites": {
+   "code": "phase1",
+   "weeklyHours": 42,
+   "weeklyMaxMin": 2520,
+   "dailyLimitMin": 504,
+   "dailyLimitStr": "8h24"
+  }
+ },
+ "turnos": [
+  {
+   "id": "sh_m",
+   "liquido": 440,
+   "alertasNaSemana": [],
+   "alertasHoje": [],
+   "fitShift": {
+    "mudou": false,
+    "end": "15:20",
+    "breakMinutes": 60
+   }
+  },
+  {
+   "id": "sh_t",
+   "liquido": 440,
+   "alertasNaSemana": [],
+   "alertasHoje": [],
+   "fitShift": {
+    "mudou": false,
+    "end": "22:00",
+    "breakMinutes": 60
+   }
+  }
+ ],
+ "dias": [
+  {
+   "d": 0,
+   "iso": "2026-12-14",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 1,
+   "iso": "2026-12-15",
+   "feriado": "b",
+   "fechado": false
+  },
+  {
+   "d": 2,
+   "iso": "2026-12-16",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 3,
+   "iso": "2026-12-17",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 4,
+   "iso": "2026-12-18",
+   "feriado": "d",
+   "fechado": true
+  },
+  {
+   "d": 5,
+   "iso": "2026-12-19",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 6,
+   "iso": "2026-12-20",
+   "feriado": null,
+   "fechado": false
+  }
+ ],
+ "historico": {
+  "ana": {
+   "consec": 0,
+   "sundays": 0,
+   "last": null,
+   "sundayStreak": 1,
+   "maxConsecSundays": 1
+  },
+  "bruno": {
+   "consec": 0,
+   "sundays": 0,
+   "last": null,
+   "sundayStreak": 1,
+   "maxConsecSundays": 2
+  },
+  "caio": {
+   "consec": 0,
+   "sundays": 0,
+   "last": null,
+   "sundayStreak": 1,
+   "maxConsecSundays": 1
+  },
+  "duda": {
+   "consec": 0,
+   "sundays": 0,
+   "last": null,
+   "sundayStreak": 1,
+   "maxConsecSundays": 1
+  },
+  "edu": {
+   "consec": 0,
+   "sundays": 0,
+   "last": null,
+   "sundayStreak": 1,
+   "maxConsecSundays": 2
+  }
+ },
+ "validacoes": {
+  "ana": [
+   {
+    "semana": "MMMMM--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2200
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "M-MM-MM",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 2,
+       "text": "Ficaria sem folga na semana. Na semana com feriado são 3 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 2,
+     "totalMinutes": 2200
+    },
+    "cota": {
+     "min": 3,
+     "max": 3,
+     "holidays": 2
+    }
+   },
+   {
+    "semana": "MMM-M--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      },
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 3,
+     "totalMinutes": 1760
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "-M-MMMM",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 4,
+     "totalMinutes": 2200
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "MMMMT--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2200
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "M-AM-MM",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 2,
+       "text": "Ficaria sem folga na semana. Na semana com feriado são 3 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 2,
+     "maxConsec": 2,
+     "totalMinutes": 1760
+    },
+    "cota": {
+     "min": 3,
+     "max": 3,
+     "holidays": 2
+    }
+   },
+   {
+    "semana": "-MMMM-M",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 4,
+     "totalMinutes": 2200
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "AT--MAM",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:4",
+       "size": 120,
+       "text": "Só 57h de descanso entre Ter e Sex, com 2 folgas no meio. O mínimo é 59h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 3,
+     "offDays": 2,
+     "maxConsec": 1,
+     "totalMinutes": 1320
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "M--M-MM",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na semana com feriado são 3 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 2,
+     "totalMinutes": 1760
+    },
+    "cota": {
+     "min": 3,
+     "max": 3,
+     "holidays": 2
+    }
+   },
+   {
+    "semana": "-MMM-A-",
+    "resultado": {
+     "valid": true,
+     "structuralValid": true,
+     "issues": [],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 3,
+     "offDays": 3,
+     "maxConsec": 3,
+     "totalMinutes": 1320
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   }
+  ],
+  "bruno": [
+   {
+    "semana": "T--MM-M",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:3",
+       "size": 120,
+       "text": "Só 57h de descanso entre Seg e Qui, com 2 folgas no meio. O mínimo é 59h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 2,
+     "totalMinutes": 1760
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   },
+   {
+    "semana": "-M---MM",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 3,
+     "offDays": 4,
+     "maxConsec": 2,
+     "totalMinutes": 1320
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   },
+   {
+    "semana": "MMMM--M",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 4,
+     "totalMinutes": 2200
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   },
+   {
+    "semana": "---MMMA",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 3,
+     "maxConsec": 3,
+     "totalMinutes": 1320
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   },
+   {
+    "semana": "-MM--M-",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 3,
+     "offDays": 4,
+     "maxConsec": 2,
+     "totalMinutes": 1320
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   },
+   {
+    "semana": "MTMMMMM",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      },
+      {
+       "key": "regime",
+       "size": 2,
+       "text": "Ficaria sem folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "weekly",
+       "size": 3080,
+       "text": "Seriam 51h20 na semana. O máximo é 42h.",
+       "intrinsic": false
+      },
+      {
+       "key": "consec",
+       "size": 7,
+       "text": "Seriam 7 dias seguidos de trabalho. O máximo é 6.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:2",
+       "size": 120,
+       "text": "Só 9h de descanso entre Ter e Qua. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 7,
+     "offDays": 0,
+     "maxConsec": 7,
+     "totalMinutes": 3080
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   }
+  ],
+  "caio": [
+   {
+    "semana": "MMMMM--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2200
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "M-MM-MM",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 2,
+       "text": "Ficaria sem folga na semana. Na semana com feriado são 3 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 2,
+     "totalMinutes": 2200
+    },
+    "cota": {
+     "min": 3,
+     "max": 3,
+     "holidays": 2
+    }
+   },
+   {
+    "semana": "MMM-M--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      },
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 3,
+     "totalMinutes": 1760
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "-M-MMMM",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 4,
+     "totalMinutes": 2200
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "TAM----",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:2",
+       "size": 120,
+       "text": "Só 33h de descanso entre Seg e Qua, com 1 folga no meio. O mínimo é 35h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 2,
+     "offDays": 4,
+     "maxConsec": 1,
+     "totalMinutes": 880
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   },
+   {
+    "semana": "TM-T-AT",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:1",
+       "size": 120,
+       "text": "Só 9h de descanso entre Seg e Ter. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 4,
+     "offDays": 2,
+     "maxConsec": 2,
+     "totalMinutes": 1760
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   },
+   {
+    "semana": "T---A--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 2,
+       "text": "Seriam 4 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 1,
+     "offDays": 5,
+     "maxConsec": 1,
+     "totalMinutes": 440
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   },
+   {
+    "semana": "-TT-TT-",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      },
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 2,
+     "totalMinutes": 1760
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "--T-T-T",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      },
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 4,
+     "maxConsec": 1,
+     "totalMinutes": 1320
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   },
+   {
+    "semana": "TT-T-MA",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:5",
+       "size": 120,
+       "text": "Só 33h de descanso entre Qui e Sáb, com 1 folga no meio. O mínimo é 35h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 4,
+     "offDays": 2,
+     "maxConsec": 2,
+     "totalMinutes": 1760
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   }
+  ],
+  "duda": [
+   {
+    "semana": "---TT-T",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      },
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 4,
+     "maxConsec": 2,
+     "totalMinutes": 1320
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   },
+   {
+    "semana": "--TTT--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      },
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 4,
+     "maxConsec": 3,
+     "totalMinutes": 1320
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   },
+   {
+    "semana": "TT-TTTT",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      },
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "weekly",
+       "size": 2640,
+       "text": "Seriam 44h na semana. O máximo é 42h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 6,
+     "offDays": 1,
+     "maxConsec": 4,
+     "totalMinutes": 2640
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "AT--ATT",
+    "resultado": {
+     "valid": true,
+     "structuralValid": true,
+     "issues": [],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 3,
+     "offDays": 2,
+     "maxConsec": 2,
+     "totalMinutes": 1320
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "TTT----",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 3,
+     "offDays": 4,
+     "maxConsec": 3,
+     "totalMinutes": 1320
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   },
+   {
+    "semana": "-M-TM-T",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      },
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:4",
+       "size": 120,
+       "text": "Só 9h de descanso entre Qui e Sex. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 2,
+     "totalMinutes": 1760
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   }
+  ],
+  "edu": [
+   {
+    "semana": "A-TTT-T",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      },
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 2,
+     "maxConsec": 3,
+     "totalMinutes": 1760
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   },
+   {
+    "semana": "TTTTTTM",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      },
+      {
+       "key": "regime",
+       "size": 2,
+       "text": "Ficaria sem folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "weekly",
+       "size": 3080,
+       "text": "Seriam 51h20 na semana. O máximo é 42h.",
+       "intrinsic": false
+      },
+      {
+       "key": "consec",
+       "size": 7,
+       "text": "Seriam 7 dias seguidos de trabalho. O máximo é 6.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:6",
+       "size": 120,
+       "text": "Só 9h de descanso entre Sáb e Dom. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [
+      "Terça: Feriado \"Feriado b\" (adicional/compensação 100%)."
+     ],
+     "workedDays": 7,
+     "offDays": 0,
+     "maxConsec": 7,
+     "totalMinutes": 3080
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "T--TM--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      },
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "rest:4",
+       "size": 120,
+       "text": "Só 9h de descanso entre Qui e Sex. O mínimo é 11h.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 4,
+     "maxConsec": 2,
+     "totalMinutes": 1320
+    },
+    "cota": {
+     "min": 4,
+     "max": 4,
+     "holidays": 1
+    }
+   },
+   {
+    "semana": "TA-TTTT",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      },
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 1,
+     "maxConsec": 4,
+     "totalMinutes": 2200
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "TAT-TA-",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "holiday:4",
+       "size": 1,
+       "text": "A loja fecha no feriado de 18/12 (Feriado d).",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 2,
+     "maxConsec": 1,
+     "totalMinutes": 1320
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "T-A----",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na semana com feriado são 3 dias de trabalho, o feriado e 2 folgas.",
+       "intrinsic": false
+      }
+     ],
+     "warnings": [],
+     "workedDays": 1,
+     "offDays": 5,
+     "maxConsec": 1,
+     "totalMinutes": 440
+    },
+    "cota": {
+     "min": 3,
+     "max": 3,
+     "holidays": 2
+    }
+   }
+  ]
+ },
+ "montagem": {
+  "ana": {
+   "semana": "-M-M-MM",
+   "valid": true,
+   "structuralValid": true,
+   "issues": []
+  },
+  "bruno": {
+   "semana": "MMMM---",
+   "valid": true,
+   "structuralValid": true,
+   "issues": []
+  },
+  "caio": {
+   "semana": "TTT--T-",
+   "valid": true,
+   "structuralValid": true,
+   "issues": []
+  },
+  "duda": {
+   "semana": "TTTT---",
+   "valid": true,
+   "structuralValid": true,
+   "issues": []
+  },
+  "edu": {
+   "semana": "TT-T-T-",
+   "valid": true,
+   "structuralValid": true,
+   "issues": []
+  }
+ },
+ "montagemMantendo": null,
+ "trocas": {
+  "ana": [
+   {
+    "d": 0,
+    "para": "MM-M-MM",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "---M-MM",
+    "novas": []
+   },
+   {
+    "d": 2,
+    "para": "-MMM-MM",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "-M---MM",
+    "novas": [
+     "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "-M-MMMM",
+    "novas": [
+     "A loja fecha no feriado de 18/12 (Feriado d)."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "-M-M--M",
+    "novas": [
+     "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "-M-M-M-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   }
+  ],
+  "bruno": [
+   {
+    "d": 0,
+    "para": "-MMM---",
+    "novas": [
+     "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "M-MM---",
+    "novas": []
+   },
+   {
+    "d": 2,
+    "para": "MM-M---",
+    "novas": [
+     "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "MMM----",
+    "novas": [
+     "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "MMMMM--",
+    "novas": [
+     "A loja fecha no feriado de 18/12 (Feriado d)."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "MMMM-M-",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "MMMM--M",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   }
+  ],
+  "caio": [
+   {
+    "d": 0,
+    "para": "-TT--T-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "T-T--T-",
+    "novas": []
+   },
+   {
+    "d": 2,
+    "para": "TT---T-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "TTTT-T-",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "TTT-TT-",
+    "novas": [
+     "A loja fecha no feriado de 18/12 (Feriado d)."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "TTT----",
+    "novas": [
+     "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "TTT--TT",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   }
+  ],
+  "duda": [
+   {
+    "d": 0,
+    "para": "-TTT---",
+    "novas": [
+     "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "T-TT---",
+    "novas": []
+   },
+   {
+    "d": 2,
+    "para": "TT-T---",
+    "novas": [
+     "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "TTT----",
+    "novas": [
+     "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "TTTTT--",
+    "novas": [
+     "A loja fecha no feriado de 18/12 (Feriado d)."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "TTTT-T-",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "TTTT--T",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   }
+  ],
+  "edu": [
+   {
+    "d": 0,
+    "para": "-T-T-T-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "T--T-T-",
+    "novas": []
+   },
+   {
+    "d": 2,
+    "para": "TTTT-T-",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "TT---T-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "TT-TTT-",
+    "novas": [
+     "A loja fecha no feriado de 18/12 (Feriado d)."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "TT-T---",
+    "novas": [
+     "Seriam 3 folgas na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "TT-T-TT",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na semana com feriado são 4 dias de trabalho, o feriado e 2 folgas."
+    ]
+   }
+  ]
+ },
+ "busca": {
+  "ana": "--M--MM",
+  "bruno": "M-M---M",
+  "caio": "--T--TT",
+  "duda": "T-T---T",
+  "edu": "T----TT"
+ },
+ "correcao": [
+  {
+   "id": "ana",
+   "tipo": "cheia",
+   "antes": "MMMMMMM",
+   "ok": true,
+   "depois": "-M-M-MM",
+   "seguinte": null
+  },
+  {
+   "id": "ana",
+   "tipo": "vazia",
+   "antes": "--M----",
+   "ok": true,
+   "depois": "-M-M-MM",
+   "seguinte": null
+  },
+  {
+   "id": "ana",
+   "tipo": "manual",
+   "antes": "MMMMMM*-",
+   "ok": true,
+   "depois": "-M-M-M*M",
+   "seguinte": null
+  },
+  {
+   "id": "bruno",
+   "tipo": "cheia",
+   "antes": "MMMMMMM",
+   "ok": true,
+   "depois": "MMMM---",
+   "seguinte": null
+  },
+  {
+   "id": "bruno",
+   "tipo": "vazia",
+   "antes": "--M----",
+   "ok": true,
+   "depois": "MMMM---",
+   "seguinte": null
+  },
+  {
+   "id": "bruno",
+   "tipo": "manual",
+   "antes": "MMMMMM*-",
+   "ok": true,
+   "depois": "MMM--M*-",
+   "seguinte": null
+  },
+  {
+   "id": "caio",
+   "tipo": "cheia",
+   "antes": "TTTTTTT",
+   "ok": true,
+   "depois": "TTT--T-",
+   "seguinte": null
+  },
+  {
+   "id": "caio",
+   "tipo": "vazia",
+   "antes": "--T----",
+   "ok": true,
+   "depois": "TTT--T-",
+   "seguinte": null
+  },
+  {
+   "id": "caio",
+   "tipo": "manual",
+   "antes": "TTTTTT*-",
+   "ok": true,
+   "depois": "TTT--T*-",
+   "seguinte": null
+  }
+ ],
+ "correcaoNoEstado": []
+}

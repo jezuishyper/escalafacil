@@ -1,0 +1,1471 @@
+{
+ "cenario": "turnos-fora-da-lei",
+ "hoje": "2026-12-14",
+ "semana": "2026-12-14",
+ "lei": {
+  "fase": "phase1",
+  "limites": {
+   "code": "phase1",
+   "weeklyHours": 42,
+   "weeklyMaxMin": 2520,
+   "dailyLimitMin": 504,
+   "dailyLimitStr": "8h24"
+  }
+ },
+ "turnos": [
+  {
+   "id": "sh_l",
+   "liquido": 570,
+   "alertasNaSemana": [
+    {
+     "key": "shift-daily:sh_l",
+     "size": 570,
+     "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia."
+    },
+    {
+     "key": "shift-break-min:sh_l",
+     "size": 30,
+     "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h."
+    }
+   ],
+   "alertasHoje": [
+    {
+     "key": "shift-daily:sh_l",
+     "size": 570,
+     "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia."
+    },
+    {
+     "key": "shift-break-min:sh_l",
+     "size": 30,
+     "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h."
+    }
+   ],
+   "fitShift": {
+    "mudou": true,
+    "end": "16:24",
+    "breakMinutes": 60
+   }
+  },
+  {
+   "id": "sh_c",
+   "liquido": 300,
+   "alertasNaSemana": [
+    {
+     "key": "shift-break-min:sh_c",
+     "size": 15,
+     "text": "O turno Curto tem 5h de trabalho e 0 min de pausa. Acima de 4h, a pausa mínima é de 15 min."
+    }
+   ],
+   "alertasHoje": [
+    {
+     "key": "shift-break-min:sh_c",
+     "size": 15,
+     "text": "O turno Curto tem 5h de trabalho e 0 min de pausa. Acima de 4h, a pausa mínima é de 15 min."
+    }
+   ],
+   "fitShift": {
+    "mudou": true,
+    "end": "13:00",
+    "breakMinutes": 15
+   }
+  },
+  {
+   "id": "sh_p",
+   "liquido": 480,
+   "alertasNaSemana": [
+    {
+     "key": "shift-break-max:sh_p",
+     "size": 150,
+     "text": "O turno Pausa longa tem 150 min de pausa. Sem acordo coletivo, o máximo é 2h."
+    }
+   ],
+   "alertasHoje": [
+    {
+     "key": "shift-break-max:sh_p",
+     "size": 150,
+     "text": "O turno Pausa longa tem 150 min de pausa. Sem acordo coletivo, o máximo é 2h."
+    }
+   ],
+   "fitShift": {
+    "mudou": true,
+    "end": "17:24",
+    "breakMinutes": 120
+   }
+  }
+ ],
+ "dias": [
+  {
+   "d": 0,
+   "iso": "2026-12-14",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 1,
+   "iso": "2026-12-15",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 2,
+   "iso": "2026-12-16",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 3,
+   "iso": "2026-12-17",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 4,
+   "iso": "2026-12-18",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 5,
+   "iso": "2026-12-19",
+   "feriado": null,
+   "fechado": false
+  },
+  {
+   "d": 6,
+   "iso": "2026-12-20",
+   "feriado": null,
+   "fechado": false
+  }
+ ],
+ "historico": {
+  "ana": {
+   "consec": 0,
+   "sundays": 0,
+   "last": null,
+   "sundayStreak": 1,
+   "maxConsecSundays": 1
+  },
+  "bruno": {
+   "consec": 0,
+   "sundays": 0,
+   "last": null,
+   "sundayStreak": 1,
+   "maxConsecSundays": 2
+  },
+  "caio": {
+   "consec": 0,
+   "sundays": 0,
+   "last": null,
+   "sundayStreak": 1,
+   "maxConsecSundays": 1
+  }
+ },
+ "validacoes": {
+  "ana": [
+   {
+    "semana": "LLLLL--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      },
+      {
+       "key": "weekly",
+       "size": 2850,
+       "text": "Seriam 47h30 na semana. O máximo é 42h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2850
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "CCCCC--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-break-min:sh_c",
+       "size": 15,
+       "text": "O turno Curto tem 5h de trabalho e 0 min de pausa. Acima de 4h, a pausa mínima é de 15 min.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 1500
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "PPPPP--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-break-max:sh_p",
+       "size": 150,
+       "text": "O turno Pausa longa tem 150 min de pausa. Sem acordo coletivo, o máximo é 2h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2400
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "LLLL---",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 4,
+     "totalMinutes": 2280
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "LLLL-L-",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      },
+      {
+       "key": "weekly",
+       "size": 2850,
+       "text": "Seriam 47h30 na semana. O máximo é 42h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 4,
+     "totalMinutes": 2850
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "LL-L---",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 2,
+       "text": "Seriam 4 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 4,
+     "maxConsec": 2,
+     "totalMinutes": 1710
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "L-P--PL",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-max:sh_p",
+       "size": 150,
+       "text": "O turno Pausa longa tem 150 min de pausa. Sem acordo coletivo, o máximo é 2h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 2,
+     "totalMinutes": 2100
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "L--A-L-",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 2,
+       "text": "Seriam 4 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 2,
+     "offDays": 4,
+     "maxConsec": 1,
+     "totalMinutes": 1140
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "A--LL--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 2,
+       "text": "Seriam 4 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 2,
+     "offDays": 4,
+     "maxConsec": 2,
+     "totalMinutes": 1140
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "L-L-LL-",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 2,
+     "totalMinutes": 2280
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   }
+  ],
+  "bruno": [
+   {
+    "semana": "LLLLL--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      },
+      {
+       "key": "weekly",
+       "size": 2850,
+       "text": "Seriam 47h30 na semana. O máximo é 42h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2850
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "CCCCC--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-break-min:sh_c",
+       "size": 15,
+       "text": "O turno Curto tem 5h de trabalho e 0 min de pausa. Acima de 4h, a pausa mínima é de 15 min.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 1500
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "PPPPP--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-break-max:sh_p",
+       "size": 150,
+       "text": "O turno Pausa longa tem 150 min de pausa. Sem acordo coletivo, o máximo é 2h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2400
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "LLLL---",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 4,
+     "totalMinutes": 2280
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "CC-C--C",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-break-min:sh_c",
+       "size": 15,
+       "text": "O turno Curto tem 5h de trabalho e 0 min de pausa. Acima de 4h, a pausa mínima é de 15 min.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 2,
+     "totalMinutes": 1200
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "--C-C-C",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 2,
+       "text": "Seriam 4 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-break-min:sh_c",
+       "size": 15,
+       "text": "O turno Curto tem 5h de trabalho e 0 min de pausa. Acima de 4h, a pausa mínima é de 15 min.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 4,
+     "maxConsec": 1,
+     "totalMinutes": 900
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "-CC-C-C",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-break-min:sh_c",
+       "size": 15,
+       "text": "O turno Curto tem 5h de trabalho e 0 min de pausa. Acima de 4h, a pausa mínima é de 15 min.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 2,
+     "totalMinutes": 1200
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "-P-CCAC",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-break-max:sh_p",
+       "size": 150,
+       "text": "O turno Pausa longa tem 150 min de pausa. Sem acordo coletivo, o máximo é 2h.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_c",
+       "size": 15,
+       "text": "O turno Curto tem 5h de trabalho e 0 min de pausa. Acima de 4h, a pausa mínima é de 15 min.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 2,
+     "maxConsec": 2,
+     "totalMinutes": 1380
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "CC-C-CC",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-break-min:sh_c",
+       "size": 15,
+       "text": "O turno Curto tem 5h de trabalho e 0 min de pausa. Acima de 4h, a pausa mínima é de 15 min.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 2,
+     "totalMinutes": 1500
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "CCCC-CC",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-break-min:sh_c",
+       "size": 15,
+       "text": "O turno Curto tem 5h de trabalho e 0 min de pausa. Acima de 4h, a pausa mínima é de 15 min.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 6,
+     "offDays": 1,
+     "maxConsec": 4,
+     "totalMinutes": 1800
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   }
+  ],
+  "caio": [
+   {
+    "semana": "LLLLL--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      },
+      {
+       "key": "weekly",
+       "size": 2850,
+       "text": "Seriam 47h30 na semana. O máximo é 42h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2850
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "CCCCC--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-break-min:sh_c",
+       "size": 15,
+       "text": "O turno Curto tem 5h de trabalho e 0 min de pausa. Acima de 4h, a pausa mínima é de 15 min.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 1500
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "PPPPP--",
+    "resultado": {
+     "valid": false,
+     "structuralValid": true,
+     "issues": [
+      {
+       "key": "shift-break-max:sh_p",
+       "size": 150,
+       "text": "O turno Pausa longa tem 150 min de pausa. Sem acordo coletivo, o máximo é 2h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 2,
+     "maxConsec": 5,
+     "totalMinutes": 2400
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "LLLL---",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 4,
+     "totalMinutes": 2280
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "PLC---P",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-break-max:sh_p",
+       "size": 150,
+       "text": "O turno Pausa longa tem 150 min de pausa. Sem acordo coletivo, o máximo é 2h.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_c",
+       "size": 15,
+       "text": "O turno Curto tem 5h de trabalho e 0 min de pausa. Acima de 4h, a pausa mínima é de 15 min.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 3,
+     "maxConsec": 3,
+     "totalMinutes": 1830
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "PPA-APA",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-break-max:sh_p",
+       "size": 150,
+       "text": "O turno Pausa longa tem 150 min de pausa. Sem acordo coletivo, o máximo é 2h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 1,
+     "maxConsec": 2,
+     "totalMinutes": 1440
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "L---PAC",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-max:sh_p",
+       "size": 150,
+       "text": "O turno Pausa longa tem 150 min de pausa. Sem acordo coletivo, o máximo é 2h.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_c",
+       "size": 15,
+       "text": "O turno Curto tem 5h de trabalho e 0 min de pausa. Acima de 4h, a pausa mínima é de 15 min.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 3,
+     "offDays": 3,
+     "maxConsec": 1,
+     "totalMinutes": 1350
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "PAPLPPA",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 2,
+       "text": "Ficaria sem folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-break-max:sh_p",
+       "size": 150,
+       "text": "O turno Pausa longa tem 150 min de pausa. Sem acordo coletivo, o máximo é 2h.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 5,
+     "offDays": 0,
+     "maxConsec": 4,
+     "totalMinutes": 2490
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "A-LCAPP",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "regime",
+       "size": 1,
+       "text": "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-daily:sh_l",
+       "size": 570,
+       "text": "O turno Longo tem 9h30 de trabalho. O limite é 8h24 por dia.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_l",
+       "size": 30,
+       "text": "O turno Longo tem 9h30 de trabalho e 30 min de pausa. Acima de 6h, a pausa mínima é de 1h.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-min:sh_c",
+       "size": 15,
+       "text": "O turno Curto tem 5h de trabalho e 0 min de pausa. Acima de 4h, a pausa mínima é de 15 min.",
+       "intrinsic": true
+      },
+      {
+       "key": "shift-break-max:sh_p",
+       "size": 150,
+       "text": "O turno Pausa longa tem 150 min de pausa. Sem acordo coletivo, o máximo é 2h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 4,
+     "offDays": 1,
+     "maxConsec": 2,
+     "totalMinutes": 1830
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   },
+   {
+    "semana": "-PA-A-P",
+    "resultado": {
+     "valid": false,
+     "structuralValid": false,
+     "issues": [
+      {
+       "key": "idle",
+       "size": 1,
+       "text": "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+       "intrinsic": false
+      },
+      {
+       "key": "shift-break-max:sh_p",
+       "size": 150,
+       "text": "O turno Pausa longa tem 150 min de pausa. Sem acordo coletivo, o máximo é 2h.",
+       "intrinsic": true
+      }
+     ],
+     "warnings": [],
+     "workedDays": 2,
+     "offDays": 3,
+     "maxConsec": 1,
+     "totalMinutes": 960
+    },
+    "cota": {
+     "min": 5,
+     "max": 5,
+     "holidays": 0
+    }
+   }
+  ]
+ },
+ "montagem": {
+  "ana": {
+   "semana": "L--LLLL",
+   "valid": false,
+   "structuralValid": true,
+   "issues": [
+    "shift-daily:sh_l",
+    "shift-break-min:sh_l",
+    "weekly"
+   ]
+  },
+  "bruno": {
+   "semana": "-CCCCC-",
+   "valid": false,
+   "structuralValid": true,
+   "issues": [
+    "shift-break-min:sh_c"
+   ]
+  },
+  "caio": {
+   "semana": "PPPPP--",
+   "valid": false,
+   "structuralValid": true,
+   "issues": [
+    "shift-break-max:sh_p"
+   ]
+  }
+ },
+ "montagemMantendo": null,
+ "trocas": {
+  "ana": [
+   {
+    "d": 0,
+    "para": "---LLLL",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "LL-LLLL",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 57h na semana. O máximo é 42h."
+    ]
+   },
+   {
+    "d": 2,
+    "para": "L-LLLLL",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 57h na semana. O máximo é 42h."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "L---LLL",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "L--L-LL",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "L--LL-L",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "L--LLL-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   }
+  ],
+  "bruno": [
+   {
+    "d": 0,
+    "para": "CCCCCC-",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "--CCCC-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 2,
+    "para": "-C-CCC-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "-CC-CC-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "-CCC-C-",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "-CCCC--",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "-CCCCCC",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   }
+  ],
+  "caio": [
+   {
+    "d": 0,
+    "para": "-PPPP--",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 1,
+    "para": "P-PPP--",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 2,
+    "para": "PP-PP--",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 3,
+    "para": "PPP-P--",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 4,
+    "para": "PPPP---",
+    "novas": [
+     "Seriam 3 folgas na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas."
+    ]
+   },
+   {
+    "d": 5,
+    "para": "PPPPPP-",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 48h na semana. O máximo é 42h."
+    ]
+   },
+   {
+    "d": 6,
+    "para": "PPPPP-P",
+    "novas": [
+     "Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.",
+     "Seriam 48h na semana. O máximo é 42h."
+    ]
+   }
+  ]
+ },
+ "busca": {
+  "ana": "LLL--LL",
+  "bruno": "CCC--CC",
+  "caio": "PPPP--P"
+ },
+ "correcao": [
+  {
+   "id": "ana",
+   "tipo": "cheia",
+   "antes": "LLLLLLL",
+   "ok": true,
+   "depois": "L--LLLL",
+   "seguinte": null
+  },
+  {
+   "id": "ana",
+   "tipo": "vazia",
+   "antes": "--L----",
+   "ok": true,
+   "depois": "L--LLLL",
+   "seguinte": null
+  },
+  {
+   "id": "ana",
+   "tipo": "manual",
+   "antes": "LLLLLL*-",
+   "ok": true,
+   "depois": "L--LLL*L",
+   "seguinte": null
+  },
+  {
+   "id": "bruno",
+   "tipo": "cheia",
+   "antes": "CCCCCCC",
+   "ok": true,
+   "depois": "-CCCCC-",
+   "seguinte": null
+  },
+  {
+   "id": "bruno",
+   "tipo": "vazia",
+   "antes": "--C----",
+   "ok": true,
+   "depois": "-CCCCC-",
+   "seguinte": null
+  },
+  {
+   "id": "bruno",
+   "tipo": "manual",
+   "antes": "CCCCCC*-",
+   "ok": true,
+   "depois": "-CCCCC*-",
+   "seguinte": null
+  },
+  {
+   "id": "caio",
+   "tipo": "cheia",
+   "antes": "PPPPPPP",
+   "ok": true,
+   "depois": "PPPPP--",
+   "seguinte": null
+  },
+  {
+   "id": "caio",
+   "tipo": "vazia",
+   "antes": "--P----",
+   "ok": true,
+   "depois": "PPPPP--",
+   "seguinte": null
+  },
+  {
+   "id": "caio",
+   "tipo": "manual",
+   "antes": "PPPPPP*-",
+   "ok": true,
+   "depois": "PPPP-P*-",
+   "seguinte": null
+  }
+ ],
+ "correcaoNoEstado": []
+}

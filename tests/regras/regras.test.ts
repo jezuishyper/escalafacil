@@ -1,0 +1,212 @@
+// Testes das regras de acesso no emulador. Os 9 primeiros blocos são os testes de isolamento
+// pedidos na Etapa 2; os seguintes conferem o formato do que o navegador pode gravar.
+import { assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
+import { getBytes, ref, uploadString } from 'firebase/storage';
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { PUBLICADA, SEMANA, colaborador, criarAmbiente, linha, semear } from './ambiente.js';
+
+let amb: RulesTestEnvironment;
+beforeAll(async () => { amb = await criarAmbiente(); });
+beforeEach(async () => { await semear(amb); });
+afterAll(async () => { await amb.cleanup(); });
+
+const db = (uid: string | null, claims: Record<string, unknown> = {}) =>
+  (uid ? amb.authenticatedContext(uid, claims) : amb.unauthenticatedContext()).firestore();
+const L = (loja: string, resto = '') => `orgs/A/lojas/${loja}${resto}`;
+
+describe('1. gerente da loja 1 não lê nem escreve na loja 2', () => {
+  it('lê e escreve na própria loja', async () => {
+    const g = db('ger1');
+    await assertSucceeds(getDoc(doc(g, L('loja1'))));
+    await assertSucceeds(getDocs(collection(g, L('loja1', '/colaboradores'))));
+    await assertSucceeds(setDoc(doc(g, L('loja1', '/colaboradores/bia')), { ...colaborador, nome: 'Bia' }));
+  });
+  it('não lê a loja 2', async () => {
+    const g = db('ger1');
+    await assertFails(getDoc(doc(g, L('loja2'))));
+    await assertFails(getDocs(collection(g, L('loja2', '/colaboradores'))));
+    await assertFails(getDoc(doc(g, L('loja2', `/semanas/${SEMANA}/linhas/ana`))));
+    await assertFails(getDoc(doc(g, L('loja2', `/resumos/${SEMANA}`))));
+  });
+  it('não escreve na loja 2', async () => {
+    const g = db('ger1');
+    await assertFails(setDoc(doc(g, L('loja2', '/colaboradores/bia')), { ...colaborador, nome: 'Bia' }));
+    await assertFails(setDoc(doc(g, L('loja2', `/semanas/${SEMANA}/linhas/ana`)), linha(2, 'ger1')));
+  });
+  it('não baixa o PDF da loja 2', async () => {
+    const st = amb.authenticatedContext('ger1').storage();
+    await assertSucceeds(getBytes(ref(st, 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
+    await assertFails(getBytes(ref(st, 'orgs/A/lojas/loja2/pdf/2026-12-14.pdf')));
+  });
+});
+
+describe('2. membro desativado perde o acesso', () => {
+  it('não lê nem escreve na loja da lista dele', async () => {
+    const d = db('desligado');
+    await assertFails(getDoc(doc(d, 'orgs/A')));
+    await assertFails(getDoc(doc(d, L('loja1'))));
+    await assertFails(getDocs(collection(d, L('loja1', '/colaboradores'))));
+    await assertFails(setDoc(doc(d, L('loja1', `/semanas/${SEMANA}/linhas/ana`)), linha(2, 'desligado')));
+    await assertFails(getBytes(ref(amb.authenticatedContext('desligado').storage(), 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
+  });
+});
+
+describe('3. ninguém muda o próprio papel ou a lista de lojas', () => {
+  it('gerente não vira dono nem ganha loja', async () => {
+    const g = db('ger1');
+    await assertFails(updateDoc(doc(g, 'orgs/A/members/ger1'), { papel: 'dono' }));
+    await assertFails(updateDoc(doc(g, 'orgs/A/members/ger1'), { lojas: ['loja1', 'loja2'] }));
+  });
+  it('nem o dono grava acessos pelo navegador (só o servidor)', async () => {
+    const d = db('dono_a');
+    await assertFails(updateDoc(doc(d, 'orgs/A/members/dono_a'), { lojas: ['x'] }));
+    await assertFails(updateDoc(doc(d, 'orgs/A/members/ger1'), { papel: 'supervisor' }));
+    await assertFails(setDoc(doc(d, 'orgs/A/members/novo'), { nome: 'n', email: 'n@x', papel: 'dono', lojas: [], ativo: true }));
+  });
+  it('quem não é membro não se cadastra sozinho', async () => {
+    await assertFails(setDoc(doc(db('intruso'), 'orgs/A/members/intruso'), { nome: 'i', email: 'i@x', papel: 'dono', lojas: [], ativo: true }));
+  });
+  it('cada um lê o próprio acesso; só o dono lê os dos outros', async () => {
+    await assertSucceeds(getDoc(doc(db('ger1'), 'orgs/A/members/ger1')));
+    await assertFails(getDoc(doc(db('ger1'), 'orgs/A/members/ger2')));
+    await assertSucceeds(getDoc(doc(db('dono_a'), 'orgs/A/members/ger2')));
+  });
+});
+
+describe('4. semana publicada não aceita escrita pelo navegador', () => {
+  it('linhas da semana publicada não mudam', async () => {
+    const g = db('ger1');
+    await assertFails(setDoc(doc(g, L('loja1', `/semanas/${PUBLICADA}/linhas/ana`)), linha(2, 'ger1')));
+    await assertFails(setDoc(doc(g, L('loja1', `/semanas/${PUBLICADA}/linhas/bia`)), linha(1, 'ger1')));
+    await assertFails(deleteDoc(doc(g, L('loja1', `/semanas/${PUBLICADA}/linhas/ana`))));
+  });
+  it('não volta para rascunho nem publica pelo navegador', async () => {
+    const d = db('dono_a');
+    await assertFails(updateDoc(doc(d, L('loja1', `/semanas/${PUBLICADA}`)), { status: 'rascunho' }));
+    await assertFails(updateDoc(doc(d, L('loja1', `/semanas/${SEMANA}`)), { status: 'publicada' }));
+    await assertFails(setDoc(doc(d, L('loja1', '/semanas/2026-12-21')), { status: 'publicada', versao: 1, pacoteUsado: '', publicadaPor: 'dono_a' }));
+  });
+  it('a semana em rascunho aceita a linha', async () => {
+    await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), linha(2, 'ger1')));
+  });
+});
+
+describe('5. loja suspensa recusa escrita e as outras aceitam', () => {
+  it('na loja suspensa, nem o dono grava; ler continua permitido', async () => {
+    for (const uid of ['ger3', 'dono_a']) {
+      const c = db(uid);
+      await assertFails(setDoc(doc(c, L('loja3', `/semanas/${SEMANA}/linhas/ana`)), linha(2, uid)));
+      await assertFails(setDoc(doc(c, L('loja3', '/colaboradores/bia')), { ...colaborador, nome: 'Bia' }));
+      await assertFails(setDoc(doc(c, L('loja3', '/semanas/2026-12-21')), { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' }));
+      await assertSucceeds(getDoc(doc(c, L('loja3', `/semanas/${SEMANA}/linhas/ana`))));
+    }
+  });
+  it('as outras lojas da mesma empresa seguem normais', async () => {
+    await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), linha(2, 'ger1')));
+    await assertSucceeds(setDoc(doc(db('ger2'), L('loja2', `/semanas/${SEMANA}/linhas/ana`)), linha(2, 'ger2')));
+    await assertSucceeds(setDoc(doc(db('dono_a'), L('loja2', '/colaboradores/bia')), { ...colaborador, nome: 'Bia' }));
+  });
+});
+
+describe('6. papel leitura não escreve', () => {
+  it('vê escalas e baixa o PDF', async () => {
+    const l = db('leit1');
+    await assertSucceeds(getDoc(doc(l, L('loja1', `/semanas/${PUBLICADA}/linhas/ana`))));
+    await assertSucceeds(getBytes(ref(amb.authenticatedContext('leit1').storage(), 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
+  });
+  it('não grava linha, semana, colaborador nem configuração', async () => {
+    const l = db('leit1');
+    await assertFails(setDoc(doc(l, L('loja1', `/semanas/${SEMANA}/linhas/ana`)), linha(2, 'leit1')));
+    await assertFails(setDoc(doc(l, L('loja1', '/semanas/2026-12-21')), { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' }));
+    await assertFails(setDoc(doc(l, L('loja1', '/colaboradores/bia')), { ...colaborador, nome: 'Bia' }));
+    await assertFails(setDoc(doc(l, L('loja1', '/config/atual')), { dias: [], turnos: [], modo: 'unico', setores: [] }));
+  });
+});
+
+describe('7. ninguém grava coberturas, jornadas, resumos, publicações ou auditoria pelo navegador', () => {
+  const caixasDoServidor = [
+    'orgs/A/coberturas/c2', 'orgs/A/coberturas/c1', 'orgs/A/jornadas/ana_2026-12-21', 'orgs/A/disponibilidade/loja1_2026-12-14',
+    'orgs/A/auditoria/a2', L('loja1', `/resumos/${SEMANA}`), L('loja1', '/publicacoes/p2'), L('loja1', '/publicacoes/p1'),
+    'orgs/A', L('loja1'),
+  ];
+  it.each(['dono_a', 'sup_a', 'ger1'])('%s não grava nem apaga', async uid => {
+    const c = db(uid);
+    for (const caminho of caixasDoServidor) {
+      await assertFails(setDoc(doc(c, caminho), { status: 'aprovada', lojaBase: 'loja1', assinatura: { status: 'ativa', plano: 'x' } }));
+      await assertFails(deleteDoc(doc(c, caminho)));
+    }
+  });
+  it('nem o PDF no Storage', async () => {
+    await assertFails(uploadString(ref(amb.authenticatedContext('dono_a').storage(), 'orgs/A/lojas/loja1/pdf/novo.pdf'), 'x'));
+  });
+});
+
+describe('8. pessoa sem login não lê nada', () => {
+  it.each([
+    'orgs/A', 'orgs/A/members/dono_a', L('loja1'), L('loja1', '/colaboradores/ana'), L('loja1', `/semanas/${SEMANA}`),
+    L('loja1', `/semanas/${SEMANA}/linhas/ana`), L('loja1', `/resumos/${SEMANA}`), L('loja1', '/publicacoes/p1'),
+    'orgs/A/coberturas/c1', 'orgs/A/jornadas/ana_2026-12-14', 'orgs/A/auditoria/a1', 'regras/2026-12-42h', 'feriados/nacional_2026',
+  ])('%s', async caminho => {
+    await assertFails(getDoc(doc(db(null), caminho)));
+  });
+  it('nem o PDF', async () => {
+    await assertFails(getBytes(ref(amb.unauthenticatedContext().storage(), 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
+  });
+});
+
+describe('9. empresa A não enxerga empresa B', () => {
+  it('dono da A não lê nem grava na B', async () => {
+    const d = db('dono_a');
+    await assertFails(getDoc(doc(d, 'orgs/B')));
+    await assertFails(getDoc(doc(d, 'orgs/B/lojas/loja1')));
+    await assertFails(getDocs(collection(d, 'orgs/B/lojas/loja1/colaboradores')));
+    await assertFails(getDoc(doc(d, 'orgs/B/members/dono_b')));
+    await assertFails(setDoc(doc(d, 'orgs/B/lojas/loja1/colaboradores/x'), colaborador));
+  });
+  it('dono da B não lê a A, mesmo com loja de mesmo nome', async () => {
+    const d = db('dono_b');
+    await assertSucceeds(getDoc(doc(d, 'orgs/B/lojas/loja1')));
+    await assertFails(getDoc(doc(d, L('loja1'))));
+    await assertFails(getDocs(collection(d, L('loja1', '/colaboradores'))));
+  });
+});
+
+describe('formato do que o navegador grava', () => {
+  it('linha precisa ter 7 dias válidos', async () => {
+    const g = db('ger1');
+    const caminho = doc(g, L('loja1', `/semanas/${SEMANA}/linhas/ana`));
+    await assertFails(setDoc(caminho, { ...linha(2, 'ger1'), dias: linha(2, 'ger1').dias.slice(0, 6) }));
+    await assertFails(setDoc(caminho, { ...linha(2, 'ger1'), dias: [...linha(2, 'ger1').dias, { tipo: 'FOLGA', turnoId: '' }] }));
+    await assertFails(setDoc(caminho, { ...linha(2, 'ger1'), dias: linha(2, 'ger1').dias.map(() => ({ tipo: 'FERIAS', turnoId: '' })) }));
+    await assertFails(setDoc(caminho, { ...linha(2, 'ger1'), extra: true }));
+  });
+  it('versão sobe de 1 em 1 (avisa quando outro gerente mudou antes) e o autor é quem grava', async () => {
+    const g = db('ger1');
+    const caminho = doc(g, L('loja1', `/semanas/${SEMANA}/linhas/ana`));
+    await assertFails(setDoc(caminho, linha(1, 'ger1'))); // já está na versão 1
+    await assertFails(setDoc(caminho, linha(3, 'ger1')));
+    await assertFails(setDoc(caminho, linha(2, 'outro')));
+    await assertSucceeds(setDoc(caminho, linha(2, 'ger1')));
+    await assertFails(setDoc(doc(g, L('loja1', `/semanas/${SEMANA}/linhas/bia`)), linha(2, 'ger1'))); // nova começa em 1
+    await assertSucceeds(setDoc(doc(g, L('loja1', `/semanas/${SEMANA}/linhas/bia`)), linha(1, 'ger1')));
+  });
+  it('colaborador: campos conhecidos e sexo válido', async () => {
+    const g = db('ger1');
+    await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x')), { ...colaborador, sexo: 'X' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x')), { ...colaborador, salario: 1000 }));
+    await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x')), { ...colaborador, nome: '' }));
+    await assertFails(deleteDoc(doc(g, L('loja1', '/colaboradores/ana'))));
+  });
+  it('configuração: só dono e supervisor; gerente não', async () => {
+    const config = { dias: Array.from({ length: 7 }, (_, d) => ({ dia: d, aberto: true, inicio: '08:00', fim: '18:00' })), turnos: [], modo: 'unico', setores: [] };
+    await assertSucceeds(setDoc(doc(db('sup_a'), L('loja1', '/config/atual')), config));
+    await assertFails(setDoc(doc(db('ger1'), L('loja1', '/config/atual')), config));
+    await assertFails(setDoc(doc(db('sup_a'), L('loja1', '/config/outra')), config));
+  });
+  it('regras e feriados: só o admin da plataforma grava', async () => {
+    await assertFails(setDoc(doc(db('dono_a'), 'regras/x'), { conjunto: 'x' }));
+    await assertSucceeds(setDoc(doc(db('admin', { admin: true }), 'regras/x'), { conjunto: 'x' }));
+    await assertSucceeds(getDoc(doc(db('ger1'), 'feriados/nacional_2026')));
+  });
+});

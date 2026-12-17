@@ -27,6 +27,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "jornadas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "lojaBase",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "semana",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [

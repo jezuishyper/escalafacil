@@ -207,6 +207,14 @@ describe('9. empresa A não enxerga empresa B', () => {
   });
 });
 
+describe('10. jornada (horas em outras lojas) só o dono lê direto', () => {
+  it('o gerente e o supervisor da loja da pessoa não leem a jornada, que tem horário e loja da outra', async () => {
+    await assertSucceeds(getDoc(doc(db('dono_a'), 'orgs/A/jornadas/ana_2026-12-14')));
+    for (const uid of ['ger1', 'sup_a', 'leit1', 'ger2']) await assertFails(getDoc(doc(db(uid), 'orgs/A/jornadas/ana_2026-12-14')));
+    await assertFails(getDocs(collection(db('ger1'), 'orgs/A/jornadas')));
+  });
+});
+
 describe('formato do que o navegador grava', () => {
   it('linha precisa ter 7 dias válidos', async () => {
     const g = db('ger1');

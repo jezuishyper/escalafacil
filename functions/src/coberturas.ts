@@ -2,11 +2,11 @@
 // em outra loja do mesmo grupo. A aprovação roda o motor nas duas lojas na mesma transação.
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import {
-  minutosLiquidos, segundaDaSemana, somarDias, validarSemana, type Celula, type EntradaMotor, type JornadaExterna, type Problema,
+  minutosLiquidos, segundaDaSemana, semanasParaLer, somarDias, validarSemana, type Celula, type EntradaMotor, type JornadaExterna, type Problema,
 } from '@escalafacil/motor';
-import type { Cobertura, Empresa, Jornada } from '@escalafacil/tipos';
+import type { Cobertura, Empresa, HorasEmOutrasLojas, Jornada } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
-import { acessaLoja, erro, exigirData, exigirPapel, exigirTexto, hojeNoFuso, lojaGravavel, type Contexto } from './comum.js';
+import { acessaLoja, erro, exigirData, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, lojaGravavel, type Contexto } from './comum.js';
 import { lerDadosDaLoja, montarEntrada, type DadosDaLoja } from './entrada.js';
 
 async function exigirCompartilhada(ctx: Contexto, org: string, tx: Transaction): Promise<void> {
@@ -149,4 +149,31 @@ export async function aprovarCobertura(ctx: Contexto, dados: { org?: unknown; id
     registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `aprovou a cobertura de ${c.colaboradorId} em ${c.dia}`, lojaId: c.lojaDestino, detalhes: { lojaBase: c.lojaBase } });
     return { status: 'aprovada' as const };
   });
+}
+
+
+/**
+ * Para a tela validar a escala igual ao servidor no modo compartilhada: devolve, para as
+ * pessoas desta loja, só o total de minutos por dia trabalhado em outras lojas, nas semanas
+ * que o motor olha. Sem loja, horário, turno ou nome: quem vê a loja A não lê nada da B.
+ * O descanso entre jornadas (que precisa do horário) só o servidor confere, ao publicar.
+ */
+export async function horasEmOutrasLojas(ctx: Contexto, dados: { org?: unknown; loja?: unknown; semana?: unknown }): Promise<{ semanas: HorasEmOutrasLojas }> {
+  const org = exigirTexto(dados.org, 'a empresa', 60);
+  const loja = exigirTexto(dados.loja, 'a loja', 60);
+  const semana = exigirSegunda(dados.semana);
+  await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente', 'leitura'], loja);
+  const empresa = (await ctx.db.doc(`orgs/${org}`).get()).data() as Empresa | undefined;
+  if (empresa?.modoEquipe !== 'compartilhada') return { semanas: {} };
+  const datas = semanasParaLer(semana);
+  const snap = await ctx.db.collection(`orgs/${org}/jornadas`).where('lojaBase', '==', loja).where('semana', 'in', datas).get();
+  const semanas: HorasEmOutrasLojas = {};
+  for (const j of snap.docs.map(d => d.data() as Jornada)) {
+    const porDia = new Map<string, number>();
+    j.dias.filter(x => x.lojaId !== loja).forEach(x => porDia.set(x.data, (porDia.get(x.data) ?? 0) + minutosLiquidos(x)));
+    if (!porDia.size) continue;
+    const dias = [...porDia].sort(([a], [b]) => a.localeCompare(b)).map(([data, minutos]) => ({ data, minutos }));
+    (semanas[j.semana] ??= {})[j.colaboradorId] = { minutos: dias.reduce((s, x) => s + x.minutos, 0), dias };
+  }
+  return { semanas };
 }

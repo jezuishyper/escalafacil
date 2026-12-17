@@ -89,9 +89,10 @@ service cloud.firestore {
         allow delete: if ehDono(org);
       }
 
+      // A jornada tem horário e loja das outras lojas: só o dono lê direto. Os outros recebem
+      // só os totais pela função horasEmOutrasLojas.
       match /jornadas/{id} {
-        allow read: if ehDono(org)
-          || (membroAtivo(org) && resource.data.lojaBase in get(caminhoMembro(org)).data.lojas);
+        allow read: if ehDono(org);
       }
 
       match /coberturas/{id} {

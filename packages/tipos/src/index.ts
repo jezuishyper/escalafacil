@@ -50,6 +50,12 @@ export type Jornada = {
   atualizadoEm: Carimbo;
 };
 
+/**
+ * O que o app recebe da função horasEmOutrasLojas: semana → pessoa → minutos e dias em OUTRAS
+ * lojas. Só totais: sem loja, horário ou turno (quem vê a loja A não lê nada da B).
+ */
+export type HorasEmOutrasLojas = Record<DataIso, Record<string, { minutos: number; dias: { data: DataIso; minutos: number }[] }>>;
+
 export type StatusCobertura = 'pedida' | 'aprovada' | 'recusada' | 'cancelada';
 
 /** orgs/{org}/coberturas/{id} — escreve: servidor. */

@@ -1,7 +1,7 @@
 // Testes das funções do servidor nos emuladores de Auth e Firestore.
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { aprovarCobertura, pedirCobertura } from '../src/coberturas.js';
+import { aprovarCobertura, horasEmOutrasLojas, pedirCobertura } from '../src/coberturas.js';
 import { alterarModoEquipe, criarEmpresa } from '../src/empresa.js';
 import { criarLoja } from '../src/lojas.js';
 import { alterarAcesso, convidarMembro } from '../src/membros.js';
@@ -304,6 +304,36 @@ describe('pedirCobertura e aprovarCobertura', () => {
     expect(await aprovarCobertura(ctx('dono'), { org, id: outro.id, aprovar: false, motivo: 'Já resolvido' })).toEqual({ status: 'recusada' });
     expect(await auditoria('recusou a cobertura')).toHaveLength(1);
 
+  });
+});
+
+describe('horasEmOutrasLojas', () => {
+  beforeEach(async () => {
+    await montarEmpresa();
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+    await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
+    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', dia: '2027-01-09' });
+    await aprovarCobertura(ctx('dono'), { org, id });
+  });
+
+  it('gerente da loja A recebe só o total de minutos e os dias na outra loja, sem nenhum dado da loja B', async () => {
+    const r = await horasEmOutrasLojas(ctx('g1'), { org, loja: loja1, semana: SEMANA });
+    expect(r).toEqual({ semanas: { [SEMANA]: { ana: { minutos: 440, dias: [{ data: '2027-01-09', minutos: 440 }] } } } });
+    // Nada que identifique a outra loja: nem o id, nem horário, nem turno.
+    const texto = JSON.stringify(r);
+    for (const proibido of [loja2, 'Bairro', 'manha', 'Manhã', '07:00', '15:20']) expect(texto).not.toContain(proibido);
+  });
+
+  it('quem não tem a loja A não recebe nada; a loja B não vê as horas da pessoa da A', async () => {
+    await falha(horasEmOutrasLojas(ctx('g2'), { org, loja: loja1, semana: SEMANA }), 'permission-denied');
+    expect(await horasEmOutrasLojas(ctx('g2'), { org, loja: loja2, semana: SEMANA })).toEqual({ semanas: {} });
+    await falha(horasEmOutrasLojas(ctx('g1'), { org, loja: loja1, semana: '2027-01-05' }), 'invalid-argument');
+  });
+
+  it('no modo independentes devolve vazio', async () => {
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'independentes' });
+    expect(await horasEmOutrasLojas(ctx('g1'), { org, loja: loja1, semana: SEMANA })).toEqual({ semanas: {} });
   });
 });
 

@@ -3,7 +3,7 @@
 import {
   diasDaSemana, escolherPacote, faltasDaSemana, formatarHoras, montarSemana, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraEntrada,
   paraMinutos, segundaDaSemana, semanasParaLer, simular, somarDias, sugerirCorrecao, validarSemana,
-  type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type Linhas, type PacoteRegras, type Problema, type SaidaValidacao, type Turno,
+  type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type HorasExternas, type Linhas, type PacoteRegras, type Problema, type SaidaValidacao, type Turno,
 } from '@escalafacil/motor';
 import type { ConfigLoja } from '@escalafacil/tipos';
 import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
@@ -14,7 +14,8 @@ import {
   caderno, ConflitoDeVersao, garantirRascunho, gravarLinha, lerVariasSemanas, lerLinha, observarSemana, type EstadoSemana,
 } from '../dados/escala.js';
 import { gravacoesDaCorrecao, linhaNova, type Gravacao } from '../escala/gravacoes.js';
-import { publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
+import { horasEmOutrasLojas, publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
+import { paraHorasExternas } from '../escala/externas.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
 import { avisar, confirmar } from '../ui/avisos.js';
 import { ICONE, carregando, diaMes, esc, falhou, noDia, nomeDaSemana, se } from '../ui/html.js';
@@ -44,6 +45,10 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     semana: undefined as EstadoSemana | undefined,
     vizinhas: undefined as Map<string, Linhas> | undefined,
     pacotes: undefined as PacoteRegras[] | undefined,
+    /** Modo compartilhada: totais de cada pessoa em outras lojas (vazio no modo independentes). */
+    externas: undefined as HorasExternas | undefined,
+    /** Não deu para buscar as horas em outras lojas (sem internet, por exemplo). */
+    semExternas: false,
     erro: '',
     painel: null as Painel | null,
     ocupado: '',
@@ -53,14 +58,14 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
 
   // ---------- cálculo (motor) ----------
   function calcular(): Calculo | null {
-    const { loja, config, equipe, semana, vizinhas, pacotes } = s;
-    if (!loja || !config || !equipe || !semana?.carregada || !vizinhas || !pacotes) return null;
-    const chave = JSON.stringify([config, equipe, semana.linhas, semana.semana, pacotes.length, estado.hoje]);
+    const { loja, config, equipe, semana, vizinhas, pacotes, externas } = s;
+    if (!loja || !config || !equipe || !semana?.carregada || !vizinhas || !pacotes || !externas) return null;
+    const chave = JSON.stringify([config, equipe, semana.linhas, semana.semana, pacotes.length, estado.hoje, externas]);
     if (cache?.chave === chave) return cache.calc;
     const semanas = new Map(vizinhas);
     semanas.set(segunda, Object.fromEntries(Object.entries(semana.linhas).map(([id, l]) => [id, l.dias])));
     const colaboradores = Object.fromEntries(equipe.map(c => [c.id, c]));
-    const entrada = paraEntrada({ loja, config, colaboradores, pacotes }, lojaId, segunda, estado.hoje, semanas, {});
+    const entrada = paraEntrada({ loja, config, colaboradores, pacotes }, lojaId, segunda, estado.hoje, semanas, externas);
     const validacao = validarSemana(entrada);
     const faltas = faltasDaSemana(entrada);
     const dias = diasDaSemana(entrada);
@@ -496,6 +501,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       </div>
       ${s.loja && !lojaGravavel(s.loja) ? `<div class="alert" role="status">A assinatura desta loja está ${s.loja.assinatura.status === 'cancelada' ? 'cancelada' : 'suspensa'}: a escala fica só para consulta.</div>` : ''}
       ${publicada() ? '<div class="good" role="status">Semana publicada. Para mudar, reabra com o motivo: a versão publicada fica guardada no histórico.</div>' : ''}
+      ${s.semExternas ? '<div class="alert" role="status">Não deu para buscar as horas desta equipe em outras lojas. A conferência da tela pode deixar passar algo; o servidor confere tudo ao publicar.</div>' : ''}
+      ${estado.empresa?.modoEquipe === 'compartilhada' && !s.semExternas ? '<p class="muted" style="margin:0">Equipe compartilhada: as horas e os dias em outras lojas já entram na conta. O descanso entre jornadas em lojas diferentes é conferido pelo servidor ao publicar.</p>' : ''}
       ${s.semana?.pendente ? '<div class="alert" role="status">Sem conexão com o servidor: suas mudanças estão guardadas neste aparelho e sobem quando a internet voltar.</div>' : ''}`;
   }
 
@@ -721,6 +728,10 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         observarSemana(org, lojaId, segunda, sem => { s.semana = sem; redesenhar(); }, falhar),
         caderno.ouvir(redesenhar),
       ];
+      if (estado.empresa?.modoEquipe === 'compartilhada') {
+        horasEmOutrasLojas(org, lojaId, segunda).then(r => { s.externas = paraHorasExternas(r.semanas); redesenhar(); },
+          () => { s.externas = {}; s.semExternas = true; redesenhar(); });
+      } else s.externas = {};
       lerVariasSemanas(org, lojaId, semanasParaLer(segunda).filter(x => x !== segunda)).then(m => { s.vizinhas = m; redesenhar(); }, falhar);
       return () => desligar.forEach(f => f());
     },

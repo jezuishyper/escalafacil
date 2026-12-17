@@ -1,5 +1,5 @@
 // Chamadas às funções do servidor (o que o navegador não pode gravar sozinho).
-import type { Membro, ModoEquipe, Papel } from '@escalafacil/tipos';
+import type { HorasEmOutrasLojas, Membro, ModoEquipe, Papel } from '@escalafacil/tipos';
 import { httpsCallable } from 'firebase/functions';
 import { fb } from './firebase.js';
 
@@ -20,6 +20,9 @@ export const publicarSemana = (org: string, loja: string, semana: string) =>
   chamar<object, { publicacaoId: string; hash: string; pacote: string; alertas: number }>('publicarSemana', { org, loja, semana });
 export const reabrirSemana = (org: string, loja: string, semana: string, motivo: string) =>
   chamar<object, { versao: number }>('reabrirSemana', { org, loja, semana, motivo });
+/** Modo compartilhada: só os totais de minutos e dias de cada pessoa em outras lojas. */
+export const horasEmOutrasLojas = (org: string, loja: string, semana: string) =>
+  chamar<object, { semanas: HorasEmOutrasLojas }>('horasEmOutrasLojas', { org, loja, semana });
 export const pedirCobertura = (org: string, d: { lojaBase: string; lojaDestino: string; colaboradorId: string; turnoId: string; dia: string }) =>
   chamar<object, { id: string }>('pedirCobertura', { org, ...d });
 export const responderCobertura = (org: string, id: string, aprovar: boolean, motivo?: string) =>

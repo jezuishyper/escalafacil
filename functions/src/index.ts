@@ -7,7 +7,7 @@ import { setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import type { Contexto } from './comum.js';
-import { aprovarCobertura as aprovar, pedirCobertura as pedir } from './coberturas.js';
+import { aprovarCobertura as aprovar, horasEmOutrasLojas as horasFora, pedirCobertura as pedir } from './coberturas.js';
 import { alterarModoEquipe as alterarModo, criarEmpresa as criarEmp } from './empresa.js';
 import { criarLoja as criarLj } from './lojas.js';
 import { alterarAcesso as alterarAc, convidarMembro as convidar } from './membros.js';
@@ -37,6 +37,7 @@ export const publicarSemana = chamavel(publicar);
 export const reabrirSemana = chamavel(reabrir);
 export const pedirCobertura = chamavel(pedir);
 export const aprovarCobertura = chamavel(aprovar);
+export const horasEmOutrasLojas = chamavel(horasFora);
 
 /** Atualiza resumos/{semana} quando a semana ou uma linha dela muda. */
 export const gerarResumo = onDocumentWritten('orgs/{org}/lojas/{loja}/semanas/{semana}', ev =>

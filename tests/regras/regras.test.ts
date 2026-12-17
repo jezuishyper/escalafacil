@@ -34,10 +34,11 @@ describe('1. gerente da loja 1 não lê nem escreve na loja 2', () => {
     await assertFails(setDoc(doc(g, L('loja2', '/colaboradores/bia')), { ...colaborador, nome: 'Bia' }));
     await assertFails(setDoc(doc(g, L('loja2', `/semanas/${SEMANA}/linhas/ana`)), linha(2, 'ger1')));
   });
-  it('não baixa o PDF da loja 2', async () => {
+  it('não baixa o PDF da loja 2; nem o da própria loja direto do Storage (só por link assinado)', async () => {
     const st = amb.authenticatedContext('ger1').storage();
-    await assertSucceeds(getBytes(ref(st, 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
     await assertFails(getBytes(ref(st, 'orgs/A/lojas/loja2/pdf/2026-12-14.pdf')));
+    await assertFails(getBytes(ref(st, 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
+    await assertFails(getBytes(ref(amb.authenticatedContext('dono_a').storage(), 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
   });
 });
 
@@ -142,10 +143,10 @@ describe('5. loja suspensa recusa escrita e as outras aceitam', () => {
 });
 
 describe('6. papel leitura não escreve', () => {
-  it('vê escalas e baixa o PDF', async () => {
+  it('vê escalas; o PDF baixa por link assinado (testado nas funções), não direto do Storage', async () => {
     const l = db('leit1');
     await assertSucceeds(getDoc(doc(l, L('loja1', `/semanas/${PUBLICADA}/linhas/ana`))));
-    await assertSucceeds(getBytes(ref(amb.authenticatedContext('leit1').storage(), 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
+    await assertFails(getBytes(ref(amb.authenticatedContext('leit1').storage(), 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
   });
   it('não grava linha, semana, colaborador nem configuração', async () => {
     const l = db('leit1');

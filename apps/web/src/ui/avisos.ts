@@ -46,7 +46,7 @@ export function confirmar(o: {
         </div>
       </form>
     </div>`;
-  (raiz.querySelector<HTMLElement>('#janelaCampo, #modalRoot input') ?? raiz.querySelector<HTMLElement>('[data-acao="janela-cancelar"]'))?.focus();
+  (raiz.querySelector<HTMLElement>('#janelaCampo, #modalRoot input') ?? raiz.querySelector<HTMLElement>('[data-acao="janela-cancelar"]'))?.focus({ preventScroll: true }); // janela longa abre do começo
 }
 
 export const janelaAberta = (): boolean => !!janela;

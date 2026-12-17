@@ -30,7 +30,9 @@ export function validarLoja(d: unknown): DadosLoja {
 /** Grava loja e configuração inicial na transação. Devolve o id da loja. */
 export async function gravarLojaNova(db: Firestore, tx: Transaction, org: string, d: DadosLoja, agora: Date): Promise<string> {
   const ano = Number(hojeNoFuso(agora, d.fuso).slice(0, 4));
-  const listas = await Promise.all([ano, ano + 1].map(a => tx.get(db.doc(`feriados/nacional_${a}`))));
+  // Nacionais, do estado (ex.: pe_2027) e da cidade (ex.: caruaru_2027), deste ano e do próximo. A lista que não existe é pulada.
+  const ids = [ano, ano + 1].flatMap(a => [`nacional_${a}`, `${d.uf.toLowerCase()}_${a}`, `${d.cidadeId}_${a}`]);
+  const listas = await Promise.all([...new Set(ids)].map(id => tx.get(db.doc(`feriados/${id}`))));
   const ref = db.collection(`orgs/${org}/lojas`).doc();
   const loja: Loja = {
     nome: d.nome, cidade: d.cidade, cidadeId: d.cidadeId, uf: d.uf, segmento: d.segmento,

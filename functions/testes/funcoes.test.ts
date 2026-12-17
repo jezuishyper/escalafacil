@@ -74,6 +74,18 @@ describe('criarEmpresa', () => {
     expect(config?.feriados).toHaveLength(18); // 9 de 2026 + 9 de 2027
     expect(await auditoria('criou a empresa')).toHaveLength(1);
   });
+  it('loja nova recebe também os feriados do estado e da cidade, quando a lista existe', async () => {
+    // Datas de teste (não são os feriados reais de PE nem de Caruaru).
+    await db.doc('feriados/pe_2027').set({ abrangencia: 'ESTADUAL', ano: 2027, lista: [{ data: '2027-03-06', nome: 'Feriado estadual de teste', regraPadrao: 'CLOSED' }] });
+    await db.doc('feriados/caruaru_2027').set({ abrangencia: 'MUNICIPAL', ano: 2027, lista: [{ data: '2027-05-18', nome: 'Feriado municipal de teste', regraPadrao: 'OPEN_COMP' }] });
+    const { lojaId } = await criarLoja(ctx('dono'), { org, loja: { nome: 'Caruaru', cidade: 'Caruaru', cidadeId: 'caruaru', uf: 'PE', segmento: 'comercio' } });
+    const feriados = (await db.doc(`orgs/${org}/lojas/${lojaId}/config/atual`).get()).get('feriados') as { data: string; abrangencia: string; regra: string }[];
+    expect(feriados).toHaveLength(20);
+    expect(feriados).toEqual(expect.arrayContaining([
+      expect.objectContaining({ data: '2027-03-06', abrangencia: 'ESTADUAL', regra: 'CLOSED' }),
+      expect.objectContaining({ data: '2027-05-18', abrangencia: 'MUNICIPAL', regra: 'OPEN_COMP' }),
+    ]));
+  });
   it('o admin não vira membro; o dono que já tinha conta não recebe link', async () => {
     expect((await db.doc(`orgs/${org}/members/admin`).get()).exists).toBe(false);
     const nova = await criarEmpresa(ctxAdmin(), { nome: 'Outra', loja: lojaDados('A'), dono: { email: 'dono@teste.com', nome: 'dono' } });

@@ -56,14 +56,14 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     ocupado: '',
     diaCelular: Math.max(0, Math.min(6, Math.round((Date.parse(estado.hoje) - Date.parse(segunda)) / 86400000))),
   };
-  let cache: { chave: string; calc: Calculo } | undefined;
+  let cache: { chave: string; vizinhas: Map<string, Linhas>; calc: Calculo } | undefined;
 
   // ---------- cálculo (motor) ----------
   function calcular(): Calculo | null {
     const { loja, config, equipe, semana, vizinhas, pacotes, externas } = s;
     if (!loja || !config || !equipe || !semana?.carregada || !vizinhas || !pacotes || !externas) return null;
     const chave = JSON.stringify([config, equipe, semana.linhas, semana.semana, pacotes.length, estado.hoje, externas]);
-    if (cache?.chave === chave) return cache.calc;
+    if (cache?.chave === chave && cache.vizinhas === vizinhas) return cache.calc;
     const semanas = new Map(vizinhas);
     semanas.set(segunda, Object.fromEntries(Object.entries(semana.linhas).map(([id, l]) => [id, l.dias])));
     const colaboradores = Object.fromEntries(equipe.map(c => [c.id, c]));
@@ -72,7 +72,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const pessoas = equipe.filter(c => c.ativo);
     if (!temPacote(pacotes, segunda)) {
       const calc: Calculo = { entrada, validacao: semConferencia(semana.linhas), faltas: [], dias, pacote: null, itens: [], pessoas };
-      cache = { chave, calc };
+      cache = { chave, vizinhas, calc };
       return calc;
     }
     const validacao = validarSemana(entrada);
@@ -85,7 +85,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       ...avisosDaSemana({ entrada, resumo: validacao.resumo, dias, semana: semana.semana, temEscala: temEscala(), nomes }),
     ];
     const calc = { entrada, validacao, faltas, dias, pacote, itens, pessoas };
-    cache = { chave, calc };
+    cache = { chave, vizinhas, calc };
     return calc;
   }
 
@@ -576,6 +576,9 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
             try { await garantirRascunho(org, lojaId, prox); } catch (e) { avisar(`A semana seguinte não foi ajustada: ${mensagemDeErro(e)}`); gravacoes.pop(); }
           }
           gravacoes.forEach(gravar);
+          // A semana seguinte foi lida ao abrir a tela: sem isto, a conferência usaria a versão antiga dela.
+          const daSeguinte = gravacoes.find(g => g.semana === prox);
+          if (daSeguinte && s.vizinhas) s.vizinhas = new Map(s.vizinhas).set(prox, { ...s.vizinhas.get(prox), [colab]: daSeguinte.dias });
           s.painel = null;
           redesenhar();
           avisar(`Semana de ${nome} corrigida${gravacoes.length > 1 ? ', e a semana seguinte também' : ''}.`);

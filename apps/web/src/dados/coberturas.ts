@@ -1,0 +1,23 @@
+// Coberturas entre lojas (modo compartilhada). Só o servidor grava; aqui só se lê.
+// O dono lê todas; os outros, as que tocam as lojas deles (de origem ou de destino), como as regras pedem.
+import type { Cobertura, Membro } from '@escalafacil/tipos';
+import { collection, onSnapshot, orderBy, query, where, type Unsubscribe } from 'firebase/firestore';
+import { C } from './caminhos.js';
+import { fb } from './firebase.js';
+
+export type CoberturaComId = Cobertura & { id: string };
+
+export function observarCoberturas(org: string, membro: Membro, desde: string, aoMudar: (c: CoberturaComId[]) => void, aoFalhar: (e: unknown) => void): Unsubscribe {
+  const base = collection(fb().db, C.coberturas(org));
+  const ler = (d: { docs: { id: string; data(): unknown }[] }) => d.docs.map(x => ({ id: x.id, ...x.data() as Cobertura }));
+  if (membro.papel === 'dono') {
+    return onSnapshot(query(base, where('dia', '>=', desde), orderBy('dia')), s => aoMudar(ler(s)), aoFalhar);
+  }
+  const lojas = membro.lojas.slice(0, 30);
+  if (!lojas.length) { aoMudar([]); return () => undefined; }
+  const partes: Record<'destino' | 'base', CoberturaComId[]> = { destino: [], base: [] };
+  const juntar = () => aoMudar([...new Map([...partes.destino, ...partes.base].map(c => [c.id, c])).values()].sort((a, b) => a.dia.localeCompare(b.dia)));
+  const a = onSnapshot(query(base, where('lojaDestino', 'in', lojas), where('dia', '>=', desde), orderBy('dia')), s => { partes.destino = ler(s); juntar(); }, aoFalhar);
+  const b = onSnapshot(query(base, where('lojaBase', 'in', lojas), where('dia', '>=', desde), orderBy('dia')), s => { partes.base = ler(s); juntar(); }, aoFalhar);
+  return () => { a(); b(); };
+}

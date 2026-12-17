@@ -12,7 +12,7 @@ import {
 } from '../equipe/importacao.js';
 import { abrirMarcarFerias, periodo } from './ferias.js';
 import { avisar, confirmar } from '../ui/avisos.js';
-import { carregando, esc, falhou, se, vazio } from '../ui/html.js';
+import { ICONE, carregando, esc, falhou, se, vazio } from '../ui/html.js';
 
 type Formulario = {
   id?: string;
@@ -240,21 +240,26 @@ export function telaEquipe(lojaId: string): Tela {
     const desligados = eq.filter(c => !c.ativo).length;
     return `
       <div class="row">
-        <label class="field" style="flex:1;min-width:220px"><span class="sr">Buscar</span>
+        <label class="field busca" style="flex:1;min-width:220px"><span class="sr">Buscar</span>${ICONE.busca}
           <input id="busca" class="in" type="search" placeholder="Buscar por nome ou função" value="${esc(s.busca)}" data-mudar="busca" autocomplete="off"/></label>
         ${desligados ? `<label class="check"><input type="checkbox" data-mudar="desligados" ${se(s.desligados, 'checked')}/><span>Mostrar desligados (${desligados})</span></label>` : ''}
       </div>
-      ${grupos.length ? `<div class="card scroll"><table class="people">
-        <thead><tr><th scope="col">Nome</th><th scope="col">Turno</th>${veCpf() ? '<th scope="col">CPF</th>' : ''}<th scope="col">WhatsApp</th><th scope="col"><span class="sr">Ações</span></th></tr></thead>
+      ${grupos.length ? `<div class="card scroll"><table class="people equipe-lista">
+        <thead><tr><th scope="col" class="c-nome">Nome</th><th scope="col" class="c-turno">Turno</th><th scope="col" class="c-zap">WhatsApp</th>${veCpf() ? '<th scope="col" class="c-cpf">CPF</th>' : ''}<th scope="col" class="c-acoes"><span class="sr">Ações</span></th></tr></thead>
         ${grupos.map(g => `<tbody>
           <tr class="group"><th colspan="${veCpf() ? 5 : 4}" scope="rowgroup"><h2>${esc(g.id ? nomeSetor(g.id) : 'Sem setor')}</h2>${g.gente.length} ${g.gente.length === 1 ? 'pessoa' : 'pessoas'}</th></tr>
-          ${g.gente.map(c => `<tr>
-            <th scope="row"><span class="who-name">${esc(c.nome)}</span>${c.ativo ? '' : '<span class="tag warn">Desligada</span>'}<div class="muted">${esc(c.funcao)}${c.sexo ? ` · ${c.sexo === 'F' ? 'Feminino' : 'Masculino'}` : ''}</div>${proximasFerias(c.id) ? `<div class="muted"><b>Férias:</b> ${esc(periodo(proximasFerias(c.id) as FeriasComId))}</div>` : ''}</th>
-            <td>${esc(nomeTurno(c.turnoPadrao))}</td>
-            ${veCpf() ? `<td>${cpfDe(c.id) ? esc(formatarCpf(cpfDe(c.id))) : '<span class="muted">—</span>'}</td>` : ''}
-            <td>${c.consentimentoWhatsApp ? 'Autorizou' : '<span class="muted">Não</span>'}</td>
-            <td><div class="row" style="justify-content:flex-end">${podeFerias() && c.ativo ? `<button type="button" class="btn" data-acao="ferias" data-id="${esc(c.id)}" aria-label="Marcar férias de ${esc(c.nome)}">Férias</button>` : ''}${podeEditar() ? `<button type="button" class="btn" data-acao="editar" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.nome)}">Editar</button>` : ''}</div></td>
-          </tr>`).join('')}</tbody>`).join('')}
+          ${g.gente.map(c => {
+            const ferias = proximasFerias(c.id);
+            const zap = c.consentimentoWhatsApp ? '<span class="tag ok">Autorizou</span>' : '<span class="tag neutro">Não autorizou</span>';
+            return `<tr>
+            <th scope="row"><span class="nome-linha"><span class="who-name">${esc(c.nome)}</span>${c.ativo ? '' : '<span class="tag warn">Desligada</span>'}${ferias ? `<span class="tag ferias">Férias: ${esc(periodo(ferias))}</span>` : ''}${c.consentimentoWhatsApp ? '<span class="tag ok so-cel">WhatsApp</span>' : ''}</span>
+              <span class="sub">${esc(c.funcao)}${c.sexo ? ` · ${c.sexo === 'F' ? 'Feminino' : 'Masculino'}` : ''}<span class="so-cel">${nomeTurno(c.turnoPadrao) ? ` · ${esc(nomeTurno(c.turnoPadrao))}` : ''}</span></span></th>
+            <td class="c-turno">${esc(nomeTurno(c.turnoPadrao))}</td>
+            <td class="c-zap">${zap}</td>
+            ${veCpf() ? `<td class="c-cpf">${cpfDe(c.id) ? esc(formatarCpf(cpfDe(c.id))) : '<span class="muted">—</span>'}</td>` : ''}
+            <td class="c-acoes"><div class="row" style="justify-content:flex-end">${podeFerias() && c.ativo ? `<button type="button" class="btn" data-acao="ferias" data-id="${esc(c.id)}" aria-label="Marcar férias de ${esc(c.nome)}">Férias</button>` : ''}${podeEditar() ? `<button type="button" class="btn" data-acao="editar" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.nome)}">Editar</button>` : ''}</div></td>
+          </tr>`;
+          }).join('')}</tbody>`).join('')}
       </table></div>` : `<p class="text">Ninguém encontrado${termo ? ` para "${esc(s.busca)}"` : ''}.</p>`}`;
   }
 

@@ -591,3 +591,44 @@ details.nota[open] > summary { margin-bottom: 8px; }
 .split > .blank { flex: 1 1 0; padding: 64px 28px; }
 .blank .link { margin-top: -8px; }
 @media (max-width: 767px) { .esqueleto > div { grid-template-columns: repeat(7, minmax(0, 1fr)); } .esqueleto i:first-child { display: none; } .split > .blank { padding: 40px 20px; } }
+
+/* Etiquetas: uma cor por situação, em todas as telas. */
+.tag.ok { background: var(--off); color: #1F5A12; }
+.tag.neutro { background: var(--soft); color: var(--ink2); }
+.tag.ferias, .tag.info { background: #E3F1FD; color: #0B3D60; }
+.tag.escuro { background: var(--pine); color: #fff; }
+.tag.perigo { background: #FBE3DA; color: #8A2B06; }
+
+/* Busca com lupa. */
+.field.busca { position: relative; }
+.field.busca > svg { position: absolute; left: 16px; top: 15px; color: var(--ink3); pointer-events: none; }
+.field.busca .in { padding-left: 44px; border-radius: 999px; background-color: #fff; }
+
+/* Equipe: o nome ganha a coluna larga; função e sexo embaixo; WhatsApp e férias como etiquetas. */
+.equipe-lista thead .c-nome { width: 40%; }
+.equipe-lista .c-turno { width: 13%; }
+.equipe-lista .c-zap { width: 15%; }
+.equipe-lista .c-cpf { width: 15%; }
+.people.equipe-lista th, .people.equipe-lista td { padding-block: 10px; overflow-wrap: normal; }
+.equipe-lista td.c-cpf { font-size: 14px; color: var(--ink3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.equipe-lista .nome-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.equipe-lista .nome-linha .tag { margin: 0; min-height: 24px; padding: 0 10px; font-size: 12px; }
+.equipe-lista .who-name { font-weight: 700; }
+.equipe-lista .sub { display: block; font-size: 13px; font-weight: 500; color: var(--ink3); }
+.equipe-lista .so-cel { display: none; }
+.equipe-lista td .tag { margin: 0; min-height: 24px; padding: 0 10px; font-size: 12px; }
+.people.equipe-lista td.c-acoes, .people.equipe-lista thead th.c-acoes { width: 230px; }
+.equipe-lista td.c-acoes .row { flex-wrap: nowrap; gap: 8px; }
+@media (max-width: 760px) {
+  .people.equipe-lista, .people.equipe-lista tbody, .people.equipe-lista tr.group, .people.equipe-lista tr.group > th { display: block; width: 100%; }
+  .people.equipe-lista tbody tr:not(.group) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 10px 16px; }
+  .people.equipe-lista tbody tr > th { padding: 0; }
+  .people.equipe-lista td.c-turno, .people.equipe-lista td.c-zap, .people.equipe-lista td.c-cpf { display: none; }
+  .people.equipe-lista tbody tr td.c-acoes { width: auto; padding: 0; }
+  .people.equipe-lista td.c-acoes .row { flex-wrap: nowrap; gap: 6px; }
+  .people.equipe-lista td.c-acoes .btn { min-height: 44px; padding: 0 12px; font-size: 14px; }
+  .equipe-lista .so-cel { display: inline; }
+  .equipe-lista .nome-linha .tag.so-cel { display: inline-flex; }
+  .equipe-lista .nome-linha .who-name { flex: 1 0 100%; }
+  .people.equipe-lista .group th { padding: 12px 16px; }
+}

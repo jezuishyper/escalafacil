@@ -10,9 +10,13 @@ import { cancelarCobertura, pedirCobertura, responderCobertura, type ProblemaDoS
 import { lojaGravavel, observarConfig } from '../dados/lojas.js';
 import { enviarAvisoDeCobertura } from '../envio/fluxo.js';
 import { avisar, confirmar } from '../ui/avisos.js';
-import { carregando, diaMes, esc, falhou, se, vazio } from '../ui/html.js';
+import { NOMES_DIAS_COMPLETOS } from '@escalafacil/motor';
+import { ICONE, carregando, diaMes, esc, falhou, se, vazio } from '../ui/html.js';
 
 const STATUS = { pedida: 'Esperando resposta', aprovada: 'Aprovada', recusada: 'Recusada', cancelada: 'Cancelada' } as const;
+const COR_DO_STATUS = { pedida: 'warn', aprovada: 'ok', recusada: 'perigo', cancelada: 'neutro' } as const;
+/** "Quinta, 17/12" */
+const diaComNome = (iso: string) => `${NOMES_DIAS_COMPLETOS[(new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7] ?? ''}, ${diaMes(iso)}`;
 
 export function telaCoberturas(): Tela {
   const org = estado.org;
@@ -122,29 +126,50 @@ export function telaCoberturas(): Tela {
     return `
       <form class="card pad stack" data-acao="pedir" aria-labelledby="cPedir">
         <h2 id="cPedir">Pedir cobertura</h2>
-        <div class="two">
+        <div class="grade-pedido">
           <label class="field">Loja que precisa<select id="c-destino" class="in" data-mudar="campo" data-campo="lojaDestino">
             ${podem.map(l => `<option value="${esc(l.id)}" ${se(l.id === f.lojaDestino, 'selected')}>${esc(l.nome)}</option>`).join('')}</select></label>
           <label class="field">Dia<input id="c-dia" class="in" type="date" required min="${estado.hoje}" value="${esc(f.dia)}" data-mudar="campo" data-campo="dia"/></label>
-        </div>
-        <div class="two">
           <label class="field">Turno<select id="c-turno" class="in" required data-mudar="campo" data-campo="turnoId">
             <option value="">Escolha</option>${turnos.map(t => `<option value="${esc(t.id)}" ${se(t.id === f.turnoId, 'selected')}>${esc(t.nome)} (${t.inicio} às ${t.fim})</option>`).join('')}</select></label>
           <label class="field">Setor<select id="c-setor" class="in" required data-mudar="campo" data-campo="setor">
             <option value="">Escolha</option>${setores.map(x => `<option value="${esc(x.id)}" ${se(x.id === f.setor, 'selected')}>${esc(x.nome)}</option>`).join('')}</select>
             <small>Aprovada, a pessoa conta no mínimo deste setor.</small></label>
-        </div>
-        <div class="two">
-          <label class="field">Quem vem cobrir<select id="c-pessoa" class="in" required data-mudar="campo" data-campo="pessoa" ${se(!outras.length, 'disabled')}>
+          <label class="field quem">Quem vem cobrir<select id="c-pessoa" class="in" required data-mudar="campo" data-campo="pessoa" ${se(!outras.length, 'disabled')}>
             <option value="">Escolha</option>
             ${outras.map(id => `<optgroup label="${esc(nomeLoja(id))}">${(s.equipes.get(id) ?? []).map(c => `<option value="${esc(`${id}|${c.id}`)}" ${se(f.pessoa === `${id}|${c.id}`, 'selected')}>${esc(c.nome)} · ${esc(c.funcao)}</option>`).join('')}</optgroup>`).join('')}
           </select>
           ${outras.length ? '' : `<small>${s.grupos.some(g => g.lojas.includes(f.lojaDestino))
             ? 'Você não vê a equipe das outras lojas do grupo. Peça ao supervisor ou ao dono, que veem as duas lojas.'
             : 'Esta loja ainda não está num grupo. O dono monta os grupos em Empresa.'}</small>`}</label>
+          <button type="submit" class="btn main" ${se(s.pedindo || !outras.length, 'disabled')}>${s.pedindo ? 'Enviando...' : 'Pedir cobertura'}</button>
         </div>
-        <button type="submit" class="btn main" style="align-self:flex-start" ${se(s.pedindo || !outras.length, 'disabled')}>${s.pedindo ? 'Enviando...' : 'Pedir cobertura'}</button>
       </form>`;
+  }
+
+  /** Uma linha por cobertura, agrupadas por dia. */
+  function porDia(lista: CoberturaComId[]): string {
+    const dias = [...new Set(lista.map(c => c.dia))];
+    return dias.map(dia => {
+      const doDia = lista.filter(c => c.dia === dia);
+      return `<div class="dia-cob"><h3>${diaComNome(dia)}<small>${doDia.length} ${doDia.length === 1 ? 'cobertura' : 'coberturas'}</small></h3>
+        <ul class="lista-cob">${doDia.map(c => {
+          const turno = c.turno ?? s.configs.get(c.lojaDestino)?.turnos.find(x => x.id === c.turnoId);
+          const acoes = [
+            responde(c) ? `<button type="button" class="btn main" data-acao="aprovar" data-id="${esc(c.id)}">Aprovar</button>
+              <button type="button" class="btn bare" data-acao="recusar" data-id="${esc(c.id)}">Recusar</button>` : '',
+            lojaDoEnvio(c) ? `<button type="button" class="btn zap" data-acao="enviar-aviso" data-id="${esc(c.id)}" title="${ROTULO_DO_AVISO[c.status]} pelo WhatsApp" aria-label="${ROTULO_DO_AVISO[c.status]} de ${esc(nomePessoa(c))} pelo WhatsApp">${ICONE.enviar}<span>${ROTULO_DO_AVISO[c.status]}</span></button>` : '',
+            cancela(c) ? `<button type="button" class="btn bare" data-acao="cancelar" data-id="${esc(c.id)}">${c.status === 'aprovada' ? 'Cancelar' : 'Cancelar o pedido'}</button>` : '',
+          ].join('');
+          return `<li>
+            <div class="cob-quem"><b>${esc(nomePessoa(c))}</b><span>${c.funcao ? `${esc(c.funcao)} · ` : ''}de ${esc(c.nomeLojaBase ?? nomeLoja(c.lojaBase))}</span></div>
+            <span class="cob-seta" aria-hidden="true">→</span>
+            <div class="cob-onde"><b>${esc(c.nomeLojaDestino ?? nomeLoja(c.lojaDestino))}</b><span>${esc([nomeSetor(c), turno ? `${turno.nome}, ${turno.inicio} às ${turno.fim}` : nomeTurno(c)].filter(Boolean).join(' · '))}</span></div>
+            <div class="cob-status"><span class="tag ${COR_DO_STATUS[c.status]}">${STATUS[c.status]}</span>${c.motivo ? `<small>${esc(c.motivo)}</small>` : ''}</div>
+            <div class="cob-acoes">${acoes}</div>
+          </li>`;
+        }).join('')}</ul></div>`;
+    }).join('');
   }
 
   return {
@@ -160,17 +185,7 @@ export function telaCoberturas(): Tela {
         ${formulario()}
         <section class="card pad stack" aria-labelledby="cLista">
           <h2 id="cLista">De hoje em diante</h2>
-          ${lista === undefined ? carregando() : lista.length ? `<div class="scroll"><table class="people">
-            <thead><tr><th scope="col">Dia</th><th scope="col">Quem</th><th scope="col">Onde</th><th scope="col">Situação</th><th scope="col"><span class="sr">Ações</span></th></tr></thead>
-            <tbody>${lista.map(c => `<tr>
-              <td>${diaMes(c.dia)}</td>
-              <th scope="row">${esc(nomePessoa(c))}<div class="muted">${c.funcao ? `${esc(c.funcao)}, ` : ''}de ${esc(c.nomeLojaBase ?? nomeLoja(c.lojaBase))}</div></th>
-              <td>${esc(c.nomeLojaDestino ?? nomeLoja(c.lojaDestino))}<div class="muted">${esc([nomeSetor(c), nomeTurno(c)].filter(Boolean).join(', '))}</div></td>
-              <td>${c.status === 'pedida' ? `<span class="tag warn">${STATUS[c.status]}</span>` : STATUS[c.status]}${c.motivo ? `<div class="muted">${esc(c.motivo)}</div>` : ''}</td>
-              <td>${lojaDoEnvio(c) ? `<div class="row" style="justify-content:flex-end"><button type="button" class="btn clear" data-acao="enviar-aviso" data-id="${esc(c.id)}">${ROTULO_DO_AVISO[c.status]} pelo WhatsApp</button></div>` : ''}${cancela(c) ? `<div class="row" style="justify-content:flex-end"><button type="button" class="btn bare" data-acao="cancelar" data-id="${esc(c.id)}">${c.status === 'aprovada' ? 'Cancelar' : 'Cancelar o pedido'}</button></div>` : ''}${responde(c) ? `<div class="row" style="justify-content:flex-end">
-                <button type="button" class="btn main" data-acao="aprovar" data-id="${esc(c.id)}">Aprovar</button>
-                <button type="button" class="btn bare" data-acao="recusar" data-id="${esc(c.id)}">Recusar</button></div>` : ''}</td>
-            </tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nenhuma cobertura de hoje em diante.</p>'}
+          ${lista === undefined ? carregando() : lista.length ? porDia(lista) : '<p class="muted">Nenhuma cobertura de hoje em diante.</p>'}
         </section>`;
     },
     ligar() {

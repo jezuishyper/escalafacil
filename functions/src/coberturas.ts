@@ -4,10 +4,10 @@ import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import {
   minutosLiquidos, segundaDaSemana, semanasParaLer, somarDias, validarSemana, type Celula, type EntradaMotor, type JornadaExterna, type Problema,
 } from '@escalafacil/motor';
-import type { Cobertura, Empresa, HorasEmOutrasLojas, Jornada } from '@escalafacil/tipos';
+import type { Cobertura, ConfigLoja, Empresa, HorasEmOutrasLojas, Jornada } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
 import { acessaLoja, erro, exigirData, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, lojaGravavel, type Contexto } from './comum.js';
-import { lerDadosDaLoja, montarEntrada, type DadosDaLoja } from './entrada.js';
+import { lerDadosDaLoja, lerRetratos, montarEntrada, type DadosDaLoja } from './entrada.js';
 
 async function exigirCompartilhada(ctx: Contexto, org: string, tx: Transaction): Promise<void> {
   const empresa = (await tx.get(ctx.db.doc(`orgs/${org}`))).data() as Empresa | undefined;
@@ -15,6 +15,15 @@ async function exigirCompartilhada(ctx: Contexto, org: string, tx: Transaction):
     throw erro('failed-precondition', 'Coberturas entre lojas só existem no modo de equipe compartilhada.');
   }
 }
+
+/** Configuração da loja naquela semana: se ela está publicada, a que foi guardada ao publicar. */
+async function configNaSemana(ctx: Contexto, tx: Transaction, org: string, loja: string, semana: string, config: ConfigLoja): Promise<ConfigLoja> {
+  const retrato = (await lerRetratos(ctx.db, tx, org, loja, [semana])).get(semana);
+  return retrato ? { ...config, ...retrato } : config;
+}
+
+/** O turno como aparece para quem recebe a cobertura. */
+const turnoVisivel = (t: ConfigLoja['turnos'][number]): NonNullable<Cobertura['turno']> => ({ nome: t.nome, inicio: t.inicio, fim: t.fim, pausaMin: t.pausaMin });
 
 /** Pede que uma pessoa de outra loja do mesmo grupo cubra um turno nesta loja. */
 export async function pedirCobertura(ctx: Contexto, dados: Record<string, unknown>): Promise<{ id: string }> {
@@ -30,7 +39,7 @@ export async function pedirCobertura(ctx: Contexto, dados: Record<string, unknow
     await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], lojaDestino, tx);
     await exigirCompartilhada(ctx, org, tx);
     // As duas lojas precisam aceitar escrita: suspensa ou cancelada fica só em leitura.
-    await Promise.all([lojaGravavel(ctx, org, lojaDestino, tx), lojaGravavel(ctx, org, lojaBase, tx)]);
+    const [, dadosDaBase] = await Promise.all([lojaGravavel(ctx, org, lojaDestino, tx), lojaGravavel(ctx, org, lojaBase, tx)]);
     const grupos = await tx.get(ctx.db.collection(`orgs/${org}/grupos`).where('lojas', 'array-contains', lojaDestino));
     if (!grupos.docs.some(g => (g.get('lojas') as string[]).includes(lojaBase))) {
       throw erro('failed-precondition', 'As duas lojas precisam estar no mesmo grupo para dividir a equipe.');
@@ -40,9 +49,14 @@ export async function pedirCobertura(ctx: Contexto, dados: Record<string, unknow
       tx.get(ctx.db.doc(`orgs/${org}/lojas/${lojaDestino}/config/atual`)),
     ]);
     if (!colab.exists || colab.get('ativo') !== true) throw erro('not-found', 'Pessoa não encontrada na loja dela.');
-    if (!(config.get('turnos') as { id: string }[] | undefined)?.some(t => t.id === turnoId)) throw erro('not-found', 'Turno não encontrado na loja.');
+    const daLoja = config.data() as ConfigLoja | undefined;
+    const turno = daLoja && (await configNaSemana(ctx, tx, org, lojaDestino, segundaDaSemana(dia), daLoja)).turnos.find(t => t.id === turnoId);
+    if (!turno) throw erro('not-found', 'Turno não encontrado na loja.');
     const ref = ctx.db.collection(`orgs/${org}/coberturas`).doc();
-    const cobertura: Omit<Cobertura, 'pedidaEm'> = { colaboradorId, lojaBase, lojaDestino, dia, turnoId, status: 'pedida', pedidaPor: ctx.uid };
+    const cobertura: Omit<Cobertura, 'pedidaEm'> = {
+      colaboradorId, lojaBase, lojaDestino, dia, turnoId, status: 'pedida', pedidaPor: ctx.uid,
+      nome: String(colab.get('nome')), funcao: String(colab.get('funcao') ?? ''), nomeLojaBase: dadosDaBase.nome, turno: turnoVisivel(turno),
+    };
     tx.set(ref, { ...cobertura, pedidaEm: FieldValue.serverTimestamp() });
     registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `pediu cobertura de ${String(colab.get('nome'))} em ${dia}`, lojaId: lojaDestino, detalhes: { lojaBase, colaboradorId } });
     return { id: ref.id };
@@ -122,6 +136,7 @@ export async function aprovarCobertura(ctx: Contexto, dados: { org?: unknown; id
       lerDadosDaLoja(ctx.db, tx, org, c.lojaDestino),
       tx.get(jornadaRef),
     ]);
+    destino.config = await configNaSemana(ctx, tx, org, c.lojaDestino, semana, destino.config);
     const turno = destino.config.turnos.find(t => t.id === c.turnoId);
     if (!turno) throw erro('not-found', 'O turno pedido não existe mais na loja.');
     const nova: JornadaExterna = { data: c.dia, lojaId: c.lojaDestino, inicio: turno.inicio, fim: turno.fim, pausaMin: turno.pausaMin };
@@ -147,7 +162,7 @@ export async function aprovarCobertura(ctx: Contexto, dados: { org?: unknown; id
       colaboradorId: c.colaboradorId, lojaBase: c.lojaBase, semana,
       minutosPorLoja: minutos, dias: [...(atual?.dias ?? []), nova], atualizadoEm: FieldValue.serverTimestamp(),
     });
-    tx.update(ref, { status: 'aprovada', aprovadaPor: ctx.uid, aprovadaEm: FieldValue.serverTimestamp() });
+    tx.update(ref, { status: 'aprovada', turno: turnoVisivel(turno), aprovadaPor: ctx.uid, aprovadaEm: FieldValue.serverTimestamp() });
     registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `aprovou a cobertura de ${base.colaboradores.find(p => p.id === c.colaboradorId)?.nome ?? 'pessoa removida'} em ${c.dia}`, lojaId: c.lojaDestino, detalhes: { lojaBase: c.lojaBase, colaboradorId: c.colaboradorId } });
     return { status: 'aprovada' as const };
   });

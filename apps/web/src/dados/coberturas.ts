@@ -7,6 +7,12 @@ import { fb } from './firebase.js';
 
 export type CoberturaComId = Cobertura & { id: string };
 
+/** Coberturas de uma loja numa semana (quem vem de outra loja trabalhar aqui). */
+export function observarQuemVem(org: string, loja: string, de: string, ate: string, aoMudar: (c: CoberturaComId[]) => void, aoFalhar: (e: unknown) => void): Unsubscribe {
+  return onSnapshot(query(collection(fb().db, C.coberturas(org)), where('lojaDestino', '==', loja), where('dia', '>=', de), where('dia', '<=', ate), orderBy('dia')),
+    s => aoMudar(s.docs.map(x => ({ id: x.id, ...x.data() as Cobertura }))), aoFalhar);
+}
+
 export function observarCoberturas(org: string, membro: Membro, desde: string, aoMudar: (c: CoberturaComId[]) => void, aoFalhar: (e: unknown) => void): Unsubscribe {
   const base = collection(fb().db, C.coberturas(org));
   const ler = (d: { docs: { id: string; data(): unknown }[] }) => d.docs.map(x => ({ id: x.id, ...x.data() as Cobertura }));

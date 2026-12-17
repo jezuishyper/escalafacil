@@ -13,6 +13,8 @@ import { detalhesDoErro, mensagemDeErro } from '../dados/erros.js';
 import {
   caderno, ConflitoDeVersao, garantirRascunho, gravarLinha, lerVariasSemanas, lerLinha, observarSemana, type EstadoSemana, type SemanasVizinhas,
 } from '../dados/escala.js';
+import { observarQuemVem, type CoberturaComId } from '../dados/coberturas.js';
+import { quemVemCobrir } from '../escala/coberturas.js';
 import { gravacoesDaCorrecao, linhaNova, type Gravacao } from '../escala/gravacoes.js';
 import { horasEmOutrasLojas, publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
 import { paraHorasExternas } from '../escala/externas.js';
@@ -49,6 +51,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     pacotes: undefined as PacoteRegras[] | undefined,
     /** Modo compartilhada: totais de cada pessoa em outras lojas (vazio no modo independentes). */
     externas: undefined as HorasExternas | undefined,
+    /** Coberturas em que alguém de outra loja vem trabalhar nesta. */
+    coberturas: [] as CoberturaComId[],
     /** Não deu para buscar as horas em outras lojas (sem internet, por exemplo). */
     semExternas: false,
     erro: '',
@@ -285,6 +289,25 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     return `<span class="bar" aria-hidden="true"><i style="left:${pos(de).toFixed(1)}%;width:${(pos(ate) - pos(de)).toFixed(1)}%"></i></span>`;
   }
 
+  /** Linhas de quem vem de outra loja: só para ver (quem muda é a tela Coberturas). */
+  function gradeDeQuemVem(c: Calculo): string {
+    const vem = quemVemCobrir(s.coberturas, segunda);
+    if (!vem.length) return '';
+    return `
+      <tbody>
+        <tr class="sector"><th scope="rowgroup"><h2>Vêm de outra loja</h2>Coberturas nesta semana</th>${c.dias.map((_, d) => {
+          const n = vem.filter(p => p.dias[d] && !p.dias[d].pedida).length;
+          return `<td>${n ? `${n} ${n === 1 ? 'pessoa' : 'pessoas'}` : ''}</td>`;
+        }).join('')}<td></td></tr>
+        ${vem.map(p => `<tr>
+          <th scope="row"><span class="name vem">${esc(p.nome)}</span><small class="muted">${esc([p.funcao, `de ${p.lojaBase}`].filter(Boolean).join(', '))}</small></th>
+          ${p.dias.map((x, d) => `<td>${x ? `<span class="cell fora" title="${esc(`${x.inicio} às ${x.fim}`)}"><span>${esc(x.turno)}</span><small>${x.pedida ? 'Esperando resposta' : `${esc(x.inicio)} às ${esc(x.fim)}`}</small></span>`
+    : `<span class="sr">Não vem ${noDia(d)}</span>`}</td>`).join('')}
+          <td class="hours">${p.minutos ? formatarHoras(p.minutos) : '—'}</td>
+        </tr>`).join('')}
+      </tbody>`;
+  }
+
   function grade(c: Calculo): string {
     const cfg = configDaSemana();
     if (!cfg) return '';
@@ -335,6 +358,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
                 </tr>`;
               }).join('')}
             </tbody>`).join('')}
+          ${gradeDeQuemVem(c)}
         </table>
       </div>
       ${legendaNoTopo ? '' : `<div class="legend">${turnosDaSemana.map(t => `<span>${barra(t)}<span><strong>${esc(t.nome)}</strong> ${t.inicio} às ${t.fim}</span></span>`).join('')}</div>`}`;
@@ -362,6 +386,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       else por('AUS', { titulo: 'Ausente', hora: '', ordem: 'x', classe: 'gone' }, p);
     });
     const faltas = explicarFaltas(c.faltas.filter(f => f.dia === d), nomesDosSetores(), nomesDosTurnos());
+    const vem = quemVemCobrir(s.coberturas, segunda).flatMap(p => { const x = p.dias[d]; return x ? [{ p, x }] : []; });
     return `
       <div class="phone stack" style="gap:12px">
         <div class="days">${c.dias.map((x, i) => {
@@ -370,6 +395,10 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         }).join('')}</div>
         ${faltas.map(f => f.acao?.tipo === 'cobrir' ? `<button type="button" class="btn" style="background:var(--warn2);border-color:var(--warn2);color:var(--warnInk)" data-acao="cobrir" data-setor="${esc(f.acao.setorId)}" data-dia="${f.acao.dia}" data-turno="${esc(f.acao.turnoId)}">${esc(f.titulo)}. Resolver</button>` : '').join('')}
         ${dia?.fechado ? `<div class="card" style="padding:18px 16px;font-weight:700">${esc(dia.feriado?.nome ?? NOMES_DIAS_COMPLETOS[d] ?? '')}. Loja fechada.</div>` : ''}
+        ${vem.length ? `<div class="card"><section class="turn">
+          <div class="turn-head"><h2>Vêm de outra loja</h2></div>
+          ${vem.map(({ p, x }) => `<div class="who">${esc(p.nome)}<span>${esc(`${x.turno}, ${x.inicio} às ${x.fim}`)}${x.pedida ? ', esperando resposta' : ''}<br>de ${esc(p.lojaBase)}</span></div>`).join('')}
+        </section></div>` : ''}
         ${grupos.size ? `<div class="card">${[...grupos.values()].sort((a, b) => a.ordem.localeCompare(b.ordem)).map(g => `
           <section class="turn ${g.classe}">
             <div class="turn-head"><h2>${esc(g.titulo)}</h2>${g.hora ? `<span>${esc(g.hora)}</span>` : ''}</div>
@@ -459,7 +488,9 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   function painelDeCobertura(c: Calculo, f: Falta): string {
     const { opcoes, naoPodem } = quemCobre(c, f);
     const titulo = explicarFaltas([f], nomesDosSetores(), nomesDosTurnos())[0]?.titulo ?? 'Falta gente';
+    const vem = quemVemCobrir(s.coberturas, segunda).filter(p => p.dias[f.dia]);
     return moldura(titulo, diaMes(c.dias[f.dia]?.data ?? ''), `
+      ${vem.length ? `<div class="good">Neste dia já ${vem.length === 1 ? 'vem' : 'vêm'} de outra loja: ${vem.map(p => `${esc(p.nome)} (${esc(p.dias[f.dia]?.turno ?? '')}${p.dias[f.dia]?.pedida ? ', esperando resposta' : ''})`).join(', ')}. Quem vem de fora não entra na conta do mínimo do setor.</div>` : ''}
       ${opcoes.length ? opcoes.slice(0, 6).map((o, i) => `
         <div class="option ${se(!i, 'best')}">
           <div><strong>${esc(o.colab.nome)}</strong><span class="text">${esc(o.texto)}</span></div>
@@ -777,6 +808,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         caderno.ouvir(redesenhar),
       ];
       if (estado.empresa?.modoEquipe === 'compartilhada') {
+        desligar.push(observarQuemVem(org, lojaId, segunda, somarDias(segunda, 6), l => { s.coberturas = l; redesenhar(); }, () => avisar('Não deu para buscar quem vem de outra loja. Veja em Coberturas.')));
         horasEmOutrasLojas(org, lojaId, segunda).then(r => { s.externas = paraHorasExternas(r.semanas); redesenhar(); },
           () => { s.externas = {}; s.semExternas = true; redesenhar(); });
       } else s.externas = {};

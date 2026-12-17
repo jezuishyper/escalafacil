@@ -65,6 +65,11 @@ export type Cobertura = {
   lojaDestino: string;
   dia: DataIso;
   turnoId: string;
+  /** Quem vem e em que horário: a loja de destino não lê a equipe nem os dados da outra loja. */
+  nome?: string;
+  funcao?: string;
+  nomeLojaBase?: string;
+  turno?: { nome: string; inicio: Horario; fim: Horario; pausaMin: number };
   status: StatusCobertura;
   pedidaPor: string;
   pedidaEm: Carimbo;

@@ -332,6 +332,31 @@ describe('pedirCobertura e aprovarCobertura', () => {
     await falha(aprovarCobertura(ctx('sup'), { org, id }), 'failed-precondition', 'já foi respondida');
   });
 
+  it('a loja que recebe vê quem vem: nome, função, loja de origem e turno ficam na cobertura', async () => {
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    const { id } = await pedirCobertura(ctx('g2'), pedido());
+    const ver = async () => (await db.doc(`orgs/${org}/coberturas/${id}`).get()).data();
+    const pessoa = { nome: 'Ana Souza', funcao: 'Caixa', nomeLojaBase: 'Centro' };
+    expect(await ver()).toMatchObject({ ...pessoa, status: 'pedida', turno: { nome: 'Manhã', inicio: '07:00', fim: '15:20', pausaMin: 60 } });
+    // O turno mudou entre o pedido e a aprovação: vale o horário de quando foi aprovada, igual ao da jornada.
+    await db.doc(`orgs/${org}/lojas/${loja2}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Cedo', codigo: 'C', inicio: '08:00', fim: '16:20', pausaMin: 60 }] });
+    await aprovarCobertura(ctx('sup'), { org, id });
+    expect(await ver()).toMatchObject({ ...pessoa, status: 'aprovada', turno: { nome: 'Cedo', inicio: '08:00', fim: '16:20', pausaMin: 60 } });
+    expect((await db.doc(`orgs/${org}/jornadas/ana_${SEMANA}`).get()).get('dias')[0]).toMatchObject({ inicio: '08:00', fim: '16:20' });
+  });
+
+  it('cobertura numa semana já publicada usa o horário com que ela foi publicada', async () => {
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja2, SEMANA, { bruno: cincoDias });
+    await publicarSemana(ctx('g2'), { org, loja: loja2, semana: SEMANA });
+    await db.doc(`orgs/${org}/lojas/${loja2}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Cedo', codigo: 'C', inicio: '05:00', fim: '13:20', pausaMin: 60 }] });
+    const { id } = await pedirCobertura(ctx('g2'), pedido());
+    await aprovarCobertura(ctx('sup'), { org, id });
+    expect((await db.doc(`orgs/${org}/coberturas/${id}`).get()).get('turno.inicio')).toBe('07:00');
+  });
+
   it('recusa aprovar se a pessoa ficar fora da regra (6º dia na semana)', async () => {
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
     await rascunho(loja1, SEMANA, { ana: cincoDias });

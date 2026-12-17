@@ -214,6 +214,17 @@ describe('9. empresa A não enxerga empresa B', () => {
   });
 });
 
+describe('9b. cobertura: as duas lojas envolvidas veem, as outras não', () => {
+  it('o gerente da loja que recebe acha quem vem; a de fora não', async () => {
+    const de = (uid: string, loja: string) => getDocs(query(collection(db(uid), 'orgs/A/coberturas'), where('lojaDestino', '==', loja)));
+    await assertSucceeds(de('ger2', 'loja2'));
+    await assertSucceeds(getDoc(doc(db('ger1'), 'orgs/A/coberturas/c1')));
+    await assertFails(de('ger3', 'loja2'));
+    await assertFails(getDoc(doc(db('ger3'), 'orgs/A/coberturas/c1')));
+    await assertFails(getDoc(doc(db('ger2'), L('loja1', '/colaboradores/ana')))); // ver quem vem não abre a equipe da outra loja
+  });
+});
+
 describe('10. jornada (horas em outras lojas) só o dono lê direto', () => {
   it('o gerente e o supervisor da loja da pessoa não leem a jornada, que tem horário e loja da outra', async () => {
     await assertSucceeds(getDoc(doc(db('dono_a'), 'orgs/A/jornadas/ana_2026-12-14')));

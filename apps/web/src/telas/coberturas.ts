@@ -28,9 +28,10 @@ export function telaCoberturas(): Tela {
   };
   const desligar: (() => void)[] = [];
   const nomeLoja = (id: string) => lojas.find(l => l.id === id)?.nome ?? 'Outra loja do grupo';
-  const nomePessoa = (loja: string, id: string) => s.equipes.get(loja)?.find(c => c.id === id)?.nome ?? 'Pessoa de outra loja';
-  const nomeTurno = (loja: string, id: string) => {
-    const t = s.configs.get(loja)?.turnos.find(x => x.id === id);
+  // O nome, a loja e o turno vêm na própria cobertura: quem recebe não lê a equipe da outra loja.
+  const nomePessoa = (c: CoberturaComId) => c.nome ?? s.equipes.get(c.lojaBase)?.find(x => x.id === c.colaboradorId)?.nome ?? 'Pessoa de outra loja';
+  const nomeTurno = (c: CoberturaComId) => {
+    const t = c.turno ?? s.configs.get(c.lojaDestino)?.turnos.find(x => x.id === c.turnoId);
     return t ? `${t.nome} (${t.inicio} às ${t.fim})` : 'turno';
   };
   const acessa = (loja: string) => papel === 'dono' || (estado.membro?.lojas ?? []).includes(loja);
@@ -69,7 +70,7 @@ export function telaCoberturas(): Tela {
         else avisar(mensagemDeErro(e));
       }
     };
-    const quem = `${nomePessoa(c.lojaBase, c.colaboradorId)} em ${nomeLoja(c.lojaDestino)}, ${diaMes(c.dia)}`;
+    const quem = `${nomePessoa(c)} em ${nomeLoja(c.lojaDestino)}, ${diaMes(c.dia)}`;
     if (aprovar) {
       confirmar({ titulo: 'Aprovar a cobertura?', texto: `${quem}. O sistema confere a regra nas duas lojas antes de aprovar.`, acoes: [{ rotulo: 'Aprovar', executar: rodar }] });
     } else {
@@ -124,8 +125,8 @@ export function telaCoberturas(): Tela {
             <thead><tr><th scope="col">Dia</th><th scope="col">Quem</th><th scope="col">Onde</th><th scope="col">Situação</th><th scope="col"><span class="sr">Ações</span></th></tr></thead>
             <tbody>${lista.map(c => `<tr>
               <td>${diaMes(c.dia)}</td>
-              <th scope="row">${esc(nomePessoa(c.lojaBase, c.colaboradorId))}<div class="muted">de ${esc(nomeLoja(c.lojaBase))}</div></th>
-              <td>${esc(nomeLoja(c.lojaDestino))}<div class="muted">${esc(nomeTurno(c.lojaDestino, c.turnoId))}</div></td>
+              <th scope="row">${esc(nomePessoa(c))}<div class="muted">${c.funcao ? `${esc(c.funcao)}, ` : ''}de ${esc(c.nomeLojaBase ?? nomeLoja(c.lojaBase))}</div></th>
+              <td>${esc(nomeLoja(c.lojaDestino))}<div class="muted">${esc(nomeTurno(c))}</div></td>
               <td>${c.status === 'pedida' ? `<span class="tag warn">${STATUS[c.status]}</span>` : STATUS[c.status]}${c.motivo ? `<div class="muted">${esc(c.motivo)}</div>` : ''}</td>
               <td>${c.status === 'pedida' && aprova && acessa(c.lojaBase) && acessa(c.lojaDestino) ? `<div class="row" style="justify-content:flex-end">
                 <button type="button" class="btn main" data-acao="aprovar" data-id="${esc(c.id)}">Aprovar</button>

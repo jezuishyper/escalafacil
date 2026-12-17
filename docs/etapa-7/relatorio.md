@@ -85,11 +85,10 @@ Com uma conta de teste temporária (senha sorteada e nunca mostrada, apagada no 
 As telas de ativar e de digitar o código não têm print: no emulador elas não aparecem, porque o emulador não faz TOTP. No dev, a primeira ativação é a do próprio Jezuis: ao abrir `#/admin` com a conta dele, o app mostra a tela de ativar.
 
 ### A Saúde já achou um problema (de antes desta etapa)
-`gerarResumoDaLinha` estourou a memória (256 MiB) 676 vezes no dev, a última às 04:21 de 17/12/2026, quando a semente do piloto gravou as 300 pessoas de uma vez. Não é da Etapa 7. Fica como próximo passo: dar mais memória à função ou fazer ela ler menos de uma vez.
+`gerarResumoDaLinha` estourou a memória (256 MiB) 676 vezes no dev, a última às 04:21 de 17/12/2026, quando a semente do piloto gravou as 300 pessoas de uma vez. Não é da Etapa 7. **Corrigido no mesmo dia**, sem aumentar a memória: veja `docs/etapa-7/memoria-resumo/relatorio.md`.
 
 ## O que falta
 - **Prod:** antes de publicar a Etapa 7 lá, ligar no escalafacil-prod o Firebase Authentication com Identity Platform e a verificação em duas etapas por aplicativo (TOTP). Sem isso o admin não consegue entrar no painel.
 - **Preços de verdade** em `functions/src/precos.json`.
 - **Etapa 8:** webhook do Asaas usando `aplicarEventoDoAsaas`.
-- **Memória de `gerarResumoDaLinha`** (acima).
 - **GitHub:** o repositório local ainda não tem remoto `origin`, então nada foi enviado. Falta o endereço do repositório.

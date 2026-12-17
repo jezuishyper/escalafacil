@@ -1,5 +1,5 @@
 // Junta as Functions e o motor (@escalafacil/motor, que não está no npm) num arquivo só, lib/index.js.
-// firebase-admin e firebase-functions ficam de fora: o Cloud Functions instala pelo package.json.
+// firebase-admin, firebase-functions e pdfkit ficam de fora: o Cloud Functions instala pelo package.json.
 import { build } from 'esbuild';
 
 await build({
@@ -10,6 +10,7 @@ await build({
   target: 'node24',
   format: 'esm',
   sourcemap: true,
-  external: ['firebase-admin', 'firebase-admin/*', 'firebase-functions', 'firebase-functions/*'],
+  // pdfkit lê as fontes da própria pasta (node_modules/pdfkit/js/data): não pode entrar no pacote.
+  external: ['firebase-admin', 'firebase-admin/*', 'firebase-functions', 'firebase-functions/*', 'pdfkit'],
   logLevel: 'warning',
 });

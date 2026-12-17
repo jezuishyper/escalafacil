@@ -1,11 +1,12 @@
 // Testes das funções do servidor nos emuladores de Auth e Firestore.
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { aprovarCobertura, pedirCobertura } from '../src/coberturas.js';
+import { aprovarCobertura, cancelarCobertura, horasEmOutrasLojas, pedirCobertura } from '../src/coberturas.js';
 import { alterarModoEquipe, criarEmpresa } from '../src/empresa.js';
+import { cancelarFerias, marcarFerias } from '../src/ferias.js';
 import { criarLoja } from '../src/lojas.js';
 import { alterarAcesso, convidarMembro } from '../src/membros.js';
-import { hashDaPublicacao, publicarSemana, reabrirSemana } from '../src/publicar.js';
+import { atualizarHorarios, hashDaPublicacao, publicarSemana, reabrirSemana } from '../src/publicar.js';
 import { atualizarResumo } from '../src/resumos.js';
 import { AGORA, F, T, auth, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
 
@@ -36,7 +37,7 @@ async function montarEmpresa(): Promise<void> {
     });
     for (const [id, sexo] of [['ana', 'F'], ['bruno', 'M']]) {
       await db.doc(`orgs/${org}/lojas/${loja}/colaboradores/${id}`).set({
-        nome: id, funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo, telefone: '', consentimentoWhatsApp: false, ativo: true, historicoLojas: [],
+        nome: id === 'ana' ? 'Ana Souza' : 'Bruno Lima', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo, telefone: '', consentimentoWhatsApp: false, ativo: true, historicoLojas: [],
       });
     }
   }
@@ -189,7 +190,7 @@ describe('publicarSemana e reabrirSemana', () => {
     const r = await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA });
     expect(r).toMatchObject({ publicacaoId: `${SEMANA}_v1`, pacote: '2026-12-42h' });
     const pub = (await db.doc(`orgs/${org}/lojas/${loja1}/publicacoes/${SEMANA}_v1`).get()).data();
-    expect(pub?.hash).toBe(hashDaPublicacao(SEMANA, pub?.linhas, '2026-12-42h'));
+    expect(pub?.hash).toBe(hashDaPublicacao(SEMANA, pub?.linhas, '2026-12-42h', pub?.config));
     expect(pub?.linhas.ana).toEqual(cincoDias);
     expect((await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}`).get()).data()).toMatchObject({ status: 'publicada', pacoteUsado: '2026-12-42h', publicadaPor: 'g1' });
     expect(await auditoria('publicou a semana')).toHaveLength(1);
@@ -200,6 +201,102 @@ describe('publicarSemana e reabrirSemana', () => {
     const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'corrigir antes de publicar');
     expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(['regime-5x2', 'limite-semanal']);
     expect((await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}`).get()).get('status')).toBe('rascunho');
+  });
+  it('recusa semana de 44h que vem do horário do turno (8h48 por dia), e aceita depois de ajustar', async () => {
+    const config = db.doc(`orgs/${org}/lojas/${loja1}/config/atual`);
+    const turno = (fim: string) => config.update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim, pausaMin: 60 }] });
+    await turno('16:48');
+    await rascunho(loja1, SEMANA, { ana: cincoDias });
+    const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'corrigir antes de publicar');
+    expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(['turno-limite-diario', 'limite-semanal']);
+    expect((await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}`).get()).get('status')).toBe('rascunho');
+    expect((await db.collection(`orgs/${org}/lojas/${loja1}/publicacoes`).get()).size).toBe(0);
+    await turno('16:24');
+    expect((await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA })).alertas).toBe(0);
+  });
+  it('recusa intervalo abaixo do mínimo da lei, e aceita depois de ajustar', async () => {
+    const config = db.doc(`orgs/${org}/lojas/${loja1}/config/atual`);
+    const turno = (fim: string, pausaMin: number) => config.update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim, pausaMin }] });
+    await rascunho(loja1, SEMANA, { ana: cincoDias });
+    for (const [fim, pausa, minima] of [['15:20', 45, 60], ['12:10', 10, 15]] as const) { // acima de 6h; de 4h a 6h
+      await turno(fim, pausa);
+      const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'corrigir antes de publicar');
+      expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(['turno-pausa-minima']);
+      await turno(fim, minima);
+    }
+    expect((await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA })).alertas).toBe(0);
+  });
+  it('recusa menos de 11h entre jornadas: na semana, na virada da semana e com cobertura em outra loja', async () => {
+    const regras = async () => {
+      const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'corrigir antes de publicar');
+      return (e.details as { problemas: { regra: string; dia: number }[] }).problemas.map(p => `${p.regra}:${p.dia}`);
+    };
+    const tarde = { id: 'tarde', nome: 'Tarde', codigo: 'T', inicio: '13:00', fim: '20:30', pausaMin: 60 };
+    await db.doc(`orgs/${org}/lojas/${loja1}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 }, tarde] });
+    await rascunho(loja1, SEMANA, { ana: [T('tarde'), T(), T(), T(), T(), F, F] }); // 20h30 → 7h = 10h30
+    expect(await regras()).toEqual(['descanso-entre-jornadas:1']);
+    await rascunho(loja1, '2026-12-28', { ana: [F, T(), T(), T(), F, T(), T('tarde')] });
+    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    expect(await regras()).toContain('descanso-entre-jornadas:0');
+    // Cobertura aprovada quando cabia; depois a escala da loja dela mudou e deixou de caber.
+    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/2026-12-28/linhas/ana`).delete();
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+    await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
+    await db.doc(`orgs/${org}/lojas/${loja2}/config/atual`).update({ turnos: [tarde] });
+    await rascunho(loja1, SEMANA, { ana: [F, F, F, F, T(), T(), F] });
+    const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'tarde', setor: 'geral', dia: SEMANA });
+    await aprovarCobertura(ctx('sup'), { org, id });
+    await rascunho(loja1, SEMANA, { ana: [F, T(), T(), T(), T(), F, F] });
+    expect(await regras()).toEqual(['descanso-entre-jornadas:1']);
+  });
+  it('semana publicada fica congelada: mudar o turno em Loja só vale para rascunhos', async () => {
+    const L = `orgs/${org}/lojas/${loja1}`;
+    const OUTRA = '2027-01-11';
+    await rascunho(loja1, SEMANA, { ana: cincoDias });
+    await rascunho(loja1, OUTRA, { ana: cincoDias });
+    await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA });
+    const publicada = (await db.doc(`${L}/semanas/${SEMANA}`).get()).data();
+    const retrato = (await db.doc(`${L}/publicacoes/${SEMANA}_v1`).get()).data();
+    expect(publicada?.retrato.turnos).toEqual([{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 }]);
+    expect(retrato?.config).toEqual(publicada?.retrato);
+    const minutos = async (semana: string) => {
+      await atualizarResumo(db, org, loja1, semana, AGORA);
+      return (await db.doc(`${L}/resumos/${semana}`).get()).get('minutosPorColaborador').ana as number;
+    };
+    expect(await minutos(SEMANA)).toBe(5 * 440);
+
+    await db.doc(`${L}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Cedo', codigo: 'C', inicio: '06:00', fim: '12:00', pausaMin: 15 }] });
+    expect((await db.doc(`${L}/semanas/${SEMANA}`).get()).data()).toEqual(publicada);
+    expect(await minutos(SEMANA)).toBe(5 * 440); // publicada: igual
+    expect(await minutos(OUTRA)).toBe(5 * 345); // rascunho: turno novo
+
+    // Reabrir mantém os horários guardados, e publicar de novo também.
+    const pedido = { org, loja: loja1, semana: SEMANA };
+    await falha(atualizarHorarios(ctx('g1'), pedido), 'failed-precondition', 'Reabra com um motivo');
+    await reabrirSemana(ctx('g1'), { ...pedido, motivo: 'Ana trocou a folga' });
+    const { ferias: _ferias, ...semFerias } = publicada?.retrato as Record<string, unknown>;
+    expect((await db.doc(`${L}/semanas/${SEMANA}`).get()).get('retrato')).toEqual(semFerias);
+    expect(await minutos(SEMANA)).toBe(5 * 440);
+    await publicarSemana(ctx('g1'), pedido);
+    expect((await db.doc(`${L}/publicacoes/${SEMANA}_v2`).get()).get('config')).toEqual(retrato?.config);
+
+    // Usar os turnos de hoje é uma escolha à parte, registrada; as versões publicadas ficam como eram.
+    await reabrirSemana(ctx('g1'), { ...pedido, motivo: 'Novo horário da loja' });
+    await falha(atualizarHorarios(ctx('g2'), pedido), 'permission-denied');
+    await falha(atualizarHorarios(ctx('leit'), pedido), 'permission-denied');
+    expect(await atualizarHorarios(ctx('g1'), pedido)).toEqual({ versao: 3 });
+    await falha(atualizarHorarios(ctx('g1'), pedido), 'failed-precondition', 'já usa os turnos de hoje');
+    expect(await minutos(SEMANA)).toBe(5 * 345);
+    expect(await auditoria('para os turnos de hoje')).toHaveLength(1);
+    await publicarSemana(ctx('g1'), pedido);
+    expect((await db.doc(`${L}/publicacoes/${SEMANA}_v3`).get()).get('config.turnos')[0]).toMatchObject({ nome: 'Cedo', inicio: '06:00' });
+    expect((await db.doc(`${L}/publicacoes/${SEMANA}_v1`).get()).data()).toEqual(retrato);
+  });
+  it('depois de 15/12/2027 o limite é 40h e 8h: o turno de 8h24 é recusado', async () => {
+    await db.doc(`orgs/${org}/lojas/${loja1}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '16:24', pausaMin: 60 }] });
+    await rascunho(loja1, '2028-01-03', { ana: cincoDias });
+    const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2028-01-03' }), 'failed-precondition');
+    expect((e.details as { problemas: { mensagem: string }[] }).problemas.map(p => p.mensagem)).toContain('Seriam 42h na semana. O máximo é 40h.');
   });
   it('usa o pacote da semana: 40h na semana da virada (13/12/2027)', async () => {
     await rascunho(loja1, '2027-12-13', { ana: cincoDias });
@@ -227,6 +324,21 @@ describe('publicarSemana e reabrirSemana', () => {
   });
 });
 
+describe('semana anterior às regras da 5x2', () => {
+  const ANTES = '2026-12-07';
+  beforeEach(montarEmpresa);
+  it('não publica nem reabre, com a explicação, e o resumo guardado não muda', async () => {
+    await rascunho(loja1, ANTES, { ana: cincoDias });
+    await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: ANTES }), 'failed-precondition', 'só para consulta');
+    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${ANTES}`).update({ status: 'publicada' });
+    await falha(reabrirSemana(ctx('g1'), { org, loja: loja1, semana: ANTES, motivo: 'x' }), 'failed-precondition', 'só para consulta');
+    const resumo = db.doc(`orgs/${org}/lojas/${loja1}/resumos/${ANTES}`);
+    await resumo.set({ semana: ANTES, status: 'publicada' });
+    await atualizarResumo(db, org, loja1, ANTES, AGORA);
+    expect((await resumo.get()).data()).toEqual({ semana: ANTES, status: 'publicada' });
+  });
+});
+
 describe('gerarResumo', () => {
   beforeEach(montarEmpresa);
   it('resume horas, alertas, bloqueios e status da semana', async () => {
@@ -243,7 +355,7 @@ describe('gerarResumo', () => {
 });
 
 describe('pedirCobertura e aprovarCobertura', () => {
-  const pedido = (dia = '2027-01-09') => ({ org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', dia });
+  const pedido = (dia = '2027-01-09') => ({ org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia });
   beforeEach(async () => {
     await montarEmpresa();
     await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
@@ -254,6 +366,7 @@ describe('pedirCobertura e aprovarCobertura', () => {
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
     await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja2] });
     await falha(pedirCobertura(ctx('g2'), pedido()), 'failed-precondition', 'mesmo grupo');
+    await falha(pedirCobertura(ctx('g2'), { ...pedido(), setor: '' }), 'invalid-argument', 'setor');
     await falha(pedirCobertura(ctx('g1'), pedido()), 'permission-denied'); // g1 não é da loja de destino
   });
 
@@ -272,6 +385,32 @@ describe('pedirCobertura e aprovarCobertura', () => {
     await falha(aprovarCobertura(ctx('sup'), { org, id }), 'failed-precondition', 'já foi respondida');
   });
 
+  it('a loja que recebe vê quem vem: nome, função, loja de origem e turno ficam na cobertura', async () => {
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    const { id } = await pedirCobertura(ctx('g2'), pedido());
+    const ver = async () => (await db.doc(`orgs/${org}/coberturas/${id}`).get()).data();
+    const pessoa = { nome: 'Ana Souza', funcao: 'Caixa', nomeLojaBase: 'Centro' };
+    await falha(pedirCobertura(ctx('g2'), { ...pedido(), setor: 'padaria' }), 'not-found', 'Setor');
+    expect(await ver()).toMatchObject({ ...pessoa, setor: 'geral', status: 'pedida', turno: { nome: 'Manhã', inicio: '07:00', fim: '15:20', pausaMin: 60 } });
+    // O turno mudou entre o pedido e a aprovação: vale o horário de quando foi aprovada, igual ao da jornada.
+    await db.doc(`orgs/${org}/lojas/${loja2}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Cedo', codigo: 'C', inicio: '08:00', fim: '16:20', pausaMin: 60 }] });
+    await aprovarCobertura(ctx('sup'), { org, id });
+    expect(await ver()).toMatchObject({ ...pessoa, status: 'aprovada', turno: { nome: 'Cedo', inicio: '08:00', fim: '16:20', pausaMin: 60 } });
+    expect((await db.doc(`orgs/${org}/jornadas/ana_${SEMANA}`).get()).get('dias')[0]).toMatchObject({ inicio: '08:00', fim: '16:20' });
+  });
+
+  it('cobertura numa semana já publicada usa o horário com que ela foi publicada', async () => {
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja2, SEMANA, { bruno: cincoDias });
+    await publicarSemana(ctx('g2'), { org, loja: loja2, semana: SEMANA });
+    await db.doc(`orgs/${org}/lojas/${loja2}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Cedo', codigo: 'C', inicio: '05:00', fim: '13:20', pausaMin: 60 }] });
+    const { id } = await pedirCobertura(ctx('g2'), pedido());
+    await aprovarCobertura(ctx('sup'), { org, id });
+    expect((await db.doc(`orgs/${org}/coberturas/${id}`).get()).get('turno.inicio')).toBe('07:00');
+  });
+
   it('recusa aprovar se a pessoa ficar fora da regra (6º dia na semana)', async () => {
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
     await rascunho(loja1, SEMANA, { ana: cincoDias });
@@ -280,6 +419,15 @@ describe('pedirCobertura e aprovarCobertura', () => {
     expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(expect.arrayContaining(['regime-5x2']));
     expect((await db.doc(`orgs/${org}/coberturas/${id}`).get()).get('status')).toBe('pedida');
     expect((await db.doc(`orgs/${org}/jornadas/ana_${SEMANA}`).get()).exists).toBe(false);
+  });
+
+  it('recusa aprovar cobertura num turno com intervalo abaixo do mínimo', async () => {
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+    await db.doc(`orgs/${org}/lojas/${loja2}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:00', pausaMin: 30 }] });
+    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    const { id } = await pedirCobertura(ctx('g2'), pedido());
+    const e = await falha(aprovarCobertura(ctx('dono'), { org, id }), 'failed-precondition', 'fora da regra');
+    expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(['turno-pausa-minima']);
   });
 
   it('recusa aprovar se o descanso entre jornadas não fechar na loja de destino', async () => {
@@ -302,14 +450,201 @@ describe('pedirCobertura e aprovarCobertura', () => {
     expect((await db.doc(`orgs/${org}/lojas/${loja2}/resumos/${SEMANA}`).get()).get('coberturas')).toBe(1);
     const outro = await pedirCobertura(ctx('g2'), pedido('2027-01-08'));
     expect(await aprovarCobertura(ctx('dono'), { org, id: outro.id, aprovar: false, motivo: 'Já resolvido' })).toEqual({ status: 'recusada' });
-    expect(await auditoria('recusou a cobertura')).toHaveLength(1);
+    expect(await auditoria('recusou a cobertura de Ana Souza')).toHaveLength(1);
 
+  });
+});
+
+describe('cancelarCobertura', () => {
+  const pedido = (dia = '2027-01-09') => ({ org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia });
+  const cancelar = (uid: string, id: string, motivo = 'A equipe da loja voltou') => cancelarCobertura(ctx(uid), { org, id, motivo });
+  const ver = async (id: string) => (await db.doc(`orgs/${org}/coberturas/${id}`).get()).data();
+  const jornada = async () => (await db.doc(`orgs/${org}/jornadas/ana_${SEMANA}`).get()).data();
+  beforeEach(async () => {
+    await montarEmpresa();
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+    await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
+    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), F, F, F, F] });
+  });
+
+  it('pedido sem resposta: quem gere a loja que pediu cancela; a loja da pessoa e a leitura não', async () => {
+    const { id } = await pedirCobertura(ctx('g2'), pedido());
+    await falha(cancelar('g1', id), 'permission-denied', 'loja que pediu');
+    await falha(cancelar('leit', id), 'permission-denied');
+    await falha(cancelar('g2', id, ' '), 'invalid-argument', 'motivo');
+    expect(await cancelar('g2', id)).toEqual({ status: 'cancelada', publicadas: [] });
+    expect(await ver(id)).toMatchObject({ status: 'cancelada', motivo: 'A equipe da loja voltou', canceladaPor: 'g2', nomeLojaDestino: 'Bairro' });
+    await falha(cancelar('g2', id), 'failed-precondition', 'já foi recusada ou cancelada');
+    await falha(aprovarCobertura(ctx('sup'), { org, id }), 'failed-precondition', 'já foi respondida');
+  });
+
+  it('aprovada: só o dono ou o supervisor das duas lojas; tira só aquele dia das horas da pessoa', async () => {
+    const [sexta, sabado] = [await pedirCobertura(ctx('g2'), pedido('2027-01-08')), await pedirCobertura(ctx('g2'), pedido())];
+    for (const x of [sexta, sabado]) await aprovarCobertura(ctx('sup'), { org, id: x.id });
+    expect((await jornada())?.minutosPorLoja).toEqual({ [loja2]: 880 });
+    await falha(cancelar('g2', sexta.id), 'permission-denied', 'supervisor das duas lojas');
+    await db.doc(`orgs/${org}/members/sup`).update({ lojas: [loja2] });
+    await falha(cancelar('sup', sexta.id), 'permission-denied', 'supervisor das duas lojas');
+    await db.doc(`orgs/${org}/members/sup`).update({ lojas: [loja1, loja2] });
+    await cancelar('sup', sexta.id);
+    expect(await jornada()).toMatchObject({ minutosPorLoja: { [loja2]: 440 }, dias: [{ data: '2027-01-09' }] });
+    await cancelar('dono', sabado.id);
+    expect(await jornada()).toBeUndefined();
+    expect((await horasEmOutrasLojas(ctx('g1'), { org, loja: loja1, semana: SEMANA })).semanas).toEqual({});
+  });
+
+  it('as duas lojas são avisadas, e quem cancela fica sabendo quais semanas já estão publicadas', async () => {
+    await rascunho(loja2, SEMANA, { bruno: cincoDias });
+    const { id } = await pedirCobertura(ctx('g2'), pedido());
+    await aprovarCobertura(ctx('sup'), { org, id });
+    await publicarSemana(ctx('g2'), { org, loja: loja2, semana: SEMANA });
+    expect(await cancelar('sup', id)).toEqual({ status: 'cancelada', publicadas: ['Bairro'] });
+    const registros = (await db.collection(`orgs/${org}/auditoria`).get()).docs.map(d => d.data()).filter(r => String(r.oQue).startsWith('cancelou a cobertura de Ana Souza'));
+    expect(registros.map(r => r.lojaId as string).sort()).toEqual([loja1, loja2].sort());
+    await atualizarResumo(db, org, loja2, SEMANA, AGORA);
+    expect((await db.doc(`orgs/${org}/lojas/${loja2}/resumos/${SEMANA}`).get()).get('coberturas')).toBe(0);
+    // Sem cobertura de hoje em diante, dá para voltar ao modo independentes.
+    expect(await alterarModoEquipe(ctx('dono'), { org, modo: 'independentes' })).toEqual({ modo: 'independentes' });
+  });
+
+  it('turno que já começou ou já passou não é cancelado: as horas foram trabalhadas', async () => {
+    const { id } = await pedirCobertura(ctx('g2'), pedido());
+    await aprovarCobertura(ctx('sup'), { org, id });
+    const em = (agora: string) => cancelarCobertura({ ...ctx('sup'), agora: new Date(agora) }, { org, id, motivo: 'x' });
+    await falha(em('2027-01-10T12:00:00Z'), 'failed-precondition', 'já começou ou já passou');
+    await falha(em('2027-01-09T10:00:00Z'), 'failed-precondition', 'já começou ou já passou'); // 7h em São Paulo
+    expect((await em('2027-01-09T09:59:00Z')).status).toBe('cancelada');
+  });
+
+  it('loja suspensa: não cancela, seja qual for das duas', async () => {
+    const { id } = await pedirCobertura(ctx('g2'), pedido());
+    await aprovarCobertura(ctx('sup'), { org, id });
+    for (const loja of [loja1, loja2]) {
+      await db.doc(`orgs/${org}/lojas/${loja}`).update({ 'assinatura.status': 'suspensa' });
+      await falha(cancelar('dono', id), 'failed-precondition', 'só para consulta');
+      await db.doc(`orgs/${org}/lojas/${loja}`).update({ 'assinatura.status': 'ativa' });
+    }
+    expect((await ver(id))?.status).toBe('aprovada');
+  });
+});
+
+describe('férias por período', () => {
+  const S2 = '2027-01-11';
+  const S3 = '2027-01-18';
+  const ferias = (extra: object = {}) => ({ org, loja: loja1, colaboradorId: 'ana', inicio: '2027-01-07', fim: '2027-01-19', ...extra });
+  const semana = async (s: string) => (await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${s}`).get()).data();
+  const minutos = async (s: string) => {
+    await atualizarResumo(db, org, loja1, s, AGORA);
+    return (await db.doc(`orgs/${org}/lojas/${loja1}/resumos/${s}`).get()).get('minutosPorColaborador').ana as number;
+  };
+  beforeEach(async () => {
+    await montarEmpresa();
+    for (const s of [SEMANA, S2, S3]) await rascunho(loja1, s, { ana: cincoDias, bruno: cincoDias });
+  });
+
+  it('valem nas três semanas que o período toca, sem mudar a linha gravada; cancelar devolve a escala', async () => {
+    const linha = () => db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}/linhas/ana`).get().then(d => d.data());
+    const antes = await linha();
+    const r = await marcarFerias(ctx('g1'), ferias());
+    expect(r).toMatchObject({ reabertas: [], passadas: [], coberturas: [] });
+    expect([await minutos(SEMANA), await minutos(S2), await minutos(S3)]).toEqual([3 * 440, 0, 3 * 440]); // seg a qua; nada; qua a sex
+    expect(await linha()).toEqual(antes);
+    expect(await auditoria('marcou férias de Ana Souza')).toHaveLength(1);
+    await cancelarFerias(ctx('sup'), { org, loja: loja1, id: r.id });
+    expect([await minutos(SEMANA), await minutos(S2), await minutos(S3)]).toEqual([5 * 440, 5 * 440, 5 * 440]);
+    expect(await auditoria('cancelou as férias de Ana Souza')).toHaveLength(1);
+  });
+
+  it('semana publicada: pede o ok, reabre com o motivo e a versão publicada fica guardada', async () => {
+    await publicarSemana(ctx('g1'), { org, loja: loja1, semana: S2 });
+    const e = await falha(marcarFerias(ctx('g1'), ferias()), 'failed-precondition', '1 semana publicada');
+    expect(e.details).toEqual({ semanasPublicadas: [S2] });
+    expect((await db.collection(`orgs/${org}/lojas/${loja1}/ferias`).get()).size).toBe(0); // recusou tudo
+
+    const r = await marcarFerias(ctx('g1'), ferias({ reabrir: true }));
+    expect(r.reabertas).toEqual([S2]);
+    expect((await semana(S2))?.retrato).toMatchObject({ turnos: [{ id: 'manha', inicio: '07:00' }] }); // mantém os horários
+    expect((await semana(S2))?.retrato.ferias).toBeUndefined();
+    expect(await minutos(S2)).toBe(0); // e já usa as férias novas
+    expect(await semana(S2)).toMatchObject({ status: 'rascunho', versao: 2, motivoReabertura: 'Férias de Ana Souza, de 07/01/2027 a 19/01/2027' });
+    expect((await db.doc(`orgs/${org}/lojas/${loja1}/publicacoes/${S2}_v1`).get()).get('linhas.ana')).toEqual(cincoDias);
+
+    // Publicada de novo, guarda as férias: cancelar depois também pede o ok.
+    await publicarSemana(ctx('g1'), { org, loja: loja1, semana: S2 });
+    expect((await semana(S2))?.retrato.ferias).toEqual({ ana: [0, 1, 2, 3, 4, 5, 6] });
+    expect((await db.doc(`orgs/${org}/lojas/${loja1}/publicacoes/${S2}_v2`).get()).get('linhas.ana')[0]).toMatchObject({ tipo: 'AUSENCIA', ferias: true });
+    await falha(cancelarFerias(ctx('g1'), { org, loja: loja1, id: r.id }), 'failed-precondition', '1 semana publicada');
+    expect((await cancelarFerias(ctx('g1'), { org, loja: loja1, id: r.id, reabrir: true })).reabertas).toEqual([S2]);
+  });
+
+  it('semana publicada que já passou não muda', async () => {
+    await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA });
+    const depois = { ...ctx('g1'), agora: new Date('2027-01-13T15:00:00Z') };
+    expect(await marcarFerias(depois, ferias())).toMatchObject({ reabertas: [], passadas: [SEMANA] });
+    expect((await semana(SEMANA))?.status).toBe('publicada');
+    expect(await minutos(SEMANA)).toBe(5 * 440);
+  });
+
+  it('recusa período inválido, em cima de outro, pessoa de fora, papel leitura e gerente de outra loja', async () => {
+    await falha(marcarFerias(ctx('g1'), ferias({ fim: '2027-01-01' })), 'invalid-argument', 'depois do início');
+    await falha(marcarFerias(ctx('g1'), ferias({ fim: '2027-02-06' })), 'invalid-argument', 'no máximo 30 dias');
+    await falha(marcarFerias(ctx('g1'), ferias({ colaboradorId: 'ninguem' })), 'not-found');
+    await falha(marcarFerias(ctx('leit'), ferias()), 'permission-denied');
+    await falha(marcarFerias(ctx('g2'), ferias()), 'permission-denied');
+    await marcarFerias(ctx('g1'), ferias({ fim: '2027-02-05' })); // 30 dias certos
+    await falha(marcarFerias(ctx('g1'), ferias({ inicio: '2027-02-05', fim: '2027-02-10' })), 'already-exists', 'já tem férias');
+    await marcarFerias(ctx('g1'), ferias({ inicio: '2027-02-06', fim: '2027-02-10' }));
+    await db.doc(`orgs/${org}/lojas/${loja1}`).update({ 'assinatura.status': 'suspensa' });
+    await falha(marcarFerias(ctx('g1'), ferias({ inicio: '2027-05-01', fim: '2027-05-10' })), 'failed-precondition', 'só para consulta');
+  });
+
+  it('de férias não dá para cobrir outra loja; cobertura já aprovada é avisada', async () => {
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+    await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
+    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    const pedido = { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral' };
+    const { id } = await pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-09' });
+    const outra = await pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-15' });
+    await aprovarCobertura(ctx('sup'), { org, id });
+    expect((await marcarFerias(ctx('g1'), ferias())).coberturas).toEqual(['2027-01-09']);
+    await falha(aprovarCobertura(ctx('sup'), { org, id: outra.id }), 'failed-precondition', 'de férias');
+    await falha(pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-12' }), 'failed-precondition', 'de férias');
+  });
+});
+
+describe('horasEmOutrasLojas', () => {
+  beforeEach(async () => {
+    await montarEmpresa();
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+    await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
+    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
+    await aprovarCobertura(ctx('dono'), { org, id });
+  });
+
+  it('gerente da loja A recebe só o total de minutos e os dias na outra loja, sem nenhum dado da loja B', async () => {
+    const r = await horasEmOutrasLojas(ctx('g1'), { org, loja: loja1, semana: SEMANA });
+    expect(r).toEqual({ semanas: { [SEMANA]: { ana: { minutos: 440, dias: [{ data: '2027-01-09', minutos: 440 }] } } } });
+    // Nada que identifique a outra loja: nem o id, nem horário, nem turno.
+    const texto = JSON.stringify(r);
+    for (const proibido of [loja2, 'Bairro', 'manha', 'Manhã', '07:00', '15:20']) expect(texto).not.toContain(proibido);
+  });
+
+  it('quem não tem a loja A não recebe nada; a loja B não vê as horas da pessoa da A', async () => {
+    await falha(horasEmOutrasLojas(ctx('g2'), { org, loja: loja1, semana: SEMANA }), 'permission-denied');
+    expect(await horasEmOutrasLojas(ctx('g2'), { org, loja: loja2, semana: SEMANA })).toEqual({ semanas: {} });
+    await falha(horasEmOutrasLojas(ctx('g1'), { org, loja: loja1, semana: '2027-01-05' }), 'invalid-argument');
+  });
+
+  it('no modo independentes devolve vazio', async () => {
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'independentes' });
+    expect(await horasEmOutrasLojas(ctx('g1'), { org, loja: loja1, semana: SEMANA })).toEqual({ semanas: {} });
   });
 });
 
 describe('loja suspensa ou cancelada fica só em leitura', () => {
   const statusDe = (loja: string, status: string) => db.doc(`orgs/${org}/lojas/${loja}`).update({ 'assinatura.status': status });
-  const pedido = { lojaBase: '', lojaDestino: '', colaboradorId: 'ana', turnoId: 'manha', dia: '2027-01-09' };
+  const pedido = { lojaBase: '', lojaDestino: '', colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' };
   beforeEach(async () => {
     await montarEmpresa();
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });

@@ -11,7 +11,12 @@ export type Celula = {
   turnoId: string;
   /** Mudança feita à mão pelo gestor: a montagem automática mantém quando pedido. */
   manual?: boolean;
+  /** Ausência por férias marcadas por período: a montagem e a correção nunca mexem. */
+  ferias?: boolean;
 };
+
+/** Férias de uma pessoa, do primeiro ao último dia (os dois contam). */
+export type PeriodoDeFerias = { inicio: string; fim: string };
 
 /** Escala de uma semana: colaboradorId → 7 dias (segunda a domingo). */
 export type Linhas = Record<string, Celula[]>;
@@ -103,14 +108,23 @@ export type Colaborador = {
 /** Jornada da pessoa em outra loja do grupo (modo `compartilhada`). */
 export type JornadaExterna = {
   data: string;
+  /** Vazio quando só o total é conhecido (no app, que não vê o horário das outras lojas). */
   inicio: string;
   fim: string;
   pausaMin: number;
   lojaId: string;
+  /**
+   * Minutos trabalhados no dia, quando o horário não vem (app). Conta para o limite semanal,
+   * os dias seguidos e o domingo; o descanso entre jornadas só o servidor confere, com o horário.
+   */
+  minutos?: number;
 };
 
 /** colaboradorId → jornadas em outras lojas. Vazio no modo `independentes`. */
 export type HorasExternas = Record<string, JornadaExterna[]>;
+
+/** Uma pessoa de outra loja num dia da semana (0 a 6), no turno e no setor desta loja. */
+export type QuemVem = { dia: number; turnoId: string; setorId: string };
 
 export type EntradaMotor = {
   /** Segunda-feira da semana (ISO). */
@@ -128,6 +142,12 @@ export type EntradaMotor = {
   /** Semanas depois da seguinte, em ordem (para domingos seguidos). */
   maisSemanasSeguintes?: Linhas[];
   horasExternas: HorasExternas;
+  /** Quem vem de outra loja cobrir nesta semana (aprovadas): conta no mínimo do setor. */
+  quemVem?: QuemVem[];
+  /** colaboradorId → períodos de férias, para a montagem. As linhas já vêm com os dias marcados. */
+  ferias?: Record<string, PeriodoDeFerias[]>;
+  /** Semanas publicadas (segunda → turnos que valiam ao publicar): o horário delas não muda mais. */
+  turnosCongelados?: Record<string, Turno[]>;
   /** Data de hoje (ISO): dias antes dela não mudam. */
   hoje: string;
 };
@@ -147,6 +167,8 @@ export type Problema = {
   /** Identificador da ocorrência (regra + dia) e medida da gravidade, para comparar antes e depois. */
   chave: string;
   tamanho: number;
+  /** O problema vem do horário cadastrado no turno: o conserto é em Loja, não na semana da pessoa. */
+  doTurno: boolean;
 };
 
 export type ResumoColaborador = {

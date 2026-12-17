@@ -1,7 +1,7 @@
 // Ponte banco → motor: o servidor e o app montam a mesma entrada a partir das caixas.
 import type { Colaborador, ConfigLoja, DocRegras, Loja } from '@escalafacil/tipos';
 import { describe, expect, it } from 'vitest';
-import { paraEntrada, paraPacote, semanasParaLer, validarSemana, type Celula } from '../src/index.js';
+import { paraEntrada, paraPacote, semanasParaLer, temPacote, validarSemana, type Celula } from '../src/index.js';
 import { PACOTE_FASE1 } from './caracterizacao/pacotes.js';
 
 const T: Celula = { tipo: 'TURNO', turnoId: 'm' };
@@ -25,6 +25,22 @@ describe('ponte banco → motor', () => {
     expect(s[0]).toBe('2026-11-16');
     expect(s[8]).toBe('2027-01-11');
     expect(s[11]).toBe('2027-02-01');
+  });
+
+  it('semana inteira antes da vigência não tem pacote; a semana em que a lei começa já tem', () => {
+    // Nos testes a fase 1 começa em 2000; na caixa Regras, em 16/12/2026.
+    const fase1 = { ...PACOTE_FASE1, inicio: '2026-12-16' };
+    expect(temPacote([fase1], '2026-12-07')).toBe(false);
+    expect(temPacote([fase1], '2026-12-14')).toBe(true);
+    expect(temPacote([fase1], '2027-01-04')).toBe(true);
+  });
+
+  it('cobertura: só a aprovada, para esta loja, nesta semana e com setor vira gente no mínimo', () => {
+    const c = { lojaDestino: 'l1', dia: '2027-01-12', turnoId: 'm', setor: 'geral', status: 'aprovada' as const };
+    const { setor: _setor, ...semSetor } = c;
+    const coberturas = [c, { ...c, status: 'pedida' as const }, { ...c, status: 'cancelada' as const }, { ...c, lojaDestino: 'l2' }, { ...c, dia: '2027-01-18' }, semSetor];
+    const e = paraEntrada({ loja, config, colaboradores: {}, pacotes: [PACOTE_FASE1], coberturas }, 'l1', '2027-01-11', '2027-01-11', new Map(), {});
+    expect(e.quemVem).toEqual([{ dia: 1, turnoId: 'm', setorId: 'geral' }]);
   });
 
   it('pacote da caixa Regras perde só os campos do banco', () => {

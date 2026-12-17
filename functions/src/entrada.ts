@@ -1,7 +1,7 @@
 // Lê do banco tudo que o motor precisa para uma loja e uma semana (EntradaMotor).
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { paraEntrada, paraPacote, semanasParaLer, type DadosDaLoja, type HorasExternas, type Linhas } from '@escalafacil/motor';
-import type { Colaborador, ConfigLoja, DocRegras, Empresa, Jornada, LinhaDaSemana, Loja } from '@escalafacil/tipos';
+import type { Colaborador, ConfigLoja, DocRegras, Empresa, Ferias, Jornada, LinhaDaSemana, Loja, RetratoDaConfig, Semana } from '@escalafacil/tipos';
 import { erro } from './comum.js';
 
 type Fonte = Firestore | Transaction;
@@ -13,10 +13,11 @@ const lerColecao = (db: Firestore, fonte: Fonte, consulta: FirebaseFirestore.Que
 export type { DadosDaLoja };
 
 export async function lerDadosDaLoja(db: Firestore, fonte: Fonte, org: string, lojaId: string): Promise<DadosDaLoja> {
-  const [lojaSnap, configSnap, colabsSnap] = await Promise.all([
+  const [lojaSnap, configSnap, colabsSnap, feriasSnap] = await Promise.all([
     lerDoc(db, fonte, `orgs/${org}/lojas/${lojaId}`),
     lerDoc(db, fonte, `orgs/${org}/lojas/${lojaId}/config/atual`),
     lerColecao(db, fonte, db.collection(`orgs/${org}/lojas/${lojaId}/colaboradores`)),
+    lerColecao(db, fonte, db.collection(`orgs/${org}/lojas/${lojaId}/ferias`)),
   ]);
   const loja = lojaSnap.data() as Loja | undefined;
   const config = configSnap.data() as ConfigLoja | undefined;
@@ -26,13 +27,22 @@ export async function lerDadosDaLoja(db: Firestore, fonte: Fonte, org: string, l
   const pacotes = regrasSnap.docs.map(d => paraPacote(d.data() as DocRegras));
   if (!pacotes.length) throw erro('failed-precondition', `O pacote de regras "${config.pacoteRegras}" não foi encontrado.`);
   const colaboradores = Object.fromEntries(colabsSnap.docs.map(d => [d.id, d.data() as Colaborador]));
-  return { loja, config, colaboradores, pacotes };
+  return { loja, config, colaboradores, pacotes, ferias: feriasSnap.docs.map(d => d.data() as Ferias) };
 }
 
 /** Linhas de uma semana da loja: colaboradorId → 7 dias. */
 export async function lerLinhas(db: Firestore, fonte: Fonte, org: string, lojaId: string, semana: string): Promise<Linhas> {
   const snap = await lerColecao(db, fonte, db.collection(`orgs/${org}/lojas/${lojaId}/semanas/${semana}/linhas`));
   return Object.fromEntries(snap.docs.map(d => [d.id, (d.data() as LinhaDaSemana).dias]));
+}
+
+/** Configuração guardada em cada semana publicada ou reaberta (as publicadas antes de existir o retrato usam a atual). */
+export async function lerRetratos(db: Firestore, fonte: Fonte, org: string, lojaId: string, semanas: string[]): Promise<Map<string, RetratoDaConfig>> {
+  const docs = await Promise.all(semanas.map(s => lerDoc(db, fonte, `orgs/${org}/lojas/${lojaId}/semanas/${s}`)));
+  return new Map(docs.flatMap((d, i) => {
+    const s = d.data() as Semana | undefined;
+    return s?.retrato ? [[semanas[i] ?? '', s.retrato] as const] : [];
+  }));
 }
 
 /** Jornadas em outras lojas (modo compartilhada) das pessoas desta loja, nas semanas lidas. */
@@ -52,8 +62,8 @@ export async function lerHorasExternas(db: Firestore, fonte: Fonte, org: string,
 export async function montarEntrada(db: Firestore, fonte: Fonte, org: string, lojaId: string, semana: string, hoje: string) {
   const dados = await lerDadosDaLoja(db, fonte, org, lojaId);
   const datas = semanasParaLer(semana);
-  const linhas = await Promise.all(datas.map(w => lerLinhas(db, fonte, org, lojaId, w)));
+  const [retratos, ...linhas] = await Promise.all([lerRetratos(db, fonte, org, lojaId, datas), ...datas.map(w => lerLinhas(db, fonte, org, lojaId, w))]);
   const semanas = new Map(datas.map((w, i) => [w, linhas[i] ?? {}]));
   const externas = await lerHorasExternas(db, fonte, org, lojaId, datas);
-  return { dados, entrada: paraEntrada(dados, lojaId, semana, hoje, semanas, externas) };
+  return { dados, entrada: paraEntrada(dados, lojaId, semana, hoje, semanas, externas, retratos) };
 }

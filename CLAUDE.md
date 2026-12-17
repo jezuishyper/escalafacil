@@ -59,16 +59,18 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 | Empresa | E | nome, cnpjRaiz, modoEquipe | servidor | `functions/src/empresa.ts` · `apps/web/src/telas/empresa.ts` |
 | Pessoas e acessos | E/members/{uid} | uid, nome, email, papel, lojas[], ativo | servidor | `functions/src/membros.ts` · `telas/empresa-pessoas.ts` |
 | Grupos de lojas | E/grupos/{grupo} | nome, lojas[] | dono | `telas/empresa-grupos.ts` |
-| Jornadas | E/jornadas/{colab_semana} | horas e dias da pessoa em todas as lojas | servidor | `functions/src/coberturas.ts` |
-| Coberturas | E/coberturas/{id} | pedido, aprovação, dia, turno, lojaBase, lojaDestino, status | servidor | `functions/src/coberturas.ts` · `telas/coberturas.ts` |
+| Jornadas | E/jornadas/{colab_semana} | horas e dias da pessoa em todas as lojas (só o dono lê direto; o app recebe só os totais por `horasEmOutrasLojas`) | servidor | `functions/src/coberturas.ts` |
+| Coberturas | E/coberturas/{id} | pedido, aprovação, dia, turno (nome e horário), setor (em que conta no mínimo da loja de destino), nome e função de quem vem, lojaBase, nomeLojaBase, lojaDestino, nomeLojaDestino, status, motivo, cancelamento | servidor | `functions/src/coberturas.ts` · `telas/coberturas.ts` |
 | Disponibilidade | E/disponibilidade/{loja_semana} | nome, função, horas livres | servidor | `functions/src/coberturas.ts` |
 | Auditoria | E/auditoria/{id} | quem, o quê, quando, loja | servidor | `functions/src/auditoria.ts` · `telas/historico.ts` |
 | Loja | L | nome, cidade, cidadeId, uf, segmento, cnpj, fuso, assinatura{status,plano} | servidor | `functions/src/lojas.ts` · `telas/loja.ts` |
 | Configuração | L/config/atual | dias (horários), turnos, modo, setores (mínimos), feriados (regra de cada um), turnosArquivados, pacoteRegras, anteciparFase40h, convencao, historico[] | dono, supervisor | `telas/loja.ts` |
 | Colaboradores | L/colaboradores/{colab} | nome, funcao, setor, turnoPadrao, sexo, telefone, consentimentoWhatsApp, ativo, historicoLojas[], diasSeguidosAntes, domingosSeguidosAntes, semanaDoHistorico | gerente, dono | `telas/equipe.ts` |
-| Semanas | L/semanas/{semana} | status (rascunho/publicada), versao, pacoteUsado, publicadaPor | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
+| Documentos | L/documentos/{colab} | cpf (só números) — só dono e gerente da loja leem | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/importacao.ts` |
+| Férias | L/ferias/{id} | colaboradorId, inicio, fim, criadaPor | servidor | `functions/src/ferias.ts` · `packages/motor/src/ferias.ts` · `apps/web/src/telas/ferias.ts` |
+| Semanas | L/semanas/{semana} | status (rascunho/publicada), versao, pacoteUsado, publicadaPor, retrato (turnos, dias, modo, setores, feriados e férias como estavam ao publicar; reabrir mantém, sem as férias, e `atualizarHorarios` apaga) | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
 | Linhas da semana | L/semanas/{semana}/linhas/{colab} | dias[7], ausencias, versao, atualizadoPor | gerente, só em rascunho | `telas/escala.ts` · `packages/motor` |
-| Publicações | L/publicacoes/{id} | retrato fechado, hash, pacote, pdf | servidor | `functions/src/publicar.ts` |
+| Publicações | L/publicacoes/{id} | retrato fechado (linhas e config), hash, pacote, pdf | servidor | `functions/src/publicar.ts` |
 | Resumos | L/resumos/{semana} | horas, alertas, coberturas, status | servidor | `functions/src/resumos.ts` · `telas/painel-dono.ts` |
 | PDFs | Storage: E/lojas/{loja}/pdf/ | PDF da loja e por colaborador | servidor | `functions/src/pdf.ts` · `functions/src/modelos/` |
 | Regras | regras/{pacote} | parâmetros e vigência | admin | `scripts/sementes/regras.ts` · `packages/motor/src/pacote.ts` |
@@ -106,3 +108,21 @@ Esses valores vivem na caixa **Regras** (pacotes com vigência), nunca fixos no 
 
 ## Visual
 Manter a identidade do legado: cores `--pine #063729`, `--pine2 #0E4636`, `--lime #8EEB5B`, `--off #DDF8CB`, `--bg #F6F8F6`, `--line #DDE5E0`, `--warn #FFE6D1`, `--warnInk #5E2503`; fontes Plus Jakarta Sans (texto) e Urbanist 800 (títulos); logo de barras do legado.
+
+## Andamento
+**Etapa 4 — app completo para o piloto (fechada em 17/12/2026, tag `etapa-4`).**
+O que entrou:
+- App web com todas as telas: Escala (grade por setor, Escaleto, montar, corrigir com antes e depois, publicar, reabrir), Equipe (cadastro, CPF à parte, importação CSV/XLSX), Loja (horários, turnos, setores e mínimos, feriados), Empresa (pessoas e acessos por convite, lojas, modo de equipe, grupos), Coberturas, Férias, Histórico e Painel do dono. Mobile first.
+- Semana publicada guarda o retrato da configuração e não muda mais. Reabrir mantém os horários guardados; atualizar para os de hoje é um botão à parte, com prévia.
+- O servidor recusa publicar acima do limite semanal ou diário, com intervalo abaixo do mínimo da lei ou sem as 11h entre jornadas.
+- Coberturas: pedir, aprovar, recusar e cancelar com motivo. Quem vem cobrir conta no mínimo do setor da loja de destino.
+- Férias por período, valendo em todas as semanas que ele toca.
+- Mudanças recusadas por conflito ou sem internet ficam guardadas no aparelho e aparecem ao lado da versão do banco.
+- Montar e refazer rodam o motor num Web Worker (`apps/web/src/escala/montagem.ts`), com "Montando a escala...", e a tela junta as gravações num desenho só. Medições em `docs/etapa-4/desempenho.md`.
+- Semente do piloto (7 lojas, 300 pessoas, 15 logins): `npm run semente:piloto -w scripts` no emulador (senha `emulador123`) e `npm run semente:piloto:dev -w scripts` no escalafacil-dev, que regrava só a empresa `piloto` e sorteia uma senha por conta, mostrada só na tela.
+
+Pendente:
+- **Férias, art. 134 da CLT:** aguardando o advogado (dúvidas 5.8, 5.9 e 5.10 em `docs/revisao-advogado.md`). Hoje o sistema não confere o início perto de feriado ou descanso (§ 3º) nem a quantidade e o tamanho dos períodos (§ 1º), e conta os dias de férias da semana da volta como dias de trabalho.
+- **Feriados de PE e das 2 cidades do piloto (Caruaru e Gravatá):** as sementes só têm os nacionais de 2026 e 2027. Faltam os estaduais e os municipais em `scripts/sementes/feriados.ts`.
+- **Avisos de cobertura só no app:** pedido, aprovação e cancelamento aparecem na tela Escala e em Coberturas. Ainda não vão por WhatsApp nem por e-mail (o provedor de WhatsApp está em decisão).
+- No aparelho lento simulado, "Refazer" na maior loja leva 3,9 s até a tela ficar pronta, mas sem congelar (maior travamento: 0,17 s).

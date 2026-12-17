@@ -2,7 +2,7 @@
 // Cada função recebe o contexto da execução; nada aqui lê relógio, banco ou tela.
 import {
   abreNo, contaComoFeriado, diaFechado, externasNoDia, feriadoNaData, intervalosExternos, linhaDe,
-  minutosExternos, pacoteDaSemana, pacoteDeHoje, temExterna, trabalhou, turnoPorId, type Contexto, type LojaNaData,
+  minutosExternos, pacoteDaSemana, pacoteDeHoje, temExterna, trabalhou, turnoDaSemana, type Contexto, type LojaNaData,
 } from './contexto.js';
 import { diaMesBr, somarDias } from './datas.js';
 import type { PacoteRegras } from './pacote.js';
@@ -14,7 +14,7 @@ export type Ocorrencia = { chave: string; tamanho: number; texto: string; doTurn
 
 export type Validacao = {
   valido: boolean;
-  /** Dentro da 5x2, sem contar os alertas do próprio turno configurado. */
+  /** Dentro da 5x2, sem contar o que vem do horário do turno (guia a montagem; não autoriza publicar). */
   valido5x2: boolean;
   ocorrencias: Ocorrencia[];
   avisos: string[];
@@ -224,11 +224,14 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
       } else if (feriado?.regra === 'OPEN_COMP') {
         avisos.push(`${nomeDia}: Feriado "${feriado.nome}" (adicional/compensação 100%).`);
       }
-      const turno = turnoPorId(ctx, loja, cel.turnoId);
+      const turno = turnoDaSemana(ctx, loja, segunda, cel.turnoId);
       const liquido = minutosLiquidos(turno);
       minutos += liquido;
       limitados += Math.min(liquido, p.limiteDiarioMin);
       if (turno) usados.set(turno.id, turno);
+      if (externos && liquido + externos > p.limiteDiarioMin) {
+        add(`daily:${d}`, liquido + externos, `Seriam ${formatarHoras(liquido + externos)} ${d > 4 ? 'no' : 'na'} ${nomeDia.toLowerCase()}, somando as lojas. O limite é ${formatarHoras(p.limiteDiarioMin)} por dia.`);
+      }
     } else {
       if (cel.tipo === 'FOLGA') folgas++;
       // Jornada em outra loja (modo compartilhada) também conta como dia trabalhado na sequência.
@@ -265,18 +268,21 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
   // Dia em outra loja (modo compartilhada) também tira uma das folgas.
   const diasExternos = [0, 1, 2, 3, 4, 5, 6].filter(d => celulas[d]?.tipo !== 'TURNO' && celulas[d]?.tipo !== 'AUSENCIA' && temExterna(ctx, c.id, segunda, d)).length;
   const escalados = celulas.filter(x => x?.tipo === 'TURNO' || x?.tipo === 'AUSENCIA').length + diasExternos;
+  // Férias são descanso: completam a semana, mas não tiram as folgas de quem trabalha antes ou depois delas.
+  const deTrabalho = escalados - celulas.filter(x => x?.ferias).length;
   const resto = 7 - escalados - q.feriados;
   const dias = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'} de trabalho`;
   const texto5x2 = `${q.feriados ? 'Na semana com feriado' : 'Na escala 5x2'} são ${dias(q.min)}${q.feriados ? ', o feriado' : ''} e ${7 - q.min - q.feriados} folgas.`;
-  if ((diasTrabalhados > 0 || diasExternos > 0) && escalados > q.max) {
-    add('regime', escalados - q.max, `${resto > 0 ? 'Ficaria só 1 folga' : 'Ficaria sem folga'} na semana. ${texto5x2}`);
+  if ((diasTrabalhados > 0 || diasExternos > 0) && deTrabalho > q.max) {
+    add('regime', deTrabalho - q.max, `${resto > 0 ? 'Ficaria só 1 folga' : 'Ficaria sem folga'} na semana. ${texto5x2}`);
   }
   if (escalados < q.min) add('idle', q.min - escalados, `Seriam ${resto} folgas na semana. ${texto5x2}`);
 
   // Limite diário e pausa de cada turno usado (alerta do turno, sem repetir por dia)
   usados.forEach(t => alertasDoTurno(t, p).forEach(x => add(x.chave, x.tamanho, x.texto, true)));
 
-  // Limite semanal. Se o excesso vem só de turno acima do limite diário, é alerta do turno.
+  // Limite semanal. Se o excesso vem só de turno acima do limite diário, o conserto é no turno
+  // (doTurno): continua impedindo publicar, mas não trava a montagem nem a mudança de um dia.
   if (minutos > p.limiteSemanalMin) {
     add('weekly', minutos, `Seriam ${formatarHoras(minutos)} na semana. O máximo é ${formatarHoras(p.limiteSemanalMin)}.`, limitados <= p.limiteSemanalMin);
   }
@@ -289,7 +295,7 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
   // Descanso entre jornadas (11h / 35h / 59h), com o último turno da semana anterior e o primeiro da seguinte.
   type Faixa = { dia: number; inicio: number; fim: number };
   const faixaDoTurno = (turnoId: string, d: number): Faixa | null => {
-    const t = turnoPorId(ctx, loja, turnoId);
+    const t = turnoDaSemana(ctx, loja, somarDias(segunda, 7 * Math.floor(d / 7)), turnoId);
     if (!t) return null;
     const [a, b] = intervalo(t.inicio, t.fim);
     return { dia: d, inicio: d * 1440 + a, fim: d * 1440 + b };

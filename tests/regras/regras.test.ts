@@ -107,6 +107,18 @@ describe('4. semana publicada não aceita escrita pelo navegador', () => {
     await assertFails(updateDoc(doc(d, L('loja1', `/semanas/${SEMANA}`)), { status: 'publicada' }));
     await assertFails(setDoc(doc(d, L('loja1', '/semanas/2026-12-21')), { status: 'publicada', versao: 1, pacoteUsado: '', publicadaPor: 'dono_a' }));
   });
+  it('o retrato da configuração (turnos congelados) só o servidor grava', async () => {
+    const d = db('dono_a');
+    const retrato = { turnos: [] };
+    await assertFails(updateDoc(doc(d, L('loja1', `/semanas/${PUBLICADA}`)), { retrato }));
+    await assertFails(updateDoc(doc(d, L('loja1', `/semanas/${SEMANA}`)), { retrato }));
+    await assertFails(setDoc(doc(d, L('loja1', '/semanas/2026-12-21')), { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '', retrato }));
+    // Semana reaberta: nem trocar nem tirar os horários guardados pelo navegador.
+    const reaberta = { status: 'rascunho', versao: 2, pacoteUsado: '', publicadaPor: '' };
+    await amb.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), L('loja1', '/semanas/2026-12-28')), { ...reaberta, retrato }));
+    await assertFails(setDoc(doc(d, L('loja1', '/semanas/2026-12-28')), reaberta));
+    await assertFails(updateDoc(doc(d, L('loja1', '/semanas/2026-12-28')), { retrato: { turnos: [{ id: 'x' }] } }));
+  });
   it('a semana em rascunho aceita a linha', async () => {
     await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), linha(2, 'ger1')));
   });
@@ -204,6 +216,64 @@ describe('9. empresa A não enxerga empresa B', () => {
     await assertFails(getDocs(collection(d, L('loja1', '/colaboradores'))));
     await assertFails(getDocs(collection(d, 'orgs/A/members')));
     await assertFails(getBytes(ref(amb.authenticatedContext('dono_b').storage(), 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
+  });
+});
+
+describe('9b. cobertura: as duas lojas envolvidas veem, as outras não', () => {
+  it('o gerente da loja que recebe acha quem vem; a de fora não', async () => {
+    const de = (uid: string, loja: string) => getDocs(query(collection(db(uid), 'orgs/A/coberturas'), where('lojaDestino', '==', loja)));
+    await assertSucceeds(de('ger2', 'loja2'));
+    await assertSucceeds(getDoc(doc(db('ger1'), 'orgs/A/coberturas/c1')));
+    await assertFails(de('ger3', 'loja2'));
+    await assertFails(getDoc(doc(db('ger3'), 'orgs/A/coberturas/c1')));
+    await assertFails(getDoc(doc(db('ger2'), L('loja1', '/colaboradores/ana')))); // ver quem vem não abre a equipe da outra loja
+  });
+});
+
+describe('9c. férias: quem acessa a loja lê; ninguém grava pelo navegador', () => {
+  const ferias = { colaboradorId: 'ana', inicio: '2027-01-04', fim: '2027-01-20', criadaPor: 'ger1' };
+  it('lê só as da própria loja', async () => {
+    for (const uid of ['dono_a', 'sup_a', 'ger1', 'leit1']) await assertSucceeds(getDocs(query(collection(db(uid), L('loja1', '/ferias')), where('fim', '>=', '2026-01-01'))));
+    for (const uid of ['ger2', 'desligado', 'dono_b']) await assertFails(getDocs(collection(db(uid), L('loja1', '/ferias'))));
+  });
+  it('nem o dono cria, muda ou apaga', async () => {
+    for (const uid of ['dono_a', 'ger1']) {
+      await assertFails(setDoc(doc(db(uid), L('loja1', '/ferias/nova')), ferias));
+      await assertFails(updateDoc(doc(db(uid), L('loja1', '/ferias/f1')), { fim: '2027-02-01' }));
+      await assertFails(deleteDoc(doc(db(uid), L('loja1', '/ferias/f1'))));
+    }
+  });
+});
+
+describe('10. jornada (horas em outras lojas) só o dono lê direto', () => {
+  it('o gerente e o supervisor da loja da pessoa não leem a jornada, que tem horário e loja da outra', async () => {
+    await assertSucceeds(getDoc(doc(db('dono_a'), 'orgs/A/jornadas/ana_2026-12-14')));
+    for (const uid of ['ger1', 'sup_a', 'leit1', 'ger2']) await assertFails(getDoc(doc(db(uid), 'orgs/A/jornadas/ana_2026-12-14')));
+    await assertFails(getDocs(collection(db('ger1'), 'orgs/A/jornadas')));
+  });
+});
+
+describe('11. CPF: só o dono e o gerente da loja veem', () => {
+  it('dono e gerente da loja leem e gravam', async () => {
+    for (const uid of ['dono_a', 'ger1']) {
+      await assertSucceeds(getDoc(doc(db(uid), L('loja1', '/documentos/ana'))));
+      await assertSucceeds(getDocs(collection(db(uid), L('loja1', '/documentos'))));
+      await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf: '11144477735' }));
+    }
+  });
+  it('supervisor, leitura, gerente de outra loja e outra empresa não leem', async () => {
+    for (const uid of ['sup_a', 'leit1', 'ger2', 'dono_b', 'desligado']) {
+      await assertFails(getDoc(doc(db(uid), L('loja1', '/documentos/ana'))));
+      await assertFails(getDocs(collection(db(uid), L('loja1', '/documentos'))));
+    }
+    await assertFails(getDoc(doc(db(null), L('loja1', '/documentos/ana'))));
+  });
+  it('só 11 dígitos e nada além do CPF; loja suspensa não grava', async () => {
+    const g = db('ger1');
+    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { cpf: '111.444.777-35' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { cpf: '11144477735', nome: 'Bia' }));
+    await assertFails(setDoc(doc(db('ger3'), L('loja3', '/documentos/bia')), { cpf: '11144477735' }));
+    await assertFails(setDoc(doc(db('sup_a'), L('loja1', '/documentos/bia')), { cpf: '11144477735' }));
   });
 });
 

@@ -1,10 +1,11 @@
 // Ponte entre as caixas do banco (@escalafacil/tipos) e a entrada do motor.
 // Usada pelo servidor (publicar, coberturas, resumo) e pelo app (Escaleto), para os dois
 // verem exatamente os mesmos problemas. Pura: recebe os dados já lidos.
-import type { Colaborador as ColaboradorDoBanco, ConfigLoja as ConfigDoBanco, DocRegras, Loja } from '@escalafacil/tipos';
+import type { Cobertura, Colaborador as ColaboradorDoBanco, ConfigLoja as ConfigDoBanco, DocRegras, Ferias, Loja, RetratoDaConfig } from '@escalafacil/tipos';
 import { somarDias } from './datas.js';
+import { comFerias, diasDeFerias } from './ferias.js';
 import type { PacoteRegras } from './pacote.js';
-import type { EntradaMotor, HorasExternas, Linhas } from './tipos.js';
+import type { EntradaMotor, HorasExternas, Linhas, PeriodoDeFerias } from './tipos.js';
 
 /** Semanas lidas para trás (domingos e dias seguidos) e para frente (sequência que continua). */
 export const SEMANAS_ANTES = 8;
@@ -15,6 +16,9 @@ export type DadosDaLoja = {
   config: ConfigDoBanco;
   colaboradores: Record<string, ColaboradorDoBanco>;
   pacotes: PacoteRegras[];
+  ferias?: Pick<Ferias, 'colaboradorId' | 'inicio' | 'fim'>[];
+  /** Coberturas que trazem gente de outra loja: só as aprovadas, com setor, contam no mínimo. */
+  coberturas?: Pick<Cobertura, 'lojaDestino' | 'dia' | 'turnoId' | 'setor' | 'status'>[];
 };
 
 /** As segundas-feiras que o motor precisa ler em volta da semana, da mais antiga à mais nova. */
@@ -28,10 +32,48 @@ export function paraPacote(r: DocRegras): PacoteRegras {
   return pacote;
 }
 
-/** Converte os dados do banco na entrada do motor. */
-export function paraEntrada(dados: DadosDaLoja, lojaId: string, semana: string, hoje: string, semanas: Map<string, Linhas>, externas: HorasExternas): EntradaMotor {
-  const { loja, config, colaboradores, pacotes } = dados;
-  const em = (n: number) => semanas.get(somarDias(semana, 7 * n)) ?? {};
+/**
+ * O que guardar ao publicar a semana, para ela nunca mais depender da loja de hoje: a configuração
+ * e os dias de férias (linhas já com as férias marcadas, como saem de paraEntrada).
+ */
+export function retratoDaConfig(config: ConfigDoBanco, semana: string, linhas: Linhas): RetratoDaConfig {
+  const usados = new Set(Object.values(linhas).flatMap(dias => dias.map(c => c.turnoId)));
+  const ferias = Object.fromEntries(Object.entries(linhas)
+    .map(([id, dias]) => [id, dias.flatMap((c, d) => (c.ferias ? [d] : []))] as const).filter(([, dias]) => dias.length));
+  return {
+    dias: config.dias,
+    turnos: config.turnos,
+    modo: config.modo,
+    setores: config.setores,
+    feriados: config.feriados ?? [],
+    turnosArquivados: (config.turnosArquivados ?? []).filter(t => usados.has(t.id)),
+    anteciparFase40h: !!config.anteciparFase40h,
+    historico: (config.historico ?? []).filter(v => v.ate > semana),
+    ferias,
+  };
+}
+
+/**
+ * Converte os dados do banco na entrada do motor. `retratos`: a configuração guardada em cada
+ * semana publicada ou reaberta. Na semana com retrato vale o retrato; nas vizinhas, os turnos delas.
+ * As férias só vêm do retrato na semana publicada (a reaberta usa as de agora).
+ */
+export function paraEntrada(
+  dados: DadosDaLoja, lojaId: string, semana: string, hoje: string, semanas: Map<string, Linhas>, externas: HorasExternas,
+  retratos: Map<string, RetratoDaConfig> = new Map(),
+): EntradaMotor {
+  const { loja, colaboradores, pacotes } = dados;
+  const retrato = retratos.get(semana);
+  const config = retrato ? { ...dados.config, ...retrato } : dados.config;
+  const ferias: Record<string, PeriodoDeFerias[]> = {};
+  (dados.ferias ?? []).forEach(f => (ferias[f.colaboradorId] ??= []).push({ inicio: f.inicio, fim: f.fim }));
+  // Na semana publicada valem as férias guardadas ao publicar; nas outras, as de agora.
+  const em = (n: number): Linhas => {
+    const s = somarDias(semana, 7 * n);
+    const guardadas = retratos.get(s)?.ferias;
+    return Object.fromEntries(Object.entries(semanas.get(s) ?? {}).map(([id, dias]) =>
+      [id, comFerias(dias, guardadas ? guardadas[id] ?? [] : diasDeFerias(ferias[id], s))]));
+  };
   return {
     segunda: semana,
     hoje,
@@ -50,7 +92,7 @@ export function paraEntrada(dados: DadosDaLoja, lojaId: string, semana: string, 
     },
     // Os feriados da configuração já são os da loja, com a regra escolhida para cada um.
     feriados: (config.feriados ?? []).map(f => ({ id: f.id, data: f.data, nome: f.nome, abrangencia: f.abrangencia, regra: f.regra })),
-    colaboradores: Object.entries(colaboradores).filter(([, c]) => c.ativo).map(([id, c]) => ({
+    colaboradores: Object.entries(colaboradores).filter(([id, c]) => c.ativo || (retrato?.ferias && em(0)[id])).map(([id, c]) => ({
       id, nome: c.nome, setorId: c.setor, turnoPadraoId: c.turnoPadrao, sexo: c.sexo,
       ...(c.diasSeguidosAntes !== undefined ? { diasSeguidosAntes: c.diasSeguidosAntes } : {}),
       ...(c.domingosSeguidosAntes !== undefined ? { domingosSeguidosAntes: c.domingosSeguidosAntes } : {}),
@@ -62,5 +104,11 @@ export function paraEntrada(dados: DadosDaLoja, lojaId: string, semana: string, 
     maisSemanasAnteriores: Array.from({ length: SEMANAS_ANTES - 1 }, (_, i) => em(-2 - i)),
     maisSemanasSeguintes: Array.from({ length: SEMANAS_DEPOIS - 1 }, (_, i) => em(2 + i)),
     horasExternas: externas,
+    quemVem: (dados.coberturas ?? []).flatMap(c => {
+      const dia = Array.from({ length: 7 }, (_, d) => somarDias(semana, d)).indexOf(c.dia);
+      return c.status === 'aprovada' && c.lojaDestino === lojaId && c.setor && dia >= 0 ? [{ dia, turnoId: c.turnoId, setorId: c.setor }] : [];
+    }),
+    ferias,
+    turnosCongelados: Object.fromEntries([...retratos].map(([s, r]) => [s, [...r.turnos, ...r.turnosArquivados]])),
   };
 }

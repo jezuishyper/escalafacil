@@ -10,7 +10,7 @@ import type { Celula, EntradaMotor, Linhas, Problema, ResumoSemana, SaidaValidac
 
 export * from './tipos.js';
 export type { PacoteRegras } from './pacote.js';
-export { escolherPacote } from './pacote.js';
+export { escolherPacote, temPacote } from './pacote.js';
 export { segundaDaSemana, somarDias } from './datas.js';
 export { formatarHoras, minutosLiquidos, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraHorario, paraMinutos } from './tempo.js';
 
@@ -108,5 +108,6 @@ export function ajustarTurno(turno: Turno, pacotes: PacoteRegras[], hoje: string
   return ajustarTurnoNoContexto(ctx, turno);
 }
 
-export { paraEntrada, paraPacote, semanasParaLer, SEMANAS_ANTES, SEMANAS_DEPOIS, type DadosDaLoja } from './banco.js';
+export { paraEntrada, paraPacote, retratoDaConfig, semanasParaLer, SEMANAS_ANTES, SEMANAS_DEPOIS, type DadosDaLoja } from './banco.js';
+export { comFerias, diasDeFerias } from './ferias.js';
 export { diasDaSemana, faltasDaSemana, type DiaDaLoja, type Falta } from './visao.js';

@@ -28,6 +28,11 @@ export function hojeNoFuso(agora: Date, fuso = 'America/Sao_Paulo'): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: fuso, year: 'numeric', month: '2-digit', day: '2-digit' }).format(agora);
 }
 
+/** Hora de agora no fuso da loja, como nos turnos ("07:00"). */
+export function horaNoFuso(agora: Date, fuso = 'America/Sao_Paulo'): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: fuso, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(agora);
+}
+
 export function exigirAdmin(ctx: Contexto): string {
   const uid = exigirLogin(ctx);
   if (!ctx.admin) throw erro('permission-denied', 'Por enquanto, só a equipe do EscalaFácil cadastra empresas.');

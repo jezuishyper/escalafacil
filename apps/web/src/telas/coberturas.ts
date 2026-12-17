@@ -1,0 +1,199 @@
+// Coberturas (só no modo de equipe compartilhada): pedir que alguém de outra loja do grupo cubra
+// um turno, e aprovar ou recusar. Quem aprova é o servidor, rodando o motor nas duas lojas.
+import type { ConfigLoja } from '@escalafacil/tipos';
+import { estado, redesenhar, type Tela } from '../app/nucleo.js';
+import { observarCoberturas, type CoberturaComId } from '../dados/coberturas.js';
+import { observarGrupos, type GrupoComId } from '../dados/empresas.js';
+import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
+import { detalhesDoErro, mensagemDeErro } from '../dados/erros.js';
+import { cancelarCobertura, pedirCobertura, responderCobertura, type ProblemaDoServidor } from '../dados/funcoes.js';
+import { lojaGravavel, observarConfig } from '../dados/lojas.js';
+import { avisar, confirmar } from '../ui/avisos.js';
+import { carregando, diaMes, esc, falhou, se, vazio } from '../ui/html.js';
+
+const STATUS = { pedida: 'Esperando resposta', aprovada: 'Aprovada', recusada: 'Recusada', cancelada: 'Cancelada' } as const;
+
+export function telaCoberturas(): Tela {
+  const org = estado.org;
+  const papel = estado.membro?.papel ?? '';
+  const lojas = estado.lojas ?? [];
+  const s = {
+    lista: undefined as CoberturaComId[] | undefined,
+    grupos: [] as GrupoComId[],
+    equipes: new Map<string, ColaboradorComId[]>(),
+    configs: new Map<string, ConfigLoja | null>(),
+    erro: '',
+    form: { lojaDestino: lojas.find(l => lojaGravavel(l))?.id ?? '', dia: '', turnoId: '', setor: '', pessoa: '' },
+    pedindo: false,
+  };
+  const desligar: (() => void)[] = [];
+  const nomeLoja = (id: string) => lojas.find(l => l.id === id)?.nome ?? 'Outra loja do grupo';
+  // O nome, a loja e o turno vêm na própria cobertura: quem recebe não lê a equipe da outra loja.
+  const nomePessoa = (c: CoberturaComId) => c.nome ?? s.equipes.get(c.lojaBase)?.find(x => x.id === c.colaboradorId)?.nome ?? 'Pessoa de outra loja';
+  const nomeTurno = (c: CoberturaComId) => {
+    const t = c.turno ?? s.configs.get(c.lojaDestino)?.turnos.find(x => x.id === c.turnoId);
+    return t ? `${t.nome} (${t.inicio} às ${t.fim})` : 'turno';
+  };
+  const nomeSetor = (c: CoberturaComId) => s.configs.get(c.lojaDestino)?.setores.find(x => x.id === c.setor)?.nome ?? '';
+  const acessa = (loja: string) => papel === 'dono' || (estado.membro?.lojas ?? []).includes(loja);
+  /** Lojas do mesmo grupo que a loja de destino, que a pessoa consegue ver (para escolher quem chamar). */
+  const vizinhas = (destino: string) => [...new Set(s.grupos.filter(g => g.lojas.includes(destino)).flatMap(g => g.lojas))]
+    .filter(id => id !== destino && lojas.some(l => l.id === id));
+
+  function acompanharLoja(id: string): void {
+    if (s.equipes.has(id) || !acessa(id)) return;
+    s.equipes.set(id, []);
+    desligar.push(observarEquipe(org, id, e => { s.equipes.set(id, e.filter(c => c.ativo)); redesenhar(); }, () => undefined));
+    desligar.push(observarConfig(org, id, c => { s.configs.set(id, c); redesenhar(); }, () => undefined));
+  }
+
+  async function pedir(): Promise<void> {
+    const f = s.form;
+    const [lojaBase, colaboradorId] = f.pessoa.split('|');
+    if (!lojaBase || !colaboradorId) return;
+    s.pedindo = true; redesenhar();
+    try {
+      await pedirCobertura(org, { lojaBase, lojaDestino: f.lojaDestino, colaboradorId, turnoId: f.turnoId, setor: f.setor, dia: f.dia });
+      avisar('Pedido enviado. O dono ou o supervisor das duas lojas aprova.');
+      s.form = { ...f, pessoa: '' };
+    } catch (e) { avisar(mensagemDeErro(e)); }
+    s.pedindo = false; redesenhar();
+  }
+
+  function responder(c: CoberturaComId, aprovar: boolean): void {
+    const rodar = async (motivo: string) => {
+      try {
+        const r = await responderCobertura(org, c.id, aprovar, motivo || undefined);
+        avisar(r.status === 'aprovada' ? 'Cobertura aprovada. As horas já contam nas duas lojas.' : 'Cobertura recusada.');
+      } catch (e) {
+        const det = detalhesDoErro<{ problemas?: ProblemaDoServidor[] }>(e);
+        if (det?.problemas?.length) confirmar({ titulo: 'A cobertura deixaria a pessoa fora da regra', texto: mensagemDeErro(e), lista: det.problemas.map(p => p.mensagem), acoes: [], cancelar: 'Entendi' });
+        else avisar(mensagemDeErro(e));
+      }
+    };
+    const quem = `${nomePessoa(c)} em ${nomeLoja(c.lojaDestino)}, ${diaMes(c.dia)}`;
+    if (aprovar) {
+      confirmar({ titulo: 'Aprovar a cobertura?', texto: `${quem}. O sistema confere a regra nas duas lojas antes de aprovar.`, acoes: [{ rotulo: 'Aprovar', executar: rodar }] });
+    } else {
+      confirmar({ titulo: 'Recusar a cobertura?', texto: quem, campo: { rotulo: 'Motivo', dica: 'Quem pediu vê este motivo.', max: 500 }, acoes: [{ rotulo: 'Recusar', executar: rodar }] });
+    }
+  }
+
+  const responde = (c: CoberturaComId) => c.status === 'pedida' && (papel === 'dono' || papel === 'supervisor') && acessa(c.lojaBase) && acessa(c.lojaDestino);
+  /** As mesmas regras do servidor. Quem pode recusar o pedido não precisa também do cancelar. */
+  const cancela = (c: CoberturaComId) => (c.status === 'aprovada' ? (papel === 'dono' || papel === 'supervisor') && acessa(c.lojaBase) && acessa(c.lojaDestino)
+    : c.status === 'pedida' && papel !== 'leitura' && acessa(c.lojaDestino) && !responde(c));
+
+  function cancelar(c: CoberturaComId): void {
+    const aprovada = c.status === 'aprovada';
+    confirmar({
+      titulo: aprovada ? 'Cancelar a cobertura?' : 'Cancelar o pedido?',
+      texto: `${nomePessoa(c)} em ${c.nomeLojaDestino ?? nomeLoja(c.lojaDestino)}, ${diaMes(c.dia)}.${aprovada ? ' O dia sai das horas da pessoa e deixa de contar no mínimo do setor.' : ''} As duas lojas veem o aviso na Escala.`,
+      campo: { rotulo: 'Motivo', dica: 'As duas lojas veem este motivo.', max: 500 },
+      cancelar: 'Voltar',
+      acoes: [{
+        rotulo: aprovada ? 'Cancelar a cobertura' : 'Cancelar o pedido', executar: async motivo => {
+          try {
+            const { publicadas } = await cancelarCobertura(org, c.id, motivo);
+            if (publicadas.length) {
+              confirmar({
+                titulo: 'Cobertura cancelada', texto: 'As duas lojas foram avisadas. Semana publicada não muda sozinha:',
+                lista: publicadas.map(l => `Em ${l}, a semana já está publicada. Se a escala precisar mudar, reabra com um motivo.`), acoes: [], cancelar: 'Entendi',
+              });
+            } else avisar(`${aprovada ? 'Cobertura cancelada' : 'Pedido cancelado'}. As duas lojas foram avisadas.`);
+          } catch (e) { avisar(mensagemDeErro(e)); }
+        },
+      }],
+    });
+  }
+
+  function formulario(): string {
+    const f = s.form;
+    const podem = lojas.filter(l => lojaGravavel(l) && acessa(l.id));
+    if (!podem.length || papel === 'leitura') return '';
+    const turnos = s.configs.get(f.lojaDestino)?.turnos ?? [];
+    const setores = s.configs.get(f.lojaDestino)?.setores ?? [];
+    const outras = vizinhas(f.lojaDestino);
+    return `
+      <form class="card pad stack" data-acao="pedir" aria-labelledby="cPedir">
+        <h2 id="cPedir">Pedir cobertura</h2>
+        <div class="two">
+          <label class="field">Loja que precisa<select id="c-destino" class="in" data-mudar="campo" data-campo="lojaDestino">
+            ${podem.map(l => `<option value="${esc(l.id)}" ${se(l.id === f.lojaDestino, 'selected')}>${esc(l.nome)}</option>`).join('')}</select></label>
+          <label class="field">Dia<input id="c-dia" class="in" type="date" required min="${estado.hoje}" value="${esc(f.dia)}" data-mudar="campo" data-campo="dia"/></label>
+        </div>
+        <div class="two">
+          <label class="field">Turno<select id="c-turno" class="in" required data-mudar="campo" data-campo="turnoId">
+            <option value="">Escolha</option>${turnos.map(t => `<option value="${esc(t.id)}" ${se(t.id === f.turnoId, 'selected')}>${esc(t.nome)} (${t.inicio} às ${t.fim})</option>`).join('')}</select></label>
+          <label class="field">Setor<select id="c-setor" class="in" required data-mudar="campo" data-campo="setor">
+            <option value="">Escolha</option>${setores.map(x => `<option value="${esc(x.id)}" ${se(x.id === f.setor, 'selected')}>${esc(x.nome)}</option>`).join('')}</select>
+            <small>Aprovada, a pessoa conta no mínimo deste setor.</small></label>
+        </div>
+        <div class="two">
+          <label class="field">Quem vem cobrir<select id="c-pessoa" class="in" required data-mudar="campo" data-campo="pessoa" ${se(!outras.length, 'disabled')}>
+            <option value="">Escolha</option>
+            ${outras.map(id => `<optgroup label="${esc(nomeLoja(id))}">${(s.equipes.get(id) ?? []).map(c => `<option value="${esc(`${id}|${c.id}`)}" ${se(f.pessoa === `${id}|${c.id}`, 'selected')}>${esc(c.nome)} · ${esc(c.funcao)}</option>`).join('')}</optgroup>`).join('')}
+          </select>
+          ${outras.length ? '' : `<small>${s.grupos.some(g => g.lojas.includes(f.lojaDestino))
+            ? 'Você não vê a equipe das outras lojas do grupo. Peça ao supervisor ou ao dono, que veem as duas lojas.'
+            : 'Esta loja ainda não está num grupo. O dono monta os grupos em Empresa.'}</small>`}</label>
+        </div>
+        <button type="submit" class="btn main" style="align-self:flex-start" ${se(s.pedindo || !outras.length, 'disabled')}>${s.pedindo ? 'Enviando...' : 'Pedir cobertura'}</button>
+      </form>`;
+  }
+
+  return {
+    desenhar() {
+      if (estado.empresa?.modoEquipe !== 'compartilhada') {
+        return vazio('Coberturas entre lojas estão desligadas', 'Elas existem no modo de equipe compartilhada, que o dono liga em Empresa.');
+      }
+      if (s.erro) return falhou(s.erro);
+      const lista = s.lista;
+      return `
+        <h1>Coberturas</h1>
+        <p class="muted">Alguém de outra loja do grupo cobre um turno aqui. As horas contam para a pessoa nas duas lojas.</p>
+        ${formulario()}
+        <section class="card pad stack" aria-labelledby="cLista">
+          <h2 id="cLista">De hoje em diante</h2>
+          ${lista === undefined ? carregando() : lista.length ? `<div class="scroll"><table class="people">
+            <thead><tr><th scope="col">Dia</th><th scope="col">Quem</th><th scope="col">Onde</th><th scope="col">Situação</th><th scope="col"><span class="sr">Ações</span></th></tr></thead>
+            <tbody>${lista.map(c => `<tr>
+              <td>${diaMes(c.dia)}</td>
+              <th scope="row">${esc(nomePessoa(c))}<div class="muted">${c.funcao ? `${esc(c.funcao)}, ` : ''}de ${esc(c.nomeLojaBase ?? nomeLoja(c.lojaBase))}</div></th>
+              <td>${esc(c.nomeLojaDestino ?? nomeLoja(c.lojaDestino))}<div class="muted">${esc([nomeSetor(c), nomeTurno(c)].filter(Boolean).join(', '))}</div></td>
+              <td>${c.status === 'pedida' ? `<span class="tag warn">${STATUS[c.status]}</span>` : STATUS[c.status]}${c.motivo ? `<div class="muted">${esc(c.motivo)}</div>` : ''}</td>
+              <td>${cancela(c) ? `<div class="row" style="justify-content:flex-end"><button type="button" class="btn bare" data-acao="cancelar" data-id="${esc(c.id)}">${c.status === 'aprovada' ? 'Cancelar' : 'Cancelar o pedido'}</button></div>` : ''}${responde(c) ? `<div class="row" style="justify-content:flex-end">
+                <button type="button" class="btn main" data-acao="aprovar" data-id="${esc(c.id)}">Aprovar</button>
+                <button type="button" class="btn bare" data-acao="recusar" data-id="${esc(c.id)}">Recusar</button></div>` : ''}</td>
+            </tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nenhuma cobertura de hoje em diante.</p>'}
+        </section>`;
+    },
+    ligar() {
+      const m = estado.membro;
+      if (estado.empresa?.modoEquipe !== 'compartilhada' || !m) return undefined;
+      desligar.push(observarCoberturas(org, m, estado.hoje, c => {
+        s.lista = c;
+        c.forEach(x => { acompanharLoja(x.lojaBase); acompanharLoja(x.lojaDestino); });
+        redesenhar();
+      }, e => { s.erro = mensagemDeErro(e); redesenhar(); }));
+      desligar.push(observarGrupos(org, g => {
+        s.grupos = g;
+        if (s.form.lojaDestino) { acompanharLoja(s.form.lojaDestino); vizinhas(s.form.lojaDestino).forEach(acompanharLoja); }
+        redesenhar();
+      }, () => undefined));
+      return () => desligar.forEach(f => f());
+    },
+    acoes: {
+      campo: el => {
+        const k = el.dataset.campo as keyof typeof s.form;
+        s.form[k] = (el as HTMLInputElement).value;
+        if (k === 'lojaDestino') { s.form.turnoId = ''; s.form.setor = ''; s.form.pessoa = ''; acompanharLoja(s.form.lojaDestino); vizinhas(s.form.lojaDestino).forEach(acompanharLoja); }
+        if (k !== 'dia') redesenhar();
+      },
+      pedir: el => { if ((el as HTMLFormElement).reportValidity()) void pedir(); },
+      aprovar: el => { const c = s.lista?.find(x => x.id === el.dataset.id); if (c) responder(c, true); },
+      cancelar: el => { const c = s.lista?.find(x => x.id === el.dataset.id); if (c) cancelar(c); },
+      recusar: el => { const c = s.lista?.find(x => x.id === el.dataset.id); if (c) responder(c, false); },
+    },
+  };
+}

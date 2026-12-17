@@ -50,6 +50,12 @@ export type Jornada = {
   atualizadoEm: Carimbo;
 };
 
+/**
+ * O que o app recebe da função horasEmOutrasLojas: semana → pessoa → minutos e dias em OUTRAS
+ * lojas. Só totais: sem loja, horário ou turno (quem vê a loja A não lê nada da B).
+ */
+export type HorasEmOutrasLojas = Record<DataIso, Record<string, { minutos: number; dias: { data: DataIso; minutos: number }[] }>>;
+
 export type StatusCobertura = 'pedida' | 'aprovada' | 'recusada' | 'cancelada';
 
 /** orgs/{org}/coberturas/{id} — escreve: servidor. */
@@ -59,11 +65,22 @@ export type Cobertura = {
   lojaDestino: string;
   dia: DataIso;
   turnoId: string;
+  /** Setor da loja de destino em que a pessoa vai trabalhar: aprovada, conta no mínimo dele. Pedidos antigos não têm. */
+  setor?: string;
+  /** Quem vem e em que horário: a loja de destino não lê a equipe nem os dados da outra loja. */
+  nome?: string;
+  funcao?: string;
+  nomeLojaBase?: string;
+  nomeLojaDestino?: string;
+  turno?: { nome: string; inicio: Horario; fim: Horario; pausaMin: number };
   status: StatusCobertura;
   pedidaPor: string;
   pedidaEm: Carimbo;
   aprovadaPor?: string;
   aprovadaEm?: Carimbo;
+  canceladaPor?: string;
+  canceladaEm?: Carimbo;
+  /** Da recusa ou do cancelamento. */
   motivo?: string;
 };
 
@@ -139,6 +156,25 @@ export type Colaborador = {
   semanaDoHistorico?: DataIso;
 };
 
+/** orgs/{org}/lojas/{loja}/ferias/{id} — férias por período, os dois dias incluídos. Escreve: servidor. */
+export type Ferias = { colaboradorId: string; inicio: DataIso; fim: DataIso; criadaPor: string; criadaEm: Carimbo };
+
+/**
+ * orgs/{org}/lojas/{loja}/documentos/{colab} — CPF da pessoa (só números), à parte do cadastro
+ * para só o dono e o gerente da loja verem. Usado para reconhecer a pessoa na importação.
+ */
+export type DocumentoColaborador = { cpf: string };
+
+/**
+ * Configuração da loja como estava ao publicar. Fica dentro da semana e da publicação: mudar
+ * turno, horário, mínimo ou feriado em Loja depois não mexe no que já foi publicado.
+ * turnosArquivados: só os que a semana usa. historico: só as versões que tocam a semana.
+ */
+export type RetratoDaConfig = Pick<ConfigLoja, 'dias' | 'turnos' | 'modo' | 'setores' | 'feriados' | 'turnosArquivados' | 'anteciparFase40h' | 'historico'> & {
+  /** colaboradorId → dias (0 a 6) de férias na semana, como estavam ao publicar. Só enquanto está publicada. */
+  ferias?: Record<string, number[]>;
+};
+
 export type StatusSemana = 'rascunho' | 'publicada';
 
 /** orgs/{org}/lojas/{loja}/semanas/{segunda} — rascunho pelo gerente; publicar só o servidor. */
@@ -149,9 +185,14 @@ export type Semana = {
   publicadaPor: string;
   publicadaEm?: Carimbo;
   motivoReabertura?: string;
+  /**
+   * Configuração de quando foi publicada (escreve: servidor). Reabrir mantém, só sem as férias, que voltam
+   * a ser as de agora. Some quando o gestor escolhe atualizar para os turnos de hoje.
+   */
+  retrato?: RetratoDaConfig;
 };
 
-export type Celula = { tipo: 'TURNO' | 'FOLGA' | 'AUSENCIA'; turnoId: string; manual?: boolean };
+export type Celula = { tipo: 'TURNO' | 'FOLGA' | 'AUSENCIA'; turnoId: string; manual?: boolean; /** Só na publicação e no motor: a linha da semana não guarda. */ ferias?: boolean };
 
 /** orgs/{org}/lojas/{loja}/semanas/{segunda}/linhas/{colab} — gerente, só em rascunho. */
 export type LinhaDaSemana = {
@@ -167,6 +208,8 @@ export type Publicacao = {
   semana: DataIso;
   versao: number;
   linhas: Record<string, Celula[]>;
+  /** Turnos, horários e feriados que valiam ao publicar. Entra no hash. */
+  config?: RetratoDaConfig;
   hash: string;
   pacote: string;
   pdf?: string;

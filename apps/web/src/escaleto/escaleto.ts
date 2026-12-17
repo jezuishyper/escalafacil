@@ -1,0 +1,129 @@
+// Escaleto: explica, não decide. Quem diz se algo está certo é o motor (regra 9 do CLAUDE.md).
+// Camada 1: cada problema do motor em linguagem simples, com o botão para corrigir.
+// Camada 3: avisos de calendário (semana não publicada, feriado chegando, pessoa perto do limite).
+// Funções puras: recebem o que a tela já calculou.
+import { escolherPacote, formatarHoras, NOMES_DIAS_COMPLETOS, somarDias, type DiaDaLoja, type EntradaMotor, type Falta, type Problema, type ResumoSemana } from '@escalafacil/motor';
+import type { Semana } from '@escalafacil/tipos';
+
+/** O que o botão do item faz. A tela decide como executar. */
+export type AcaoDoEscaleto =
+  | { tipo: 'corrigir'; colaboradorId: string }
+  | { tipo: 'revisar-turnos' }
+  | { tipo: 'cobrir'; setorId: string; dia: number; turnoId: string }
+  | { tipo: 'publicar' };
+
+export type ItemDoEscaleto = {
+  chave: string;
+  gravidade: 'bloqueia' | 'alerta' | 'aviso';
+  titulo: string;
+  texto: string;
+  baseLegal?: string;
+  acao?: { rotulo: string } & AcaoDoEscaleto;
+};
+
+const noDia = (d: number) => `${d > 4 ? 'no' : 'na'} ${(NOMES_DIAS_COMPLETOS[d] ?? '').toLowerCase()}`;
+const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+/** Até este número de pessoas, um aviso para cada; acima disso, um aviso só para todas. */
+const MAX_AVISOS_IGUAIS = 3;
+
+/** Camada 1: problemas do motor, um item por pessoa e regra, os que bloqueiam primeiro. */
+export function explicarProblemas(problemas: Problema[], nomes: Record<string, string>): ItemDoEscaleto[] {
+  const vistos = new Set<string>();
+  const itens: ItemDoEscaleto[] = [];
+  for (const p of [...problemas].sort((a, b) => (a.gravidade === b.gravidade ? 0 : a.gravidade === 'bloqueia' ? -1 : 1))) {
+    // Horas demais só por causa do horário do turno: o conserto é no turno, não na pessoa.
+    const semanalDoTurno = p.regra === 'limite-semanal' && p.doTurno;
+    const doTurno = p.doTurno;
+    // Problema do turno se repete em toda pessoa daquele turno: mostra uma vez só.
+    const chave = doTurno ? `${p.regra}|${p.mensagem}` : `${p.colaboradorId}|${p.regra}`;
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    const nome = nomes[p.colaboradorId] ?? 'Uma pessoa';
+    itens.push({
+      chave,
+      gravidade: p.gravidade,
+      titulo: semanalDoTurno ? comQuantas(problemas.filter(x => x.regra === p.regra && x.mensagem === p.mensagem).length, nome, p.mensagem)
+        : doTurno ? p.mensagem : `${nome}: ${p.mensagem}`,
+      texto: semanalDoTurno ? 'O horário do turno passa do limite da lei, e assim a semana não pode ser publicada. Ajuste o turno em Loja e a semana de todos se acerta.' : p.explicacao,
+      baseLegal: p.baseLegal,
+      acao: doTurno
+        ? { tipo: 'revisar-turnos', rotulo: 'Revisar o turno' }
+        : { tipo: 'corrigir', colaboradorId: p.colaboradorId, rotulo: `Corrigir a semana de ${nome.split(' ')[0] ?? nome}` },
+    });
+  }
+  return itens;
+}
+
+const comQuantas = (n: number, nome: string, mensagem: string) => (n > 1 ? `${n} pessoas: ${mensagem.charAt(0).toLowerCase()}${mensagem.slice(1)}` : `${nome}: ${mensagem}`);
+
+/** O que a janela de publicar diz. Só afirma que está na regra quando não há nada a apontar. */
+export function textoParaPublicar(o: { alertas: number; semExternas: boolean }): string {
+  const trava = 'Depois de publicada, só muda reabrindo com um motivo.';
+  if (o.alertas) return `Nada impede publicar, mas confira antes ${o.alertas === 1 ? 'este ponto' : 'estes pontos'} de atenção. ${trava}`;
+  if (o.semExternas) return `Não deu para conferir aqui as horas em outras lojas. O servidor confere tudo e recusa se algo passar do limite. ${trava}`;
+  return `A semana está dentro da regra e com os mínimos cobertos. ${trava}`;
+}
+
+/** Faltas de gente por setor, como itens do Escaleto (com o botão de ver quem cobre). */
+export function explicarFaltas(faltas: Falta[], setores: Record<string, string>, turnos: Record<string, string>): ItemDoEscaleto[] {
+  return faltas.map(f => ({
+    chave: `falta|${f.setorId}|${f.dia}|${f.turnoId}`,
+    gravidade: 'alerta' as const,
+    titulo: `${f.falta > 1 ? `Faltam ${f.falta} pessoas` : 'Falta 1 pessoa'} em ${setores[f.setorId] ?? 'um setor'}${f.turnoId ? ` no turno ${turnos[f.turnoId] ?? ''}` : ''} ${noDia(f.dia)}`,
+    texto: 'O setor ficou abaixo do mínimo que você definiu em Loja. Veja quem pode cobrir sem sair da regra.',
+    acao: { tipo: 'cobrir', setorId: f.setorId, dia: f.dia, turnoId: f.turnoId, rotulo: 'Ver quem pode cobrir' },
+  }));
+}
+
+/** Camada 3: avisos de calendário para a semana aberta na tela. */
+export function avisosDaSemana(o: {
+  entrada: EntradaMotor; resumo: ResumoSemana; dias: DiaDaLoja[]; semana: Semana | null; temEscala: boolean; nomes: Record<string, string>;
+}): ItemDoEscaleto[] {
+  const { entrada, resumo, dias, semana, temEscala, nomes } = o;
+  const hoje = entrada.hoje;
+  const itens: ItemDoEscaleto[] = [];
+  const fim = somarDias(entrada.segunda, 6);
+  // Semana em curso ou que começa em até 7 dias, com escala, ainda não publicada.
+  if (temEscala && semana?.status !== 'publicada' && fim >= hoje && entrada.segunda <= somarDias(hoje, 7)) {
+    itens.push({
+      chave: 'nao-publicada', gravidade: 'aviso',
+      titulo: entrada.segunda <= hoje ? 'Esta semana ainda não foi publicada' : 'A próxima semana ainda não foi publicada',
+      texto: 'A equipe só recebe a escala depois de publicada. Confira os avisos e publique.',
+      acao: { tipo: 'publicar', rotulo: 'Publicar a semana' },
+    });
+  }
+  // Feriado nesta semana, de hoje em diante.
+  dias.forEach((d, i) => {
+    if (!d.feriado || d.data < hoje) return;
+    const como = d.fechado ? 'a loja fica fechada' : d.feriadoQueConta ? 'a loja abre, e quem não trabalha descansa no feriado sem perder as 2 folgas' : 'é tratado como dia normal na escala';
+    itens.push({
+      chave: `feriado|${d.data}`, gravidade: 'aviso',
+      titulo: `${d.feriado.nome} ${noDia(i)} (${ddmm(d.data)})`,
+      texto: `Neste feriado ${como}. Você muda isso em Loja, nos feriados.`,
+    });
+  });
+  // Pessoa dentro da regra, mas a 1 hora ou menos do limite semanal.
+  const pacote = escolherPacote(entrada.pacotes, entrada.segunda, { antecipar: !!entrada.loja.anteciparFase40h });
+  const perto = Object.entries(resumo.porColaborador).filter(([, r]) => {
+    const sobra = pacote.limiteSemanalMin - r.minutosTrabalhados;
+    return r.valido && sobra >= 0 && sobra <= 60;
+  });
+  // No turno de 8h24, a equipe inteira fecha as 42h: um aviso por pessoa esconderia o que importa.
+  if (perto.length > MAX_AVISOS_IGUAIS) {
+    itens.push({
+      chave: 'limite', gravidade: 'aviso',
+      titulo: `${perto.length} pessoas estão perto do limite da semana`,
+      texto: `Elas já têm quase todas as ${formatarHoras(pacote.limiteSemanalMin)} permitidas. Hora extra ou mais um dia passa do limite.`,
+    });
+  } else {
+    for (const [id, r] of perto) {
+      itens.push({
+        chave: `limite|${id}`, gravidade: 'aviso',
+        titulo: `${nomes[id] ?? 'Uma pessoa'} está perto do limite da semana`,
+        texto: `${formatarHoras(r.minutosTrabalhados)} de ${formatarHoras(pacote.limiteSemanalMin)}. Qualquer hora a mais passa do limite.`,
+      });
+    }
+  }
+  return itens;
+}

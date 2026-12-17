@@ -89,7 +89,7 @@ Os números abaixo não estão escritos no programa: ficam num "pacote de regras
 
 ### 2.7 Limite semanal
 - **Quando:** a soma das horas da semana passa do limite (42h ou 40h).
-- **Gravidade:** bloqueia. Vira **alerta** quando o excesso vem só de um turno cadastrado acima do limite diário; nesse caso o gestor corrige o turno (ver dúvida 5.6).
+- **Gravidade:** bloqueia, mesmo quando o excesso vem só de um turno cadastrado acima do limite diário (ver 5.6).
 - **Mensagem:** `Seriam {horas} na semana. O máximo é {42h|40h}.`
 - **Explicação:** A soma das horas da semana passa do limite. No modo de equipe compartilhada, as horas em outras lojas também contam.
 - **Base legal citada:** EC 141/2026.
@@ -110,22 +110,25 @@ Os números abaixo não estão escritos no programa: ficam num "pacote de regras
 
 ---
 
-## 3. Problemas do turno cadastrado (alerta, não bloqueia)
+## 3. Problemas do turno cadastrado
 
-Estes avisos dizem respeito ao turno que o gestor cadastrou, não à montagem da semana. O sistema avisa, mas não muda o turno sozinho.
+Dizem respeito ao turno que o gestor cadastrou, não à montagem da semana. O sistema não muda o turno sozinho: o gestor ajusta em Loja.
 
 ### 3.1 Turno acima do limite diário
+- **Gravidade:** bloqueia.
 - **Mensagem:** `O turno {nome} tem {horas} de trabalho. O limite é {8h24|8h} por dia.`
 - **Explicação:** O turno cadastrado passa do limite de trabalho por dia. Ajuste o horário do turno.
 - **Base legal citada:** EC 141/2026.
 
 ### 3.2 Pausa menor que a mínima
+- **Gravidade:** bloqueia.
 - **Mensagem (acima de 6h):** `O turno {nome} tem {horas} de trabalho e {n} min de pausa. Acima de 6h, a pausa mínima é de 1h.`
 - **Mensagem (de 4h a 6h):** `O turno {nome} tem {horas} de trabalho e {n} min de pausa. Acima de 4h, a pausa mínima é de 15 min.`
 - **Explicação:** O turno cadastrado tem pausa menor que a mínima para as horas de trabalho dele.
 - **Base legal citada:** CLT, art. 71.
 
 ### 3.3 Pausa maior que 2h
+- **Gravidade:** alerta, porque um acordo coletivo pode permitir.
 - **Mensagem:** `O turno {nome} tem {n} min de pausa. Sem acordo coletivo, o máximo é 2h.`
 - **Explicação:** O turno cadastrado tem pausa maior que 2h, o que só vale com acordo coletivo.
 - **Base legal citada:** CLT, art. 71.
@@ -171,13 +174,45 @@ Na semana com feriado em que a loja abre "contando como feriado" e a pessoa não
 O sistema exige 35h de descanso quando há 1 folga entre duas jornadas e 59h quando há 2 folgas (11h + 24h por folga). Está correto?
 
 ### 5.6 Excesso semanal causado só pelo turno
-Se o turno cadastrado passa do limite diário (ex.: turno de 9h), o excesso semanal que vem só disso é mostrado como **alerta**, e não como bloqueio. A ideia é que o gestor corrija o turno, e não a montagem. Isso é aceitável, ou a semana deveria ser bloqueada?
+**Decidido em 16/12/2026:** a semana é bloqueada, e o gestor corrige o horário do turno. O mesmo vale para o turno com intervalo abaixo do mínimo do art. 71.
 
 ### 5.7 Feriado aberto com adicional de 100%
 O aviso diz "adicional/compensação 100%". Está correto? A base é a Lei 605/1949, art. 9º?
 
-### 5.8 Bases legais citadas
+### 5.8 Férias na semana da volta contam como dias de trabalho
+Na semana em que a pessoa sai de férias ou volta delas, parte dos dias é de férias e parte é de trabalho.
+
+**O que o sistema faz hoje:** cada dia de férias ocupa o lugar de um dia de trabalho na conta da 5x2. A semana continua com 5 dias ocupados e 2 folgas.
+
+**Exemplo:** as férias acabam na quarta e a pessoa volta na quinta. Segunda, terça e quarta contam como 3 dias de trabalho. De quinta a domingo, a pessoa trabalha 2 dias e folga 2. Os dias de férias não somam horas no limite semanal nem entram na conta de dias seguidos.
+
+**Outra leitura possível:** os dias de férias ficam fora da conta, e as 2 folgas valem só de forma proporcional aos dias que sobraram (a pessoa poderia trabalhar 3 ou 4 dias, de quinta a domingo).
+
+**Pergunta:** a leitura atual está correta? Ela vale também para a semana em que as férias começam?
+
+### 5.9 Dia de início das férias (CLT, art. 134, § 3º)
+O § 3º proíbe que as férias comecem nos dois dias antes de um feriado ou do descanso semanal remunerado.
+
+**O que o sistema faz hoje:** não confere. Aceita férias começando em qualquer dia, sem aviso.
+
+**Perguntas:**
+- O sistema deve impedir esse início ou só avisar?
+- Na 5x2, com 2 folgas por semana que mudam de dia, qual é o "descanso semanal remunerado" desta regra: o domingo, as duas folgas da pessoa naquela semana ou só uma delas?
+- O feriado em que a loja abre também conta?
+
+### 5.10 Férias em até 3 períodos (CLT, art. 134, § 1º)
+Com a concordância do empregado, as férias podem ser divididas em até 3 períodos: um deles com 14 dias corridos ou mais, e os outros com 5 dias corridos ou mais cada um.
+
+**O que o sistema faz hoje:** aceita períodos de 1 a 30 dias e não deixa dois períodos da mesma pessoa se cruzarem. **Não confere** quantos períodos foram marcados, o tamanho mínimo de cada um, o total de dias a que a pessoa tem direito nem a concordância dela.
+
+**Perguntas:**
+- O sistema deve impedir ou só avisar quando houver um 4º período, nenhum período de 14 dias ou um período com menos de 5 dias?
+- Para contar os períodos, é preciso saber o período aquisitivo de cada pessoa (a data de admissão), que hoje não é pedida. Vale passar a pedir?
+- A concordância do empregado precisa ficar registrada no sistema?
+
+### 5.11 Bases legais citadas
 Confirmar todas as citações das seções 2 e 3, em especial:
 - EC 141/2026 e Portaria MTE 2.041/2026, art. 4º;
 - Lei 10.101/2000, art. 6º;
-- CLT, arts. 66, 67, 71 e 386.
+- CLT, arts. 66, 67, 71 e 386;
+- CLT, art. 134, §§ 1º e 3º (citados só neste documento; o sistema ainda não os usa).

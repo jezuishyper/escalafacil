@@ -4,10 +4,12 @@ import { escolherPacote, type PacoteRegras } from './pacote.js';
 import { segundaDaSemana, somarDias } from './datas.js';
 import { intervalo, minutosLiquidos } from './tempo.js';
 import type {
-  Celula, Colaborador, ConfigLoja, DiaFuncionamento, EntradaMotor, Feriado, HorasExternas, Linhas, ModoLoja, Turno,
+  Celula, Colaborador, ConfigLoja, DiaFuncionamento, EntradaMotor, Feriado, HorasExternas, Linhas, ModoLoja, PeriodoDeFerias, QuemVem, Turno,
 } from './tipos.js';
 
 export type Contexto = {
+  /** Semana em foco (a da entrada). */
+  segunda: string;
   loja: ConfigLoja;
   colaboradores: Colaborador[];
   feriados: Feriado[];
@@ -15,6 +17,9 @@ export type Contexto = {
   hoje: string;
   semanas: Map<string, Linhas>;
   externas: HorasExternas;
+  quemVem: QuemVem[];
+  congelados: Record<string, Turno[]>;
+  ferias: Record<string, PeriodoDeFerias[]>;
 };
 
 // Os dados do motor são JSON puro: a cópia por JSON basta e roda em qualquer ambiente.
@@ -31,6 +36,7 @@ export function criarContexto(e: EntradaMotor): Contexto {
   por(1, e.semanaSeguinte);
   (e.maisSemanasSeguintes ?? []).forEach((l, i) => por(2 + i, l));
   return {
+    segunda: e.segunda,
     loja: copiar(e.loja),
     colaboradores: copiar(e.colaboradores),
     feriados: copiar(e.feriados),
@@ -38,6 +44,9 @@ export function criarContexto(e: EntradaMotor): Contexto {
     hoje: e.hoje,
     semanas,
     externas: copiar(e.horasExternas ?? {}),
+    quemVem: copiar(e.quemVem ?? []),
+    congelados: copiar(e.turnosCongelados ?? {}),
+    ferias: copiar(e.ferias ?? {}),
   };
 }
 
@@ -75,6 +84,10 @@ export function turnoPorId(ctx: Contexto, loja: LojaNaData, turnoId: string): Tu
     ?? null;
 }
 
+/** Turno de uma semana: se ela está publicada, com o horário que valia ao publicar. */
+export const turnoDaSemana = (ctx: Contexto, loja: LojaNaData, segunda: string, turnoId: string): Turno | null =>
+  ctx.congelados[segunda]?.find(t => t.id === turnoId) ?? turnoPorId(ctx, loja, turnoId);
+
 /** Feriado que vale para a loja na data. Mais de um: vale o mais forte (fechada > aberta contando > aberta normal). */
 export function feriadoNaData(ctx: Contexto, loja: Pick<LojaNaData, 'cidadeId'>, dataIso: string): Feriado | null {
   const achados = ctx.feriados.filter(f => f.data === dataIso
@@ -102,12 +115,16 @@ export function turnosNoDia(loja: LojaNaData, d: number): Turno[] {
   return dentro.length ? dentro : loja.turnos.slice(0, 1);
 }
 
+/** Pessoas de outra loja que cobrem o setor no dia da semana em foco (num turno, se informado). */
+export const vindosDeFora = (ctx: Contexto, setorId: string, d: number, turnoId = ''): number =>
+  ctx.quemVem.filter(v => v.setorId === setorId && v.dia === d && (!turnoId || v.turnoId === turnoId)).length;
+
 /** Jornadas da pessoa em outras lojas na data (modo compartilhada). */
 export const externasNoDia = (ctx: Contexto, colaboradorId: string, dataIso: string) =>
   (ctx.externas[colaboradorId] ?? []).filter(j => j.data === dataIso);
 
 export const minutosExternos = (ctx: Contexto, colaboradorId: string, dataIso: string): number =>
-  externasNoDia(ctx, colaboradorId, dataIso).reduce((s, j) => s + minutosLiquidos(j), 0);
+  externasNoDia(ctx, colaboradorId, dataIso).reduce((s, j) => s + (j.minutos ?? minutosLiquidos(j)), 0);
 
 /** A pessoa tem jornada em outra loja no dia (modo compartilhada). */
 export const temExterna = (ctx: Contexto, colaboradorId: string, segunda: string, d: number): boolean =>
@@ -122,7 +139,7 @@ export function trabalhou(ctx: Contexto, colaboradorId: string, segunda: string,
 export function intervalosExternos(ctx: Contexto, colaboradorId: string, segunda: string, de: number, ate: number) {
   const lista: { dia: number; inicio: number; fim: number }[] = [];
   for (let d = de; d <= ate; d++) {
-    externasNoDia(ctx, colaboradorId, somarDias(segunda, d)).forEach(j => {
+    externasNoDia(ctx, colaboradorId, somarDias(segunda, d)).filter(j => j.inicio && j.fim).forEach(j => {
       const [a, b] = intervalo(j.inicio, j.fim);
       lista.push({ dia: d, inicio: d * 1440 + a, fim: d * 1440 + b });
     });

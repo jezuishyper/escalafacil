@@ -89,9 +89,10 @@ service cloud.firestore {
         allow delete: if ehDono(org);
       }
 
+      // A jornada tem horário e loja das outras lojas: só o dono lê direto. Os outros recebem
+      // só os totais pela função horasEmOutrasLojas.
       match /jornadas/{id} {
-        allow read: if ehDono(org)
-          || (membroAtivo(org) && resource.data.lojaBase in get(caminhoMembro(org)).data.lojas);
+        allow read: if ehDono(org);
       }
 
       match /coberturas/{id} {
@@ -135,6 +136,24 @@ service cloud.firestore {
             && lojaAtiva(org, loja)
             && colaboradorValido(request.resource.data);
           allow delete: if false; // desligar = ativo: false, para manter o histórico
+        }
+
+        // Férias por período: só o servidor grava (marcarFerias e cancelarFerias), porque podem
+        // reabrir semanas publicadas.
+        match /ferias/{id} {
+          allow read: if acessaLoja(org, loja);
+        }
+
+        // CPF fica à parte do cadastro: só o dono e o gerente da loja veem (LGPD; o supervisor
+        // e o papel leitura leem o cadastro, mas não o CPF).
+        match /documentos/{colab} {
+          allow read: if temPapelNaLoja(org, loja, ['dono', 'gerente']);
+          allow create, update: if temPapelNaLoja(org, loja, ['dono', 'gerente'])
+            && lojaAtiva(org, loja)
+            && request.resource.data.keys().hasOnly(['cpf'])
+            && request.resource.data.cpf is string
+            && request.resource.data.cpf.matches('^[0-9]{11}$');
+          allow delete: if temPapelNaLoja(org, loja, ['dono', 'gerente']) && lojaAtiva(org, loja);
         }
 
         match /semanas/{semana} {

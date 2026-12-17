@@ -6,12 +6,15 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
+import { segundaDaSemana } from '@escalafacil/motor';
+import type { Cobertura } from '@escalafacil/tipos';
 import type { Contexto } from './comum.js';
-import { aprovarCobertura as aprovar, pedirCobertura as pedir } from './coberturas.js';
+import { aprovarCobertura as aprovar, cancelarCobertura as cancelarCob, horasEmOutrasLojas as horasFora, pedirCobertura as pedir } from './coberturas.js';
 import { alterarModoEquipe as alterarModo, criarEmpresa as criarEmp } from './empresa.js';
+import { cancelarFerias as cancelarFer, marcarFerias as marcarFer, semanasDoPeriodo } from './ferias.js';
 import { criarLoja as criarLj } from './lojas.js';
 import { alterarAcesso as alterarAc, convidarMembro as convidar } from './membros.js';
-import { publicarSemana as publicar, reabrirSemana as reabrir } from './publicar.js';
+import { atualizarHorarios as atualizarHor, publicarSemana as publicar, reabrirSemana as reabrir } from './publicar.js';
 import { atualizarResumo } from './resumos.js';
 
 // São Paulo: mais perto dos clientes. Teto de instâncias para conter custo.
@@ -35,8 +38,27 @@ export const alterarAcesso = chamavel(alterarAc);
 export const alterarModoEquipe = chamavel(alterarModo);
 export const publicarSemana = chamavel(publicar);
 export const reabrirSemana = chamavel(reabrir);
+export const atualizarHorarios = chamavel(atualizarHor);
+export const marcarFerias = chamavel(marcarFer);
+export const cancelarFerias = chamavel(cancelarFer);
 export const pedirCobertura = chamavel(pedir);
 export const aprovarCobertura = chamavel(aprovar);
+export const cancelarCobertura = chamavel(cancelarCob);
+export const horasEmOutrasLojas = chamavel(horasFora);
+
+/** Cobertura aprovada ou cancelada: refaz o resumo da semana nas duas lojas. */
+export const gerarResumoDaCobertura = onDocumentWritten('orgs/{org}/coberturas/{id}', async ev => {
+  const c = (ev.data?.after.data() ?? ev.data?.before.data()) as Cobertura | undefined;
+  if (!c) return;
+  await Promise.all([c.lojaBase, c.lojaDestino].map(l => atualizarResumo(db, ev.params.org, l, segundaDaSemana(c.dia), new Date())));
+});
+
+/** Férias marcadas ou canceladas: refaz os resumos das semanas do período. */
+export const gerarResumoDasFerias = onDocumentWritten('orgs/{org}/lojas/{loja}/ferias/{id}', async ev => {
+  const f = (ev.data?.after.data() ?? ev.data?.before.data()) as { inicio: string; fim: string } | undefined;
+  if (!f) return;
+  await Promise.all(semanasDoPeriodo(f.inicio, f.fim).map(s => atualizarResumo(db, ev.params.org, ev.params.loja, s, new Date())));
+});
 
 /** Atualiza resumos/{semana} quando a semana ou uma linha dela muda. */
 export const gerarResumo = onDocumentWritten('orgs/{org}/lojas/{loja}/semanas/{semana}', ev =>

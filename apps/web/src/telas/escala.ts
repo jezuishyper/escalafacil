@@ -160,8 +160,11 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   }
 
   async function aplicar(colab: string, dias: Celula[]): Promise<void> {
+    // Antes de esperar: a versão vista é a da tela em que a pessoa tocou. Lida depois, a mudança que
+    // outra pessoa fez nesse meio tempo passaria por vista e seria apagada sem aviso.
+    const g = linhaNova(segunda, colab, dias, s.semana?.linhas[colab]);
     if (!await prepararSemana()) return;
-    gravar(linhaNova(segunda, colab, dias, s.semana?.linhas[colab]));
+    gravar(g);
     s.painel = null;
     redesenhar();
   }

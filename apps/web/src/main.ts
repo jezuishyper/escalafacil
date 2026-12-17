@@ -8,7 +8,7 @@ import { lojasVisiveis } from './dados/lojas.js';
 import { observarSessao, sair } from './dados/sessao.js';
 import { itensDoMenu, moldura } from './app/moldura.js';
 import { acaoGlobal, definirMoldura, estado, hojeEmSaoPaulo, ir, lerRota, ligarEventos, mostrar, redesenhar, type Tela } from './app/nucleo.js';
-import { avisar } from './ui/avisos.js';
+import { avisar, fecharJanela, janelaAberta } from './ui/avisos.js';
 import { telaAdmin } from './telas/admin.js';
 import { telaCoberturas } from './telas/coberturas.js';
 import { telaEmpresa } from './telas/empresa.js';
@@ -117,7 +117,8 @@ async function iniciar(): Promise<void> {
     mostrar(telaErroGeral('Não foi possível conectar. Confira a internet e tente de novo.'));
     return;
   }
-  window.addEventListener('hashchange', () => { void rotear(); });
+  // Mudou de tela (ex.: botão Voltar do celular): a janela aberta era da tela anterior.
+  window.addEventListener('hashchange', () => { if (janelaAberta()) fecharJanela(); void rotear(); });
   observarSessao(async u => {
     fecharEmpresa();
     estado.usuario = u;

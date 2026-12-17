@@ -95,7 +95,8 @@ export function cpfInvalido(n: number): string {
   return `${base}${d1}${(d2 + 1) % 10}`;
 }
 
-export type PessoaDoPiloto = { id: string; dados: Colaborador; cpf: string };
+/** cpf e telefone vão para a caixa Documentos (só dono e gerente leem). */
+export type PessoaDoPiloto = { id: string; dados: Colaborador; cpf: string; telefone: string };
 export type LojaDoPiloto = { id: string; def: DefLoja; loja: Loja; config: ConfigLoja; configAntes: ConfigLoja; pessoas: PessoaDoPiloto[] };
 
 /** Loja, configuração e equipe de cada uma das 7 lojas. `feriados` são os nacionais da semente de feriados. */
@@ -127,12 +128,12 @@ export function gerarLojas(feriados: FeriadoDaLoja[]): LojaDoPiloto[] {
       return {
         id: `p${String(n + 1).padStart(3, '0')}`,
         cpf: cpfInvalido(n + 1),
+        // Número que não existe (0000): nenhuma mensagem chega a ninguém.
+        telefone: comTelefone ? `8190000${String(n + 1).padStart(4, '0')}` : '',
         dados: {
           nome, funcao: s.funcoes[k % s.funcoes.length] ?? '', setor: s.id, turnoPadrao: turno?.id ?? '',
           // 1 em cada 25 sem o sexo informado: vale a regra mais protetora do domingo.
           sexo: n % 25 === 24 ? '' : mulher ? 'F' : 'M',
-          // Número que não existe (0000): nenhuma mensagem chega a ninguém.
-          telefone: comTelefone ? `8190000${String(n + 1).padStart(4, '0')}` : '',
           consentimentoWhatsApp: comTelefone && n % 3 !== 0,
           ativo: true, historicoLojas: [],
         },

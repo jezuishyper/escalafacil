@@ -4,7 +4,7 @@
 // não junta sozinho: a prévia pergunta.
 import type { Colaborador, ConfigLoja, Sexo } from '@escalafacil/tipos';
 
-export type Existente = { id: string; dados: Colaborador; cpf?: string };
+export type Existente = { id: string; dados: Colaborador; cpf?: string; telefone?: string };
 export type LinhaLida = {
   /** Número da linha na planilha (como o Excel mostra). */
   linha: number;
@@ -174,7 +174,7 @@ export function mudancasDe(l: LinhaLida, e: Existente): string[] {
   if (l.setor !== e.dados.setor) m.push('setor');
   if (l.turnoPadrao !== e.dados.turnoPadrao) m.push('turno');
   if (l.sexo !== undefined && l.sexo !== e.dados.sexo) m.push('sexo');
-  if (l.telefone !== undefined && l.telefone !== e.dados.telefone) m.push('telefone');
+  if (l.telefone !== undefined && l.telefone !== (e.telefone ?? '')) m.push('telefone');
   if (l.cpf && l.cpf !== e.cpf) m.push('CPF');
   if (!e.dados.ativo) m.push('volta a ficar ativa');
   return m;
@@ -202,7 +202,8 @@ export function planejar(linhas: LinhaLida[], existentes: Existente[]): ItemDoPl
 // ---------- o que gravar ----------
 /** Resposta da dúvida: o id da pessoa cadastrada, ou "nova". */
 export type Escolhas = Record<number, string>;
-export type GravacaoDePessoa = { id?: string; dados: Colaborador; cpf?: string };
+/** cpf e telefone vão para a caixa Documentos; só os que mudam. */
+export type GravacaoDePessoa = { id?: string; dados: Colaborador; cpf?: string; telefone?: string };
 
 export function gravacoesDaImportacao(plano: ItemDoPlano[], existentes: Existente[], escolhas: Escolhas): { gravacoes: GravacaoDePessoa[]; semResposta: number[] } {
   const porId = new Map(existentes.map(e => [e.id, e]));
@@ -210,19 +211,21 @@ export function gravacoesDaImportacao(plano: ItemDoPlano[], existentes: Existent
   const semResposta: number[] = [];
   const nova = (l: LinhaLida): GravacaoDePessoa => ({
     dados: {
-      nome: l.nome, funcao: l.funcao, setor: l.setor, turnoPadrao: l.turnoPadrao, sexo: l.sexo ?? '', telefone: l.telefone ?? '',
+      nome: l.nome, funcao: l.funcao, setor: l.setor, turnoPadrao: l.turnoPadrao, sexo: l.sexo ?? '',
       // Autorização de WhatsApp não vem de planilha: a pessoa autoriza e o registro é feito na tela.
       consentimentoWhatsApp: false, ativo: true, historicoLojas: [],
     },
     ...(l.cpf ? { cpf: l.cpf } : {}),
+    ...(l.telefone ? { telefone: l.telefone } : {}),
   });
   const atualizar = (l: LinhaLida, e: Existente): GravacaoDePessoa => ({
     id: e.id,
     dados: {
       ...e.dados, nome: l.nome, funcao: l.funcao, setor: l.setor, turnoPadrao: l.turnoPadrao, ativo: true,
-      ...(l.sexo !== undefined ? { sexo: l.sexo } : {}), ...(l.telefone !== undefined ? { telefone: l.telefone } : {}),
+      ...(l.sexo !== undefined ? { sexo: l.sexo } : {}),
     },
     ...(l.cpf && l.cpf !== e.cpf ? { cpf: l.cpf } : {}),
+    ...(l.telefone && l.telefone !== e.telefone ? { telefone: l.telefone } : {}),
   });
   for (const item of plano) {
     if (item.tipo === 'igual') continue;

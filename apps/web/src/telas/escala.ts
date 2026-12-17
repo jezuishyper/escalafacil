@@ -17,7 +17,9 @@ import {
 import { observarDasLojas, observarQuemVem, type CoberturaComId } from '../dados/coberturas.js';
 import { avisosDeCancelamento, quemVemCobrir } from '../escala/coberturas.js';
 import { gravacoesDaCorrecao, linhaNova, mudancaDaPessoa, type Gravacao } from '../escala/gravacoes.js';
-import { atualizarHorarios, horasEmOutrasLojas, publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
+import { atualizarHorarios, gerarPdf, horasEmOutrasLojas, publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
+import { baixarPdf, enviarAvisoDeCobertura, enviarEscala, type QualPdf } from '../envio/fluxo.js';
+import { AVISO_DO_REGISTRO } from '../envio/mensagens.js';
 import { paraHorasExternas } from '../escala/externas.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
 import { montarForaDaTela } from '../escala/montagem.js';
@@ -141,6 +143,15 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   const nomesDosTurnos = () => Object.fromEntries((configDaSemana()?.turnos ?? []).map(t => [t.id, t.nome]));
   const temEscala = () => Object.keys(s.semana?.linhas ?? {}).length > 0;
   const podeMexer = () => ['dono', 'supervisor', 'gerente'].includes(estado.membro?.papel ?? '');
+  /** PDF da semana publicada (da loja, ou de uma pessoa). */
+  const qualPdf = (colab?: string): QualPdf => {
+    const p = colab ? s.equipe?.find(x => x.id === colab) : undefined;
+    return {
+      org, loja: lojaId, semana: segunda, nomeLoja: s.loja?.nome ?? 'Loja',
+      ...(colab ? { pessoa: { id: colab, nome: p?.nome ?? 'Pessoa', consentimentoWhatsApp: !!p?.consentimentoWhatsApp } } : {}),
+      veTelefone: ['dono', 'gerente'].includes(estado.membro?.papel ?? ''),
+    };
+  };
   const podeMarcarFerias = () => podeMexer() && lojaGravavel(s.loja);
   const gestor = () => ['dono', 'supervisor'].includes(estado.membro?.papel ?? '');
   const publicada = () => s.semana?.semana?.status === 'publicada';
@@ -520,7 +531,13 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       ${blocoDeFerias(pessoa, s.ferias ?? [], podeMarcarFerias())}
       <h3>Mensagem para enviar</h3>
       <div class="msg">${esc(mensagem(c, pessoa))}</div>
-      <button type="button" class="btn go" data-acao="copiar" data-colab="${esc(colab)}">Copiar mensagem</button>`);
+      <button type="button" class="btn ${se(!publicada(), 'go')}" data-acao="copiar" data-colab="${esc(colab)}">Copiar mensagem</button>
+      ${publicada() ? `<h3>PDF da semana de ${esc(nomeCurto(pessoa))}</h3>
+        <div class="row">
+          <button type="button" class="btn" data-acao="pdf-baixar" data-colab="${esc(colab)}">Baixar PDF</button>
+          ${podeMexer() ? `<button type="button" class="btn go" data-acao="pdf-enviar" data-colab="${esc(colab)}">Enviar pelo WhatsApp</button>` : ''}
+        </div>
+        ${podeMexer() ? `<p class="muted" style="margin:0">${pessoa.consentimentoWhatsApp ? '' : 'Esta pessoa não autorizou receber pelo WhatsApp: o app não abre a conversa dela. '}${esc(AVISO_DO_REGISTRO)}</p>` : ''}` : ''}`);
   }
 
   function painelDeCobertura(c: Calculo, f: Falta): string {
@@ -614,6 +631,15 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       </div>
       ${s.loja && !lojaGravavel(s.loja) ? `<div class="alert" role="status">A assinatura desta loja está ${s.loja.assinatura.status === 'cancelada' ? 'cancelada' : 'suspensa'}: a escala fica só para consulta.</div>` : ''}
       ${publicada() && !antesDaLei() ? '<div class="good" role="status">Semana publicada. Para mudar, reabra com o motivo: a versão publicada fica guardada no histórico.</div>' : ''}
+      ${publicada() ? `<section class="card pad stack pdf" aria-labelledby="pdfTitulo" style="gap:8px">
+        <div class="between"><h2 id="pdfTitulo" style="margin:0">PDF da versão ${sem?.versao ?? 1}</h2>
+          <div class="row">
+            <button type="button" class="btn" data-acao="pdf-baixar">Baixar PDF da loja</button>
+            ${podeMexer() ? '<button type="button" class="btn go" data-acao="pdf-enviar">Enviar pelo WhatsApp</button>' : ''}
+          </div></div>
+        <p class="muted" style="margin:0">Para mandar a escala de uma pessoa, toque no nome dela.${podeMexer() ? ` ${esc(AVISO_DO_REGISTRO)}` : ''}</p>
+        ${podeMexer() && lojaGravavel(s.loja) ? '<button type="button" class="link" style="align-self:flex-start" data-acao="pdf-gerar">O PDF não abre? Gerar de novo</button>' : ''}
+      </section>` : ''}
       ${canceladas()}
       ${mudouDesdeAPublicacao().length ? `<div class="alert between" role="status"><span>Esta semana usa os horários de quando foi publicada. A loja mudou depois.</span>
         ${c && editavel() ? `<button type="button" class="btn clear" data-acao="atualizar-horarios" ${ocupado}>Atualizar para os turnos de hoje</button>` : ''}</div>` : ''}
@@ -775,6 +801,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
           : `Cobertura cancelada: ${nome} não vai mais para ${c.nomeLojaDestino ?? 'a outra loja'} em ${onde}. Confira a semana desta pessoa aqui.`;
       return `<div class="alert between" role="status"><span>${esc(texto)}${c.motivo ? `<br>Motivo: ${esc(c.motivo)}` : ''}</span>
         <span class="row">${segundaDaSemana(c.dia) !== segunda ? `<button type="button" class="btn clear" data-acao="ver-semana-da-cobertura" data-dia="${esc(c.dia)}">Ver a semana</button>` : ''}
+        ${podeMexer() ? `<button type="button" class="btn clear" data-acao="cobertura-enviar" data-id="${esc(c.id)}">Enviar pelo WhatsApp</button>` : ''}
         <button type="button" class="btn clear" data-acao="cancelamento-visto" data-id="${esc(c.id)}">Entendi</button></span></div>`;
     }).join('');
   }
@@ -967,6 +994,13 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         if (f && p && podeMarcarFerias()) abrirCancelarFerias(org, lojaId, p, f);
       },
       corrigir: el => corrigir(el.dataset.colab ?? ''),
+      'pdf-baixar': el => { if (publicada()) void baixarPdf(qualPdf(el.dataset.colab)); },
+      'pdf-enviar': el => { if (publicada() && podeMexer()) void enviarEscala(qualPdf(el.dataset.colab)); },
+      'pdf-gerar': async () => {
+        avisar('Gerando o PDF de novo...');
+        try { await gerarPdf(org, lojaId, segunda); avisar('PDF pronto.'); } catch (e) { avisar(mensagemDeErro(e)); }
+      },
+      'cobertura-enviar': el => { const c = s.daLoja?.find(x => x.id === el.dataset.id); if (c && podeMexer()) enviarAvisoDeCobertura(org, lojaId, c); },
       copiar: async el => {
         const c = calcular();
         const p = s.equipe?.find(x => x.id === el.dataset.colab);

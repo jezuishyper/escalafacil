@@ -1,5 +1,5 @@
 // Chamadas às funções do servidor (o que o navegador não pode gravar sozinho).
-import type { HorasEmOutrasLojas, Membro, ModoEquipe, Papel } from '@escalafacil/tipos';
+import type { CanalDeEnvio, HorasEmOutrasLojas, Membro, ModoEquipe, Papel, TipoDeEnvio } from '@escalafacil/tipos';
 import { httpsCallable } from 'firebase/functions';
 import { fb } from './firebase.js';
 
@@ -37,3 +37,13 @@ export const cancelarCobertura = (org: string, id: string, motivo: string) =>
   chamar<object, { status: 'cancelada'; publicadas: string[] }>('cancelarCobertura', { org, id, motivo });
 export const responderCobertura = (org: string, id: string, aprovar: boolean, motivo?: string) =>
   chamar<object, { status: 'aprovada' | 'recusada' }>('aprovarCobertura', { org, id, aprovar, ...(motivo ? { motivo } : {}) });
+
+export type LinkDoPdf = { link: string; expiraEm: number; validadeMin: number; nomeArquivo: string; versao: number; publicacaoId: string };
+/** Link assinado do PDF da semana publicada: 'app' vale 15 min; 'whatsapp', 24 h. Sem colaboradorId = PDF da loja. */
+export const linkDoPdf = (org: string, loja: string, semana: string, d: { colaboradorId?: string; para?: 'app' | 'whatsapp' } = {}) =>
+  chamar<object, LinkDoPdf>('linkDoPdf', { org, loja, semana, ...d });
+/** Gera de novo os PDFs da semana publicada (quando a geração automática falhou). */
+export const gerarPdf = (org: string, loja: string, semana: string) => chamar<object, unknown>('gerarPdf', { org, loja, semana });
+export type DadosDoEnvio = { tipo: TipoDeEnvio; canal: CanalDeEnvio; semana?: string; colaboradorId?: string; coberturaId?: string; assunto?: string };
+/** Registra que o envio foi feito pelo app (não que a mensagem chegou). */
+export const registrarEnvio = (org: string, loja: string, d: DadosDoEnvio) => chamar<object, { id: string }>('registrarEnvio', { org, loja, ...d });

@@ -3,16 +3,21 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 import { setGlobalOptions } from 'firebase-functions/v2';
-import { onDocumentWritten } from 'firebase-functions/v2/firestore';
-import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
+import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { defineSecret } from 'firebase-functions/params';
+import { onCall, onRequest, type CallableRequest } from 'firebase-functions/v2/https';
 import { segundaDaSemana } from '@escalafacil/motor';
 import type { Cobertura } from '@escalafacil/tipos';
 import type { Contexto } from './comum.js';
 import { aprovarCobertura as aprovar, cancelarCobertura as cancelarCob, horasEmOutrasLojas as horasFora, pedirCobertura as pedir } from './coberturas.js';
 import { alterarModoEquipe as alterarModo, criarEmpresa as criarEmp } from './empresa.js';
+import { registrarEnvio as registrarEnv } from './envios.js';
 import { cancelarFerias as cancelarFer, marcarFerias as marcarFer, semanasDoPeriodo } from './ferias.js';
+import { linkDoPdf as linkPdf, responderLink, tokenDoCaminho } from './links.js';
 import { criarLoja as criarLj } from './lojas.js';
+import { aoPublicar, gerarPdfDaSemana, type Balde } from './pdf.js';
 import { alterarAcesso as alterarAc, convidarMembro as convidar } from './membros.js';
 import { atualizarHorarios as atualizarHor, publicarSemana as publicar, reabrirSemana as reabrir } from './publicar.js';
 import { atualizarResumo } from './resumos.js';
@@ -23,6 +28,9 @@ setGlobalOptions({ region: 'southamerica-east1', maxInstances: 10 });
 initializeApp();
 const db = getFirestore();
 const auth = getAuth();
+const balde = (): Balde => getStorage().bucket();
+/** Chave dos links assinados dos PDFs: só no Secret Manager (firebase functions:secrets:set CHAVE_LINKS_PDF). */
+const chaveDosLinks = defineSecret('CHAVE_LINKS_PDF');
 
 const contexto = (req: CallableRequest): Contexto => ({
   db, auth, uid: req.auth?.uid ?? '', admin: req.auth?.token.admin === true, agora: new Date(),
@@ -45,6 +53,19 @@ export const pedirCobertura = chamavel(pedir);
 export const aprovarCobertura = chamavel(aprovar);
 export const cancelarCobertura = chamavel(cancelarCob);
 export const horasEmOutrasLojas = chamavel(horasFora);
+export const registrarEnvio = chamavel(registrarEnv);
+export const linkDoPdf = onCall({ secrets: [chaveDosLinks] }, req => linkPdf(contexto(req), (req.data ?? {}) as Dados, chaveDosLinks.value(), balde()));
+
+/** /pdf/<token>: entrega o PDF se o link estiver assinado e dentro da validade. */
+export const baixarPdf = onRequest({ secrets: [chaveDosLinks], memory: '256MiB' }, async (req, res) => {
+  const r = await responderLink(chaveDosLinks.value(), balde(), tokenDoCaminho(req.path), new Date());
+  res.status(r.status).set(r.cabecalhos).send(r.corpo);
+});
+export const gerarPdf = onCall({ memory: '512MiB', timeoutSeconds: 120 }, req => gerarPdfDaSemana(contexto(req), (req.data ?? {}) as Dados, balde()));
+
+/** Publicação nova: gera o PDF da loja e o de cada pessoa, e marca a versão anterior como substituída. */
+export const gerarPdfs = onDocumentCreated({ document: 'orgs/{org}/lojas/{loja}/publicacoes/{id}', memory: '512MiB', timeoutSeconds: 300 }, ev =>
+  aoPublicar(db, balde(), ev.params.org, ev.params.loja, ev.params.id));
 
 /** Cobertura aprovada ou cancelada: refaz o resumo da semana nas duas lojas. */
 export const gerarResumoDaCobertura = onDocumentWritten('orgs/{org}/coberturas/{id}', async ev => {

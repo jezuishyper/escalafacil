@@ -65,14 +65,15 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 | Auditoria | E/auditoria/{id} | quem, o quê, quando, loja | servidor | `functions/src/auditoria.ts` · `telas/historico.ts` |
 | Loja | L | nome, cidade, cidadeId, uf, segmento, cnpj, fuso, assinatura{status,plano} | servidor | `functions/src/lojas.ts` · `telas/loja.ts` |
 | Configuração | L/config/atual | dias (horários), turnos, modo, setores (mínimos), feriados (regra de cada um), turnosArquivados, pacoteRegras, anteciparFase40h, convencao, historico[] | dono, supervisor | `telas/loja.ts` |
-| Colaboradores | L/colaboradores/{colab} | nome, funcao, setor, turnoPadrao, sexo, telefone, consentimentoWhatsApp, ativo, historicoLojas[], diasSeguidosAntes, domingosSeguidosAntes, semanaDoHistorico | gerente, dono | `telas/equipe.ts` |
-| Documentos | L/documentos/{colab} | cpf (só números) — só dono e gerente da loja leem | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/importacao.ts` |
+| Colaboradores | L/colaboradores/{colab} | nome, funcao, setor, turnoPadrao, sexo, consentimentoWhatsApp, ativo, historicoLojas[], diasSeguidosAntes, domingosSeguidosAntes, semanaDoHistorico | gerente, dono | `telas/equipe.ts` |
+| Documentos | L/documentos/{colab} | cpf e telefone (só números, os dois opcionais) — só dono e gerente da loja leem | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/importacao.ts` |
 | Férias | L/ferias/{id} | colaboradorId, inicio, fim, criadaPor | servidor | `functions/src/ferias.ts` · `packages/motor/src/ferias.ts` · `apps/web/src/telas/ferias.ts` |
 | Semanas | L/semanas/{semana} | status (rascunho/publicada), versao, pacoteUsado, publicadaPor, retrato (turnos, dias, modo, setores, feriados e férias como estavam ao publicar; reabrir mantém, sem as férias, e `atualizarHorarios` apaga) | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
 | Linhas da semana | L/semanas/{semana}/linhas/{colab} | dias[7], ausencias, versao, atualizadoPor | gerente, só em rascunho | `telas/escala.ts` · `packages/motor` |
-| Publicações | L/publicacoes/{id} | retrato fechado (linhas e config), hash, pacote, pdf | servidor | `functions/src/publicar.ts` |
+| Publicações | L/publicacoes/{id} | retrato fechado (linhas e config), folha (nomes, ausências, quem vem cobrir, regra e quem publicou, como estavam ao publicar; sem CPF nem telefone), hash, pacote, pdf (status, caminhos, substituidaPor) | servidor | `functions/src/publicar.ts` · `functions/src/folha.ts` · `functions/src/pdf.ts` |
 | Resumos | L/resumos/{semana} | horas, alertas, coberturas, status | servidor | `functions/src/resumos.ts` · `telas/painel-dono.ts` |
-| PDFs | Storage: E/lojas/{loja}/pdf/ | PDF da loja e por colaborador | servidor | `functions/src/pdf.ts` · `functions/src/modelos/` |
+| PDFs | Storage: E/lojas/{loja}/pdf/{semana}/v{versao}/ (loja.pdf e pessoas/{colab}.pdf) | PDF da loja e por colaborador, gerados da publicação; versão antiga marcada "substituída"; loja suspensa não gera. Ninguém lê direto do Storage: download só por link assinado (`/pdf/<token>`, HMAC com a chave `CHAVE_LINKS_PDF` do Secret Manager; vale 15 min no app e 24 h no WhatsApp) | servidor | `functions/src/pdf.ts` · `functions/src/modelos/` · `functions/src/links.ts` · `storage.rules` |
+| Envios | L/envios/{id} | quem enviou (uid e nome), quando, tipo (loja, individual, cobertura), canal (compartilhar, whatsapp-web), semana, versão, publicacaoId, colaboradorId, coberturaId, assunto. Registra que o envio foi feito pelo app, não que a mensagem chegou | servidor | `functions/src/envios.ts` · `apps/web/src/envio/` |
 | Regras | regras/{pacote} | parâmetros e vigência | admin | `scripts/sementes/regras.ts` · `packages/motor/src/pacote.ts` |
 | Convenções | convencoes/{id} | ajustes revisados de convenção coletiva | admin | `telas/admin.ts` |
 | Feriados | feriados/{cidade_ano} | feriados nacionais, estaduais, municipais | admin | `scripts/sementes/feriados.ts` |
@@ -110,6 +111,12 @@ Esses valores vivem na caixa **Regras** (pacotes com vigência), nunca fixos no 
 Manter a identidade do legado: cores `--pine #063729`, `--pine2 #0E4636`, `--lime #8EEB5B`, `--off #DDF8CB`, `--bg #F6F8F6`, `--line #DDE5E0`, `--warn #FFE6D1`, `--warnInk #5E2503`; fontes Plus Jakarta Sans (texto) e Urbanist 800 (títulos); logo de barras do legado.
 
 ## Andamento
+**Etapa 5 — PDF da escala e envio por WhatsApp (fechada em 17/12/2026, tag `etapa-5`; publicada só no escalafacil-dev).** Relatório em `docs/etapa-5/relatorio.md`.
+- PDF da loja e individual gerados no servidor só da publicação (que guarda a "folha"); versão antiga marcada "substituída"; loja suspensa não gera. Download só por link assinado (15 min no app, 24 h no WhatsApp).
+- Enviar: no celular, compartilhamento do aparelho com o arquivo; no computador, WhatsApp Web com o link. Tudo atrás de `Enviador` (`apps/web/src/envio/`). Cada envio fica na caixa Envios (feito pelo app, não "entregue").
+- Celular do funcionário saiu do cadastro e foi para Documentos (só dono e gerente).
+- Antes do prod: criar o segredo `CHAVE_LINKS_PDF` lá e mover `telefone` de colaboradores para documentos, se houver.
+
 **Etapa 4 — app completo para o piloto (fechada em 17/12/2026, tag `etapa-4`).**
 O que entrou:
 - App web com todas as telas: Escala (grade por setor, Escaleto, montar, corrigir com antes e depois, publicar, reabrir), Equipe (cadastro, CPF à parte, importação CSV/XLSX), Loja (horários, turnos, setores e mínimos, feriados), Empresa (pessoas e acessos por convite, lojas, modo de equipe, grupos), Coberturas, Férias, Histórico e Painel do dono. Mobile first.
@@ -124,5 +131,5 @@ O que entrou:
 Pendente:
 - **Férias, art. 134 da CLT:** aguardando o advogado (dúvidas 5.8, 5.9 e 5.10 em `docs/revisao-advogado.md`). Hoje o sistema não confere o início perto de feriado ou descanso (§ 3º) nem a quantidade e o tamanho dos períodos (§ 1º), e conta os dias de férias da semana da volta como dias de trabalho.
 - **Feriados de PE e das 2 cidades do piloto (Caruaru e Gravatá):** as sementes só têm os nacionais de 2026 e 2027. Faltam os estaduais e os municipais em `scripts/sementes/feriados.ts`.
-- **Avisos de cobertura só no app:** pedido, aprovação e cancelamento aparecem na tela Escala e em Coberturas. Ainda não vão por WhatsApp nem por e-mail (o provedor de WhatsApp está em decisão).
+- **Avisos de cobertura:** desde a Etapa 5 têm o botão de enviar pelo WhatsApp do próprio aparelho. Envio automático (API oficial ou e-mail) ainda não: o provedor de WhatsApp está em decisão.
 - No aparelho lento simulado, "Refazer" na maior loja leva 3,9 s até a tela ficar pronta, mas sem congelar (maior travamento: 0,17 s).

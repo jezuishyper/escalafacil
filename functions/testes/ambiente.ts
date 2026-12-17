@@ -2,6 +2,7 @@
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 import type { HttpsError } from 'firebase-functions/v2/https';
 import { expect } from 'vitest';
 import { REGRAS } from '../../scripts/sementes/regras.ts';
@@ -9,9 +10,11 @@ import { FERIADOS } from '../../scripts/sementes/feriados.ts';
 import type { Contexto } from '../src/comum.js';
 
 export const PROJETO = 'demo-escalafacil';
-if (!getApps().length) initializeApp({ projectId: PROJETO });
+if (!getApps().length) initializeApp({ projectId: PROJETO, storageBucket: `${PROJETO}.appspot.com` });
 export const db = getFirestore();
 export const auth = getAuth();
+/** Storage do emulador (PDFs). */
+export const balde = getStorage().bucket();
 
 /** Quarta, 16/12/2026, meio-dia em São Paulo. */
 export const AGORA = new Date('2026-12-16T15:00:00Z');

@@ -8,7 +8,7 @@ import { PACOTE_FASE1 } from './caracterizacao/pacotes.js';
 const T: Celula = { tipo: 'TURNO', turnoId: 'm' };
 const F: Celula = { tipo: 'FOLGA', turnoId: '' };
 const loja: Loja = { nome: 'Centro', cidade: 'Caruaru', cidadeId: 'caruaru', uf: 'PE', segmento: 'comercio', cnpj: '', fuso: 'America/Recife', assinatura: { status: 'ativa', plano: 'mensal' } };
-const pessoa = (nome: string, ativo = true): Colaborador => ({ nome, funcao: '', setor: 'geral', turnoPadrao: 'm', sexo: 'M', telefone: '', consentimentoWhatsApp: false, ativo, historicoLojas: [] });
+const pessoa = (nome: string, ativo = true): Colaborador => ({ nome, funcao: '', setor: 'geral', turnoPadrao: 'm', sexo: 'M', consentimentoWhatsApp: false, ativo, historicoLojas: [] });
 const config = (inicio: string, fim: string, outros: Partial<ConfigLoja> = {}): ConfigLoja => ({
   dias: [0, 1, 2, 3, 4, 5, 6].map(dia => ({ dia, aberto: dia < 6, inicio: '07:00', fim: '23:00' })),
   turnos: [{ id: 'm', nome: 'Manhã', codigo: 'M', inicio, fim, pausaMin: 60 }],

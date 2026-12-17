@@ -41,6 +41,13 @@
     ],
     "rewrites": [
       {
+        "source": "/pdf/**",
+        "function": {
+          "functionId": "baixarPdf",
+          "region": "southamerica-east1"
+        }
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

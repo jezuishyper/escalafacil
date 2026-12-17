@@ -8,7 +8,7 @@ import { PACOTE_FASE1, PACOTE_FASE2 } from './caracterizacao/pacotes.js';
 const T: Celula = { tipo: 'TURNO', turnoId: 'm' };
 const F: Celula = { tipo: 'FOLGA', turnoId: '' };
 const loja: Loja = { nome: 'Centro', cidade: 'Gravatá', cidadeId: 'gravata', uf: 'PE', segmento: 'comercio', cnpj: '', fuso: 'America/Recife', assinatura: { status: 'ativa', plano: 'mensal' } };
-const ana: Colaborador = { nome: 'Ana', funcao: '', setor: 'geral', turnoPadrao: 'm', sexo: 'F', telefone: '', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] };
+const ana: Colaborador = { nome: 'Ana', funcao: '', setor: 'geral', turnoPadrao: 'm', sexo: 'F', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] };
 const pacotes = [{ ...PACOTE_FASE1, inicio: '2026-12-16' }, PACOTE_FASE2];
 
 function entrada(semana: string, fim: string, dias: Celula[], externas: HorasExternas = {}) {

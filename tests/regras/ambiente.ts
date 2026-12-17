@@ -31,7 +31,7 @@ export const linha = (versao: number, uid: string) => ({
   versao,
   atualizadoPor: uid,
 });
-export const colaborador = { nome: 'Ana', funcao: 'Caixa', setor: 'sec_1', turnoPadrao: 'sh_m', sexo: 'F', telefone: '', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] };
+export const colaborador = { nome: 'Ana', funcao: 'Caixa', setor: 'sec_1', turnoPadrao: 'sh_m', sexo: 'F', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] };
 
 export async function semear(amb: RulesTestEnvironment): Promise<void> {
   await amb.clearFirestore();
@@ -50,13 +50,14 @@ export async function semear(amb: RulesTestEnvironment): Promise<void> {
       await set(`orgs/A/lojas/${loja}`, { nome: loja, assinatura: { status, plano: 'mensal' } });
       await set(`orgs/A/lojas/${loja}/colaboradores/ana`, colaborador);
       await set(`orgs/A/lojas/${loja}/ferias/f1`, { colaboradorId: 'ana', inicio: '2026-12-21', fim: '2026-12-30', criadaPor: 'ger1' });
-      await set(`orgs/A/lojas/${loja}/documentos/ana`, { cpf: '52998224725' });
+      await set(`orgs/A/lojas/${loja}/documentos/ana`, { cpf: '52998224725', telefone: '81990000001' });
       await set(`orgs/A/lojas/${loja}/semanas/${SEMANA}`, { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
       await set(`orgs/A/lojas/${loja}/semanas/${SEMANA}/linhas/ana`, linha(1, 'ger1'));
       await set(`orgs/A/lojas/${loja}/semanas/${PUBLICADA}`, { status: 'publicada', versao: 1, pacoteUsado: 'phase1', publicadaPor: 'servidor' });
       await set(`orgs/A/lojas/${loja}/semanas/${PUBLICADA}/linhas/ana`, linha(1, 'ger1'));
       await set(`orgs/A/lojas/${loja}/resumos/${SEMANA}`, { status: 'rascunho' });
       await set(`orgs/A/lojas/${loja}/publicacoes/p1`, { semana: PUBLICADA });
+      await set(`orgs/A/lojas/${loja}/envios/e1`, { quem: 'ger1', tipo: 'loja', canal: 'compartilhar', semana: PUBLICADA, versao: 1 });
     }
     await set('orgs/A/coberturas/c1', { lojaBase: 'loja1', lojaDestino: 'loja2', status: 'pedida' });
     await set('orgs/A/jornadas/ana_2026-12-14', { lojaBase: 'loja1' });

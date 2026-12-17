@@ -1,16 +1,12 @@
 rules_version = '2';
 
-// PDFs das escalas: gravados só pelo servidor (Admin SDK ignora estas regras).
-// Leitura: quem acessa a loja (membro ativo, dono ou com a loja na lista). Todo o resto: negado.
+// PDFs das escalas: gravados e lidos só pelo servidor (Admin SDK ignora estas regras).
+// Quem usa o app baixa por link assinado e com validade curta (functions/src/links.ts), nunca
+// direto daqui: nem o dono. O link só é dado a quem acessa a loja. Todo o resto: negado.
 service firebase.storage {
   match /b/{bucket}/o {
-    match /orgs/{org}/lojas/{loja}/pdf/{arquivo=**} {
-      allow read: if request.auth != null
-        && firestore.exists(/databases/(default)/documents/orgs/$(org)/members/$(request.auth.uid))
-        && firestore.get(/databases/(default)/documents/orgs/$(org)/members/$(request.auth.uid)).data.ativo == true
-        && (firestore.get(/databases/(default)/documents/orgs/$(org)/members/$(request.auth.uid)).data.papel == 'dono'
-          || loja in firestore.get(/databases/(default)/documents/orgs/$(org)/members/$(request.auth.uid)).data.lojas);
-      allow write: if false;
+    match /{caminho=**} {
+      allow read, write: if false;
     }
   }
 }

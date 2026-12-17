@@ -34,10 +34,11 @@ describe('1. gerente da loja 1 não lê nem escreve na loja 2', () => {
     await assertFails(setDoc(doc(g, L('loja2', '/colaboradores/bia')), { ...colaborador, nome: 'Bia' }));
     await assertFails(setDoc(doc(g, L('loja2', `/semanas/${SEMANA}/linhas/ana`)), linha(2, 'ger1')));
   });
-  it('não baixa o PDF da loja 2', async () => {
+  it('não baixa o PDF da loja 2; nem o da própria loja direto do Storage (só por link assinado)', async () => {
     const st = amb.authenticatedContext('ger1').storage();
-    await assertSucceeds(getBytes(ref(st, 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
     await assertFails(getBytes(ref(st, 'orgs/A/lojas/loja2/pdf/2026-12-14.pdf')));
+    await assertFails(getBytes(ref(st, 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
+    await assertFails(getBytes(ref(amb.authenticatedContext('dono_a').storage(), 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
   });
 });
 
@@ -142,10 +143,10 @@ describe('5. loja suspensa recusa escrita e as outras aceitam', () => {
 });
 
 describe('6. papel leitura não escreve', () => {
-  it('vê escalas e baixa o PDF', async () => {
+  it('vê escalas; o PDF baixa por link assinado (testado nas funções), não direto do Storage', async () => {
     const l = db('leit1');
     await assertSucceeds(getDoc(doc(l, L('loja1', `/semanas/${PUBLICADA}/linhas/ana`))));
-    await assertSucceeds(getBytes(ref(amb.authenticatedContext('leit1').storage(), 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
+    await assertFails(getBytes(ref(amb.authenticatedContext('leit1').storage(), 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
   });
   it('não grava linha, semana, colaborador nem configuração', async () => {
     const l = db('leit1');
@@ -156,10 +157,11 @@ describe('6. papel leitura não escreve', () => {
   });
 });
 
-describe('7. ninguém grava coberturas, jornadas, resumos, publicações ou auditoria pelo navegador', () => {
+describe('7. ninguém grava coberturas, jornadas, resumos, publicações, envios ou auditoria pelo navegador', () => {
   const caixasDoServidor = [
     'orgs/A/coberturas/c2', 'orgs/A/coberturas/c1', 'orgs/A/jornadas/ana_2026-12-21', 'orgs/A/disponibilidade/loja1_2026-12-14',
     'orgs/A/auditoria/a2', L('loja1', `/resumos/${SEMANA}`), L('loja1', '/publicacoes/p2'), L('loja1', '/publicacoes/p1'),
+    L('loja1', '/envios/e1'), L('loja1', '/envios/novo'),
     'orgs/A', L('loja1'),
   ];
   it.each(['dono_a', 'sup_a', 'ger1'])('%s não grava nem apaga', async uid => {
@@ -180,6 +182,13 @@ describe('7. ninguém grava coberturas, jornadas, resumos, publicações ou audi
   });
   it('nem o PDF no Storage', async () => {
     await assertFails(uploadString(ref(amb.authenticatedContext('dono_a').storage(), 'orgs/A/lojas/loja1/pdf/novo.pdf'), 'x'));
+  });
+});
+
+describe('7b. registro de envios: quem acessa a loja lê; outra loja não', () => {
+  it('dono, supervisor, gerente e leitura da loja leem; gerente de outra loja, desligado e sem login não', async () => {
+    for (const uid of ['dono_a', 'sup_a', 'ger1', 'leit1']) await assertSucceeds(getDoc(doc(db(uid), L('loja1', '/envios/e1'))));
+    for (const uid of ['ger2', 'desligado', 'dono_b', null]) await assertFails(getDoc(doc(db(uid), L('loja1', '/envios/e1'))));
   });
 });
 
@@ -253,12 +262,14 @@ describe('10. jornada (horas em outras lojas) só o dono lê direto', () => {
   });
 });
 
-describe('11. CPF: só o dono e o gerente da loja veem', () => {
+describe('11. CPF e celular: só o dono e o gerente da loja veem', () => {
   it('dono e gerente da loja leem e gravam', async () => {
     for (const uid of ['dono_a', 'ger1']) {
       await assertSucceeds(getDoc(doc(db(uid), L('loja1', '/documentos/ana'))));
       await assertSucceeds(getDocs(collection(db(uid), L('loja1', '/documentos'))));
       await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf: '11144477735' }));
+      await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/caio')), { telefone: '81990000002' }));
+      await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf: '11144477735', telefone: '81990000003' }));
     }
   });
   it('supervisor, leitura, gerente de outra loja e outra empresa não leem', async () => {
@@ -268,8 +279,11 @@ describe('11. CPF: só o dono e o gerente da loja veem', () => {
     }
     await assertFails(getDoc(doc(db(null), L('loja1', '/documentos/ana'))));
   });
-  it('só 11 dígitos e nada além do CPF; loja suspensa não grava', async () => {
+  it('só CPF de 11 dígitos e celular de 10 a 13; nada além; loja suspensa não grava', async () => {
     const g = db('ger1');
+    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { telefone: '(81) 99000-0001' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { telefone: '123' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), {}));
     await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { cpf: '111.444.777-35' }));
     await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { cpf: '11144477735', nome: 'Bia' }));
     await assertFails(setDoc(doc(db('ger3'), L('loja3', '/documentos/bia')), { cpf: '11144477735' }));
@@ -300,6 +314,8 @@ describe('formato do que o navegador grava', () => {
     const g = db('ger1');
     await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x')), { ...colaborador, sexo: 'X' }));
     await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x')), { ...colaborador, salario: 1000 }));
+    // O celular não fica no cadastro, que o supervisor e o papel leitura leem: só em Documentos.
+    await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x')), { ...colaborador, telefone: '81990000001' }));
     await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x')), { ...colaborador, nome: '' }));
     await assertFails(deleteDoc(doc(g, L('loja1', '/colaboradores/ana'))));
   });

@@ -1,8 +1,8 @@
 // Equipe da loja: lista por setor, cadastro e importação por planilha (CSV ou XLSX) com prévia.
 // Gravam: dono e gerente. CPF: só dono e gerente veem (caixa Documentos).
-import type { Colaborador, ConfigLoja, Sexo } from '@escalafacil/tipos';
+import type { Colaborador, ConfigLoja, DocumentoColaborador, Sexo } from '@escalafacil/tipos';
 import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
-import { importarColaboradores, observarCpfs, observarEquipe, salvarColaborador, type ColaboradorComId } from '../dados/equipe.js';
+import { importarColaboradores, observarDocumentos, observarEquipe, salvarColaborador, type ColaboradorComId } from '../dados/equipe.js';
 import { observarFerias, type FeriasComId } from '../dados/ferias.js';
 import { mensagemDeErro } from '../dados/erros.js';
 import { lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
@@ -43,7 +43,8 @@ export function telaEquipe(lojaId: string): Tela {
     config: undefined as ConfigLoja | null | undefined,
     equipe: undefined as ColaboradorComId[] | undefined,
     ferias: [] as FeriasComId[],
-    cpfs: {} as Record<string, string>,
+    /** CPF e celular (só dono e gerente leem). */
+    docs: {} as Record<string, DocumentoColaborador>,
     erro: '',
     busca: '',
     desligados: false,
@@ -53,6 +54,7 @@ export function telaEquipe(lojaId: string): Tela {
   };
   const papel = () => estado.membro?.papel ?? '';
   const veCpf = () => papel() === 'dono' || papel() === 'gerente';
+  const cpfDe = (id: string) => s.docs[id]?.cpf ?? '';
   const podeEditar = () => veCpf() && lojaGravavel(s.loja);
   const podeFerias = () => ['dono', 'supervisor', 'gerente'].includes(papel()) && lojaGravavel(s.loja);
   const proximasFerias = (id: string) => s.ferias.find(f => f.colaboradorId === id);
@@ -64,7 +66,7 @@ export function telaEquipe(lojaId: string): Tela {
     const cfg = s.config;
     s.imp = null;
     s.form = c
-      ? { id: c.id, nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, telefone: c.telefone, cpf: s.cpfs[c.id] ? formatarCpf(s.cpfs[c.id] ?? '') : '', consentimentoWhatsApp: c.consentimentoWhatsApp, erro: '' }
+      ? { id: c.id, nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, telefone: s.docs[c.id]?.telefone ?? '', cpf: cpfDe(c.id) ? formatarCpf(cpfDe(c.id)) : '', consentimentoWhatsApp: c.consentimentoWhatsApp, erro: '' }
       : { nome: '', funcao: '', setor: cfg?.setores[0]?.id ?? '', turnoPadrao: cfg?.turnos[0]?.id ?? '', sexo: '', telefone: '', cpf: '', consentimentoWhatsApp: false, erro: '' };
     redesenhar();
     document.getElementById('f-nome')?.focus();
@@ -75,7 +77,7 @@ export function telaEquipe(lojaId: string): Tela {
     if (!f || !podeEditar()) return;
     const cpf = f.cpf.replace(/\D/g, '');
     if (cpf && !cpfValido(cpf)) { f.erro = 'CPF inválido: confira os números.'; redesenhar(); return; }
-    const outro = cpf ? Object.entries(s.cpfs).find(([id, x]) => x === cpf && id !== f.id) : undefined;
+    const outro = cpf ? Object.entries(s.docs).find(([id, x]) => x.cpf === cpf && id !== f.id) : undefined;
     if (outro) { f.erro = `Este CPF já é de ${s.equipe?.find(c => c.id === outro[0])?.nome ?? 'outra pessoa'} nesta loja.`; redesenhar(); return; }
     const telefone = f.telefone.replace(/\D/g, '');
     if (telefone && (telefone.length < 10 || telefone.length > 13)) { f.erro = 'Telefone deve ter DDD e número.'; redesenhar(); return; }
@@ -83,12 +85,12 @@ export function telaEquipe(lojaId: string): Tela {
     const dados: Colaborador = {
       ...(antes ?? { historicoLojas: [] }),
       nome: f.nome.trim().replace(/\s+/g, ' '), funcao: f.funcao.trim(), setor: f.setor, turnoPadrao: f.turnoPadrao,
-      sexo: f.sexo, telefone, consentimentoWhatsApp: f.consentimentoWhatsApp && !!telefone, ativo: ativo ?? antes?.ativo ?? true,
+      sexo: f.sexo, consentimentoWhatsApp: f.consentimentoWhatsApp && !!telefone, ativo: ativo ?? antes?.ativo ?? true,
       historicoLojas: antes?.historicoLojas ?? [],
     };
     s.salvando = true; redesenhar();
     try {
-      await salvarColaborador(org, lojaId, f.id, dados, cpf || (f.id && s.cpfs[f.id] ? null : undefined));
+      await salvarColaborador(org, lojaId, f.id, dados, { cpf, telefone });
       avisar(ativo === false ? `${dados.nome} foi desligada da equipe. O histórico fica guardado.` : f.id ? 'Cadastro atualizado.' : `${dados.nome} entrou na equipe.`);
       s.form = null;
     } catch (e) { f.erro = mensagemDeErro(e); }
@@ -119,7 +121,7 @@ export function telaEquipe(lojaId: string): Tela {
           ${campo('cpf', 'CPF', 'inputmode="numeric" maxlength="14" autocomplete="off"', 'Opcional. Só o dono e o gerente da loja veem. Ajuda a reconhecer a pessoa ao importar planilha.')}
         </div>
         <div class="two">
-          ${campo('telefone', 'Celular com DDD', 'inputmode="tel" maxlength="20" autocomplete="off"', 'Opcional.')}
+          ${campo('telefone', 'Celular com DDD', 'inputmode="tel" maxlength="20" autocomplete="off"', 'Opcional. Só o dono e o gerente da loja veem. Serve para mandar a escala pelo WhatsApp.')}
           <label class="check" style="align-self:end"><input type="checkbox" id="f-consent" data-mudar="consentimento" ${se(f.consentimentoWhatsApp, 'checked')} ${se(!f.telefone.replace(/\D/g, ''), 'disabled')}/>
             <span>A pessoa autorizou receber a escala por WhatsApp</span></label>
         </div>
@@ -134,7 +136,7 @@ export function telaEquipe(lojaId: string): Tela {
 
   // ---------- importação ----------
   function existentes(): Existente[] {
-    return (s.equipe ?? []).map(({ id, ...dados }) => ({ id, dados, ...(s.cpfs[id] ? { cpf: s.cpfs[id] } : {}) }));
+    return (s.equipe ?? []).map(({ id, ...dados }) => ({ id, dados, ...(cpfDe(id) ? { cpf: cpfDe(id) } : {}), ...(s.docs[id]?.telefone ? { telefone: s.docs[id]?.telefone } : {}) }));
   }
 
   async function lerArquivo(arquivo: File): Promise<void> {
@@ -249,7 +251,7 @@ export function telaEquipe(lojaId: string): Tela {
           ${g.gente.map(c => `<tr>
             <th scope="row"><span class="who-name">${esc(c.nome)}</span>${c.ativo ? '' : '<span class="tag warn">Desligada</span>'}<div class="muted">${esc(c.funcao)}${c.sexo ? ` · ${c.sexo === 'F' ? 'Feminino' : 'Masculino'}` : ''}</div>${proximasFerias(c.id) ? `<div class="muted"><b>Férias:</b> ${esc(periodo(proximasFerias(c.id) as FeriasComId))}</div>` : ''}</th>
             <td>${esc(nomeTurno(c.turnoPadrao))}</td>
-            ${veCpf() ? `<td>${s.cpfs[c.id] ? esc(formatarCpf(s.cpfs[c.id] ?? '')) : '<span class="muted">—</span>'}</td>` : ''}
+            ${veCpf() ? `<td>${cpfDe(c.id) ? esc(formatarCpf(cpfDe(c.id))) : '<span class="muted">—</span>'}</td>` : ''}
             <td>${c.consentimentoWhatsApp ? 'Autorizou' : '<span class="muted">Não</span>'}</td>
             <td><div class="row" style="justify-content:flex-end">${podeFerias() && c.ativo ? `<button type="button" class="btn" data-acao="ferias" data-id="${esc(c.id)}" aria-label="Marcar férias de ${esc(c.nome)}">Férias</button>` : ''}${podeEditar() ? `<button type="button" class="btn" data-acao="editar" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.nome)}">Editar</button>` : ''}</div></td>
           </tr>`).join('')}</tbody>`).join('')}
@@ -286,8 +288,8 @@ export function telaEquipe(lojaId: string): Tela {
         observarConfig(org, lojaId, c => { s.config = c; redesenhar(); }, falhar),
         observarEquipe(org, lojaId, e => { s.equipe = e; redesenhar(); }, falhar),
         observarFerias(org, lojaId, estado.hoje, f => { s.ferias = f; redesenhar(); }, falhar),
-        // CPF: só quem pode ver pede (para os outros o banco recusaria).
-        ...(veCpf() ? [observarCpfs(org, lojaId, c => { s.cpfs = c; redesenhar(); }, () => { s.cpfs = {}; })] : []),
+        // CPF e celular: só quem pode ver pede (para os outros o banco recusaria).
+        ...(veCpf() ? [observarDocumentos(org, lojaId, d => { s.docs = d; redesenhar(); }, () => { s.docs = {}; })] : []),
       ];
       return () => desligar.forEach(f => f());
     },

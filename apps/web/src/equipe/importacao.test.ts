@@ -28,8 +28,10 @@ function importar(tabela: string[][], banco: Existente[], escolhas = {}): { grav
   gravacoes.forEach(g => {
     const id = g.id ?? `p${novo.length + 1}`;
     const i = novo.findIndex(e => e.id === id);
+    // CPF e celular vão para Documentos, somando ao que já havia (como o app grava).
     const cpf = g.cpf ?? novo[i]?.cpf;
-    const e: Existente = { id, dados: g.dados, ...(cpf ? { cpf } : {}) };
+    const telefone = g.telefone ?? novo[i]?.telefone;
+    const e: Existente = { id, dados: g.dados, ...(cpf ? { cpf } : {}), ...(telefone ? { telefone } : {}) };
     if (i >= 0) novo[i] = e; else novo.push(e);
   });
   return { gravacoes, banco: novo };
@@ -40,6 +42,16 @@ const xlsxDe = (linhas: unknown[][]) => {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(linhas), 'Equipe');
   return XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
 };
+
+describe('celular da planilha', () => {
+  it('vai para Documentos (só dono e gerente leem), nunca para o cadastro', () => {
+    const { gravacoes } = importar(lerCsv(CSV), []);
+    const ana = gravacoes.find(g => g.dados.nome === 'Ana Souza');
+    expect(ana?.telefone).toBe('11987654321');
+    expect(JSON.stringify(gravacoes.map(g => g.dados))).not.toContain('11987654321');
+    expect(gravacoes.find(g => g.dados.nome === 'Bruno Lima')?.telefone).toBeUndefined();
+  });
+});
 
 describe('importar o mesmo arquivo duas vezes não duplica ninguém', () => {
   it('CSV: a segunda vez reconhece todos (por CPF ou por nome + função) e não grava nada', () => {
@@ -76,7 +88,7 @@ describe('importar o mesmo arquivo duas vezes não duplica ninguém', () => {
 
 describe('reconhecer a pessoa', () => {
   const pessoa = (nome: string, funcao: string, setor: string, ativo = true, consentimentoWhatsApp = false) =>
-    ({ nome, funcao, setor, turnoPadrao: 'm', sexo: '' as const, telefone: '', consentimentoWhatsApp, ativo, historicoLojas: [] });
+    ({ nome, funcao, setor, turnoPadrao: 'm', sexo: '' as const, consentimentoWhatsApp, ativo, historicoLojas: [] });
   const banco: Existente[] = [
     { id: 'a', dados: pessoa('Ana Souza', 'Operadora de caixa', 'cx', true, true), cpf: '52998224725' },
     { id: 'j1', dados: pessoa('João Silva', 'Repositor', 'cx') },

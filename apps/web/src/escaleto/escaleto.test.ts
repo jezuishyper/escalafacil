@@ -38,7 +38,9 @@ describe('camada 1: problemas do motor', () => {
   it('problema do turno aparece uma vez só e leva para revisar o turno', () => {
     const e = entrada({ ana: [T, T, T, T, T, F, F], bia: [T, T, T, T, T, F, F] }, '17:00'); // 9h de trabalho
     const itens = explicarProblemas(validarSemana(e).problemas, nomes).filter(i => i.acao?.tipo === 'revisar-turnos');
-    expect(itens).toHaveLength(1);
+    // Limite do dia e limite da semana: um item cada, e não um por pessoa.
+    expect(itens).toHaveLength(2);
+    expect(itens[1]?.titulo).toBe('2 pessoas: seriam 45h na semana. O máximo é 42h.');
   });
 });
 
@@ -78,5 +80,12 @@ describe('camada 3: avisos', () => {
     const e = entrada({ ana: [T, T, T, T, T, F, F] }, '16:20');
     const itens = avisosDaSemana({ entrada: e, resumo: validarSemana(e).resumo, dias: diasDaSemana(e), nomes, temEscala: true, semana: null });
     expect(itens.find(i => i.chave === 'limite|ana')?.texto).toContain('41h40');
+  });
+  it('muita gente perto do limite vira um aviso só', () => {
+    const ids = ['a', 'b', 'c', 'd'];
+    const e = entrada(Object.fromEntries(ids.map(id => [id, [T, T, T, T, T, F, F]])), '16:24');
+    e.colaboradores = ids.map(id => ({ id, nome: id, setorId: 'cx', turnoPadraoId: 'm', sexo: 'F' as const }));
+    const itens = avisosDaSemana({ entrada: e, resumo: validarSemana(e).resumo, dias: diasDaSemana(e), nomes, temEscala: true, semana: null });
+    expect(itens.filter(i => i.chave.startsWith('limite')).map(i => i.titulo)).toEqual(['4 pessoas estão perto do limite da semana']);
   });
 });

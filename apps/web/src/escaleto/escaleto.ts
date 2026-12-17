@@ -25,12 +25,17 @@ const DO_TURNO = new Set(['turno-limite-diario', 'turno-pausa-minima', 'turno-pa
 const noDia = (d: number) => `${d > 4 ? 'no' : 'na'} ${(NOMES_DIAS_COMPLETOS[d] ?? '').toLowerCase()}`;
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
+/** Até este número de pessoas, um aviso para cada; acima disso, um aviso só para todas. */
+const MAX_AVISOS_IGUAIS = 3;
+
 /** Camada 1: problemas do motor, um item por pessoa e regra, os que bloqueiam primeiro. */
 export function explicarProblemas(problemas: Problema[], nomes: Record<string, string>): ItemDoEscaleto[] {
   const vistos = new Set<string>();
   const itens: ItemDoEscaleto[] = [];
   for (const p of [...problemas].sort((a, b) => (a.gravidade === b.gravidade ? 0 : a.gravidade === 'bloqueia' ? -1 : 1))) {
-    const doTurno = DO_TURNO.has(p.regra);
+    // Horas demais na semana só por causa do turno (o motor marca como alerta): o conserto é no turno, não na pessoa.
+    const semanalDoTurno = p.regra === 'limite-semanal' && p.gravidade === 'alerta';
+    const doTurno = DO_TURNO.has(p.regra) || semanalDoTurno;
     // Problema do turno se repete em toda pessoa daquele turno: mostra uma vez só.
     const chave = doTurno ? `${p.regra}|${p.mensagem}` : `${p.colaboradorId}|${p.regra}`;
     if (vistos.has(chave)) continue;
@@ -39,8 +44,9 @@ export function explicarProblemas(problemas: Problema[], nomes: Record<string, s
     itens.push({
       chave,
       gravidade: p.gravidade,
-      titulo: doTurno ? p.mensagem : `${nome}: ${p.mensagem}`,
-      texto: p.explicacao,
+      titulo: semanalDoTurno ? comQuantas(problemas.filter(x => x.regra === p.regra && x.mensagem === p.mensagem).length, nome, p.mensagem)
+        : doTurno ? p.mensagem : `${nome}: ${p.mensagem}`,
+      texto: semanalDoTurno ? 'O horário do turno passa do limite da lei. Ajuste o turno e a semana de todos se acerta.' : p.explicacao,
       baseLegal: p.baseLegal,
       acao: doTurno
         ? { tipo: 'revisar-turnos', rotulo: 'Revisar o turno' }
@@ -49,6 +55,8 @@ export function explicarProblemas(problemas: Problema[], nomes: Record<string, s
   }
   return itens;
 }
+
+const comQuantas = (n: number, nome: string, mensagem: string) => (n > 1 ? `${n} pessoas: ${mensagem.charAt(0).toLowerCase()}${mensagem.slice(1)}` : `${nome}: ${mensagem}`);
 
 /** Faltas de gente por setor, como itens do Escaleto (com o botão de ver quem cobre). */
 export function explicarFaltas(faltas: Falta[], setores: Record<string, string>, turnos: Record<string, string>): ItemDoEscaleto[] {
@@ -90,9 +98,19 @@ export function avisosDaSemana(o: {
   });
   // Pessoa dentro da regra, mas a 1 hora ou menos do limite semanal.
   const pacote = escolherPacote(entrada.pacotes, entrada.segunda, { antecipar: !!entrada.loja.anteciparFase40h });
-  for (const [id, r] of Object.entries(resumo.porColaborador)) {
+  const perto = Object.entries(resumo.porColaborador).filter(([, r]) => {
     const sobra = pacote.limiteSemanalMin - r.minutosTrabalhados;
-    if (r.valido && sobra >= 0 && sobra <= 60) {
+    return r.valido && sobra >= 0 && sobra <= 60;
+  });
+  // No turno de 8h24, a equipe inteira fecha as 42h: um aviso por pessoa esconderia o que importa.
+  if (perto.length > MAX_AVISOS_IGUAIS) {
+    itens.push({
+      chave: 'limite', gravidade: 'aviso',
+      titulo: `${perto.length} pessoas estão perto do limite da semana`,
+      texto: `Elas já têm quase todas as ${formatarHoras(pacote.limiteSemanalMin)} permitidas. Hora extra ou mais um dia passa do limite.`,
+    });
+  } else {
+    for (const [id, r] of perto) {
       itens.push({
         chave: `limite|${id}`, gravidade: 'aviso',
         titulo: `${nomes[id] ?? 'Uma pessoa'} está perto do limite da semana`,

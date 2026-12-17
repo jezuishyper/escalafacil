@@ -11,7 +11,8 @@ import { onCall, onRequest, type CallableRequest } from 'firebase-functions/v2/h
 import { segundaDaSemana } from '@escalafacil/motor';
 import type { Cobertura } from '@escalafacil/tipos';
 import type { Contexto } from './comum.js';
-import { noEmulador, projetoAtual } from './google.js';
+import { acaoDoAdmin as acaoAdm, fichaDaEmpresa as fichaEmp, listarEmpresas as listarEmp, saudeDasFuncoes as saudeFn, visaoGeral as visaoGer } from './admin.js';
+import { correioDoFirebase, noEmulador, projetoAtual, saudePeloMonitoring } from './google.js';
 import { aprovarCobertura as aprovar, cancelarCobertura as cancelarCob, horasEmOutrasLojas as horasFora, pedirCobertura as pedir } from './coberturas.js';
 import { alterarModoEquipe as alterarModo, criarEmpresa as criarEmp } from './empresa.js';
 import { registrarEnvio as registrarEnv } from './envios.js';
@@ -33,15 +34,25 @@ const balde = (): Balde => getStorage().bucket();
 /** Chave dos links assinados dos PDFs: só no Secret Manager (firebase functions:secrets:set CHAVE_LINKS_PDF). */
 const chaveDosLinks = defineSecret('CHAVE_LINKS_PDF');
 
+/** Nomes das funções (para a tela de saúde do admin). Mantenha junto com os exports abaixo. */
+const FUNCOES = [
+  'criarEmpresa', 'criarLoja', 'convidarMembro', 'alterarAcesso', 'alterarModoEquipe', 'publicarSemana', 'reabrirSemana',
+  'atualizarHorarios', 'marcarFerias', 'cancelarFerias', 'pedirCobertura', 'aprovarCobertura', 'cancelarCobertura',
+  'horasEmOutrasLojas', 'registrarEnvio', 'linkDoPdf', 'baixarPdf', 'gerarPdf', 'gerarPdfs', 'gerarResumoDaCobertura',
+  'gerarResumoDasFerias', 'gerarResumo', 'gerarResumoDaLinha', 'adminVisaoGeral', 'adminEmpresas', 'adminFicha', 'adminAcao', 'adminSaude',
+];
+const correio = correioDoFirebase();
 /**
  * Emulador local (projeto demo-*): o emulador de Auth não faz a verificação em duas etapas por
  * aplicativo, então ela é dispensada lá. No dev e no prod, o token precisa vir com o segundo fator.
  */
 const emuladorLocal = noEmulador() && projetoAtual().startsWith('demo-');
+const saude = emuladorLocal ? undefined : saudePeloMonitoring(FUNCOES);
 
 const contexto = (req: CallableRequest): Contexto => ({
   db, auth, uid: req.auth?.uid ?? '', admin: req.auth?.token.admin === true, agora: new Date(),
   segundoFator: emuladorLocal || !!(req.auth?.token.firebase as { sign_in_second_factor?: string } | undefined)?.sign_in_second_factor,
+  correio, ...(saude ? { saude } : {}),
 });
 type Dados = Record<string, unknown>;
 const chamavel = <R>(logica: (ctx: Contexto, dados: Dados) => Promise<R>) =>
@@ -62,6 +73,12 @@ export const aprovarCobertura = chamavel(aprovar);
 export const cancelarCobertura = chamavel(cancelarCob);
 export const horasEmOutrasLojas = chamavel(horasFora);
 export const registrarEnvio = chamavel(registrarEnv);
+// Painel do admin da plataforma (só com a verificação em duas etapas): números agregados, nunca dados de funcionário.
+export const adminVisaoGeral = chamavel(visaoGer);
+export const adminEmpresas = chamavel(listarEmp);
+export const adminFicha = chamavel(fichaEmp);
+export const adminAcao = chamavel(acaoAdm);
+export const adminSaude = chamavel(saudeFn);
 export const linkDoPdf = onCall({ secrets: [chaveDosLinks] }, req => linkPdf(contexto(req), (req.data ?? {}) as Dados, chaveDosLinks.value(), balde()));
 
 /** /pdf/<token>: entrega o PDF se o link estiver assinado e dentro da validade. */

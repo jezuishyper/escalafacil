@@ -351,5 +351,59 @@ export type Assinatura = {
   asaas?: { clienteId?: string; assinaturaId?: string };
 };
 
+// ---------- Painel do admin da plataforma (respostas das funções, não são caixas) ----------
+// Só números agregados, status e dados da empresa e do dono: nunca nome, CPF, telefone ou escala
+// de funcionário. Datas como texto ISO (o painel não lê o banco direto).
+
+export type VisaoGeralDaPlataforma = {
+  empresas: number;
+  lojas: number;
+  /** Colaboradores com ativo = true, somando todas as lojas. */
+  pessoasAtivas: number;
+  porStatus: Record<StatusEmpresa, number>;
+  /** Soma das mensalidades de quem paga (ativas e atrasadas), com descontos em vigor. Em reais. */
+  receitaPrevista: number;
+  /** Quanto as empresas em teste pagariam, se virassem clientes hoje. */
+  receitaEmTeste: number;
+};
+
+export type EmpresaNaLista = {
+  org: string;
+  nome: string;
+  status: StatusEmpresa;
+  plano: string;
+  nomePlano: string;
+  lojas: number;
+  /** Mensalidade de agora (com desconto em vigor), em reais. */
+  valor: number;
+  /** ISO. */
+  entrouEm: string;
+  /** Último acesso do dono (ISO), se já entrou alguma vez. */
+  ultimoAcessoDono?: string;
+};
+
+export type FichaDaEmpresa = EmpresaNaLista & {
+  cnpjRaiz: string;
+  modoEquipe: ModoEquipe;
+  testeAte?: DataIso;
+  desconto?: { percentual: number; ate: DataIso; motivo: string; emVigor: boolean };
+  dono?: { nome: string; email: string; jaEntrou: boolean };
+  lojasDetalhe: { id: string; nome: string; cidade: string; uf: string; status: StatusAssinatura; faixa: string; valor: number }[];
+  historico: { de: StatusEmpresa | null; para: StatusEmpresa; quando: string; origem: OrigemDoStatus; motivo: string }[];
+  /** Últimas 8 semanas, da mais antiga para a mais nova (segunda-feira em ISO). */
+  uso: { semana: DataIso; publicadas: number; bloqueios: number; pdfsEnviados: number }[];
+};
+
+export type AcaoDoAdmin = 'suspender' | 'reativar' | 'cancelar' | 'isentar' | 'desconto' | 'estenderTeste' | 'trocarPlano' | 'reenviarConvite';
+
+export type SaudeDasFuncoes = {
+  /** false no emulador ou se o Monitoring não respondeu. */
+  disponivel: boolean;
+  mensagem?: string;
+  /** Nome da função → erros registrados. */
+  ultimas24h: Record<string, number>;
+  ultimos7dias: Record<string, number>;
+};
+
 /** webhookEvents/{id} — escreve: servidor (fase 2). */
 export type EventoPagamento = { tipo: string; recebidoEm: Carimbo; processado: boolean };

@@ -111,6 +111,11 @@ async function iniciar(): Promise<void> {
   acaoGlobal('sair', async () => { fecharEmpresa(); await sair(); ir({ tela: '' }); });
   acaoGlobal('recarregar', () => location.reload());
   acaoGlobal('trocar-loja', el => { const r = lerRota(); ir({ ...r, loja: (el as HTMLSelectElement).value }); });
+  // Menus do topo (conta e "Mais"): fecham com um toque fora ou com Esc.
+  const fecharMenus = (fora?: Node | null) => document.querySelectorAll<HTMLDetailsElement>('.top details[open]')
+    .forEach(d => { if (!fora || !d.contains(fora)) d.open = false; });
+  document.addEventListener('click', ev => fecharMenus(ev.target as Node | null));
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') fecharMenus(); });
   mostrar(telaCarregando());
   try {
     await conectar();

@@ -20,7 +20,22 @@ export const ICONE = {
   anterior: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3 5 9l6 6"/></svg>',
   proxima: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 3 6 6-6 6"/></svg>',
   fechar: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l10 10M14 4 4 14"/></svg>',
+  troca: traco('<path d="M3 7h11l-3-3M17 13H6l3 3"/>'),
+  relogio: traco('<circle cx="10" cy="10" r="7.5"/><path d="M10 6v4.2l2.8 1.8"/>'),
+  predio: traco('<path d="M3.5 17.5V4.5A1.5 1.5 0 0 1 5 3h6.5A1.5 1.5 0 0 1 13 4.5v13M13 8.5h2.5A1.5 1.5 0 0 1 17 10v7.5M2 17.5h16M6.5 6.5h3M6.5 10h3M6.5 13.5h3"/>'),
+  mais: traco('<circle cx="4" cy="10" r="1.2"/><circle cx="10" cy="10" r="1.2"/><circle cx="16" cy="10" r="1.2"/>'),
+  abrir: '<svg width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 4.5 4.5 4.5-4.5"/></svg>',
+  busca: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="m14 14 4 4"/></svg>',
+  enviar: traco('<path d="M10 3v9M6.5 6.5 10 3l3.5 3.5M4 11v4.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V11"/>', 20),
+  seguir: '<svg width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5"/></svg>',
 };
+
+/** Iniciais para a bolinha da conta: "Dono do Piloto" vira "DP". */
+export function iniciais(nome: string): string {
+  const partes = nome.trim().split(/\s+/).filter(p => p.length > 2 || /^[A-ZÀ-Ú]/.test(p));
+  const letras = (partes.length > 1 ? [partes[0], partes[partes.length - 1]] : partes).map(p => p?.[0] ?? '');
+  return letras.join('').toUpperCase() || '?';
+}
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const partes = (iso: string) => ({ a: Number(iso.slice(0, 4)), m: Number(iso.slice(5, 7)) - 1, d: Number(iso.slice(8, 10)) });

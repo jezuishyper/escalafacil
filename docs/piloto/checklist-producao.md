@@ -10,24 +10,23 @@ Comandos rodados na pasta do projeto, no Git Bash.
 
 | | Passo | Tempo |
 |---|---|---|
-| ☐ | Login no Firebase e no Google Cloud com a conta dona do projeto: `firebase login` e `gcloud auth login` (e `gcloud auth application-default login`, usado pelos scripts de sementes e de admin) | 5 min |
+| ☑ | Login no Firebase e no Google Cloud com a conta dona do projeto (feito em 17/12/2026): `firebase login` e `gcloud auth login` (e `gcloud auth application-default login`, usado pelos scripts de sementes e de admin) | 5 min |
 | ☐ | No console do Firebase do **escalafacil-prod**, conferir: plano **Blaze**; **Firestore** `(default)` em `southamerica-east1`; **Storage** criado; **Authentication** com e-mail e senha ligado e modelos de e-mail em português | 10 min |
-| ☐ | Ter em mãos: o e-mail que recebe os alertas, a conta de faturamento (`gcloud billing accounts list`) e o orçamento do mês (sugestão: R$ 100 no piloto) | 5 min |
+| ☐ | Ter em mãos o e-mail que recebe os alertas. A conta de faturamento é a do próprio projeto, e o prod já tem orçamentos de R$ 200 ("Firebase Project escalafacil-prod-83fed" e "PROD_ESCALA"), que o script reaproveita | 1 min |
 
 ## 1. Preparar o projeto (backups, chave do PDF, alertas)
 
 ```
-ALERTA_EMAIL=voce@exemplo.com CONTA_FATURAMENTO=XXXXXX-XXXXXX-XXXXXX ORCAMENTO=100 \
-  bash scripts/producao/preparar.sh prod --confirmo-producao
+ALERTA_EMAIL=voce@exemplo.com bash scripts/producao/preparar.sh prod --confirmo-producao
 ```
 
 O que ele faz (pode rodar de novo, sem duplicar nada):
 - **Chave dos links do PDF** (`CHAVE_LINKS_PDF`) no Secret Manager, sorteada e nunca mostrada.
 - **Backups agendados do Firestore:** um diário, que guarda 7 dias, e um semanal no domingo, que guarda 14 semanas.
 - **Alerta de erro:** e-mail quando uma função do servidor registra erro, no máximo 1 a cada 30 minutos.
-- **Alerta de custo:** e-mail em 50%, 90% e 100% do orçamento do mês.
+- **Alerta de custo:** e-mail em 50%, 90% e 100% do orçamento do mês. Se o projeto já tiver um orçamento (como o prod tem), ele não cria outro, para não chegarem avisos repetidos. Para criar com outro valor num projeto sem orçamento: `ORCAMENTO=...`.
 
-Testado no dev: chave e backups criados; rodar de novo não duplicou. **Os alertas ainda não foram testados**, porque precisam do seu `gcloud auth login`: veja o passo 0.
+Testado no dev em 17/12/2026: chave, backups, canal de e-mail e alerta de erro criados, e o orçamento que já existia foi reconhecido; rodar de novo não duplicou nada. O alerta de erro foi testado com uma linha de erro de teste no log.
 
 Opcional: recuperação de qualquer momento dos últimos 7 dias (PITR), com custo pequeno a mais:
 `gcloud firestore databases update --database="(default)" --enable-pitr --project escalafacil-prod-83fed`

@@ -2,10 +2,10 @@
 // e grava na Auditoria. A lógica fica nos módulos; aqui só a ligação com o Firebase.
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
-import { setGlobalOptions } from 'firebase-functions/v2';
-import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { logger, setGlobalOptions } from 'firebase-functions/v2';
+import { onDocumentCreated, onDocumentWritten, type Change, type DocumentSnapshot, type FirestoreEvent } from 'firebase-functions/v2/firestore';
 import { defineSecret } from 'firebase-functions/params';
 import { onCall, onRequest, type CallableRequest } from 'firebase-functions/v2/https';
 import { segundaDaSemana } from '@escalafacil/motor';
@@ -96,18 +96,28 @@ export const gerarPdfs = onDocumentCreated({ document: 'orgs/{org}/lojas/{loja}/
 export const gerarResumoDaCobertura = onDocumentWritten('orgs/{org}/coberturas/{id}', async ev => {
   const c = (ev.data?.after.data() ?? ev.data?.before.data()) as Cobertura | undefined;
   if (!c) return;
-  await Promise.all([c.lojaBase, c.lojaDestino].map(l => atualizarResumo(db, ev.params.org, l, segundaDaSemana(c.dia), new Date())));
+  await Promise.all([c.lojaBase, c.lojaDestino].map(l => atualizarResumo(db, ev.params.org, l, segundaDaSemana(c.dia), new Date(), mudouEm(ev))));
 });
 
 /** Férias marcadas ou canceladas: refaz os resumos das semanas do período. */
 export const gerarResumoDasFerias = onDocumentWritten('orgs/{org}/lojas/{loja}/ferias/{id}', async ev => {
   const f = (ev.data?.after.data() ?? ev.data?.before.data()) as { inicio: string; fim: string } | undefined;
   if (!f) return;
-  await Promise.all(semanasDoPeriodo(f.inicio, f.fim).map(s => atualizarResumo(db, ev.params.org, ev.params.loja, s, new Date())));
+  await Promise.all(semanasDoPeriodo(f.inicio, f.fim).map(s => atualizarResumo(db, ev.params.org, ev.params.loja, s, new Date(), mudouEm(ev))));
 });
+
+/** Hora do banco em que o documento do gatilho foi gravado (apagado: a hora do evento). */
+function mudouEm(ev: FirestoreEvent<Change<DocumentSnapshot> | undefined>): Timestamp {
+  const depois = ev.data?.after;
+  return depois?.exists && depois.updateTime ? depois.updateTime : Timestamp.fromDate(new Date(ev.time));
+}
 
 /** Atualiza resumos/{semana} quando a semana ou uma linha dela muda. */
 export const gerarResumo = onDocumentWritten('orgs/{org}/lojas/{loja}/semanas/{semana}', ev =>
-  atualizarResumo(db, ev.params.org, ev.params.loja, ev.params.semana, new Date()));
-export const gerarResumoDaLinha = onDocumentWritten('orgs/{org}/lojas/{loja}/semanas/{semana}/linhas/{colab}', ev =>
-  atualizarResumo(db, ev.params.org, ev.params.loja, ev.params.semana, new Date()));
+  atualizarResumo(db, ev.params.org, ev.params.loja, ev.params.semana, new Date(), mudouEm(ev)));
+// Montar a escala ou importar grava a equipe inteira de uma vez: um gatilho por linha, todos querendo o mesmo cálculo.
+// Um por vez em cada instância: o primeiro calcula e os seguintes veem que o resumo já cobre a mudança deles.
+export const gerarResumoDaLinha = onDocumentWritten({ document: 'orgs/{org}/lojas/{loja}/semanas/{semana}/linhas/{colab}', concurrency: 1 }, async ev => {
+  const resultado = await atualizarResumo(db, ev.params.org, ev.params.loja, ev.params.semana, new Date(), mudouEm(ev));
+  logger.info('resumo da semana', { loja: ev.params.loja, semana: ev.params.semana, resultado });
+});

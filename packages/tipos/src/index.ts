@@ -287,6 +287,8 @@ export type Resumo = {
   alertas: number;
   bloqueios: number;
   coberturas: number;
+  /** Hora do banco em que a leitura do cálculo começou: gatilho de mudança anterior a ela não recalcula. */
+  lidoEm: Carimbo;
   atualizadoEm: Carimbo;
 };
 

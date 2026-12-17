@@ -10,7 +10,7 @@ const T: Celula = { tipo: 'TURNO', turnoId: 'm' };
 const F: Celula = { tipo: 'FOLGA', turnoId: '' };
 const X: Celula = { tipo: 'AUSENCIA', turnoId: '', ferias: true };
 const loja: Loja = { nome: 'Centro', cidade: 'Caruaru', cidadeId: 'caruaru', uf: 'PE', segmento: 'comercio', cnpj: '', fuso: 'America/Recife', assinatura: { status: 'ativa', plano: 'mensal' } };
-const pessoa = (nome: string): Colaborador => ({ nome, funcao: '', setor: 'geral', turnoPadrao: 'm', sexo: 'M', telefone: '', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] });
+const pessoa = (nome: string): Colaborador => ({ nome, funcao: '', setor: 'geral', turnoPadrao: 'm', sexo: 'M', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] });
 const config: ConfigLoja = {
   dias: [0, 1, 2, 3, 4, 5, 6].map(dia => ({ dia, aberto: dia < 6, inicio: '07:00', fim: '20:00' })),
   turnos: [{ id: 'm', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 }],

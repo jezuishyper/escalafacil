@@ -254,12 +254,14 @@ describe('10. jornada (horas em outras lojas) só o dono lê direto', () => {
   });
 });
 
-describe('11. CPF: só o dono e o gerente da loja veem', () => {
+describe('11. CPF e celular: só o dono e o gerente da loja veem', () => {
   it('dono e gerente da loja leem e gravam', async () => {
     for (const uid of ['dono_a', 'ger1']) {
       await assertSucceeds(getDoc(doc(db(uid), L('loja1', '/documentos/ana'))));
       await assertSucceeds(getDocs(collection(db(uid), L('loja1', '/documentos'))));
       await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf: '11144477735' }));
+      await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/caio')), { telefone: '81990000002' }));
+      await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf: '11144477735', telefone: '81990000003' }));
     }
   });
   it('supervisor, leitura, gerente de outra loja e outra empresa não leem', async () => {
@@ -269,8 +271,11 @@ describe('11. CPF: só o dono e o gerente da loja veem', () => {
     }
     await assertFails(getDoc(doc(db(null), L('loja1', '/documentos/ana'))));
   });
-  it('só 11 dígitos e nada além do CPF; loja suspensa não grava', async () => {
+  it('só CPF de 11 dígitos e celular de 10 a 13; nada além; loja suspensa não grava', async () => {
     const g = db('ger1');
+    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { telefone: '(81) 99000-0001' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { telefone: '123' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), {}));
     await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { cpf: '111.444.777-35' }));
     await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { cpf: '11144477735', nome: 'Bia' }));
     await assertFails(setDoc(doc(db('ger3'), L('loja3', '/documentos/bia')), { cpf: '11144477735' }));
@@ -301,6 +306,8 @@ describe('formato do que o navegador grava', () => {
     const g = db('ger1');
     await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x')), { ...colaborador, sexo: 'X' }));
     await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x')), { ...colaborador, salario: 1000 }));
+    // O celular não fica no cadastro, que o supervisor e o papel leitura leem: só em Documentos.
+    await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x')), { ...colaborador, telefone: '81990000001' }));
     await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x')), { ...colaborador, nome: '' }));
     await assertFails(deleteDoc(doc(g, L('loja1', '/colaboradores/ana'))));
   });

@@ -24,8 +24,9 @@ beforeEach(async () => {
   });
   for (const [id, nome] of [['ana', 'Ana Souza'], ['bruno', 'Bruno Lima']]) {
     await db.doc(`orgs/${org}/lojas/${loja}/colaboradores/${id}`).set({
-      nome, funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: 'F', telefone: '81999990000', consentimentoWhatsApp: true, ativo: true, historicoLojas: [],
+      nome, funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: 'F', consentimentoWhatsApp: true, ativo: true, historicoLojas: [],
     });
+    await db.doc(`orgs/${org}/lojas/${loja}/documentos/${id}`).set({ cpf: '52998224725', telefone: '81999990000' });
   }
   await db.doc(`orgs/${org}/lojas/${loja}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
   for (const id of ['ana', 'bruno']) {
@@ -45,7 +46,7 @@ describe('PDF gerado no servidor a partir da semana publicada', () => {
     expect(p.folha?.pessoas).toEqual({ ana: { nome: 'Ana Souza', funcao: 'Caixa', setor: 'geral' }, bruno: { nome: 'Bruno Lima', funcao: 'Caixa', setor: 'geral' } });
     expect(p.folha?.publicadaPorNome).toBe('Gerente Um');
     expect(p.folha?.regra).toMatchObject({ limiteSemanalMin: 2520, limiteDiarioMin: 504 });
-    expect(JSON.stringify(p.folha)).not.toContain('81999990000');
+    expect(JSON.stringify(p)).not.toMatch(/81999990000|52998224725/);
 
     await aoPublicar(db, balde, org, loja, publicacaoId);
     const { pdf } = await publicacao(publicacaoId);

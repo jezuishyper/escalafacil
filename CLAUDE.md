@@ -65,8 +65,8 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 | Auditoria | E/auditoria/{id} | quem, o quê, quando, loja | servidor | `functions/src/auditoria.ts` · `telas/historico.ts` |
 | Loja | L | nome, cidade, cidadeId, uf, segmento, cnpj, fuso, assinatura{status,plano} | servidor | `functions/src/lojas.ts` · `telas/loja.ts` |
 | Configuração | L/config/atual | dias (horários), turnos, modo, setores (mínimos), feriados (regra de cada um), turnosArquivados, pacoteRegras, anteciparFase40h, convencao, historico[] | dono, supervisor | `telas/loja.ts` |
-| Colaboradores | L/colaboradores/{colab} | nome, funcao, setor, turnoPadrao, sexo, telefone, consentimentoWhatsApp, ativo, historicoLojas[], diasSeguidosAntes, domingosSeguidosAntes, semanaDoHistorico | gerente, dono | `telas/equipe.ts` |
-| Documentos | L/documentos/{colab} | cpf (só números) — só dono e gerente da loja leem | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/importacao.ts` |
+| Colaboradores | L/colaboradores/{colab} | nome, funcao, setor, turnoPadrao, sexo, consentimentoWhatsApp, ativo, historicoLojas[], diasSeguidosAntes, domingosSeguidosAntes, semanaDoHistorico | gerente, dono | `telas/equipe.ts` |
+| Documentos | L/documentos/{colab} | cpf e telefone (só números, os dois opcionais) — só dono e gerente da loja leem | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/importacao.ts` |
 | Férias | L/ferias/{id} | colaboradorId, inicio, fim, criadaPor | servidor | `functions/src/ferias.ts` · `packages/motor/src/ferias.ts` · `apps/web/src/telas/ferias.ts` |
 | Semanas | L/semanas/{semana} | status (rascunho/publicada), versao, pacoteUsado, publicadaPor, retrato (turnos, dias, modo, setores, feriados e férias como estavam ao publicar; reabrir mantém, sem as férias, e `atualizarHorarios` apaga) | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
 | Linhas da semana | L/semanas/{semana}/linhas/{colab} | dias[7], ausencias, versao, atualizadoPor | gerente, só em rascunho | `telas/escala.ts` · `packages/motor` |

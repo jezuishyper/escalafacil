@@ -144,15 +144,16 @@ service cloud.firestore {
           allow read: if acessaLoja(org, loja);
         }
 
-        // CPF fica à parte do cadastro: só o dono e o gerente da loja veem (LGPD; o supervisor
-        // e o papel leitura leem o cadastro, mas não o CPF).
+        // CPF e celular ficam à parte do cadastro: só o dono e o gerente da loja veem (LGPD; o
+        // supervisor e o papel leitura leem o cadastro, mas não o CPF nem o celular).
         match /documentos/{colab} {
           allow read: if temPapelNaLoja(org, loja, ['dono', 'gerente']);
           allow create, update: if temPapelNaLoja(org, loja, ['dono', 'gerente'])
             && lojaAtiva(org, loja)
-            && request.resource.data.keys().hasOnly(['cpf'])
-            && request.resource.data.cpf is string
-            && request.resource.data.cpf.matches('^[0-9]{11}$');
+            && request.resource.data.keys().hasOnly(['cpf', 'telefone'])
+            && request.resource.data.keys().size() > 0
+            && (!('cpf' in request.resource.data) || (request.resource.data.cpf is string && request.resource.data.cpf.matches('^[0-9]{11}$')))
+            && (!('telefone' in request.resource.data) || (request.resource.data.telefone is string && request.resource.data.telefone.matches('^[0-9]{10,13}$')));
           allow delete: if temPapelNaLoja(org, loja, ['dono', 'gerente']) && lojaAtiva(org, loja);
         }
 
@@ -199,14 +200,13 @@ service cloud.firestore {
     // ---------- validações de formato ----------
     function colaboradorValido(d) {
       return d.keys().hasOnly([
-          'nome', 'funcao', 'setor', 'turnoPadrao', 'sexo', 'telefone', 'consentimentoWhatsApp',
+          'nome', 'funcao', 'setor', 'turnoPadrao', 'sexo', 'consentimentoWhatsApp',
           'ativo', 'historicoLojas', 'diasSeguidosAntes', 'domingosSeguidosAntes', 'semanaDoHistorico'])
         && d.keys().hasAll(['nome', 'setor', 'turnoPadrao', 'sexo', 'ativo'])
         && texto(d.nome, 120) && d.nome.size() > 0
         && d.sexo in ['M', 'F', '']
         && d.ativo is bool
         && (!('consentimentoWhatsApp' in d) || d.consentimentoWhatsApp is bool)
-        && (!('telefone' in d) || texto(d.telefone, 20))
         && (!('historicoLojas' in d) || (d.historicoLojas is list && d.historicoLojas.size() <= 50));
     }
 

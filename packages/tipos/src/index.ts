@@ -147,7 +147,7 @@ export type Colaborador = {
   setor: string;
   turnoPadrao: string;
   sexo: Sexo;
-  telefone: string;
+  /** Autorizou receber a escala por WhatsApp. O telefone fica em Documentos (só dono e gerente leem). */
   consentimentoWhatsApp: boolean;
   ativo: boolean;
   historicoLojas: { ate: DataIso; lojaId: string }[];
@@ -160,10 +160,11 @@ export type Colaborador = {
 export type Ferias = { colaboradorId: string; inicio: DataIso; fim: DataIso; criadaPor: string; criadaEm: Carimbo };
 
 /**
- * orgs/{org}/lojas/{loja}/documentos/{colab} — CPF da pessoa (só números), à parte do cadastro
- * para só o dono e o gerente da loja verem. Usado para reconhecer a pessoa na importação.
+ * orgs/{org}/lojas/{loja}/documentos/{colab} — CPF e celular da pessoa (só números), à parte do
+ * cadastro para só o dono e o gerente da loja verem. O CPF reconhece a pessoa na importação; o
+ * celular é para mandar a escala pelo WhatsApp (só com a autorização registrada no cadastro).
  */
-export type DocumentoColaborador = { cpf: string };
+export type DocumentoColaborador = { cpf?: string; telefone?: string };
 
 /**
  * Configuração da loja como estava ao publicar. Fica dentro da semana e da publicação: mudar

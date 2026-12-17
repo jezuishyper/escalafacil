@@ -15,7 +15,7 @@ const config: ConfigLoja = {
   turnosArquivados: [], pacoteRegras: '2026-12', anteciparFase40h: false, historico: [],
 };
 const colab = (nome: string, ativo = true): Colaborador => ({
-  nome, funcao: 'Caixa', setor: 'geral', turnoPadrao: 'm', sexo: 'F', telefone: '', consentimentoWhatsApp: false, ativo, historicoLojas: [], diasSeguidosAntes: 2,
+  nome, funcao: 'Caixa', setor: 'geral', turnoPadrao: 'm', sexo: 'F', consentimentoWhatsApp: false, ativo, historicoLojas: [], diasSeguidosAntes: 2,
 });
 
 describe('ponte banco → motor', () => {

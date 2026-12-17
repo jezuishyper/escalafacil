@@ -37,7 +37,7 @@ async function montarEmpresa(): Promise<void> {
     });
     for (const [id, sexo] of [['ana', 'F'], ['bruno', 'M']]) {
       await db.doc(`orgs/${org}/lojas/${loja}/colaboradores/${id}`).set({
-        nome: id === 'ana' ? 'Ana Souza' : 'Bruno Lima', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo, telefone: '', consentimentoWhatsApp: false, ativo: true, historicoLojas: [],
+        nome: id === 'ana' ? 'Ana Souza' : 'Bruno Lima', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo, consentimentoWhatsApp: false, ativo: true, historicoLojas: [],
       });
     }
   }

@@ -36,12 +36,12 @@ export async function lerLinhas(db: Firestore, fonte: Fonte, org: string, lojaId
   return Object.fromEntries(snap.docs.map(d => [d.id, (d.data() as LinhaDaSemana).dias]));
 }
 
-/** Configuração guardada em cada semana publicada (as publicadas antes de existir o retrato usam a atual). */
+/** Configuração guardada em cada semana publicada ou reaberta (as publicadas antes de existir o retrato usam a atual). */
 export async function lerRetratos(db: Firestore, fonte: Fonte, org: string, lojaId: string, semanas: string[]): Promise<Map<string, RetratoDaConfig>> {
   const docs = await Promise.all(semanas.map(s => lerDoc(db, fonte, `orgs/${org}/lojas/${lojaId}/semanas/${s}`)));
   return new Map(docs.flatMap((d, i) => {
     const s = d.data() as Semana | undefined;
-    return s?.status === 'publicada' && s.retrato ? [[semanas[i] ?? '', s.retrato] as const] : [];
+    return s?.retrato ? [[semanas[i] ?? '', s.retrato] as const] : [];
   }));
 }
 

@@ -5,7 +5,7 @@ import {
   paraMinutos, segundaDaSemana, semanasParaLer, simular, somarDias, sugerirCorrecao, validarSemana,
   type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type HorasExternas, type PacoteRegras, type Problema, type SaidaValidacao, type Turno,
 } from '@escalafacil/motor';
-import type { ConfigLoja } from '@escalafacil/tipos';
+import type { ConfigLoja, RetratoDaConfig } from '@escalafacil/tipos';
 import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
 import { avisosDaSemana, explicarFaltas, explicarProblemas, textoParaPublicar, type ItemDoEscaleto } from '../escaleto/escaleto.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
@@ -17,9 +17,10 @@ import {
 import { observarQuemVem, type CoberturaComId } from '../dados/coberturas.js';
 import { quemVemCobrir } from '../escala/coberturas.js';
 import { gravacoesDaCorrecao, linhaNova, type Gravacao } from '../escala/gravacoes.js';
-import { horasEmOutrasLojas, publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
+import { atualizarHorarios, horasEmOutrasLojas, publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
 import { paraHorasExternas } from '../escala/externas.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
+import { efeitoDaAtualizacao, oQueMudou } from '../escala/atualizacao.js';
 import { abrirCancelarFerias, abrirMarcarFerias, blocoDeFerias } from './ferias.js';
 import { avisar, confirmar } from '../ui/avisos.js';
 import { ICONE, carregando, diaMes, esc, falhou, noDia, nomeDaSemana, se } from '../ui/html.js';
@@ -66,18 +67,24 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   let cache: { chave: string; vizinhas: SemanasVizinhas; calc: Calculo } | undefined;
 
   // ---------- cálculo (motor) ----------
+  /** A semana como o motor a recebe, com a configuração guardada nela ou (sem retrato) com a de hoje. */
+  function entradaCom(retrato: RetratoDaConfig | undefined) {
+    const { loja, config, equipe, semana, vizinhas, pacotes, externas, ferias } = s;
+    if (!loja || !config || !equipe || !semana || !vizinhas || !pacotes || !externas || !ferias) return null;
+    const semanas = new Map(vizinhas.linhas).set(segunda, Object.fromEntries(Object.entries(semana.linhas).map(([id, l]) => [id, l.dias])));
+    const retratos = new Map([...vizinhas.retratos, ...(retrato ? [[segunda, retrato] as const] : [])]);
+    const colaboradores = Object.fromEntries(equipe.map(c => [c.id, c]));
+    return paraEntrada({ loja, config, colaboradores, pacotes, ferias }, lojaId, segunda, estado.hoje, semanas, externas, retratos);
+  }
+
   function calcular(): Calculo | null {
     const { loja, equipe, semana, vizinhas, pacotes, externas, ferias } = s;
     const config = configDaSemana();
     if (!loja || !config || !equipe || !semana?.carregada || !vizinhas || !pacotes || !externas || !ferias) return null;
     const chave = JSON.stringify([config, equipe, semana.linhas, semana.semana, pacotes.length, estado.hoje, externas, ferias]);
     if (cache?.chave === chave && cache.vizinhas === vizinhas) return cache.calc;
-    const semanas = new Map(vizinhas.linhas);
-    const retrato = semana.semana?.retrato;
-    const retratos = new Map([...vizinhas.retratos, ...(publicada() && retrato ? [[segunda, retrato] as const] : [])]);
-    semanas.set(segunda, Object.fromEntries(Object.entries(semana.linhas).map(([id, l]) => [id, l.dias])));
-    const colaboradores = Object.fromEntries(equipe.map(c => [c.id, c]));
-    const entrada = paraEntrada({ loja, config, colaboradores, pacotes, ferias }, lojaId, segunda, estado.hoje, semanas, externas, retratos);
+    const entrada = entradaCom(semana.semana?.retrato);
+    if (!entrada) return null;
     const dias = diasDaSemana(entrada);
     // Na semana publicada, quem saiu da equipe depois continua aparecendo.
     const pessoas = equipe.filter(c => c.ativo || (publicada() && semana.linhas[c.id]));
@@ -115,10 +122,15 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   /** A pessoa trabalha em outra loja neste dia (modo compartilhada). */
   const emOutraLoja = (colab: string, data: string | undefined) => (s.externas?.[colab] ?? []).some(j => j.data === data);
 
-  /** A configuração que vale nesta semana: na publicada, a que foi guardada ao publicar. */
+  /** A configuração que vale nesta semana: na publicada e na reaberta, a que foi guardada ao publicar. */
   const configDaSemana = (): ConfigLoja | null | undefined => {
-    const retrato = publicada() ? s.semana?.semana?.retrato : undefined;
+    const retrato = s.semana?.semana?.retrato;
     return s.config && retrato ? { ...s.config, ...retrato } : s.config;
+  };
+  /** Semana reaberta em que a loja mudou depois da publicação: o que ficaria diferente com a configuração de hoje. */
+  const mudouDesdeAPublicacao = () => {
+    const retrato = s.semana?.semana?.retrato;
+    return !publicada() && retrato && s.config ? oQueMudou(retrato, s.config, segunda) : [];
   };
   const nomesDosSetores = () => Object.fromEntries((configDaSemana()?.setores ?? []).map(x => [x.id, x.nome]));
   const nomesDosTurnos = () => Object.fromEntries((configDaSemana()?.turnos ?? []).map(t => [t.id, t.nome]));
@@ -596,6 +608,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       </div>
       ${s.loja && !lojaGravavel(s.loja) ? `<div class="alert" role="status">A assinatura desta loja está ${s.loja.assinatura.status === 'cancelada' ? 'cancelada' : 'suspensa'}: a escala fica só para consulta.</div>` : ''}
       ${publicada() && !antesDaLei() ? '<div class="good" role="status">Semana publicada. Para mudar, reabra com o motivo: a versão publicada fica guardada no histórico.</div>' : ''}
+      ${mudouDesdeAPublicacao().length ? `<div class="alert between" role="status"><span>Esta semana usa os horários de quando foi publicada. A loja mudou depois.</span>
+        ${c && editavel() ? `<button type="button" class="btn clear" data-acao="atualizar-horarios" ${ocupado}>Atualizar para os turnos de hoje</button>` : ''}</div>` : ''}
       ${s.semExternas ? '<div class="alert" role="status">Não deu para buscar as horas desta equipe em outras lojas. A conferência da tela pode deixar passar algo; o servidor confere tudo ao publicar.</div>' : ''}
       ${estado.empresa?.modoEquipe === 'compartilhada' && !s.semExternas ? '<p class="muted" style="margin:0">Equipe compartilhada: as horas e os dias em outras lojas já entram na conta. O descanso entre jornadas em lojas diferentes é conferido pelo servidor ao publicar.</p>' : ''}
       ${!s.semana?.pendente ? '' : navigator.onLine
@@ -715,7 +729,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   function reabrir(): void {
     confirmar({
       titulo: 'Reabrir a semana para mudar?',
-      texto: 'A versão publicada fica guardada no histórico. O rascunho passa a usar os turnos e horários de hoje da loja. Depois de mudar, publique de novo.',
+      texto: 'A versão publicada fica guardada no histórico. O rascunho continua com os turnos e horários de quando ela foi publicada. Depois de mudar, publique de novo.',
       campo: { rotulo: 'Motivo da mudança', dica: 'Ex.: Ana trocou a folga de quarta para quinta.', max: 500 },
       acoes: [{
         rotulo: 'Reabrir', executar: async motivo => {
@@ -724,6 +738,36 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
           s.ocupado = ''; redesenhar();
         },
       }],
+    });
+  }
+
+  /** Mostra o antes e o depois; só troca com o ok de quem pediu. */
+  function atualizar(): void {
+    const mudou = mudouDesdeAPublicacao();
+    const c = calcular();
+    const nova = entradaCom(undefined);
+    if (!mudou.length || !c || !nova || !editavel()) return;
+    const { horas, novosBloqueios } = efeitoDaAtualizacao(c.validacao, validarSemana(nova));
+    const nome = (id: string) => s.equipe?.find(x => x.id === id)?.nome ?? 'Pessoa';
+    const iguais = new Map<string, string[]>();
+    horas.forEach(h => { const k = `${h.antes} → ${h.depois}`; iguais.set(k, [...(iguais.get(k) ?? []), nome(h.id)]); });
+    confirmar({
+      titulo: 'Atualizar para os turnos de hoje?',
+      texto: 'As pessoas e as folgas ficam como estão. Nada muda antes de você confirmar.',
+      miolo: `
+        <div class="stack antes-depois">${mudou.map(m => `<div><h3>${esc(m.item)}</h3><div class="lado">
+          <div><div class="muted">Antes</div>${esc(m.antes)}</div><div><div class="muted">Depois</div><strong>${esc(m.depois)}</strong></div></div></div>`).join('')}</div>
+        <h3>Horas da semana</h3>
+        ${iguais.size ? `<ul>${[...iguais].map(([k, quem]) => `<li>${esc(k)}: ${quem.length > 3 ? `${quem.length} pessoas` : esc(lista(quem))}</li>`).join('')}</ul>` : '<p class="text">Ninguém muda de total de horas.</p>'}
+        ${novosBloqueios.length ? `<div class="alert"><strong>Vai ser preciso corrigir antes de publicar:</strong><ul>${novosBloqueios.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join('')}${novosBloqueios.length > 5 ? `<li>e mais ${novosBloqueios.length - 5}</li>` : ''}</ul></div>` : ''}`,
+      acoes: [{
+        rotulo: 'Atualizar os horários', executar: async () => {
+          s.ocupado = 'atualizar'; redesenhar();
+          try { await atualizarHorarios(org, lojaId, segunda); avisar('Pronto: esta semana agora usa os turnos de hoje. Confira e publique de novo.'); } catch (e) { avisar(mensagemDeErro(e)); }
+          s.ocupado = ''; redesenhar();
+        },
+      }],
+      cancelar: 'Manter como está',
     });
   }
 
@@ -890,6 +934,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       montar,
       publicar,
       reabrir,
+      'atualizar-horarios': atualizar,
     },
   };
 }

@@ -20,6 +20,9 @@ export const publicarSemana = (org: string, loja: string, semana: string) =>
   chamar<object, { publicacaoId: string; hash: string; pacote: string; alertas: number }>('publicarSemana', { org, loja, semana });
 export const reabrirSemana = (org: string, loja: string, semana: string, motivo: string) =>
   chamar<object, { versao: number }>('reabrirSemana', { org, loja, semana, motivo });
+/** Semana reaberta: troca os horários guardados nela pelos de hoje da loja. */
+export const atualizarHorarios = (org: string, loja: string, semana: string) =>
+  chamar<object, { versao: number }>('atualizarHorarios', { org, loja, semana });
 export type ResultadoDasFerias = { id: string; reabertas: string[]; passadas: string[]; coberturas: string[] };
 export const marcarFerias = (org: string, loja: string, d: { colaboradorId: string; inicio: string; fim: string; reabrir: boolean }) =>
   chamar<object, ResultadoDasFerias>('marcarFerias', { org, loja, ...d });

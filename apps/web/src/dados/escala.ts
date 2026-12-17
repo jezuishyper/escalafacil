@@ -45,9 +45,9 @@ export function observarSemana(org: string, loja: string, s: string, aoMudar: (e
   return () => { a(); b(); };
 }
 
-export type SemanasVizinhas = { linhas: Map<string, Linhas>; /** Configuração guardada nas publicadas. */ retratos: Map<string, RetratoDaConfig> };
+export type SemanasVizinhas = { linhas: Map<string, Linhas>; /** Configuração guardada nas publicadas e nas reabertas. */ retratos: Map<string, RetratoDaConfig> };
 
-/** Várias semanas (contexto do motor: semanas antes e depois), com o retrato das publicadas. */
+/** Várias semanas (contexto do motor: semanas antes e depois), com a configuração guardada nas que têm. */
 export async function lerVariasSemanas(org: string, loja: string, semanas: string[]): Promise<SemanasVizinhas> {
   const { db } = fb();
   const [snaps, docs] = await Promise.all([
@@ -59,7 +59,7 @@ export async function lerVariasSemanas(org: string, loja: string, semanas: strin
     linhas: new Map(semanas.map((s, i) => [s, Object.fromEntries((snaps[i]?.docs ?? []).map(d => [d.id, (d.data() as LinhaDaSemana).dias]))])),
     retratos: new Map(semanas.flatMap((s, i) => {
       const dados = docs[i]?.data() as Semana | undefined;
-      return dados?.status === 'publicada' && dados.retrato ? [[s, dados.retrato] as const] : [];
+      return dados?.retrato ? [[s, dados.retrato] as const] : [];
     })),
   };
 }

@@ -5,6 +5,7 @@ import { FieldValue, type DocumentReference, type Transaction } from 'firebase-a
 import { segundaDaSemana, somarDias } from '@escalafacil/motor';
 import type { Ferias, Semana } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
+import { reaberta } from './publicar.js';
 import { erro, exigirData, exigirPapel, exigirTexto, hojeNoFuso, lojaGravavel, type Contexto } from './comum.js';
 
 const MAX_DIAS = 30;
@@ -45,7 +46,7 @@ function exigirOk(abertas: Afetada[], reabrir: unknown): void {
 function reabrirTodas(ctx: Contexto, tx: Transaction, org: string, loja: string, abertas: Afetada[], motivo: string): void {
   abertas.forEach(({ semana, ref, dados }) => {
     const versao = dados.versao + 1;
-    tx.update(ref, { status: 'rascunho', versao, motivoReabertura: motivo, publicadaPor: '', publicadaEm: FieldValue.delete(), retrato: FieldValue.delete() });
+    tx.update(ref, reaberta(dados, motivo));
     registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `reabriu a semana de ${semana} (versão ${versao})`, lojaId: loja, detalhes: { motivo } });
   });
 }

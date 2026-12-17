@@ -74,7 +74,7 @@ export function telaLoja(lojaId: string): Tela {
       // O que foi salvo vira a base da tela (inclui o histórico de turnos): sem isto ela diria que falta salvar.
       s.salva = nova; s.rascunho = copiar(nova);
       s.mudouFora = false;
-      avisar('Configuração salva. Vale para rascunhos e próximas semanas. As publicadas ficam como estão.');
+      avisar('Configuração salva. Vale para rascunhos e próximas semanas. As que já foram publicadas ficam com os horários delas.');
     } catch (e) { avisar(mensagemDeErro(e)); }
     s.salvando = false; redesenhar();
   }
@@ -101,7 +101,7 @@ export function telaLoja(lojaId: string): Tela {
 
   function turnos(c: ConfigLoja): string {
     const pacote = pacoteDeHoje();
-    return secao('sTurnos', 'Turnos', `<span>Horários de trabalho. A pausa é descontada das horas. Mudanças valem para rascunhos e próximas semanas: as semanas publicadas ficam como foram publicadas.</span>
+    return secao('sTurnos', 'Turnos', `<span>Horários de trabalho. A pausa é descontada das horas. Mudanças valem para rascunhos e próximas semanas: as semanas que já foram publicadas ficam com os horários delas, mesmo reabertas.</span>
       ${pacote ? `<span>Limite de hoje: ${formatarHoras(pacote.limiteDiarioMin)} por dia e ${formatarHoras(pacote.limiteSemanalMin)} por semana.</span>` : ''}`, `
       <div class="seg" role="radiogroup" aria-label="Mínimo de pessoas">
         <label><input type="radio" name="modo" value="unico" data-mudar="modo" ${se(c.modo === 'unico', 'checked')} ${ro()}/>Mínimo por dia<small>Conta quem trabalha no dia</small></label>

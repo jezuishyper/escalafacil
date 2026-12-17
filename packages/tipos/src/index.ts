@@ -165,7 +165,7 @@ export type DocumentoColaborador = { cpf: string };
  * turnosArquivados: só os que a semana usa. historico: só as versões que tocam a semana.
  */
 export type RetratoDaConfig = Pick<ConfigLoja, 'dias' | 'turnos' | 'modo' | 'setores' | 'feriados' | 'turnosArquivados' | 'anteciparFase40h' | 'historico'> & {
-  /** colaboradorId → dias (0 a 6) de férias na semana, como estavam ao publicar. */
+  /** colaboradorId → dias (0 a 6) de férias na semana, como estavam ao publicar. Só enquanto está publicada. */
   ferias?: Record<string, number[]>;
 };
 
@@ -179,7 +179,10 @@ export type Semana = {
   publicadaPor: string;
   publicadaEm?: Carimbo;
   motivoReabertura?: string;
-  /** Só na semana publicada (escreve: servidor). Reabrir apaga, e o rascunho volta a usar a configuração atual. */
+  /**
+   * Configuração de quando foi publicada (escreve: servidor). Reabrir mantém, só sem as férias, que voltam
+   * a ser as de agora. Some quando o gestor escolhe atualizar para os turnos de hoje.
+   */
   retrato?: RetratoDaConfig;
 };
 

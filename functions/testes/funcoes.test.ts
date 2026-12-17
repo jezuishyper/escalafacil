@@ -6,7 +6,7 @@ import { alterarModoEquipe, criarEmpresa } from '../src/empresa.js';
 import { cancelarFerias, marcarFerias } from '../src/ferias.js';
 import { criarLoja } from '../src/lojas.js';
 import { alterarAcesso, convidarMembro } from '../src/membros.js';
-import { hashDaPublicacao, publicarSemana, reabrirSemana } from '../src/publicar.js';
+import { atualizarHorarios, hashDaPublicacao, publicarSemana, reabrirSemana } from '../src/publicar.js';
 import { atualizarResumo } from '../src/resumos.js';
 import { AGORA, F, T, auth, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
 
@@ -270,10 +270,26 @@ describe('publicarSemana e reabrirSemana', () => {
     expect(await minutos(SEMANA)).toBe(5 * 440); // publicada: igual
     expect(await minutos(OUTRA)).toBe(5 * 345); // rascunho: turno novo
 
-    // Reabrir volta para os turnos de hoje; a versão publicada fica guardada com os dela.
-    await reabrirSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA, motivo: 'Novo horário da loja' });
-    expect((await db.doc(`${L}/semanas/${SEMANA}`).get()).get('retrato')).toBeUndefined();
+    // Reabrir mantém os horários guardados, e publicar de novo também.
+    const pedido = { org, loja: loja1, semana: SEMANA };
+    await falha(atualizarHorarios(ctx('g1'), pedido), 'failed-precondition', 'Reabra com um motivo');
+    await reabrirSemana(ctx('g1'), { ...pedido, motivo: 'Ana trocou a folga' });
+    const { ferias: _ferias, ...semFerias } = publicada?.retrato as Record<string, unknown>;
+    expect((await db.doc(`${L}/semanas/${SEMANA}`).get()).get('retrato')).toEqual(semFerias);
+    expect(await minutos(SEMANA)).toBe(5 * 440);
+    await publicarSemana(ctx('g1'), pedido);
+    expect((await db.doc(`${L}/publicacoes/${SEMANA}_v2`).get()).get('config')).toEqual(retrato?.config);
+
+    // Usar os turnos de hoje é uma escolha à parte, registrada; as versões publicadas ficam como eram.
+    await reabrirSemana(ctx('g1'), { ...pedido, motivo: 'Novo horário da loja' });
+    await falha(atualizarHorarios(ctx('g2'), pedido), 'permission-denied');
+    await falha(atualizarHorarios(ctx('leit'), pedido), 'permission-denied');
+    expect(await atualizarHorarios(ctx('g1'), pedido)).toEqual({ versao: 3 });
+    await falha(atualizarHorarios(ctx('g1'), pedido), 'failed-precondition', 'já usa os turnos de hoje');
     expect(await minutos(SEMANA)).toBe(5 * 345);
+    expect(await auditoria('para os turnos de hoje')).toHaveLength(1);
+    await publicarSemana(ctx('g1'), pedido);
+    expect((await db.doc(`${L}/publicacoes/${SEMANA}_v3`).get()).get('config.turnos')[0]).toMatchObject({ nome: 'Cedo', inicio: '06:00' });
     expect((await db.doc(`${L}/publicacoes/${SEMANA}_v1`).get()).data()).toEqual(retrato);
   });
   it('depois de 15/12/2027 o limite é 40h e 8h: o turno de 8h24 é recusado', async () => {
@@ -472,6 +488,9 @@ describe('férias por período', () => {
 
     const r = await marcarFerias(ctx('g1'), ferias({ reabrir: true }));
     expect(r.reabertas).toEqual([S2]);
+    expect((await semana(S2))?.retrato).toMatchObject({ turnos: [{ id: 'manha', inicio: '07:00' }] }); // mantém os horários
+    expect((await semana(S2))?.retrato.ferias).toBeUndefined();
+    expect(await minutos(S2)).toBe(0); // e já usa as férias novas
     expect(await semana(S2)).toMatchObject({ status: 'rascunho', versao: 2, motivoReabertura: 'Férias de Ana Souza, de 07/01/2027 a 19/01/2027' });
     expect((await db.doc(`orgs/${org}/lojas/${loja1}/publicacoes/${S2}_v1`).get()).get('linhas.ana')).toEqual(cincoDias);
 

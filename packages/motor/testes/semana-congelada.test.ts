@@ -40,6 +40,14 @@ describe('semana publicada congelada', () => {
     expect(e.loja.turnos[0]?.inicio).toBe('14:00');
     expect(validarSemana(e).resumo.bloqueios).toBeGreaterThan(0); // escalada no feriado novo
   });
+  it('reaberta: mantém os turnos guardados, mas usa a equipe e as férias de agora', () => {
+    const { ferias: _ferias, ...guardado } = retratoDaConfig(antes, SEMANA, linhas);
+    const reaberta = new Map([[SEMANA, guardado]]);
+    expect(tudo(monta(depois, SEMANA, semanas, reaberta))).toEqual(tudo(monta(antes, SEMANA, semanas)));
+    expect(monta(depois, SEMANA, semanas, reaberta, { ana: pessoa('Ana', false) }).colaboradores).toEqual([]);
+    const e = paraEntrada({ loja, config: depois, colaboradores: { ana: pessoa('Ana') }, pacotes: [PACOTE_FASE1], ferias: [{ colaboradorId: 'ana', inicio: SEMANA, fim: SEMANA }] }, 'l1', SEMANA, SEMANA, semanas, {}, reaberta);
+    expect(e.semana.ana?.[0]).toMatchObject({ tipo: 'AUSENCIA', ferias: true });
+  });
   it('turno tirado da loja continua com nome e horário na semana publicada', () => {
     const semTurno = config('14:00', '22:00', { turnos: [{ id: 'n', nome: 'Noite', codigo: 'N', inicio: '14:00', fim: '22:00', pausaMin: 60 }] });
     expect(validarSemana(monta(semTurno, SEMANA, semanas, retratos)).resumo.porColaborador.ana?.minutosTrabalhados).toBe(5 * 440);

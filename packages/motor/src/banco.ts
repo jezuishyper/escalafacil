@@ -53,7 +53,8 @@ export function retratoDaConfig(config: ConfigDoBanco, semana: string, linhas: L
 
 /**
  * Converte os dados do banco na entrada do motor. `retratos`: a configuração guardada em cada
- * semana publicada. Na semana com retrato vale o retrato; nas vizinhas, os turnos delas.
+ * semana publicada ou reaberta. Na semana com retrato vale o retrato; nas vizinhas, os turnos delas.
+ * As férias só vêm do retrato na semana publicada (a reaberta usa as de agora).
  */
 export function paraEntrada(
   dados: DadosDaLoja, lojaId: string, semana: string, hoje: string, semanas: Map<string, Linhas>, externas: HorasExternas,
@@ -67,9 +68,9 @@ export function paraEntrada(
   // Na semana publicada valem as férias guardadas ao publicar; nas outras, as de agora.
   const em = (n: number): Linhas => {
     const s = somarDias(semana, 7 * n);
-    const guardado = retratos.get(s);
+    const guardadas = retratos.get(s)?.ferias;
     return Object.fromEntries(Object.entries(semanas.get(s) ?? {}).map(([id, dias]) =>
-      [id, comFerias(dias, guardado ? guardado.ferias?.[id] ?? [] : diasDeFerias(ferias[id], s))]));
+      [id, comFerias(dias, guardadas ? guardadas[id] ?? [] : diasDeFerias(ferias[id], s))]));
   };
   return {
     segunda: semana,
@@ -89,7 +90,7 @@ export function paraEntrada(
     },
     // Os feriados da configuração já são os da loja, com a regra escolhida para cada um.
     feriados: (config.feriados ?? []).map(f => ({ id: f.id, data: f.data, nome: f.nome, abrangencia: f.abrangencia, regra: f.regra })),
-    colaboradores: Object.entries(colaboradores).filter(([id, c]) => c.ativo || (retrato && em(0)[id])).map(([id, c]) => ({
+    colaboradores: Object.entries(colaboradores).filter(([id, c]) => c.ativo || (retrato?.ferias && em(0)[id])).map(([id, c]) => ({
       id, nome: c.nome, setorId: c.setor, turnoPadraoId: c.turnoPadrao, sexo: c.sexo,
       ...(c.diasSeguidosAntes !== undefined ? { diasSeguidosAntes: c.diasSeguidosAntes } : {}),
       ...(c.domingosSeguidosAntes !== undefined ? { domingosSeguidosAntes: c.domingosSeguidosAntes } : {}),

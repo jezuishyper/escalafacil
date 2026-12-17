@@ -113,6 +113,11 @@ describe('4. semana publicada não aceita escrita pelo navegador', () => {
     await assertFails(updateDoc(doc(d, L('loja1', `/semanas/${PUBLICADA}`)), { retrato }));
     await assertFails(updateDoc(doc(d, L('loja1', `/semanas/${SEMANA}`)), { retrato }));
     await assertFails(setDoc(doc(d, L('loja1', '/semanas/2026-12-21')), { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '', retrato }));
+    // Semana reaberta: nem trocar nem tirar os horários guardados pelo navegador.
+    const reaberta = { status: 'rascunho', versao: 2, pacoteUsado: '', publicadaPor: '' };
+    await amb.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), L('loja1', '/semanas/2026-12-28')), { ...reaberta, retrato }));
+    await assertFails(setDoc(doc(d, L('loja1', '/semanas/2026-12-28')), reaberta));
+    await assertFails(updateDoc(doc(d, L('loja1', '/semanas/2026-12-28')), { retrato: { turnos: [{ id: 'x' }] } }));
   });
   it('a semana em rascunho aceita a linha', async () => {
     await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), linha(2, 'ger1')));

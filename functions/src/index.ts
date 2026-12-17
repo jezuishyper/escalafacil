@@ -12,7 +12,7 @@ import { alterarModoEquipe as alterarModo, criarEmpresa as criarEmp } from './em
 import { cancelarFerias as cancelarFer, marcarFerias as marcarFer, semanasDoPeriodo } from './ferias.js';
 import { criarLoja as criarLj } from './lojas.js';
 import { alterarAcesso as alterarAc, convidarMembro as convidar } from './membros.js';
-import { publicarSemana as publicar, reabrirSemana as reabrir } from './publicar.js';
+import { atualizarHorarios as atualizarHor, publicarSemana as publicar, reabrirSemana as reabrir } from './publicar.js';
 import { atualizarResumo } from './resumos.js';
 
 // São Paulo: mais perto dos clientes. Teto de instâncias para conter custo.
@@ -36,6 +36,7 @@ export const alterarAcesso = chamavel(alterarAc);
 export const alterarModoEquipe = chamavel(alterarModo);
 export const publicarSemana = chamavel(publicar);
 export const reabrirSemana = chamavel(reabrir);
+export const atualizarHorarios = chamavel(atualizarHor);
 export const marcarFerias = chamavel(marcarFer);
 export const cancelarFerias = chamavel(cancelarFer);
 export const pedirCobertura = chamavel(pedir);

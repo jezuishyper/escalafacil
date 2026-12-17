@@ -7,7 +7,7 @@ import { mensagemDeErro } from '../dados/erros.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, salvarConfig, type LojaComId } from '../dados/lojas.js';
 import { avisar, confirmar } from '../ui/avisos.js';
-import { carregando, diaMes, esc, falhou, se } from '../ui/html.js';
+import { ICONE, carregando, diaMes, esc, falhou, se } from '../ui/html.js';
 
 const REGRAS: { v: RegraFeriado; rotulo: string; dica: string }[] = [
   { v: 'CLOSED', rotulo: 'Loja fechada', dica: 'Ninguém trabalha; não conta como folga da semana.' },
@@ -101,7 +101,8 @@ export function telaLoja(lojaId: string): Tela {
 
   function turnos(c: ConfigLoja): string {
     const pacote = pacoteDeHoje();
-    return secao('sTurnos', 'Turnos', `<span>Horários de trabalho. A pausa é descontada das horas. Mudanças valem para rascunhos e próximas semanas: as semanas que já foram publicadas ficam com os horários delas, mesmo reabertas.</span>
+    return secao('sTurnos', 'Turnos', `<span>Horários de trabalho. A pausa é descontada das horas.</span>
+      <span>Mudanças valem para os rascunhos e as próximas semanas. Semanas já publicadas ficam com os horários delas.</span>
       ${pacote ? `<span>Limite de hoje: ${formatarHoras(pacote.limiteDiarioMin)} por dia e ${formatarHoras(pacote.limiteSemanalMin)} por semana.</span>` : ''}`, `
       <div class="seg" role="radiogroup" aria-label="Mínimo de pessoas">
         <label><input type="radio" name="modo" value="unico" data-mudar="modo" ${se(c.modo === 'unico', 'checked')} ${ro()}/>Mínimo por dia<small>Conta quem trabalha no dia</small></label>
@@ -145,7 +146,7 @@ export function telaLoja(lojaId: string): Tela {
     const proximos = c.feriados.filter(f => f.data >= estado.hoje && f.data <= ate).sort((a, b) => a.data.localeCompare(b.data));
     const nf = s.novoFeriado;
     return secao('sFeriados', 'Feriados', `<span>O que a loja faz em cada feriado. Os nacionais já vêm cadastrados; inclua os da cidade e do estado.</span>
-      <span>${REGRAS.map(r => `<b>${r.rotulo}:</b> ${r.dica}`).join('<br>')}</span>`, `
+      <details class="nota"><summary>O que cada opção quer dizer</summary><p class="muted">${REGRAS.map(r => `<b>${r.rotulo}:</b> ${r.dica}`).join('<br>')}</p></details>`, `
       <div>${proximos.length ? proximos.map(f => `
         <div class="holrow">
           <time datetime="${f.data}">${diaMes(f.data)}<small>${f.data.slice(0, 4)}</small></time>
@@ -204,11 +205,11 @@ export function telaLoja(lojaId: string): Tela {
         ${s.mudouFora && sujo() ? '<div class="alert" role="status">Outra pessoa salvou a configuração enquanto você editava. Se você salvar, a sua versão fica valendo.</div>' : ''}
         ${s.problemas.length ? `<div class="alert" role="alert"><b>Antes de salvar:</b><br>${s.problemas.map(esc).join('<br>')}</div>` : ''}
         ${horario(c)}${turnos(c)}${setores(c)}${feriados(c)}${regras(c)}
-        ${pode() ? `<div class="card pad between" style="position:sticky;bottom:12px;z-index:5">
-          <span class="muted">${sujo() ? 'Há mudanças não salvas.' : 'Tudo salvo.'}</span>
-          <div class="row">${sujo() ? '<button type="button" class="btn bare" data-acao="desfazer">Desfazer</button>' : ''}
-          <button type="button" class="btn main" data-acao="salvar" ${se(!sujo() || s.salvando, 'disabled')}>${s.salvando ? 'Salvando...' : 'Salvar mudanças'}</button></div>
-        </div>` : ''}`;
+        ${pode() ? (sujo() || s.salvando ? `<div class="barra-salvar" role="region" aria-label="Mudanças não salvas">
+          <span>Há mudanças não salvas.</span>
+          <div class="row"><button type="button" class="btn bare" data-acao="desfazer" ${se(s.salvando, 'disabled')}>Desfazer</button>
+          <button type="button" class="btn lima" data-acao="salvar" ${se(s.salvando, 'disabled')}>${s.salvando ? 'Salvando...' : 'Salvar mudanças'}</button></div>
+        </div>` : `<p class="tudo-salvo" role="status">${ICONE.ok}<span>Tudo salvo.</span></p>`) : ''}`;
     },
     ligar() {
       const desligar = [

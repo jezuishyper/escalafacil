@@ -5,8 +5,10 @@ import type { Linhas } from '@escalafacil/motor';
 import type { LinhaDaSemana, Publicacao, Resumo, Semana } from '@escalafacil/tipos';
 import {
   collection, doc, getDoc, getDocFromServer, getDocs, limit, onSnapshot, orderBy, query, runTransaction, setDoc,
-  type Unsubscribe,
+  waitForPendingWrites, type Unsubscribe,
 } from 'firebase/firestore';
+import { Caderno, situacaoNoServidor, type Guardada } from '../escala/guardadas.js';
+import type { Gravacao } from '../escala/gravacoes.js';
 import { C } from './caminhos.js';
 import { fb } from './firebase.js';
 
@@ -69,23 +71,62 @@ export class ConflitoDeVersao extends Error {
   }
 }
 
+/** Mudanças guardadas neste aparelho até o servidor confirmar (nunca descartadas sem a pessoa ver). */
+export const caderno = new Caderno(localStorage, 'escalafacil:mudancas');
+
+const MOTIVO_CONFLITO = 'Outra pessoa mudou a semana desta pessoa antes de a sua mudança chegar.';
+
 /**
- * Grava a linha da pessoa. versaoVista = a versão que estava na tela (0 se a linha não existia).
- * Resolve quando o servidor confirma; sem internet, fica pendente até a conexão voltar.
- * Se o servidor recusar porque a versão mudou, rejeita com ConflitoDeVersao.
+ * Grava a linha da pessoa com versao = vista + 1. Antes, guarda a mudança no aparelho; ela só
+ * sai de lá quando o servidor confirma. Se o servidor recusar, fica marcada como "não entrou".
+ * Sem internet, fica pendente até a conexão voltar. Rejeita com ConflitoDeVersao se outra
+ * pessoa gravou antes.
  */
-export async function gravarLinha(org: string, loja: string, s: string, colab: string, linha: Pick<LinhaDaSemana, 'dias' | 'ausencias'>, versaoVista: number): Promise<void> {
+export async function gravarLinha(org: string, loja: string, g: Gravacao): Promise<void> {
   const { db, auth } = fb();
-  const ref = doc(db, C.linha(org, loja, s, colab));
-  const nova: LinhaDaSemana = { dias: linha.dias, ausencias: linha.ausencias, versao: versaoVista + 1, atualizadoPor: auth.currentUser?.uid ?? '' };
+  const uid = auth.currentUser?.uid ?? '';
+  const ref = doc(db, C.linha(org, loja, g.semana, g.colab));
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  caderno.guardar({ ...g, id, org, loja, uid, quando: Date.now(), situacao: 'enviando' });
+  const nova: LinhaDaSemana = { dias: g.dias, ausencias: g.ausencias, versao: g.versaoVista + 1, atualizadoPor: uid };
   try {
     await setDoc(ref, nova);
+    caderno.retirar(id);
   } catch (e) {
-    if ((e as { code?: string }).code !== 'permission-denied') throw e;
+    if ((e as { code?: string }).code !== 'permission-denied') {
+      caderno.naoEntrou(id, 'O servidor não aceitou a mudança.');
+      throw e;
+    }
     const noServidor = await getDocFromServer(ref).then(d => d.data() as LinhaDaSemana | undefined).catch(() => undefined);
-    if ((noServidor?.versao ?? 0) !== versaoVista) throw new ConflitoDeVersao(colab, noServidor ?? null);
+    if ((noServidor?.versao ?? 0) !== g.versaoVista) {
+      caderno.naoEntrou(id, MOTIVO_CONFLITO);
+      throw new ConflitoDeVersao(g.colab, noServidor ?? null);
+    }
+    caderno.naoEntrou(id, 'A semana não aceita mais mudanças (publicada ou loja só para consulta).');
     throw e;
   }
+}
+
+/**
+ * Confere as mudanças guardadas que ainda estão "enviando" (por exemplo, feitas sem internet e
+ * com o app fechado antes de a conexão voltar). Espera a fila de envio esvaziar e compara com o
+ * servidor. Devolve as que não entraram agora.
+ */
+export async function conferirGuardadas(): Promise<Guardada[]> {
+  const { db, auth } = fb();
+  const uid = auth.currentUser?.uid;
+  if (!uid || !navigator.onLine) return [];
+  await waitForPendingWrites(db);
+  const novas: Guardada[] = [];
+  for (const g of caderno.listar().filter(x => x.uid === uid && x.situacao === 'enviando')) {
+    const noServidor = await getDocFromServer(doc(db, C.linha(g.org, g.loja, g.semana, g.colab)))
+      .then(d => d.data() as LinhaDaSemana | undefined).catch(() => null);
+    if (noServidor === null) continue; // sem acesso ou sem conexão: tenta de novo depois
+    const s = situacaoNoServidor(g, noServidor, true);
+    if (s === 'confirmada') caderno.retirar(g.id);
+    else if (s === 'nao-entrou') { caderno.naoEntrou(g.id, MOTIVO_CONFLITO); novas.push(g); }
+  }
+  return novas;
 }
 
 export type PublicacaoComId = Publicacao & { id: string };

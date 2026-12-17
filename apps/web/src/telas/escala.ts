@@ -11,7 +11,7 @@ import { avisosDaSemana, explicarFaltas, explicarProblemas, type ItemDoEscaleto 
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { detalhesDoErro, mensagemDeErro } from '../dados/erros.js';
 import {
-  ConflitoDeVersao, garantirRascunho, gravarLinha, lerVariasSemanas, lerLinha, observarSemana, type EstadoSemana,
+  caderno, ConflitoDeVersao, garantirRascunho, gravarLinha, lerVariasSemanas, lerLinha, observarSemana, type EstadoSemana,
 } from '../dados/escala.js';
 import { gravacoesDaCorrecao, linhaNova, type Gravacao } from '../escala/gravacoes.js';
 import { publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
@@ -95,9 +95,9 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   /** Grava a linha de uma pessoa (versão vista + 1). Não espera o servidor: a tela já mostra a mudança. */
   function gravar(g: Gravacao): void {
     const nome = s.equipe?.find(c => c.id === g.colab)?.nome ?? 'esta pessoa';
-    gravarLinha(org, lojaId, g.semana, g.colab, { dias: g.dias, ausencias: g.ausencias }, g.versaoVista).catch((e: unknown) => {
-      if (e instanceof ConflitoDeVersao) avisar(`Outra pessoa mudou a semana de ${nome} antes de você. A tela já mostra a versão dela.`);
-      else avisar(mensagemDeErro(e));
+    gravarLinha(org, lojaId, g).catch((e: unknown) => {
+      if (e instanceof ConflitoDeVersao) avisar(`Outra pessoa mudou a semana de ${nome} antes de você. A sua mudança ficou guardada: veja embaixo da escala para refazer.`);
+      else avisar(`${mensagemDeErro(e)} A sua mudança ficou guardada embaixo da escala.`);
     });
   }
 
@@ -619,6 +619,62 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     });
   }
 
+  // ---------- mudanças que não entraram (conflito de versão ou perdidas sem internet) ----------
+  function naoEntraram(c: Calculo): string {
+    const lista = caderno.naoEntraram(estado.usuario?.uid ?? '', org, lojaId, segunda);
+    if (!lista.length) return '';
+    return `
+      <section class="card pad stack" aria-labelledby="naoEntrouTitulo" style="border:2px solid var(--warn2)">
+        <h2 id="naoEntrouTitulo">Mudanças suas que não entraram</h2>
+        <p class="text">A escala acima mostra a versão que está valendo. A sua mudança ficou guardada neste aparelho: compare e, se ainda fizer sentido, refaça.</p>
+        ${lista.map(g => {
+          const nome = s.equipe?.find(x => x.id === g.colab)?.nome ?? 'Pessoa';
+          const agora = linhaDe(g.colab);
+          return `<div class="option">
+            <div><strong>${esc(nome)}</strong><span class="text">${esc(g.motivo ?? '')}</span></div>
+            <div class="lado">
+              <div><div class="muted">A sua mudança</div>${quadros(c, g.dias, agora)}<span class="sr">${esc(semanaEmTexto(g.dias))}</span></div>
+              <div><div class="muted">Como está valendo agora</div>${quadros(c, agora)}<span class="sr">${esc(semanaEmTexto(agora))}</span></div>
+            </div>
+            <div class="row">
+              ${editavel() ? `<button type="button" class="btn main" data-acao="refazer" data-id="${esc(g.id)}">Refazer a minha</button>` : '<span class="muted">A semana não aceita mudanças agora.</span>'}
+              <button type="button" class="btn bare" data-acao="descartar" data-id="${esc(g.id)}">Descartar a minha</button>
+            </div>
+          </div>`;
+        }).join('')}
+      </section>`;
+  }
+
+  function refazer(id: string): void {
+    const c = calcular();
+    const g = caderno.naoEntraram(estado.usuario?.uid ?? '', org, lojaId, segunda).find(x => x.id === id);
+    if (!c || !g || !editavel()) return;
+    const nome = s.equipe?.find(x => x.id === g.colab)?.nome ?? 'a pessoa';
+    const atual = s.semana?.linhas[g.colab];
+    const novos = simular(c.entrada, g.colab, g.dias).problemasNovos.map(p => p.mensagem);
+    confirmar({
+      titulo: `Refazer a sua mudança na semana de ${nome}?`,
+      texto: 'Ela entra por cima da versão que está valendo agora.',
+      miolo: antesEDepois(c, 'Como fica', linhaDe(g.colab), g.dias) + (novos.length ? '<h3>Atenção: com a versão atual, isto sai da regra</h3>' : ''),
+      lista: [...new Set(novos)],
+      acoes: [{
+        rotulo: 'Refazer', executar: async () => {
+          if (!editavel() || !await prepararSemana()) return;
+          // Por cima da versão atual: as ausências que a pessoa tinha marcado seguem com ela.
+          gravar(linhaNova(segunda, g.colab, g.dias, atual ? { ...atual, ausencias: g.ausencias } : { dias: g.dias, ausencias: g.ausencias, versao: 0, atualizadoPor: '' }));
+        },
+      }],
+    });
+  }
+
+  function descartar(id: string): void {
+    confirmar({
+      titulo: 'Descartar a sua mudança?',
+      texto: 'Fica valendo a versão atual. A sua mudança sai deste aparelho.',
+      acoes: [{ rotulo: 'Descartar', executar: () => caderno.retirar(id) }],
+    });
+  }
+
   const abrirPainel = (p: Painel) => { s.painel = p; redesenhar(); document.getElementById('painelTitulo')?.focus({ preventScroll: true }); };
   const falhar = (e: unknown) => { s.erro = mensagemDeErro(e); redesenhar(); };
 
@@ -647,7 +703,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         ${faixa(c)}
         <div class="split">
           <div class="stack desk">${grade(c)}
-            ${editavel() ? '<p class="legend">Toque num dia para mudar, ou no nome para ver a semana da pessoa.</p>' : ''}</div>
+            ${editavel() ? '<p class="legend">Toque num dia para mudar, ou no nome para ver a semana da pessoa.</p>' : ''}
+            ${naoEntraram(c)}</div>
           ${diaNoCelular(c)}
           ${painel(c)}
         </div>`;
@@ -662,6 +719,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         }, falhar),
         observarEquipe(org, lojaId, eq => { s.equipe = eq; redesenhar(); }, falhar),
         observarSemana(org, lojaId, segunda, sem => { s.semana = sem; redesenhar(); }, falhar),
+        caderno.ouvir(redesenhar),
       ];
       lerVariasSemanas(org, lojaId, semanasParaLer(segunda).filter(x => x !== segunda)).then(m => { s.vizinhas = m; redesenhar(); }, falhar);
       return () => desligar.forEach(f => f());
@@ -702,6 +760,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
           if (f) abrirPainel({ tipo: 'cobrir', falta: f });
         }
       },
+      refazer: el => refazer(el.dataset.id ?? ''),
+      descartar: el => descartar(el.dataset.id ?? ''),
       montar,
       publicar,
       reabrir,

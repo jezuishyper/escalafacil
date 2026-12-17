@@ -459,3 +459,7 @@ details > summary::-webkit-details-marker { display: none; }
 .panel.escaleto .option.atencao { border-left: 4px solid var(--warn2); }
 .panel.escaleto details { margin-top: 6px; font-size: 13px; }
 .panel.escaleto summary { cursor: pointer; color: var(--ink3); font-weight: 600; }
+
+/* Mudança que não entrou: a sua ao lado da que está valendo. */
+.lado { display: grid; gap: 10px; }
+@media (min-width: 700px) { .lado { grid-template-columns: 1fr 1fr; } }

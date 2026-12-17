@@ -2,6 +2,7 @@
 import './estilo.css';
 import type { Unsubscribe } from 'firebase/firestore';
 import { minhasEmpresas, observarEmpresa, observarMeuAcesso } from './dados/empresas.js';
+import { conferirGuardadas } from './dados/escala.js';
 import { conectar } from './dados/firebase.js';
 import { lojasVisiveis } from './dados/lojas.js';
 import { observarSessao, sair } from './dados/sessao.js';
@@ -127,7 +128,16 @@ async function iniciar(): Promise<void> {
       try { estado.vinculos = await minhasEmpresas(u.uid); } catch { mostrar(telaErroGeral('Não foi possível carregar suas empresas.')); return; }
     }
     await rotear();
+    if (u) conferir();
   });
+  // Mudanças feitas sem internet: quando a conexão volta, confere o que entrou e o que não entrou.
+  window.addEventListener('online', conferir);
+}
+
+function conferir(): void {
+  conferirGuardadas().then(lista => {
+    if (lista.length) avisar(lista.length === 1 ? 'Uma mudança sua na escala não entrou: outra pessoa mudou antes. Ela ficou guardada: abra a semana para ver e refazer.' : `${lista.length} mudanças suas na escala não entraram. Elas ficaram guardadas: abra a semana para ver e refazer.`);
+  }, () => undefined);
 }
 
 void iniciar();

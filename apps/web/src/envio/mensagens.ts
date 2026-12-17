@@ -44,15 +44,16 @@ export const assuntoDaCobertura = (c: Pick<Cobertura, 'status'>): AssuntoDaCober
 export function mensagemDaCobertura(c: Cobertura): { assunto: AssuntoDaCobertura; titulo: string; texto: string } {
   const assunto = assuntoDaCobertura(c);
   const quem = `${c.nome ?? 'A pessoa'}${c.funcao ? ` (${c.funcao})` : ''}`;
-  const destino = c.nomeLojaDestino ?? 'a outra loja';
+  const destino = c.nomeLojaDestino ?? 'outra loja';
+  const base = c.nomeLojaBase ?? 'outra loja';
   const turno = c.turno ? `, turno ${c.turno.nome} (${c.turno.inicio} às ${c.turno.fim})` : '';
   const motivo = c.motivo ? ` Motivo: ${c.motivo}.` : '';
   const quando = diaPorExtenso(c.dia);
   const textos: Record<AssuntoDaCobertura, [string, string]> = {
-    pedido: ['Pedido de cobertura', `Pedido de cobertura: ${quem}, da ${c.nomeLojaBase ?? 'outra loja'}, para cobrir a ${destino} na ${quando}${turno}. Aguardando aprovação.`],
-    aprovacao: ['Cobertura aprovada', `Cobertura aprovada: ${quem}, da ${c.nomeLojaBase ?? 'outra loja'}, vai cobrir a ${destino} na ${quando}${turno}.`],
-    recusa: ['Cobertura recusada', `Pedido de cobertura recusado: ${quem} não vai cobrir a ${destino} na ${quando}.${motivo}`],
-    cancelamento: ['Cobertura cancelada', `Cobertura cancelada: ${quem} não vai mais cobrir a ${destino} na ${quando}.${motivo}`],
+    pedido: ['Pedido de cobertura', `Pedido de cobertura: ${quem}, de ${base}, para cobrir em ${destino} na ${quando}${turno}. Aguardando aprovação.`],
+    aprovacao: ['Cobertura aprovada', `Cobertura aprovada: ${quem}, de ${base}, vai cobrir em ${destino} na ${quando}${turno}.`],
+    recusa: ['Cobertura recusada', `Pedido de cobertura recusado: ${quem} não vai cobrir em ${destino} na ${quando}.${motivo}`],
+    cancelamento: ['Cobertura cancelada', `Cobertura cancelada: ${quem} não vai mais cobrir em ${destino} na ${quando}.${motivo}`],
   };
   const [titulo, texto] = textos[assunto];
   return { assunto, titulo, texto };

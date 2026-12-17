@@ -64,7 +64,7 @@ describe('mensagens prontas', () => {
     const pedido = mensagemDaCobertura({ ...base, status: 'pedida' });
     expect(pedido.assunto).toBe('pedido');
     expect(pedido.texto).toContain('quinta, 24/12, turno Manhã (07:00 às 15:20). Aguardando aprovação.');
-    expect(mensagemDaCobertura({ ...base, status: 'aprovada' }).texto).toBe('Cobertura aprovada: Ana Souza (Caixa), da Bairro, vai cobrir a Centro na quinta, 24/12, turno Manhã (07:00 às 15:20).');
+    expect(mensagemDaCobertura({ ...base, status: 'aprovada' }).texto).toBe('Cobertura aprovada: Ana Souza (Caixa), de Bairro, vai cobrir em Centro na quinta, 24/12, turno Manhã (07:00 às 15:20).');
     const cancelada = mensagemDaCobertura({ ...base, status: 'cancelada', motivo: 'Loja fechou' });
     expect(cancelada).toMatchObject({ assunto: 'cancelamento', titulo: 'Cobertura cancelada' });
     expect(cancelada.texto).toContain('Motivo: Loja fechou.');

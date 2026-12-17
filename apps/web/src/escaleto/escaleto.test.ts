@@ -1,7 +1,7 @@
 // Escaleto: explica os problemas do motor e avisa o que vem pela frente.
 import { diasDaSemana, validarSemana, type Celula, type EntradaMotor, type PacoteRegras } from '@escalafacil/motor';
 import { describe, expect, it } from 'vitest';
-import { avisosDaSemana, explicarFaltas, explicarProblemas } from './escaleto.js';
+import { avisosDaSemana, explicarFaltas, explicarProblemas, textoParaPublicar } from './escaleto.js';
 
 const T: Celula = { tipo: 'TURNO', turnoId: 'm' };
 const F: Celula = { tipo: 'FOLGA', turnoId: '' };
@@ -40,7 +40,17 @@ describe('camada 1: problemas do motor', () => {
     const itens = explicarProblemas(validarSemana(e).problemas, nomes).filter(i => i.acao?.tipo === 'revisar-turnos');
     // Limite do dia e limite da semana: um item cada, e não um por pessoa.
     expect(itens).toHaveLength(2);
+    expect(itens.every(i => i.gravidade === 'bloqueia')).toBe(true); // passar do limite impede publicar
     expect(itens[1]?.titulo).toBe('2 pessoas: seriam 45h na semana. O máximo é 42h.');
+  });
+});
+
+describe('janela de publicar', () => {
+  it('só diz "dentro da regra" quando o motor não aponta nada', () => {
+    expect(textoParaPublicar({ alertas: 0, semExternas: false })).toContain('dentro da regra');
+    for (const o of [{ alertas: 1, semExternas: false }, { alertas: 3, semExternas: true }, { alertas: 0, semExternas: true }]) {
+      expect(textoParaPublicar(o)).not.toMatch(/dentro da (lei|regra)/);
+    }
   });
 });
 

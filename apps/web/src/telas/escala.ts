@@ -7,7 +7,7 @@ import {
 } from '@escalafacil/motor';
 import type { ConfigLoja } from '@escalafacil/tipos';
 import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
-import { avisosDaSemana, explicarFaltas, explicarProblemas, type ItemDoEscaleto } from '../escaleto/escaleto.js';
+import { avisosDaSemana, explicarFaltas, explicarProblemas, textoParaPublicar, type ItemDoEscaleto } from '../escaleto/escaleto.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { detalhesDoErro, mensagemDeErro } from '../dados/erros.js';
 import {
@@ -108,6 +108,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   const nomesDosTurnos = () => Object.fromEntries((s.config?.turnos ?? []).map(t => [t.id, t.nome]));
   const temEscala = () => Object.keys(s.semana?.linhas ?? {}).length > 0;
   const podeMexer = () => ['dono', 'supervisor', 'gerente'].includes(estado.membro?.papel ?? '');
+  const gestor = () => ['dono', 'supervisor'].includes(estado.membro?.papel ?? '');
   const publicada = () => s.semana?.semana?.status === 'publicada';
   const editavel = () => podeMexer() && lojaGravavel(s.loja) && !publicada() && !antesDaLei();
   const linhaDe = (id: string): Celula[] => s.semana?.linhas[id]?.dias ?? vazia();
@@ -426,7 +427,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const setor = nomesDosSetores()[pessoa.setor];
     return moldura(pessoa.nome, `${setor ? `${setor}, ` : ''}${nomeDaSemana(segunda, estado.hoje)}`, `
       ${problemas.length ? `<div class="alert">${problemas.map(x => esc(x.mensagem)).join('<br>')}</div>
-        ${editavel() ? `<button type="button" class="btn main" data-acao="corrigir" data-colab="${esc(colab)}">Corrigir a semana de ${esc(nomeCurto(pessoa))}</button>` : ''}` : ''}
+        ${problemas.some(x => !x.doTurno) ? (editavel() ? `<button type="button" class="btn main" data-acao="corrigir" data-colab="${esc(colab)}">Corrigir a semana de ${esc(nomeCurto(pessoa))}</button>` : '')
+    : gestor() ? '<button type="button" class="btn main" data-acao="ir-loja">Revisar o turno em Loja</button>' : '<p class="muted">O conserto é no horário do turno, em Loja. Peça ao supervisor ou ao dono.</p>'}` : ''}
       ${quadros(c, linha, undefined, colab)}
       <div>
         ${c.pacote ? `<div class="meter" aria-hidden="true"><i style="width:${Math.min(100, (r?.minutosTrabalhados ?? 0) / c.pacote.limiteSemanalMin * 100)}%"></i></div>` : ''}
@@ -473,7 +475,6 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         <p class="text">Esta semana é anterior às regras da 5x2, que começaram em 16/12/2026. Eu não confiro semanas dessa época.</p></aside>`;
     }
     const pode = editavel();
-    const gestor = ['dono', 'supervisor'].includes(estado.membro?.papel ?? '');
     return `
       <aside class="card panel escaleto" aria-labelledby="escaletoTitulo">
         <div class="panel-head"><div><h2 id="escaletoTitulo">Escaleto</h2><div class="muted">${c.itens.length ? 'O que olhar nesta semana' : 'Tudo certo por aqui'}</div></div></div>
@@ -481,7 +482,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
           <div class="option ${i.gravidade === 'bloqueia' ? 'ruim' : i.gravidade === 'alerta' ? 'atencao' : ''}">
             <div><strong>${esc(i.titulo)}</strong><span class="text">${esc(i.texto)}</span>
               ${i.baseLegal ? `<details><summary>Base legal</summary><span class="muted">${esc(i.baseLegal)}</span></details>` : ''}</div>
-            ${i.acao && (pode || (i.acao.tipo === 'revisar-turnos' && gestor)) ? `<button type="button" class="btn ${se(i.gravidade === 'bloqueia', 'main')}" data-acao="escaleto" data-item="${esc(i.chave)}">${esc(i.acao.rotulo)}</button>` : ''}
+            ${i.acao && (pode || (i.acao.tipo === 'revisar-turnos' && gestor())) ? `<button type="button" class="btn ${se(i.gravidade === 'bloqueia', 'main')}" data-acao="escaleto" data-item="${esc(i.chave)}">${esc(i.acao.rotulo)}</button>` : ''}
           </div>`).join('')
         : `<p class="text">${temEscala() ? 'Semana dentro da regra e com todos os mínimos cobertos.' : 'Monte a semana para eu conferir.'}</p>`}
       </aside>`;
@@ -563,7 +564,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     let seguinte;
     try { seguinte = r.semanaSeguinte ? await lerLinha(org, lojaId, prox, colab) : undefined; } catch (e) { avisar(mensagemDeErro(e)); return; }
     const gravacoes = gravacoesDaCorrecao(colab, segunda, prox, atual, seguinte, r);
-    const resolve = c.validacao.problemas.filter(p => p.colaboradorId === colab).map(p => p.mensagem);
+    const resolve = c.validacao.problemas.filter(p => p.colaboradorId === colab && !p.doTurno).map(p => p.mensagem);
     confirmar({
       titulo: `Corrigir a semana de ${nome}?`,
       texto: 'Esta é a mudança que deixa a semana dentro da regra. Nada é gravado antes de você confirmar.',
@@ -596,7 +597,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     if (bloqueios.length) {
       confirmar({
         titulo: 'Corrija antes de publicar',
-        texto: 'A semana tem problemas que a lei não deixa passar:',
+        texto: `A semana tem problemas que a lei não deixa passar.${bloqueios.some(p => p.doTurno) ? ` O horário do turno passa do limite: ${gestor() ? 'ajuste o turno em Loja' : 'peça ao supervisor ou ao dono para ajustar o turno em Loja'}.` : ''}`,
         lista: explicarProblemas(bloqueios, Object.fromEntries((s.equipe ?? []).map(x => [x.id, x.nome]))).map(i => i.titulo),
         acoes: [], cancelar: 'Entendi',
       });
@@ -618,7 +619,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     };
     confirmar({
       titulo: 'Publicar a semana?',
-      texto: atencao.length ? 'A semana está dentro da lei, mas tem pontos de atenção:' : 'A semana está dentro da regra e com os mínimos cobertos. Depois de publicada, só muda reabrindo com um motivo.',
+      texto: textoParaPublicar({ alertas: atencao.length, semExternas: s.semExternas }),
       lista: atencao,
       acoes: [{ rotulo: 'Publicar', executar: rodar }],
     });

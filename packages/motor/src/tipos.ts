@@ -153,6 +153,8 @@ export type Problema = {
   /** Identificador da ocorrência (regra + dia) e medida da gravidade, para comparar antes e depois. */
   chave: string;
   tamanho: number;
+  /** O problema vem do horário cadastrado no turno: o conserto é em Loja, não na semana da pessoa. */
+  doTurno: boolean;
 };
 
 export type ResumoColaborador = {

@@ -49,11 +49,11 @@ describe('validarSemana', () => {
     expect(resumo.porColaborador.ana).toMatchObject({ diasTrabalhados: 6, folgas: 1, valido: false, valido5x2: false });
   });
 
-  it('alerta do turno configurado não bloqueia', () => {
+  it('turno acima do limite diário bloqueia; pausa do turno só alerta', () => {
     const e = entradaDe('turnos-fora-da-lei');
     e.semana = { ana: [T('sh_l'), T('sh_l'), T('sh_l'), T('sh_l'), F, F, F] };
     const graves = validarSemana(e).problemas.map(p => `${p.regra}/${p.gravidade}`);
-    expect(graves).toEqual(expect.arrayContaining(['turno-limite-diario/alerta', 'turno-pausa-minima/alerta']));
+    expect(graves).toEqual(expect.arrayContaining(['turno-limite-diario/bloqueia', 'turno-pausa-minima/alerta']));
   });
 
   it('não altera a entrada (função pura) e repete o resultado', () => {

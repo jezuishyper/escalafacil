@@ -45,6 +45,11 @@ const FICHAS: Record<string, Ficha> = {
     explicacao: 'O turno cadastrado tem pausa maior que 2h, o que só vale com acordo coletivo.',
     baseLegal: 'CLT, art. 71',
   },
+  daily: {
+    regra: 'limite-diario',
+    explicacao: 'A pessoa trabalha em duas lojas no mesmo dia, e a soma das horas passa do limite por dia.',
+    baseLegal: 'EC 141/2026',
+  },
   weekly: {
     regra: 'limite-semanal',
     explicacao: 'A soma das horas da semana passa do limite. No modo de equipe compartilhada, as horas em outras lojas também contam.',
@@ -62,6 +67,9 @@ const FICHAS: Record<string, Ficha> = {
   },
 };
 
+/** Passar das horas da lei sempre impede publicar, mesmo quando o excesso vem do horário do turno. */
+const LIMITES_DA_LEI = new Set(['shift-daily', 'weekly']);
+
 export function paraProblema(o: Ocorrencia, colaboradorId: string): Problema {
   const [tipo = '', sufixo] = o.chave.split(':');
   const ficha = FICHAS[tipo] ?? { regra: tipo, explicacao: '', baseLegal: '' };
@@ -69,7 +77,7 @@ export function paraProblema(o: Ocorrencia, colaboradorId: string): Problema {
   const dia = tipo === 'sunday' ? 6 : diaNumero !== null && diaNumero >= 0 && diaNumero <= 6 ? diaNumero : null;
   return {
     regra: ficha.regra,
-    gravidade: o.doTurno ? 'alerta' : 'bloqueia',
+    gravidade: o.doTurno && !LIMITES_DA_LEI.has(tipo) ? 'alerta' : 'bloqueia',
     colaboradorId,
     dia,
     mensagem: o.texto,
@@ -78,5 +86,6 @@ export function paraProblema(o: Ocorrencia, colaboradorId: string): Problema {
     sugestoes: [],
     chave: o.chave,
     tamanho: o.tamanho,
+    doTurno: o.doTurno,
   };
 }

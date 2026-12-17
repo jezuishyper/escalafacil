@@ -21,7 +21,6 @@ export type ItemDoEscaleto = {
   acao?: { rotulo: string } & AcaoDoEscaleto;
 };
 
-const DO_TURNO = new Set(['turno-limite-diario', 'turno-pausa-minima', 'turno-pausa-maxima']);
 const noDia = (d: number) => `${d > 4 ? 'no' : 'na'} ${(NOMES_DIAS_COMPLETOS[d] ?? '').toLowerCase()}`;
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
@@ -33,9 +32,9 @@ export function explicarProblemas(problemas: Problema[], nomes: Record<string, s
   const vistos = new Set<string>();
   const itens: ItemDoEscaleto[] = [];
   for (const p of [...problemas].sort((a, b) => (a.gravidade === b.gravidade ? 0 : a.gravidade === 'bloqueia' ? -1 : 1))) {
-    // Horas demais na semana só por causa do turno (o motor marca como alerta): o conserto é no turno, não na pessoa.
-    const semanalDoTurno = p.regra === 'limite-semanal' && p.gravidade === 'alerta';
-    const doTurno = DO_TURNO.has(p.regra) || semanalDoTurno;
+    // Horas demais só por causa do horário do turno: o conserto é no turno, não na pessoa.
+    const semanalDoTurno = p.regra === 'limite-semanal' && p.doTurno;
+    const doTurno = p.doTurno;
     // Problema do turno se repete em toda pessoa daquele turno: mostra uma vez só.
     const chave = doTurno ? `${p.regra}|${p.mensagem}` : `${p.colaboradorId}|${p.regra}`;
     if (vistos.has(chave)) continue;
@@ -46,7 +45,7 @@ export function explicarProblemas(problemas: Problema[], nomes: Record<string, s
       gravidade: p.gravidade,
       titulo: semanalDoTurno ? comQuantas(problemas.filter(x => x.regra === p.regra && x.mensagem === p.mensagem).length, nome, p.mensagem)
         : doTurno ? p.mensagem : `${nome}: ${p.mensagem}`,
-      texto: semanalDoTurno ? 'O horário do turno passa do limite da lei. Ajuste o turno e a semana de todos se acerta.' : p.explicacao,
+      texto: semanalDoTurno ? 'O horário do turno passa do limite da lei, e assim a semana não pode ser publicada. Ajuste o turno em Loja e a semana de todos se acerta.' : p.explicacao,
       baseLegal: p.baseLegal,
       acao: doTurno
         ? { tipo: 'revisar-turnos', rotulo: 'Revisar o turno' }
@@ -57,6 +56,14 @@ export function explicarProblemas(problemas: Problema[], nomes: Record<string, s
 }
 
 const comQuantas = (n: number, nome: string, mensagem: string) => (n > 1 ? `${n} pessoas: ${mensagem.charAt(0).toLowerCase()}${mensagem.slice(1)}` : `${nome}: ${mensagem}`);
+
+/** O que a janela de publicar diz. Só afirma que está na regra quando não há nada a apontar. */
+export function textoParaPublicar(o: { alertas: number; semExternas: boolean }): string {
+  const trava = 'Depois de publicada, só muda reabrindo com um motivo.';
+  if (o.alertas) return `Nada impede publicar, mas confira antes ${o.alertas === 1 ? 'este ponto' : 'estes pontos'} de atenção. ${trava}`;
+  if (o.semExternas) return `Não deu para conferir aqui as horas em outras lojas. O servidor confere tudo e recusa se algo passar do limite. ${trava}`;
+  return `A semana está dentro da regra e com os mínimos cobertos. ${trava}`;
+}
 
 /** Faltas de gente por setor, como itens do Escaleto (com o botão de ver quem cobre). */
 export function explicarFaltas(faltas: Falta[], setores: Record<string, string>, turnos: Record<string, string>): ItemDoEscaleto[] {

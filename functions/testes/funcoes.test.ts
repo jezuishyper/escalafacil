@@ -201,6 +201,24 @@ describe('publicarSemana e reabrirSemana', () => {
     expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(['regime-5x2', 'limite-semanal']);
     expect((await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}`).get()).get('status')).toBe('rascunho');
   });
+  it('recusa semana de 44h que vem do horário do turno (8h48 por dia), e aceita depois de ajustar', async () => {
+    const config = db.doc(`orgs/${org}/lojas/${loja1}/config/atual`);
+    const turno = (fim: string) => config.update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim, pausaMin: 60 }] });
+    await turno('16:48');
+    await rascunho(loja1, SEMANA, { ana: cincoDias });
+    const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'corrigir antes de publicar');
+    expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(['turno-limite-diario', 'limite-semanal']);
+    expect((await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}`).get()).get('status')).toBe('rascunho');
+    expect((await db.collection(`orgs/${org}/lojas/${loja1}/publicacoes`).get()).size).toBe(0);
+    await turno('16:24');
+    expect((await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA })).alertas).toBe(0);
+  });
+  it('depois de 15/12/2027 o limite é 40h e 8h: o turno de 8h24 é recusado', async () => {
+    await db.doc(`orgs/${org}/lojas/${loja1}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '16:24', pausaMin: 60 }] });
+    await rascunho(loja1, '2028-01-03', { ana: cincoDias });
+    const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2028-01-03' }), 'failed-precondition');
+    expect((e.details as { problemas: { mensagem: string }[] }).problemas.map(p => p.mensagem)).toContain('Seriam 42h na semana. O máximo é 40h.');
+  });
   it('usa o pacote da semana: 40h na semana da virada (13/12/2027)', async () => {
     await rascunho(loja1, '2027-12-13', { ana: cincoDias });
     expect((await publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2027-12-13' })).pacote).toBe('2026-12-40h');

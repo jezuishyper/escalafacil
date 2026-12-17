@@ -14,7 +14,7 @@ export type Ocorrencia = { chave: string; tamanho: number; texto: string; doTurn
 
 export type Validacao = {
   valido: boolean;
-  /** Dentro da 5x2, sem contar os alertas do próprio turno configurado. */
+  /** Dentro da 5x2, sem contar o que vem do horário do turno (guia a montagem; não autoriza publicar). */
   valido5x2: boolean;
   ocorrencias: Ocorrencia[];
   avisos: string[];
@@ -229,6 +229,9 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
       minutos += liquido;
       limitados += Math.min(liquido, p.limiteDiarioMin);
       if (turno) usados.set(turno.id, turno);
+      if (externos && liquido + externos > p.limiteDiarioMin) {
+        add(`daily:${d}`, liquido + externos, `Seriam ${formatarHoras(liquido + externos)} ${d > 4 ? 'no' : 'na'} ${nomeDia.toLowerCase()}, somando as lojas. O limite é ${formatarHoras(p.limiteDiarioMin)} por dia.`);
+      }
     } else {
       if (cel.tipo === 'FOLGA') folgas++;
       // Jornada em outra loja (modo compartilhada) também conta como dia trabalhado na sequência.
@@ -276,7 +279,8 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
   // Limite diário e pausa de cada turno usado (alerta do turno, sem repetir por dia)
   usados.forEach(t => alertasDoTurno(t, p).forEach(x => add(x.chave, x.tamanho, x.texto, true)));
 
-  // Limite semanal. Se o excesso vem só de turno acima do limite diário, é alerta do turno.
+  // Limite semanal. Se o excesso vem só de turno acima do limite diário, o conserto é no turno
+  // (doTurno): continua impedindo publicar, mas não trava a montagem nem a mudança de um dia.
   if (minutos > p.limiteSemanalMin) {
     add('weekly', minutos, `Seriam ${formatarHoras(minutos)} na semana. O máximo é ${formatarHoras(p.limiteSemanalMin)}.`, limitados <= p.limiteSemanalMin);
   }

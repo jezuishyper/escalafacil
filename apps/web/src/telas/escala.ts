@@ -533,7 +533,9 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       ${publicada() && !antesDaLei() ? '<div class="good" role="status">Semana publicada. Para mudar, reabra com o motivo: a versão publicada fica guardada no histórico.</div>' : ''}
       ${s.semExternas ? '<div class="alert" role="status">Não deu para buscar as horas desta equipe em outras lojas. A conferência da tela pode deixar passar algo; o servidor confere tudo ao publicar.</div>' : ''}
       ${estado.empresa?.modoEquipe === 'compartilhada' && !s.semExternas ? '<p class="muted" style="margin:0">Equipe compartilhada: as horas e os dias em outras lojas já entram na conta. O descanso entre jornadas em lojas diferentes é conferido pelo servidor ao publicar.</p>' : ''}
-      ${s.semana?.pendente ? '<div class="alert" role="status">Sem conexão com o servidor: suas mudanças estão guardadas neste aparelho e sobem quando a internet voltar.</div>' : ''}`;
+      ${!s.semana?.pendente ? '' : navigator.onLine
+    ? '<p class="muted" role="status">Salvando suas mudanças. Elas já estão guardadas neste aparelho.</p>'
+    : '<div class="alert" role="status">Sem conexão com o servidor: suas mudanças estão guardadas neste aparelho e sobem quando a internet voltar.</div>'}`;
   }
 
   /** Lê a semana como texto para quem usa leitor de tela (os quadros são só visuais). */

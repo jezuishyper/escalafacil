@@ -98,8 +98,8 @@ export function observarResumo(org: string, loja: string, s: string, aoMudar: (r
   return onSnapshot(doc(fb().db, C.resumo(org, loja, s)), d => aoMudar(d.exists() ? d.data() as Resumo : null), () => aoMudar(null));
 }
 
-/** Versão atual da linha no servidor (0 se não existe). Usada para gravar a semana seguinte. */
-export async function versaoDaLinha(org: string, loja: string, s: string, colab: string): Promise<number> {
+/** A linha como está no banco agora (undefined se não existe). Usada para gravar a semana seguinte. */
+export async function lerLinha(org: string, loja: string, s: string, colab: string): Promise<LinhaDaSemana | undefined> {
   const d = await getDoc(doc(fb().db, C.linha(org, loja, s, colab)));
-  return d.exists() ? (d.data() as LinhaDaSemana).versao : 0;
+  return d.exists() ? d.data() as LinhaDaSemana : undefined;
 }

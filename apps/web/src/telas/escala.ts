@@ -11,8 +11,9 @@ import { avisosDaSemana, explicarFaltas, explicarProblemas, type ItemDoEscaleto 
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { detalhesDoErro, mensagemDeErro } from '../dados/erros.js';
 import {
-  ConflitoDeVersao, garantirRascunho, gravarLinha, lerVariasSemanas, observarSemana, versaoDaLinha, type EstadoSemana,
+  ConflitoDeVersao, garantirRascunho, gravarLinha, lerVariasSemanas, lerLinha, observarSemana, type EstadoSemana,
 } from '../dados/escala.js';
+import { linhaNova, type Gravacao } from '../escala/gravacoes.js';
 import { publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
 import { avisar, confirmar } from '../ui/avisos.js';
@@ -92,11 +93,9 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
 
   // ---------- gravação ----------
   /** Grava a linha de uma pessoa (versão vista + 1). Não espera o servidor: a tela já mostra a mudança. */
-  function gravar(colab: string, dias: Celula[], semanaIso = segunda, versaoVista?: number): void {
-    const atual = semanaIso === segunda ? s.semana?.linhas[colab] : undefined;
-    const vista = versaoVista ?? atual?.versao ?? 0;
-    const nome = s.equipe?.find(c => c.id === colab)?.nome ?? 'esta pessoa';
-    gravarLinha(org, lojaId, semanaIso, colab, { dias, ausencias: atual?.ausencias ?? [] }, vista).catch((e: unknown) => {
+  function gravar(g: Gravacao): void {
+    const nome = s.equipe?.find(c => c.id === g.colab)?.nome ?? 'esta pessoa';
+    gravarLinha(org, lojaId, g.semana, g.colab, { dias: g.dias, ausencias: g.ausencias }, g.versaoVista).catch((e: unknown) => {
       if (e instanceof ConflitoDeVersao) avisar(`Outra pessoa mudou a semana de ${nome} antes de você. A tela já mostra a versão dela.`);
       else avisar(mensagemDeErro(e));
     });
@@ -109,12 +108,12 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
 
   async function aplicar(colab: string, dias: Celula[], seguinte?: Celula[]): Promise<void> {
     if (!await prepararSemana()) return;
-    gravar(colab, dias);
+    gravar(linhaNova(segunda, colab, dias, s.semana?.linhas[colab]));
     if (seguinte) {
       const prox = somarDias(segunda, 7);
       try {
         await garantirRascunho(org, lojaId, prox);
-        gravar(colab, seguinte, prox, await versaoDaLinha(org, lojaId, prox, colab));
+        gravar(linhaNova(prox, colab, seguinte, await lerLinha(org, lojaId, prox, colab)));
       } catch (e) { avisar(`A semana seguinte não foi ajustada: ${mensagemDeErro(e)}`); }
     }
     s.painel = null;
@@ -561,7 +560,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       let mudou = 0;
       for (const [id, dias] of Object.entries(nova)) {
         if (JSON.stringify(dias) === JSON.stringify(s.semana?.linhas[id]?.dias)) continue;
-        gravar(id, dias);
+        gravar(linhaNova(segunda, id, dias, s.semana?.linhas[id]));
         mudou++;
       }
       avisar(mudou ? `Escala montada: ${mudou} ${mudou === 1 ? 'pessoa' : 'pessoas'}.` : 'Nada mudou: a escala já estava montada.');

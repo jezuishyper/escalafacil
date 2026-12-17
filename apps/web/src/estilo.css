@@ -199,7 +199,8 @@ input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .
   .board { min-width: 700px; }
   .board .cell { padding-inline: 6px; }
   .board .key strong { display: block; }
-  .board .cell.gone { font-size: 13px; }
+  .board .cell { font-size: 12px; padding-inline: 2px; }
+  .board .cell.gone { font-size: 12px; }
   .board thead th { position: static; }
 }
 
@@ -215,6 +216,10 @@ input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .
 .people .group + tr > * { border-top: 0; }
 .people tr.sel > * { background: #F2F6F3; }
 .people thead th:last-child, .people td:last-child { width: 104px; text-align: right; padding-right: 26px; }
+/* A última coluna só é estreita na Equipe (um botão "Editar"). Com dois botões ela cresce; sem botão, é uma coluna comum. */
+.people:has(td .row) th:last-child, .people:has(td .row) td:last-child { width: 232px; }
+.people td:last-child .btn, .people td:last-child .link { white-space: nowrap; }
+.people:not(:has(button)) thead th:last-child, .people:not(:has(button)) td:last-child { width: auto; text-align: left; }
 .people .days-off { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
 .split:has(.panel) .days-off { font-size: 0; }
 .tag { display: inline-block; margin-left: 8px; padding: 3px 12px; border-radius: 999px; background: var(--warn); color: var(--warnInk); font-size: 13px; font-weight: 600; }
@@ -469,9 +474,11 @@ details > summary::-webkit-details-marker { display: none; }
 /* Escaleto ao lado da grade. */
 .panel.escaleto { gap: 14px; }
 /* O Escaleto fica sempre na tela: no celular e no tablet ele vem depois da escala, sem cobrir nada. */
-@media (max-width: 1199px) { .panel.escaleto { position: static; max-width: none; max-height: none; margin: 0; border-radius: 24px; padding: 22px; } }
+@media (max-width: 1199px) { .split:has(> .escaleto) { flex-direction: column; align-items: stretch; } .panel.escaleto { position: static; flex: none; width: 100%; min-width: 0; max-width: none; max-height: none; margin: 0; border-radius: 24px; padding: 22px; } }
 .panel.escaleto .option.ruim { border-left: 4px solid #A0330A; }
 .panel.escaleto .option.atencao { border-left: 4px solid var(--warn2); }
+.panel.escaleto .option > div { min-width: 0; }
+.panel.escaleto .option .btn { white-space: normal; }
 .panel.escaleto details { margin-top: 6px; font-size: 13px; }
 .panel.escaleto summary { cursor: pointer; color: var(--ink3); font-weight: 600; }
 

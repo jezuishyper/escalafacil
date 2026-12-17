@@ -65,6 +65,8 @@ export type Cobertura = {
   lojaDestino: string;
   dia: DataIso;
   turnoId: string;
+  /** Setor da loja de destino em que a pessoa vai trabalhar: aprovada, conta no mínimo dele. Pedidos antigos não têm. */
+  setor?: string;
   /** Quem vem e em que horário: a loja de destino não lê a equipe nem os dados da outra loja. */
   nome?: string;
   funcao?: string;

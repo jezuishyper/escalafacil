@@ -4,10 +4,12 @@ import { escolherPacote, type PacoteRegras } from './pacote.js';
 import { segundaDaSemana, somarDias } from './datas.js';
 import { intervalo, minutosLiquidos } from './tempo.js';
 import type {
-  Celula, Colaborador, ConfigLoja, DiaFuncionamento, EntradaMotor, Feriado, HorasExternas, Linhas, ModoLoja, PeriodoDeFerias, Turno,
+  Celula, Colaborador, ConfigLoja, DiaFuncionamento, EntradaMotor, Feriado, HorasExternas, Linhas, ModoLoja, PeriodoDeFerias, QuemVem, Turno,
 } from './tipos.js';
 
 export type Contexto = {
+  /** Semana em foco (a da entrada). */
+  segunda: string;
   loja: ConfigLoja;
   colaboradores: Colaborador[];
   feriados: Feriado[];
@@ -15,6 +17,7 @@ export type Contexto = {
   hoje: string;
   semanas: Map<string, Linhas>;
   externas: HorasExternas;
+  quemVem: QuemVem[];
   congelados: Record<string, Turno[]>;
   ferias: Record<string, PeriodoDeFerias[]>;
 };
@@ -33,6 +36,7 @@ export function criarContexto(e: EntradaMotor): Contexto {
   por(1, e.semanaSeguinte);
   (e.maisSemanasSeguintes ?? []).forEach((l, i) => por(2 + i, l));
   return {
+    segunda: e.segunda,
     loja: copiar(e.loja),
     colaboradores: copiar(e.colaboradores),
     feriados: copiar(e.feriados),
@@ -40,6 +44,7 @@ export function criarContexto(e: EntradaMotor): Contexto {
     hoje: e.hoje,
     semanas,
     externas: copiar(e.horasExternas ?? {}),
+    quemVem: copiar(e.quemVem ?? []),
     congelados: copiar(e.turnosCongelados ?? {}),
     ferias: copiar(e.ferias ?? {}),
   };
@@ -109,6 +114,10 @@ export function turnosNoDia(loja: LojaNaData, d: number): Turno[] {
   });
   return dentro.length ? dentro : loja.turnos.slice(0, 1);
 }
+
+/** Pessoas de outra loja que cobrem o setor no dia da semana em foco (num turno, se informado). */
+export const vindosDeFora = (ctx: Contexto, setorId: string, d: number, turnoId = ''): number =>
+  ctx.quemVem.filter(v => v.setorId === setorId && v.dia === d && (!turnoId || v.turnoId === turnoId)).length;
 
 /** Jornadas da pessoa em outras lojas na data (modo compartilhada). */
 export const externasNoDia = (ctx: Contexto, colaboradorId: string, dataIso: string) =>

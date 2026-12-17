@@ -244,7 +244,7 @@ describe('publicarSemana e reabrirSemana', () => {
     await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
     await db.doc(`orgs/${org}/lojas/${loja2}/config/atual`).update({ turnos: [tarde] });
     await rascunho(loja1, SEMANA, { ana: [F, F, F, F, T(), T(), F] });
-    const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'tarde', dia: SEMANA });
+    const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'tarde', setor: 'geral', dia: SEMANA });
     await aprovarCobertura(ctx('sup'), { org, id });
     await rascunho(loja1, SEMANA, { ana: [F, T(), T(), T(), T(), F, F] });
     expect(await regras()).toEqual(['descanso-entre-jornadas:1']);
@@ -355,7 +355,7 @@ describe('gerarResumo', () => {
 });
 
 describe('pedirCobertura e aprovarCobertura', () => {
-  const pedido = (dia = '2027-01-09') => ({ org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', dia });
+  const pedido = (dia = '2027-01-09') => ({ org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia });
   beforeEach(async () => {
     await montarEmpresa();
     await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
@@ -366,6 +366,7 @@ describe('pedirCobertura e aprovarCobertura', () => {
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
     await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja2] });
     await falha(pedirCobertura(ctx('g2'), pedido()), 'failed-precondition', 'mesmo grupo');
+    await falha(pedirCobertura(ctx('g2'), { ...pedido(), setor: '' }), 'invalid-argument', 'setor');
     await falha(pedirCobertura(ctx('g1'), pedido()), 'permission-denied'); // g1 não é da loja de destino
   });
 
@@ -390,7 +391,8 @@ describe('pedirCobertura e aprovarCobertura', () => {
     const { id } = await pedirCobertura(ctx('g2'), pedido());
     const ver = async () => (await db.doc(`orgs/${org}/coberturas/${id}`).get()).data();
     const pessoa = { nome: 'Ana Souza', funcao: 'Caixa', nomeLojaBase: 'Centro' };
-    expect(await ver()).toMatchObject({ ...pessoa, status: 'pedida', turno: { nome: 'Manhã', inicio: '07:00', fim: '15:20', pausaMin: 60 } });
+    await falha(pedirCobertura(ctx('g2'), { ...pedido(), setor: 'padaria' }), 'not-found', 'Setor');
+    expect(await ver()).toMatchObject({ ...pessoa, setor: 'geral', status: 'pedida', turno: { nome: 'Manhã', inicio: '07:00', fim: '15:20', pausaMin: 60 } });
     // O turno mudou entre o pedido e a aprovação: vale o horário de quando foi aprovada, igual ao da jornada.
     await db.doc(`orgs/${org}/lojas/${loja2}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Cedo', codigo: 'C', inicio: '08:00', fim: '16:20', pausaMin: 60 }] });
     await aprovarCobertura(ctx('sup'), { org, id });
@@ -527,7 +529,7 @@ describe('férias por período', () => {
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
     await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
     await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
-    const pedido = { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha' };
+    const pedido = { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral' };
     const { id } = await pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-09' });
     const outra = await pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-15' });
     await aprovarCobertura(ctx('sup'), { org, id });
@@ -543,7 +545,7 @@ describe('horasEmOutrasLojas', () => {
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
     await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
     await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
-    const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', dia: '2027-01-09' });
+    const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
     await aprovarCobertura(ctx('dono'), { org, id });
   });
 
@@ -569,7 +571,7 @@ describe('horasEmOutrasLojas', () => {
 
 describe('loja suspensa ou cancelada fica só em leitura', () => {
   const statusDe = (loja: string, status: string) => db.doc(`orgs/${org}/lojas/${loja}`).update({ 'assinatura.status': status });
-  const pedido = { lojaBase: '', lojaDestino: '', colaboradorId: 'ana', turnoId: 'manha', dia: '2027-01-09' };
+  const pedido = { lojaBase: '', lojaDestino: '', colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' };
   beforeEach(async () => {
     await montarEmpresa();
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });

@@ -23,7 +23,7 @@ export function telaCoberturas(): Tela {
     equipes: new Map<string, ColaboradorComId[]>(),
     configs: new Map<string, ConfigLoja | null>(),
     erro: '',
-    form: { lojaDestino: lojas.find(l => lojaGravavel(l))?.id ?? '', dia: '', turnoId: '', pessoa: '' },
+    form: { lojaDestino: lojas.find(l => lojaGravavel(l))?.id ?? '', dia: '', turnoId: '', setor: '', pessoa: '' },
     pedindo: false,
   };
   const desligar: (() => void)[] = [];
@@ -34,6 +34,7 @@ export function telaCoberturas(): Tela {
     const t = c.turno ?? s.configs.get(c.lojaDestino)?.turnos.find(x => x.id === c.turnoId);
     return t ? `${t.nome} (${t.inicio} às ${t.fim})` : 'turno';
   };
+  const nomeSetor = (c: CoberturaComId) => s.configs.get(c.lojaDestino)?.setores.find(x => x.id === c.setor)?.nome ?? '';
   const acessa = (loja: string) => papel === 'dono' || (estado.membro?.lojas ?? []).includes(loja);
   /** Lojas do mesmo grupo que a loja de destino, que a pessoa consegue ver (para escolher quem chamar). */
   const vizinhas = (destino: string) => [...new Set(s.grupos.filter(g => g.lojas.includes(destino)).flatMap(g => g.lojas))]
@@ -52,7 +53,7 @@ export function telaCoberturas(): Tela {
     if (!lojaBase || !colaboradorId) return;
     s.pedindo = true; redesenhar();
     try {
-      await pedirCobertura(org, { lojaBase, lojaDestino: f.lojaDestino, colaboradorId, turnoId: f.turnoId, dia: f.dia });
+      await pedirCobertura(org, { lojaBase, lojaDestino: f.lojaDestino, colaboradorId, turnoId: f.turnoId, setor: f.setor, dia: f.dia });
       avisar('Pedido enviado. O dono ou o supervisor das duas lojas aprova.');
       s.form = { ...f, pessoa: '' };
     } catch (e) { avisar(mensagemDeErro(e)); }
@@ -83,6 +84,7 @@ export function telaCoberturas(): Tela {
     const podem = lojas.filter(l => lojaGravavel(l) && acessa(l.id));
     if (!podem.length || papel === 'leitura') return '';
     const turnos = s.configs.get(f.lojaDestino)?.turnos ?? [];
+    const setores = s.configs.get(f.lojaDestino)?.setores ?? [];
     const outras = vizinhas(f.lojaDestino);
     return `
       <form class="card pad stack" data-acao="pedir" aria-labelledby="cPedir">
@@ -95,6 +97,11 @@ export function telaCoberturas(): Tela {
         <div class="two">
           <label class="field">Turno<select id="c-turno" class="in" required data-mudar="campo" data-campo="turnoId">
             <option value="">Escolha</option>${turnos.map(t => `<option value="${esc(t.id)}" ${se(t.id === f.turnoId, 'selected')}>${esc(t.nome)} (${t.inicio} às ${t.fim})</option>`).join('')}</select></label>
+          <label class="field">Setor<select id="c-setor" class="in" required data-mudar="campo" data-campo="setor">
+            <option value="">Escolha</option>${setores.map(x => `<option value="${esc(x.id)}" ${se(x.id === f.setor, 'selected')}>${esc(x.nome)}</option>`).join('')}</select>
+            <small>Aprovada, a pessoa conta no mínimo deste setor.</small></label>
+        </div>
+        <div class="two">
           <label class="field">Quem vem cobrir<select id="c-pessoa" class="in" required data-mudar="campo" data-campo="pessoa" ${se(!outras.length, 'disabled')}>
             <option value="">Escolha</option>
             ${outras.map(id => `<optgroup label="${esc(nomeLoja(id))}">${(s.equipes.get(id) ?? []).map(c => `<option value="${esc(`${id}|${c.id}`)}" ${se(f.pessoa === `${id}|${c.id}`, 'selected')}>${esc(c.nome)} · ${esc(c.funcao)}</option>`).join('')}</optgroup>`).join('')}
@@ -126,7 +133,7 @@ export function telaCoberturas(): Tela {
             <tbody>${lista.map(c => `<tr>
               <td>${diaMes(c.dia)}</td>
               <th scope="row">${esc(nomePessoa(c))}<div class="muted">${c.funcao ? `${esc(c.funcao)}, ` : ''}de ${esc(c.nomeLojaBase ?? nomeLoja(c.lojaBase))}</div></th>
-              <td>${esc(nomeLoja(c.lojaDestino))}<div class="muted">${esc(nomeTurno(c))}</div></td>
+              <td>${esc(nomeLoja(c.lojaDestino))}<div class="muted">${esc([nomeSetor(c), nomeTurno(c)].filter(Boolean).join(', '))}</div></td>
               <td>${c.status === 'pedida' ? `<span class="tag warn">${STATUS[c.status]}</span>` : STATUS[c.status]}${c.motivo ? `<div class="muted">${esc(c.motivo)}</div>` : ''}</td>
               <td>${c.status === 'pedida' && aprova && acessa(c.lojaBase) && acessa(c.lojaDestino) ? `<div class="row" style="justify-content:flex-end">
                 <button type="button" class="btn main" data-acao="aprovar" data-id="${esc(c.id)}">Aprovar</button>
@@ -153,7 +160,7 @@ export function telaCoberturas(): Tela {
       campo: el => {
         const k = el.dataset.campo as keyof typeof s.form;
         s.form[k] = (el as HTMLInputElement).value;
-        if (k === 'lojaDestino') { s.form.turnoId = ''; s.form.pessoa = ''; acompanharLoja(s.form.lojaDestino); vizinhas(s.form.lojaDestino).forEach(acompanharLoja); }
+        if (k === 'lojaDestino') { s.form.turnoId = ''; s.form.setor = ''; s.form.pessoa = ''; acompanharLoja(s.form.lojaDestino); vizinhas(s.form.lojaDestino).forEach(acompanharLoja); }
         if (k !== 'dia') redesenhar();
       },
       pedir: el => { if ((el as HTMLFormElement).reportValidity()) void pedir(); },

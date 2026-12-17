@@ -74,14 +74,14 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const semanas = new Map(vizinhas.linhas).set(segunda, Object.fromEntries(Object.entries(semana.linhas).map(([id, l]) => [id, l.dias])));
     const retratos = new Map([...vizinhas.retratos, ...(retrato ? [[segunda, retrato] as const] : [])]);
     const colaboradores = Object.fromEntries(equipe.map(c => [c.id, c]));
-    return paraEntrada({ loja, config, colaboradores, pacotes, ferias }, lojaId, segunda, estado.hoje, semanas, externas, retratos);
+    return paraEntrada({ loja, config, colaboradores, pacotes, ferias, coberturas: s.coberturas }, lojaId, segunda, estado.hoje, semanas, externas, retratos);
   }
 
   function calcular(): Calculo | null {
     const { loja, equipe, semana, vizinhas, pacotes, externas, ferias } = s;
     const config = configDaSemana();
     if (!loja || !config || !equipe || !semana?.carregada || !vizinhas || !pacotes || !externas || !ferias) return null;
-    const chave = JSON.stringify([config, equipe, semana.linhas, semana.semana, pacotes.length, estado.hoje, externas, ferias]);
+    const chave = JSON.stringify([config, equipe, semana.linhas, semana.semana, pacotes.length, estado.hoje, externas, ferias, s.coberturas.map(x => [x.status, x.dia, x.turnoId, x.setor])]);
     if (cache?.chave === chave && cache.vizinhas === vizinhas) return cache.calc;
     const entrada = entradaCom(semana.semana?.retrato);
     if (!entrada) return null;
@@ -323,7 +323,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         }).join('')}<td></td></tr>
         ${vem.map(p => `<tr>
           <th scope="row"><span class="name vem">${esc(p.nome)}</span><small class="muted">${esc([p.funcao, `de ${p.lojaBase}`].filter(Boolean).join(', '))}</small></th>
-          ${p.dias.map((x, d) => `<td>${x ? `<span class="cell fora" title="${esc(`${x.inicio} às ${x.fim}`)}"><span>${esc(x.turno)}</span><small>${x.pedida ? 'Esperando resposta' : `${esc(x.inicio)} às ${esc(x.fim)}`}</small></span>`
+          ${p.dias.map((x, d) => `<td>${x ? `<span class="cell fora" title="${esc(`${x.inicio} às ${x.fim}`)}"><span>${esc(x.turno)}</span>${se(nomesDosSetores()[x.setorId], `<small>${esc(nomesDosSetores()[x.setorId])}</small>`)}<small>${x.pedida ? 'Esperando resposta' : `${esc(x.inicio)} às ${esc(x.fim)}`}</small></span>`
     : `<span class="sr">Não vem ${noDia(d)}</span>`}</td>`).join('')}
           <td class="hours">${p.minutos ? formatarHoras(p.minutos) : '—'}</td>
         </tr>`).join('')}
@@ -333,7 +333,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   function grade(c: Calculo): string {
     const cfg = configDaSemana();
     if (!cfg) return '';
-    const setores = cfg.setores.map(setor => ({ setor, equipe: c.pessoas.filter(p => p.setor === setor.id) })).filter(x => x.equipe.length);
+    const setores = cfg.setores.map(setor => ({ setor, equipe: c.pessoas.filter(p => p.setor === setor.id) }))
+      .filter(x => x.equipe.length || c.entrada.quemVem?.some(v => v.setorId === x.setor.id));
     const semSetor = c.pessoas.filter(p => !cfg.setores.some(x => x.id === p.setor));
     if (semSetor.length) setores.push({ setor: { id: '', nome: 'Sem setor', minimo: 0, modoMinimo: 'dia' }, equipe: semSetor });
     const turnosDaSemana = [...new Map(c.dias.flatMap(d => d.turnos).map(t => [t.id, t])).values()];
@@ -365,7 +366,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
                   }
                   if (dia.fechado) return '<td></td>';
                   const n = equipe.filter(p => s.semana?.linhas[p.id] && linhaDe(p.id)[d]?.tipo === 'TURNO').length;
-                  return `<td>${n} ${n === 1 ? 'pessoa' : 'pessoas'}</td>`;
+                  const deFora = c.entrada.quemVem?.filter(v => v.setorId === setor.id && v.dia === d).length ?? 0;
+                  return `<td>${n + deFora} ${n + deFora === 1 ? 'pessoa' : 'pessoas'}${deFora ? `<small class="fora-conta">${deFora} de outra loja</small>` : ''}</td>`;
                 }).join('')}
                 <td></td>
               </tr>
@@ -421,7 +423,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         ${dia?.fechado ? `<div class="card" style="padding:18px 16px;font-weight:700">${esc(dia.feriado?.nome ?? NOMES_DIAS_COMPLETOS[d] ?? '')}. Loja fechada.</div>` : ''}
         ${vem.length ? `<div class="card"><section class="turn">
           <div class="turn-head"><h2>Vêm de outra loja</h2></div>
-          ${vem.map(({ p, x }) => `<div class="who">${esc(p.nome)}<span>${esc(`${x.turno}, ${x.inicio} às ${x.fim}`)}${x.pedida ? ', esperando resposta' : ''}<br>de ${esc(p.lojaBase)}</span></div>`).join('')}
+          ${vem.map(({ p, x }) => `<div class="who">${esc(p.nome)}<span>${esc([nomesDosSetores()[x.setorId], x.turno, `${x.inicio} às ${x.fim}`].filter(Boolean).join(', '))}${x.pedida ? ', esperando resposta' : ''}<br>de ${esc(p.lojaBase)}</span></div>`).join('')}
         </section></div>` : ''}
         ${grupos.size ? `<div class="card">${[...grupos.values()].sort((a, b) => a.ordem.localeCompare(b.ordem)).map(g => `
           <section class="turn ${g.classe}">
@@ -521,7 +523,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const titulo = explicarFaltas([f], nomesDosSetores(), nomesDosTurnos())[0]?.titulo ?? 'Falta gente';
     const vem = quemVemCobrir(s.coberturas, segunda).filter(p => p.dias[f.dia]);
     return moldura(titulo, diaMes(c.dias[f.dia]?.data ?? ''), `
-      ${vem.length ? `<div class="good">Neste dia já ${vem.length === 1 ? 'vem' : 'vêm'} de outra loja: ${vem.map(p => `${esc(p.nome)} (${esc(p.dias[f.dia]?.turno ?? '')}${p.dias[f.dia]?.pedida ? ', esperando resposta' : ''})`).join(', ')}. Quem vem de fora não entra na conta do mínimo do setor.</div>` : ''}
+      ${vem.length ? `<div class="good">Neste dia já ${vem.length === 1 ? 'vem' : 'vêm'} de outra loja: ${vem.map(p => `${esc(p.nome)} (${esc([nomesDosSetores()[p.dias[f.dia]?.setorId ?? ''], p.dias[f.dia]?.turno, p.dias[f.dia]?.pedida ? 'esperando resposta' : ''].filter(Boolean).join(', '))})`).join(', ')}. Quem já foi aprovado para este setor está na conta; pedido sem resposta ainda não.</div>` : ''}
       ${opcoes.length ? opcoes.slice(0, 6).map((o, i) => `
         <div class="option ${se(!i, 'best')}">
           <div><strong>${esc(o.colab.nome)}</strong><span class="text">${esc(o.texto)}</span></div>

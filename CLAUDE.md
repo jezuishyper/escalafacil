@@ -60,7 +60,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 | Pessoas e acessos | E/members/{uid} | uid, nome, email, papel, lojas[], ativo | servidor | `functions/src/membros.ts` · `telas/empresa-pessoas.ts` |
 | Grupos de lojas | E/grupos/{grupo} | nome, lojas[] | dono | `telas/empresa-grupos.ts` |
 | Jornadas | E/jornadas/{colab_semana} | horas e dias da pessoa em todas as lojas (só o dono lê direto; o app recebe só os totais por `horasEmOutrasLojas`) | servidor | `functions/src/coberturas.ts` |
-| Coberturas | E/coberturas/{id} | pedido, aprovação, dia, turno (nome e horário), nome e função de quem vem, lojaBase, nomeLojaBase, lojaDestino, status | servidor | `functions/src/coberturas.ts` · `telas/coberturas.ts` |
+| Coberturas | E/coberturas/{id} | pedido, aprovação, dia, turno (nome e horário), setor (em que conta no mínimo da loja de destino), nome e função de quem vem, lojaBase, nomeLojaBase, lojaDestino, status | servidor | `functions/src/coberturas.ts` · `telas/coberturas.ts` |
 | Disponibilidade | E/disponibilidade/{loja_semana} | nome, função, horas livres | servidor | `functions/src/coberturas.ts` |
 | Auditoria | E/auditoria/{id} | quem, o quê, quando, loja | servidor | `functions/src/auditoria.ts` · `telas/historico.ts` |
 | Loja | L | nome, cidade, cidadeId, uf, segmento, cnpj, fuso, assinatura{status,plano} | servidor | `functions/src/lojas.ts` · `telas/loja.ts` |

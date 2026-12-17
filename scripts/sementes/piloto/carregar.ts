@@ -68,7 +68,7 @@ for (const { uid, email, nome, papel, lojas: lista } of LOGINS) {
 }
 
 // ---------- quem cobre a outra loja do grupo ----------
-type Cobertura = { pessoa: string; base: string; destino: string; dia: string; turno: string };
+type Cobertura = { pessoa: string; base: string; destino: string; dia: string; turno: string; setor: string };
 const doGrupo = (id: string) => lojas.find(l => l.id === id) as LojaDoPiloto;
 const [lojaA, lojaB] = [doGrupo(GRUPO.lojas[0] ?? ''), doGrupo(GRUPO.lojas[1] ?? '')];
 /** Em cada semana: 6 pessoas do Centro cobrem 1 dia na Boa Vista, e 4 da Boa Vista cobrem 1 dia no Centro. */
@@ -76,8 +76,9 @@ const coberturas: Cobertura[] = [SEMANA_ATUAL, ...SEMANAS_DEPOIS].flatMap(semana
   const [base, destino, quantas] = x as [LojaDoPiloto, LojaDoPiloto, number];
   return Array.from({ length: quantas }, (_, i): Cobertura => {
     const p = base.pessoas[15 + i * 2];
+    const setores = destino.config.setores;
     // Dia 3 (quinta) ou 5 (sábado) para não cair em feriado nem em dia que já passou.
-    return { pessoa: p?.id ?? '', base: base.id, destino: destino.id, dia: somarDias(semana, i % 2 ? 5 : 3), turno: p?.dados.turnoPadrao ?? '' };
+    return { pessoa: p?.id ?? '', base: base.id, destino: destino.id, dia: somarDias(semana, i % 2 ? 5 : 3), turno: p?.dados.turnoPadrao ?? '', setor: (setores.find(s => s.id === p?.dados.setor) ?? setores[0])?.id ?? '' };
   });
 }));
 const externasDe = (l: LojaDoPiloto): HorasExternas => {
@@ -182,7 +183,7 @@ async function tentar(oQue: string, f: () => Promise<unknown>): Promise<void> {
 }
 for (const c of coberturas) {
   await tentar(`Cobertura de ${c.pessoa} em ${c.dia}`, async () => {
-    const { id } = await pedirCobertura(como(`supervisor-${c.destino}`), { org: ORG, lojaBase: c.base, lojaDestino: c.destino, colaboradorId: c.pessoa, dia: c.dia, turnoId: c.turno });
+    const { id } = await pedirCobertura(como(`supervisor-${c.destino}`), { org: ORG, lojaBase: c.base, lojaDestino: c.destino, colaboradorId: c.pessoa, dia: c.dia, turnoId: c.turno, setor: c.setor });
     // A última semana fica esperando resposta, para testar aprovar e recusar na tela.
     if (segundaDaSemana(c.dia) !== SEMANAS_DEPOIS.at(-1)) await aprovarCobertura(como('dono'), { org: ORG, id });
   });

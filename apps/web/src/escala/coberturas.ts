@@ -2,7 +2,7 @@
 import { minutosLiquidos, somarDias } from '@escalafacil/motor';
 import type { Cobertura } from '@escalafacil/tipos';
 
-export type DiaCoberto = { turno: string; inicio: string; fim: string; pedida: boolean };
+export type DiaCoberto = { turno: string; /** Setor em que vem trabalhar; vazio nos pedidos antigos, que não contam no mínimo. */ setorId: string; inicio: string; fim: string; pedida: boolean };
 export type QuemVem = {
   colaboradorId: string;
   nome: string;
@@ -28,7 +28,7 @@ export function quemVemCobrir(coberturas: Cobertura[], segunda: string): QuemVem
     const pedida = c.status === 'pedida';
     // Dois pedidos para o mesmo dia: o aprovado é o que vale.
     if (pedida && p.dias[d]) continue;
-    p.dias[d] = { turno: c.turno?.nome ?? 'Turno', inicio: c.turno?.inicio ?? '', fim: c.turno?.fim ?? '', pedida };
+    p.dias[d] = { turno: c.turno?.nome ?? 'Turno', setorId: c.setor ?? '', inicio: c.turno?.inicio ?? '', fim: c.turno?.fim ?? '', pedida };
     if (!pedida && c.turno) p.minutos += minutosLiquidos(c.turno);
   }
   return [...pessoas.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));

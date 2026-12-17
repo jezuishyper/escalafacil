@@ -123,6 +123,9 @@ export type JornadaExterna = {
 /** colaboradorId → jornadas em outras lojas. Vazio no modo `independentes`. */
 export type HorasExternas = Record<string, JornadaExterna[]>;
 
+/** Uma pessoa de outra loja num dia da semana (0 a 6), no turno e no setor desta loja. */
+export type QuemVem = { dia: number; turnoId: string; setorId: string };
+
 export type EntradaMotor = {
   /** Segunda-feira da semana (ISO). */
   segunda: string;
@@ -139,6 +142,8 @@ export type EntradaMotor = {
   /** Semanas depois da seguinte, em ordem (para domingos seguidos). */
   maisSemanasSeguintes?: Linhas[];
   horasExternas: HorasExternas;
+  /** Quem vem de outra loja cobrir nesta semana (aprovadas): conta no mínimo do setor. */
+  quemVem?: QuemVem[];
   /** colaboradorId → períodos de férias, para a montagem. As linhas já vêm com os dias marcados. */
   ferias?: Record<string, PeriodoDeFerias[]>;
   /** Semanas publicadas (segunda → turnos que valiam ao publicar): o horário delas não muda mais. */

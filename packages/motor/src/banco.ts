@@ -1,7 +1,7 @@
 // Ponte entre as caixas do banco (@escalafacil/tipos) e a entrada do motor.
 // Usada pelo servidor (publicar, coberturas, resumo) e pelo app (Escaleto), para os dois
 // verem exatamente os mesmos problemas. Pura: recebe os dados já lidos.
-import type { Colaborador as ColaboradorDoBanco, ConfigLoja as ConfigDoBanco, DocRegras, Ferias, Loja, RetratoDaConfig } from '@escalafacil/tipos';
+import type { Cobertura, Colaborador as ColaboradorDoBanco, ConfigLoja as ConfigDoBanco, DocRegras, Ferias, Loja, RetratoDaConfig } from '@escalafacil/tipos';
 import { somarDias } from './datas.js';
 import { comFerias, diasDeFerias } from './ferias.js';
 import type { PacoteRegras } from './pacote.js';
@@ -17,6 +17,8 @@ export type DadosDaLoja = {
   colaboradores: Record<string, ColaboradorDoBanco>;
   pacotes: PacoteRegras[];
   ferias?: Pick<Ferias, 'colaboradorId' | 'inicio' | 'fim'>[];
+  /** Coberturas que trazem gente de outra loja: só as aprovadas, com setor, contam no mínimo. */
+  coberturas?: Pick<Cobertura, 'lojaDestino' | 'dia' | 'turnoId' | 'setor' | 'status'>[];
 };
 
 /** As segundas-feiras que o motor precisa ler em volta da semana, da mais antiga à mais nova. */
@@ -102,6 +104,10 @@ export function paraEntrada(
     maisSemanasAnteriores: Array.from({ length: SEMANAS_ANTES - 1 }, (_, i) => em(-2 - i)),
     maisSemanasSeguintes: Array.from({ length: SEMANAS_DEPOIS - 1 }, (_, i) => em(2 + i)),
     horasExternas: externas,
+    quemVem: (dados.coberturas ?? []).flatMap(c => {
+      const dia = Array.from({ length: 7 }, (_, d) => somarDias(semana, d)).indexOf(c.dia);
+      return c.status === 'aprovada' && c.lojaDestino === lojaId && c.setor && dia >= 0 ? [{ dia, turnoId: c.turnoId, setorId: c.setor }] : [];
+    }),
     ferias,
     turnosCongelados: Object.fromEntries([...retratos].map(([s, r]) => [s, [...r.turnos, ...r.turnosArquivados]])),
   };

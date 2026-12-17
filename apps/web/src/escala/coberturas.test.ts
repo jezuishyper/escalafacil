@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { quemVemCobrir } from './coberturas.js';
 
 const cobertura = (c: Partial<Cobertura>): Cobertura => ({
-  colaboradorId: 'ana', lojaBase: 'l1', lojaDestino: 'l2', dia: '2027-01-06', turnoId: 'm', status: 'aprovada', pedidaPor: 'g2',
+  colaboradorId: 'ana', lojaBase: 'l1', lojaDestino: 'l2', dia: '2027-01-06', turnoId: 'm', setor: 'cx', status: 'aprovada', pedidaPor: 'g2',
   pedidaEm: { seconds: 0, nanoseconds: 0, toDate: () => new Date(0) },
   nome: 'Ana Souza', funcao: 'Caixa', nomeLojaBase: 'Centro', turno: { nome: 'Manhã', inicio: '07:00', fim: '15:20', pausaMin: 60 }, ...c,
 });
@@ -15,7 +15,7 @@ describe('quemVemCobrir', () => {
     const [p, ...resto] = quemVemCobrir([cobertura({}), cobertura({ dia: '2027-01-10', status: 'pedida' })], SEMANA);
     expect(resto).toEqual([]);
     expect(p).toMatchObject({ nome: 'Ana Souza', funcao: 'Caixa', lojaBase: 'Centro', minutos: 440 });
-    expect(p?.dias[2]).toEqual({ turno: 'Manhã', inicio: '07:00', fim: '15:20', pedida: false });
+    expect(p?.dias[2]).toEqual({ turno: 'Manhã', setorId: 'cx', inicio: '07:00', fim: '15:20', pedida: false });
     expect(p?.dias[6]).toMatchObject({ pedida: true });
     expect(p?.dias.filter(Boolean)).toHaveLength(2);
   });

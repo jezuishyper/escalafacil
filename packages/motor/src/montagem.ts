@@ -1,6 +1,6 @@
 // Montagem automática, busca de combinação e correção de uma pessoa (portadas do legado:
 // planWeek, searchWeek e fixPerson). Trabalham sobre o contexto da execução.
-import { abreNo, diaFechado, lojaNoDia, pacoteDaSemana, semanaVazia, temExterna, turnosNoDia, type Contexto } from './contexto.js';
+import { abreNo, diaFechado, lojaNoDia, pacoteDaSemana, semanaVazia, temExterna, turnosNoDia, vindosDeFora, type Contexto } from './contexto.js';
 import { numeroDaSemana, somarDias } from './datas.js';
 import { comFerias, diasDeFerias } from './ferias.js';
 import { novasOcorrencias, semanasDesdeDomingo, validar } from './regras.js';
@@ -70,10 +70,12 @@ export function montar(ctx: Contexto, segunda: string, pessoas: Colaborador[], m
     const porTurno = modoMinimoEfetivo(loja, setor) === 'turno';
     const colegas = ctx.colaboradores.filter(e => e.setorId === setorId);
     const turnoDe = (c: Colaborador) => (loja.turnos.find(t => t.id === c.turnoPadraoId) ?? loja.turnos[0])?.id ?? '';
+    // `quemVem` é da semana em foco; a seguinte, refeita na correção, segue sem ele.
+    const foraNoDia = (d: number, turnoId?: string) => (segunda === ctx.segunda ? vindosDeFora(ctx, setorId, d, turnoId) : 0);
     const contar = (d: number, turnoId?: string) => colegas.filter(e => {
       const x = semana[e.id]?.[d];
       return x?.tipo === 'TURNO' && (!turnoId || x.turnoId === turnoId);
-    }).length;
+    }).length + foraNoDia(d, turnoId);
     // O turno cadastrado manda: a montagem nunca põe a pessoa em outro turno.
     const cabeNoDia = (d: number, proprio: string) => !porTurno || turnosNoDia(lojaNoDia(ctx, segunda, d), d).some(t => t.id === proprio);
     const falta = (d: number, proprio: string) => (porTurno ? cabeNoDia(d, proprio) && contar(d, proprio) < minimo : contar(d) < minimo);
@@ -149,7 +151,7 @@ export function buscar(ctx: Contexto, c: Colaborador, segunda: string, manterDia
   const outros = livres.map(d => loja.turnos.map(t => colegas.filter(e => {
     const x = semana[e.id]?.[d];
     return x?.tipo === 'TURNO' && (!porTurno || x.turnoId === t.id);
-  }).length));
+  }).length + (segunda === ctx.segunda ? vindosDeFora(ctx, c.setorId, d, porTurno ? t.id : '') : 0)));
   const proprio = loja.turnos.find(t => t.id === c.turnoPadraoId) ?? loja.turnos[0];
   if (!proprio) return null;
   const indice = loja.turnos.indexOf(proprio);

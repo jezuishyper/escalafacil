@@ -34,6 +34,7 @@ export async function pedirCobertura(ctx: Contexto, dados: Record<string, unknow
   const lojaDestino = exigirTexto(dados.lojaDestino, 'a loja que precisa de cobertura', 60);
   const colaboradorId = exigirTexto(dados.colaboradorId, 'a pessoa', 60);
   const turnoId = exigirTexto(dados.turnoId, 'o turno', 60);
+  const setor = exigirTexto(dados.setor, 'o setor', 60);
   const dia = exigirData(dados.dia, 'O dia');
   if (lojaBase === lojaDestino) throw erro('invalid-argument', 'A cobertura precisa ser em outra loja.');
   if (dia < hojeNoFuso(ctx.agora)) throw erro('invalid-argument', 'Não dá para pedir cobertura para um dia que já passou.');
@@ -54,11 +55,13 @@ export async function pedirCobertura(ctx: Contexto, dados: Record<string, unknow
     const ferias = (await tx.get(ctx.db.collection(`orgs/${org}/lojas/${lojaBase}/ferias`).where('colaboradorId', '==', colaboradorId))).docs.map(d => d.data() as Ferias);
     if (ferias.some(f => f.inicio <= dia && dia <= f.fim)) throw erro('failed-precondition', DE_FERIAS);
     const daLoja = config.data() as ConfigLoja | undefined;
-    const turno = daLoja && (await configNaSemana(ctx, tx, org, lojaDestino, segundaDaSemana(dia), daLoja)).turnos.find(t => t.id === turnoId);
+    const naSemana = daLoja && await configNaSemana(ctx, tx, org, lojaDestino, segundaDaSemana(dia), daLoja);
+    const turno = naSemana?.turnos.find(t => t.id === turnoId);
     if (!turno) throw erro('not-found', 'Turno não encontrado na loja.');
+    if (!naSemana?.setores.some(x => x.id === setor)) throw erro('not-found', 'Setor não encontrado na loja.');
     const ref = ctx.db.collection(`orgs/${org}/coberturas`).doc();
     const cobertura: Omit<Cobertura, 'pedidaEm'> = {
-      colaboradorId, lojaBase, lojaDestino, dia, turnoId, status: 'pedida', pedidaPor: ctx.uid,
+      colaboradorId, lojaBase, lojaDestino, dia, turnoId, setor, status: 'pedida', pedidaPor: ctx.uid,
       nome: String(colab.get('nome')), funcao: String(colab.get('funcao') ?? ''), nomeLojaBase: dadosDaBase.nome, turno: turnoVisivel(turno),
     };
     tx.set(ref, { ...cobertura, pedidaEm: FieldValue.serverTimestamp() });

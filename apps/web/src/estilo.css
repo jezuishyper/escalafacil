@@ -131,6 +131,7 @@ input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .
 .cell.gone { background: var(--warn); color: var(--warnInk); font-weight: 700; padding: 4px; }
 .cell.fora { border: 2px dashed var(--pine2); font-weight: 700; padding: 4px; } /* trabalha em outra loja do grupo */
 .board span.cell.fora { padding: 4px 0; font-size: 12px; gap: 2px; }
+.fora-conta { display: block; font-size: 12px; font-weight: 600; }
 .cell.fora small { font-size: 12px; font-weight: 600; color: var(--ink2); }
 .board .name.vem { display: block; min-height: 0; margin: 0; padding: 0; background: none; }
 .board th .name.vem + small { font-size: 13px; font-weight: 500; }

@@ -1,6 +1,6 @@
 // Visão da semana para a tela: dias da loja e faltas de gente por setor.
 import { describe, expect, it } from 'vitest';
-import { diasDaSemana, faltasDaSemana, type Celula, type EntradaMotor } from '../src/index.js';
+import { diasDaSemana, faltasDaSemana, montarSemana, type Celula, type EntradaMotor } from '../src/index.js';
 import { PACOTE_FASE1 } from './caracterizacao/pacotes.js';
 
 const T = (turnoId = 'm'): Celula => ({ tipo: 'TURNO', turnoId });
@@ -62,6 +62,27 @@ describe('faltasDaSemana', () => {
       { setorId: 'ac', dia: 4, falta: 1, turnoId: 't' },
       { setorId: 'ac', dia: 5, falta: 1, turnoId: 'm' }, // sábado: só a manhã cabe
     ]);
+  });
+  it('quem vem de outra loja conta no setor, no dia e no turno em que cobre', () => {
+    const quemVem = [{ dia: 1, turnoId: 't', setorId: 'cx' }, { dia: 0, turnoId: 't', setorId: 'ac' }, { dia: 3, turnoId: 'm', setorId: 'ac' }];
+    expect(faltasDaSemana(entrada({ quemVem }))).toEqual([
+      // caixa na terça: fechou o dia. Açougue: a tarde de segunda fechou; a de quinta não (veio para a manhã).
+      { setorId: 'ac', dia: 1, falta: 1, turnoId: 'm' },
+      { setorId: 'ac', dia: 3, falta: 1, turnoId: 't' },
+      { setorId: 'ac', dia: 4, falta: 1, turnoId: 't' },
+      { setorId: 'ac', dia: 5, falta: 1, turnoId: 'm' },
+    ]);
+  });
+  it('a montagem já conta com quem vem de outra loja e põe a equipe nos outros dias', () => {
+    const so = entrada({ semana: {}, colaboradores: entrada().colaboradores.filter(c => c.id !== 'bia'), feriados: [] });
+    so.loja.setores = [{ id: 'cx', nome: 'Caixa', minimo: 1, modoMinimo: 'dia' }];
+    so.loja.dias = so.loja.dias.map(d => ({ ...d, fim: '20:00' }));
+    const faltas = (quemVem: EntradaMotor['quemVem']) => {
+      const e = { ...so, quemVem: quemVem ?? [] };
+      return faltasDaSemana({ ...e, semana: montarSemana(e) });
+    };
+    expect(faltas([])).toHaveLength(1); // seis dias abertos, uma pessoa que trabalha cinco
+    for (let dia = 0; dia < 6; dia++) expect(faltas([{ dia, turnoId: 'm', setorId: 'cx' }])).toEqual([]);
   });
   it('loja que não trabalha por turnos conta o mínimo do dia, mesmo com o setor por turno', () => {
     const e = entrada();

@@ -718,8 +718,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const rodar = async () => {
       s.ocupado = 'publicar'; redesenhar();
       try {
-        const r = await publicarSemana(org, lojaId, segunda);
-        avisar(`Semana publicada com as regras do pacote ${r.pacote}.`);
+        await publicarSemana(org, lojaId, segunda);
+        avisar(c.pacote ? `Semana publicada, com a regra de até ${formatarHoras(c.pacote.limiteSemanalMin)} por semana e ${formatarHoras(c.pacote.limiteDiarioMin)} por dia.` : 'Semana publicada.');
       } catch (e) {
         const det = detalhesDoErro<{ problemas?: ProblemaDoServidor[] }>(e);
         if (det?.problemas?.length) {

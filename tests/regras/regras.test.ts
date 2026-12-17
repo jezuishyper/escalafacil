@@ -1,7 +1,7 @@
 // Testes das regras de acesso no emulador. Os 9 primeiros blocos são os testes de isolamento
 // pedidos na Etapa 2; os seguintes conferem o formato do que o navegador pode gravar.
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where } from 'firebase/firestore';
 import { getBytes, ref, uploadString } from 'firebase/storage';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { PUBLICADA, SEMANA, colaborador, criarAmbiente, linha, semear } from './ambiente.js';
@@ -119,6 +119,13 @@ describe('4. semana publicada não aceita escrita pelo navegador', () => {
     await amb.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), L('loja1', '/semanas/2026-12-28')), { ...reaberta, retrato }));
     await assertFails(setDoc(doc(d, L('loja1', '/semanas/2026-12-28')), reaberta));
     await assertFails(updateDoc(doc(d, L('loja1', '/semanas/2026-12-28')), { retrato: { turnos: [{ id: 'x' }] } }));
+  });
+  it('rascunho novo guarda quando (hora do servidor) e quem criou; não aceita hora nem autor inventados', async () => {
+    const g = db('ger1');
+    const novo = { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' };
+    await assertSucceeds(setDoc(doc(g, L('loja1', '/semanas/2027-02-01')), { ...novo, criadaEm: serverTimestamp(), criadaPor: 'ger1' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/semanas/2027-02-08')), { ...novo, criadaEm: Timestamp.fromDate(new Date('2027-01-01')), criadaPor: 'ger1' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/semanas/2027-02-15')), { ...novo, criadaEm: serverTimestamp(), criadaPor: 'dono_a' }));
   });
   it('a semana em rascunho aceita a linha', async () => {
     await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), linha(2, 'ger1')));

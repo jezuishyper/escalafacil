@@ -68,7 +68,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 | Colaboradores | L/colaboradores/{colab} | nome, funcao, setor, turnoPadrao, sexo, consentimentoWhatsApp, ativo, historicoLojas[], diasSeguidosAntes, domingosSeguidosAntes, semanaDoHistorico | gerente, dono | `telas/equipe.ts` |
 | Documentos | L/documentos/{colab} | cpf e telefone (só números, os dois opcionais) — só dono e gerente da loja leem | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/importacao.ts` |
 | Férias | L/ferias/{id} | colaboradorId, inicio, fim, criadaPor | servidor | `functions/src/ferias.ts` · `packages/motor/src/ferias.ts` · `apps/web/src/telas/ferias.ts` |
-| Semanas | L/semanas/{semana} | status (rascunho/publicada), versao, pacoteUsado, publicadaPor, retrato (turnos, dias, modo, setores, feriados e férias como estavam ao publicar; reabrir mantém, sem as férias, e `atualizarHorarios` apaga) | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
+| Semanas | L/semanas/{semana} | status (rascunho/publicada), versao, pacoteUsado, publicadaPor, criadaEm e criadaPor (hora do servidor, ao criar o rascunho), retrato (turnos, dias, modo, setores, feriados e férias como estavam ao publicar; reabrir mantém, sem as férias, e `atualizarHorarios` apaga) | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
 | Linhas da semana | L/semanas/{semana}/linhas/{colab} | dias[7], ausencias, versao, atualizadoPor | gerente, só em rascunho | `telas/escala.ts` · `packages/motor` |
 | Publicações | L/publicacoes/{id} | retrato fechado (linhas e config), folha (nomes, ausências, quem vem cobrir, regra e quem publicou, como estavam ao publicar; sem CPF nem telefone), hash, pacote, pdf (status, caminhos, substituidaPor) | servidor | `functions/src/publicar.ts` · `functions/src/folha.ts` · `functions/src/pdf.ts` |
 | Resumos | L/resumos/{semana} | horas, alertas, coberturas, status | servidor | `functions/src/resumos.ts` · `telas/painel-dono.ts` |
@@ -111,6 +111,13 @@ Esses valores vivem na caixa **Regras** (pacotes com vigência), nunca fixos no 
 Manter a identidade do legado: cores `--pine #063729`, `--pine2 #0E4636`, `--lime #8EEB5B`, `--off #DDF8CB`, `--bg #F6F8F6`, `--line #DDE5E0`, `--warn #FFE6D1`, `--warnInk #5E2503`; fontes Plus Jakarta Sans (texto) e Urbanist 800 (títulos); logo de barras do legado.
 
 ## Andamento
+**Etapa 6 — preparar o piloto nas 7 lojas (fechada em 17/12/2026, tag `etapa-6`).** Documentos em `docs/piloto/`.
+- Plano, checklists, guias com prints, roteiro dos vídeos, feedback e a planilha modelo (`npm run modelo:importacao -w apps/web`).
+- Acompanhamento semanal (só leitura): `npm run acompanhamento -w scripts -- --destino dev|prod --org X`.
+- Produção: `scripts/producao/` (preparar, deploy, conferir). Testados no dev; o prod exige `--confirmo-producao` (e o deploy, a main com tag). `sementes/carregar.ts` e `admin.ts` também.
+- Alertas de erro (e-mail) e backups ligados no dev; orçamentos de custo já existiam (dev R$ 50, prod R$ 200).
+- Loja nova recebe os feriados `nacional_`, `{uf}_` e `{cidadeId}_` do ano e do seguinte, quando existem.
+
 **Etapa 5 — PDF da escala e envio por WhatsApp (fechada em 17/12/2026, tag `etapa-5`; publicada só no escalafacil-dev).** Relatório em `docs/etapa-5/relatorio.md`.
 - PDF da loja e individual gerados no servidor só da publicação (que guarda a "folha"); versão antiga marcada "substituída"; loja suspensa não gera. Download só por link assinado (15 min no app, 24 h no WhatsApp).
 - Enviar: no celular, compartilhamento do aparelho com o arquivo; no computador, WhatsApp Web com o link. Tudo atrás de `Enviador` (`apps/web/src/envio/`). Cada envio fica na caixa Envios (feito pelo app, não "entregue").

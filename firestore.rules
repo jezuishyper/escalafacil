@@ -163,10 +163,13 @@ service cloud.firestore {
           allow create: if temPapelNaLoja(org, loja, ['dono', 'supervisor', 'gerente'])
             && lojaAtiva(org, loja)
             && semana.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-            && request.resource.data.keys().hasOnly(['status', 'versao', 'pacoteUsado', 'publicadaPor'])
+            && request.resource.data.keys().hasOnly(['status', 'versao', 'pacoteUsado', 'publicadaPor', 'criadaEm', 'criadaPor'])
             && request.resource.data.status == 'rascunho'
             && request.resource.data.versao == 1
-            && request.resource.data.get('publicadaPor', '') == '';
+            && request.resource.data.get('publicadaPor', '') == ''
+            // Hora do servidor e quem cria: servem para medir o tempo até publicar.
+            && (!('criadaEm' in request.resource.data) || request.resource.data.criadaEm == request.time)
+            && (!('criadaPor' in request.resource.data) || request.resource.data.criadaPor == request.auth.uid);
           allow update: if temPapelNaLoja(org, loja, ['dono', 'supervisor', 'gerente'])
             && lojaAtiva(org, loja)
             && resource.data.status == 'rascunho'

@@ -62,13 +62,22 @@ export function lerCsv(texto: string): string[][] {
   return linhas;
 }
 
-/** Primeira aba da planilha do Excel. A biblioteca só carrega quando alguém escolhe um XLSX. */
+/**
+ * Aba da equipe na planilha do Excel: a que se chama "Equipe"; senão, a primeira que começa com a
+ * coluna "Nome"; senão, a primeira aba. (O modelo tem as instruções na primeira aba.)
+ * A biblioteca só carrega quando alguém escolhe um XLSX.
+ */
 export async function lerXlsx(dados: ArrayBuffer): Promise<string[][]> {
   const XLSX = await import('xlsx');
   const wb = XLSX.read(dados, { type: 'array' });
-  const aba = wb.Sheets[wb.SheetNames[0] ?? ''];
-  if (!aba) return [];
-  return XLSX.utils.sheet_to_json<unknown[]>(aba, { header: 1, raw: false, defval: '' }).map(l => l.map(c => String(c ?? '')));
+  const tabelas = wb.SheetNames.map(nome => {
+    const aba = wb.Sheets[nome];
+    const t = aba ? XLSX.utils.sheet_to_json<unknown[]>(aba, { header: 1, raw: false, defval: '' }).map(l => l.map(c => String(c ?? ''))) : [];
+    return { nome, t };
+  });
+  const comNome = (t: string[][]) => (t.find(l => l.some(c => c.trim())) ?? []).map(normalizar).some(c => COLUNAS.nome.includes(c));
+  const escolhida = tabelas.find(x => normalizar(x.nome) === 'equipe' && comNome(x.t)) ?? tabelas.find(x => comNome(x.t)) ?? tabelas[0];
+  return escolhida?.t ?? [];
 }
 
 // ---------- conferência ----------

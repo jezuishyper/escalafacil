@@ -186,6 +186,9 @@ export type Semana = {
   publicadaPor: string;
   publicadaEm?: Carimbo;
   motivoReabertura?: string;
+  /** Quando e por quem o rascunho foi criado (o navegador grava, com a hora do servidor): mede o tempo até publicar. */
+  criadaEm?: Carimbo;
+  criadaPor?: string;
   /**
    * Configuração de quando foi publicada (escreve: servidor). Reabrir mantém, só sem as férias, que voltam
    * a ser as de agora. Some quando o gestor escolhe atualizar para os turnos de hoje.

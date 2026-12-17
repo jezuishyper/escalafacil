@@ -1,16 +1,19 @@
 // Grava as sementes (Regras e Feriados) no emulador ou no projeto de teste.
 // Uso: node sementes/carregar.ts --destino emulador|dev
-// Produção nunca por aqui: escalafacil-prod só com pedido explícito.
+// Produção (escalafacil-prod) só com --destino prod --confirmo-producao, e só com o pedido explícito do Jezuis.
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { FERIADOS } from './feriados.ts';
 import { REGRAS } from './regras.ts';
 
-const PROJETOS: Record<string, string> = { emulador: 'demo-escalafacil', dev: 'escalafacil-dev-44012' };
+const PROJETOS: Record<string, string> = {
+  emulador: 'demo-escalafacil', dev: 'escalafacil-dev-44012',
+  ...(process.argv.includes('--confirmo-producao') ? { prod: 'escalafacil-prod-83fed' } : {}),
+};
 const destino = process.argv[process.argv.indexOf('--destino') + 1] ?? '';
 const projectId = PROJETOS[destino];
 if (!projectId) {
-  console.error('Use --destino emulador ou --destino dev.');
+  console.error('Use --destino emulador ou --destino dev (prod: --destino prod --confirmo-producao).');
   process.exit(1);
 }
 if (destino === 'emulador') process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080';

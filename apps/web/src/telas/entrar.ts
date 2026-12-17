@@ -2,7 +2,7 @@
 // pessoas chegam por convite (link para definir a senha). Visual da tela de entrada do legado.
 import { NOMES_DIAS } from '@escalafacil/motor';
 import { mensagemDeErro } from '../dados/erros.js';
-import { entrar, esqueciSenha } from '../dados/sessao.js';
+import { confirmarCodigo, entrar, esqueciSenha } from '../dados/sessao.js';
 import type { Tela } from '../app/nucleo.js';
 import { redesenhar } from '../app/nucleo.js';
 import { LOGO, esc } from '../ui/html.js';
@@ -10,7 +10,7 @@ import { LOGO, esc } from '../ui/html.js';
 let animou = false;
 
 export function telaEntrar(): Tela {
-  const t = { email: '', erro: '', info: '', aguarde: false };
+  const t = { email: '', erro: '', info: '', aguarde: false, codigo: false };
   // Uma semana de exemplo: cinco dias de barra, dois de folga, todos os dias cobertos.
   const demo: [string, number[], number][] = [['Ana', [1, 2], 0], ['Bruno', [0, 5], 1], ['Daniela', [3, 4], 0], ['Eduardo', [4, 6], 1], ['Gabriela', [5, 6], 0]];
   return {
@@ -30,7 +30,16 @@ export function telaEntrar(): Tela {
             </div>
           </header>
           <main>
-            <form data-acao="entrar" novalidate>
+            ${t.codigo ? `<form data-acao="codigo" novalidate>
+              <h1>Verificação em duas etapas</h1>
+              ${t.erro ? `<div role="alert" class="alert">${esc(t.erro)}</div>` : ''}
+              <p class="text">Abra o aplicativo autenticador do seu celular e digite o código de 6 números do EscalaFácil.</p>
+              <label class="field">Código
+                <input id="codigo" class="in codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]{6,7}" required />
+              </label>
+              <button type="submit" class="btn main big" ${t.aguarde ? 'disabled' : ''}>${t.aguarde ? 'Conferindo...' : 'Entrar'}</button>
+              <button type="button" class="link" data-acao="voltar">Voltar</button>
+            </form>` : `<form data-acao="entrar" novalidate>
               <h1>Entrar</h1>
               ${t.erro ? `<div role="alert" class="alert">${esc(t.erro)}</div>` : ''}
               ${t.info ? `<div role="status" class="good">${esc(t.info)}</div>` : ''}
@@ -49,7 +58,7 @@ export function telaEntrar(): Tela {
                 <button type="button" class="link" data-acao="esqueci">Esqueci a senha</button>
               </div>
               <p class="muted">Recebeu um convite? Abra o link do convite para criar sua senha e depois entre aqui.</p>
-            </form>
+            </form>`}
           </main>
         </div>`;
     },
@@ -67,11 +76,19 @@ export function telaEntrar(): Tela {
         if (!t.email.trim() || !senha) { t.erro = 'Preencha o e-mail e a senha.'; t.info = ''; redesenhar(); return; }
         t.aguarde = true; t.erro = ''; t.info = ''; redesenhar();
         try {
-          await entrar(t.email, senha); // a sessão muda e o app troca de tela sozinho
+          // A sessão muda e o app troca de tela sozinho. Com as duas etapas ligadas, ainda pede o código.
+          if (await entrar(t.email, senha) === 'codigo') { t.aguarde = false; t.codigo = true; redesenhar(); document.getElementById('codigo')?.focus(); }
         } catch (e) {
           t.aguarde = false; t.erro = mensagemDeErro(e); redesenhar();
         }
       },
+      codigo: async () => {
+        const codigo = (document.getElementById('codigo') as HTMLInputElement).value;
+        if (codigo.replace(/\D/g, '').length !== 6) { t.erro = 'Digite o código de 6 números do aplicativo.'; redesenhar(); return; }
+        t.aguarde = true; t.erro = ''; redesenhar();
+        try { await confirmarCodigo(codigo); } catch (e) { t.aguarde = false; t.erro = mensagemDeErro(e); redesenhar(); }
+      },
+      voltar: () => { Object.assign(t, { codigo: false, erro: '', aguarde: false }); redesenhar(); },
       esqueci: async () => {
         if (!t.email.trim()) { t.erro = 'Escreva o seu e-mail acima e toque de novo em "Esqueci a senha".'; t.info = ''; redesenhar(); return; }
         try {

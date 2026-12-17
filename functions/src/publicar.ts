@@ -1,11 +1,11 @@
 // Caixas Semanas e Publicações: publicar (motor no servidor) e reabrir com motivo.
 import { createHash } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
-import { escolherPacote, validarSemana, type Linhas } from '@escalafacil/motor';
+import { escolherPacote, temPacote, validarSemana, type Linhas } from '@escalafacil/motor';
 import type { Semana } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
 import { erro, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, lojaGravavel, type Contexto } from './comum.js';
-import { montarEntrada } from './entrada.js';
+import { lerDadosDaLoja, montarEntrada } from './entrada.js';
 
 /** JSON com as chaves em ordem: o mesmo conteúdo sempre dá o mesmo hash. */
 export function jsonEstavel(x: unknown): string {
@@ -16,6 +16,8 @@ export function jsonEstavel(x: unknown): string {
 
 export const hashDaPublicacao = (semana: string, linhas: Linhas, pacote: string): string =>
   createHash('sha256').update(jsonEstavel({ semana, linhas, pacote })).digest('hex');
+
+const ANTES_DA_LEI = 'Esta semana é anterior às regras da 5x2 (16/12/2026): ela fica só para consulta.';
 
 type Pedido = { org?: unknown; loja?: unknown; semana?: unknown };
 
@@ -37,6 +39,7 @@ export async function publicarSemana(ctx: Contexto, dados: Pedido) {
     if (atual.status !== 'rascunho') throw erro('failed-precondition', 'Esta semana já está publicada. Para mudar, reabra com um motivo.');
     const { entrada } = await montarEntrada(ctx.db, tx, org, loja, semana, hojeNoFuso(ctx.agora, lojaDoc.fuso));
     if (!Object.keys(entrada.semana).length) throw erro('failed-precondition', 'A semana está vazia. Monte a escala antes de publicar.');
+    if (!temPacote(entrada.pacotes, semana)) throw erro('failed-precondition', ANTES_DA_LEI);
     const { problemas } = validarSemana(entrada);
     const bloqueios = problemas.filter(p => p.gravidade === 'bloqueia');
     if (bloqueios.length) {
@@ -69,6 +72,9 @@ export async function reabrirSemana(ctx: Contexto, dados: Pedido & { motivo?: un
     const ref = ctx.db.doc(`orgs/${org}/lojas/${loja}/semanas/${semana}`);
     const atual = (await tx.get(ref)).data() as Semana | undefined;
     if (atual?.status !== 'publicada') throw erro('failed-precondition', 'Só dá para reabrir uma semana publicada.');
+    // Reaberta, ela nunca mais poderia ser publicada: não há pacote de regras para conferir.
+    const { pacotes } = await lerDadosDaLoja(ctx.db, tx, org, loja);
+    if (!temPacote(pacotes, semana)) throw erro('failed-precondition', ANTES_DA_LEI);
     const versao = atual.versao + 1;
     tx.update(ref, { status: 'rascunho', versao, motivoReabertura: motivo, publicadaPor: '', publicadaEm: FieldValue.delete() });
     registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `reabriu a semana de ${semana} (versão ${versao})`, lojaId: loja, detalhes: { motivo } });

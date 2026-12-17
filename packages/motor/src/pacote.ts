@@ -40,6 +40,10 @@ export type OpcoesPacote = {
   antecipar?: boolean;
 };
 
+/** Há pacote de regras para a semana? Semanas anteriores à 5x2 (antes de 16/12/2026) não têm: ficam só para consulta. */
+export const temPacote = (pacotes: readonly PacoteRegras[], segundaIso: string): boolean =>
+  pacotes.some(p => p.inicio <= somarDias(segundaIso, 6) && (!p.fim || p.fim >= segundaIso));
+
 /**
  * Pacote que vale para a semana (segunda a domingo).
  * - Semana inteira numa fase: o pacote dessa fase.

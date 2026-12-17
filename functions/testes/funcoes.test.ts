@@ -227,6 +227,21 @@ describe('publicarSemana e reabrirSemana', () => {
   });
 });
 
+describe('semana anterior às regras da 5x2', () => {
+  const ANTES = '2026-12-07';
+  beforeEach(montarEmpresa);
+  it('não publica nem reabre, com a explicação, e o resumo guardado não muda', async () => {
+    await rascunho(loja1, ANTES, { ana: cincoDias });
+    await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: ANTES }), 'failed-precondition', 'só para consulta');
+    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${ANTES}`).update({ status: 'publicada' });
+    await falha(reabrirSemana(ctx('g1'), { org, loja: loja1, semana: ANTES, motivo: 'x' }), 'failed-precondition', 'só para consulta');
+    const resumo = db.doc(`orgs/${org}/lojas/${loja1}/resumos/${ANTES}`);
+    await resumo.set({ semana: ANTES, status: 'publicada' });
+    await atualizarResumo(db, org, loja1, ANTES, AGORA);
+    expect((await resumo.get()).data()).toEqual({ semana: ANTES, status: 'publicada' });
+  });
+});
+
 describe('gerarResumo', () => {
   beforeEach(montarEmpresa);
   it('resume horas, alertas, bloqueios e status da semana', async () => {

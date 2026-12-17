@@ -1,6 +1,6 @@
 // Caixa Resumos: horas, alertas, coberturas e status de cada semana da loja (para o painel do dono).
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
-import { somarDias, validarSemana } from '@escalafacil/motor';
+import { somarDias, temPacote, validarSemana } from '@escalafacil/motor';
 import type { Loja, Semana } from '@escalafacil/tipos';
 import { hojeNoFuso } from './comum.js';
 import { montarEntrada } from './entrada.js';
@@ -13,6 +13,8 @@ export async function atualizarResumo(db: Firestore, org: string, loja: string, 
   if (!dadosLoja) return;
   const status = (semanaSnap.data() as Semana | undefined)?.status ?? 'vazia';
   const { entrada } = await montarEntrada(db, db, org, loja, semana, hojeNoFuso(agora, dadosLoja.fuso));
+  // Semana anterior às regras da 5x2: não há o que conferir, e o resumo que existir fica como está.
+  if (!temPacote(entrada.pacotes, semana)) return;
   const { resumo } = validarSemana(entrada);
   const coberturas = await db.collection(`orgs/${org}/coberturas`)
     .where('lojaDestino', '==', loja).where('dia', '>=', semana).where('dia', '<=', somarDias(semana, 6)).get();

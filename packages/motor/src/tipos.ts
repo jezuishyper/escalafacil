@@ -11,7 +11,12 @@ export type Celula = {
   turnoId: string;
   /** Mudança feita à mão pelo gestor: a montagem automática mantém quando pedido. */
   manual?: boolean;
+  /** Ausência por férias marcadas por período: a montagem e a correção nunca mexem. */
+  ferias?: boolean;
 };
+
+/** Férias de uma pessoa, do primeiro ao último dia (os dois contam). */
+export type PeriodoDeFerias = { inicio: string; fim: string };
 
 /** Escala de uma semana: colaboradorId → 7 dias (segunda a domingo). */
 export type Linhas = Record<string, Celula[]>;
@@ -134,6 +139,8 @@ export type EntradaMotor = {
   /** Semanas depois da seguinte, em ordem (para domingos seguidos). */
   maisSemanasSeguintes?: Linhas[];
   horasExternas: HorasExternas;
+  /** colaboradorId → períodos de férias, para a montagem. As linhas já vêm com os dias marcados. */
+  ferias?: Record<string, PeriodoDeFerias[]>;
   /** Semanas publicadas (segunda → turnos que valiam ao publicar): o horário delas não muda mais. */
   turnosCongelados?: Record<string, Turno[]>;
   /** Data de hoje (ISO): dias antes dela não mudam. */

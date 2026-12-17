@@ -1,7 +1,7 @@
 // Lê do banco tudo que o motor precisa para uma loja e uma semana (EntradaMotor).
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { paraEntrada, paraPacote, semanasParaLer, type DadosDaLoja, type HorasExternas, type Linhas } from '@escalafacil/motor';
-import type { Colaborador, ConfigLoja, DocRegras, Empresa, Jornada, LinhaDaSemana, Loja, RetratoDaConfig, Semana } from '@escalafacil/tipos';
+import type { Colaborador, ConfigLoja, DocRegras, Empresa, Ferias, Jornada, LinhaDaSemana, Loja, RetratoDaConfig, Semana } from '@escalafacil/tipos';
 import { erro } from './comum.js';
 
 type Fonte = Firestore | Transaction;
@@ -13,10 +13,11 @@ const lerColecao = (db: Firestore, fonte: Fonte, consulta: FirebaseFirestore.Que
 export type { DadosDaLoja };
 
 export async function lerDadosDaLoja(db: Firestore, fonte: Fonte, org: string, lojaId: string): Promise<DadosDaLoja> {
-  const [lojaSnap, configSnap, colabsSnap] = await Promise.all([
+  const [lojaSnap, configSnap, colabsSnap, feriasSnap] = await Promise.all([
     lerDoc(db, fonte, `orgs/${org}/lojas/${lojaId}`),
     lerDoc(db, fonte, `orgs/${org}/lojas/${lojaId}/config/atual`),
     lerColecao(db, fonte, db.collection(`orgs/${org}/lojas/${lojaId}/colaboradores`)),
+    lerColecao(db, fonte, db.collection(`orgs/${org}/lojas/${lojaId}/ferias`)),
   ]);
   const loja = lojaSnap.data() as Loja | undefined;
   const config = configSnap.data() as ConfigLoja | undefined;
@@ -26,7 +27,7 @@ export async function lerDadosDaLoja(db: Firestore, fonte: Fonte, org: string, l
   const pacotes = regrasSnap.docs.map(d => paraPacote(d.data() as DocRegras));
   if (!pacotes.length) throw erro('failed-precondition', `O pacote de regras "${config.pacoteRegras}" não foi encontrado.`);
   const colaboradores = Object.fromEntries(colabsSnap.docs.map(d => [d.id, d.data() as Colaborador]));
-  return { loja, config, colaboradores, pacotes };
+  return { loja, config, colaboradores, pacotes, ferias: feriasSnap.docs.map(d => d.data() as Ferias) };
 }
 
 /** Linhas de uma semana da loja: colaboradorId → 7 dias. */

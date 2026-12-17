@@ -138,6 +138,12 @@ service cloud.firestore {
           allow delete: if false; // desligar = ativo: false, para manter o histórico
         }
 
+        // Férias por período: só o servidor grava (marcarFerias e cancelarFerias), porque podem
+        // reabrir semanas publicadas.
+        match /ferias/{id} {
+          allow read: if acessaLoja(org, loja);
+        }
+
         // CPF fica à parte do cadastro: só o dono e o gerente da loja veem (LGPD; o supervisor
         // e o papel leitura leem o cadastro, mas não o CPF).
         match /documentos/{colab} {

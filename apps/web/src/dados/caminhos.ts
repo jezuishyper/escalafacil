@@ -11,6 +11,7 @@ export const C = {
   config: (org: string, loja: string) => `orgs/${org}/lojas/${loja}/config/atual`,
   colaboradores: (org: string, loja: string) => `orgs/${org}/lojas/${loja}/colaboradores`,
   colaborador: (org: string, loja: string, id: string) => `orgs/${org}/lojas/${loja}/colaboradores/${id}`,
+  ferias: (org: string, loja: string) => `orgs/${org}/lojas/${loja}/ferias`,
   semana: (org: string, loja: string, s: string) => `orgs/${org}/lojas/${loja}/semanas/${s}`,
   linhas: (org: string, loja: string, s: string) => `orgs/${org}/lojas/${loja}/semanas/${s}/linhas`,
   linha: (org: string, loja: string, s: string, colab: string) => `orgs/${org}/lojas/${loja}/semanas/${s}/linhas/${colab}`,

@@ -150,6 +150,9 @@ export type Colaborador = {
   semanaDoHistorico?: DataIso;
 };
 
+/** orgs/{org}/lojas/{loja}/ferias/{id} — férias por período, os dois dias incluídos. Escreve: servidor. */
+export type Ferias = { colaboradorId: string; inicio: DataIso; fim: DataIso; criadaPor: string; criadaEm: Carimbo };
+
 /**
  * orgs/{org}/lojas/{loja}/documentos/{colab} — CPF da pessoa (só números), à parte do cadastro
  * para só o dono e o gerente da loja verem. Usado para reconhecer a pessoa na importação.
@@ -161,7 +164,10 @@ export type DocumentoColaborador = { cpf: string };
  * turno, horário, mínimo ou feriado em Loja depois não mexe no que já foi publicado.
  * turnosArquivados: só os que a semana usa. historico: só as versões que tocam a semana.
  */
-export type RetratoDaConfig = Pick<ConfigLoja, 'dias' | 'turnos' | 'modo' | 'setores' | 'feriados' | 'turnosArquivados' | 'anteciparFase40h' | 'historico'>;
+export type RetratoDaConfig = Pick<ConfigLoja, 'dias' | 'turnos' | 'modo' | 'setores' | 'feriados' | 'turnosArquivados' | 'anteciparFase40h' | 'historico'> & {
+  /** colaboradorId → dias (0 a 6) de férias na semana, como estavam ao publicar. */
+  ferias?: Record<string, number[]>;
+};
 
 export type StatusSemana = 'rascunho' | 'publicada';
 
@@ -177,7 +183,7 @@ export type Semana = {
   retrato?: RetratoDaConfig;
 };
 
-export type Celula = { tipo: 'TURNO' | 'FOLGA' | 'AUSENCIA'; turnoId: string; manual?: boolean };
+export type Celula = { tipo: 'TURNO' | 'FOLGA' | 'AUSENCIA'; turnoId: string; manual?: boolean; /** Só na publicação e no motor: a linha da semana não guarda. */ ferias?: boolean };
 
 /** orgs/{org}/lojas/{loja}/semanas/{segunda}/linhas/{colab} — gerente, só em rascunho. */
 export type LinhaDaSemana = {

@@ -1,7 +1,7 @@
 // Escala da semana: grade por setor, Escaleto ao lado, montagem automática e publicar.
 // Visual e lógica de tela portados do legado (seção 9). O motor decide o que está certo.
 import {
-  diasDaSemana, escolherPacote, minutosLiquidos, temPacote, faltasDaSemana, formatarHoras, montarSemana, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraEntrada,
+  comFerias, diasDaSemana, diasDeFerias, escolherPacote, minutosLiquidos, temPacote, faltasDaSemana, formatarHoras, montarSemana, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraEntrada,
   paraMinutos, segundaDaSemana, semanasParaLer, simular, somarDias, sugerirCorrecao, validarSemana,
   type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type HorasExternas, type PacoteRegras, type Problema, type SaidaValidacao, type Turno,
 } from '@escalafacil/motor';
@@ -9,6 +9,7 @@ import type { ConfigLoja } from '@escalafacil/tipos';
 import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
 import { avisosDaSemana, explicarFaltas, explicarProblemas, textoParaPublicar, type ItemDoEscaleto } from '../escaleto/escaleto.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
+import { observarFerias, type FeriasComId } from '../dados/ferias.js';
 import { detalhesDoErro, mensagemDeErro } from '../dados/erros.js';
 import {
   caderno, ConflitoDeVersao, garantirRascunho, gravarLinha, lerVariasSemanas, lerLinha, observarSemana, type EstadoSemana, type SemanasVizinhas,
@@ -19,6 +20,7 @@ import { gravacoesDaCorrecao, linhaNova, type Gravacao } from '../escala/gravaco
 import { horasEmOutrasLojas, publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
 import { paraHorasExternas } from '../escala/externas.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
+import { abrirCancelarFerias, abrirMarcarFerias, blocoDeFerias } from './ferias.js';
 import { avisar, confirmar } from '../ui/avisos.js';
 import { ICONE, carregando, diaMes, esc, falhou, noDia, nomeDaSemana, se } from '../ui/html.js';
 
@@ -51,6 +53,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     pacotes: undefined as PacoteRegras[] | undefined,
     /** Modo compartilhada: totais de cada pessoa em outras lojas (vazio no modo independentes). */
     externas: undefined as HorasExternas | undefined,
+    ferias: undefined as FeriasComId[] | undefined,
     /** Coberturas em que alguém de outra loja vem trabalhar nesta. */
     coberturas: [] as CoberturaComId[],
     /** Não deu para buscar as horas em outras lojas (sem internet, por exemplo). */
@@ -64,17 +67,17 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
 
   // ---------- cálculo (motor) ----------
   function calcular(): Calculo | null {
-    const { loja, equipe, semana, vizinhas, pacotes, externas } = s;
+    const { loja, equipe, semana, vizinhas, pacotes, externas, ferias } = s;
     const config = configDaSemana();
-    if (!loja || !config || !equipe || !semana?.carregada || !vizinhas || !pacotes || !externas) return null;
-    const chave = JSON.stringify([config, equipe, semana.linhas, semana.semana, pacotes.length, estado.hoje, externas]);
+    if (!loja || !config || !equipe || !semana?.carregada || !vizinhas || !pacotes || !externas || !ferias) return null;
+    const chave = JSON.stringify([config, equipe, semana.linhas, semana.semana, pacotes.length, estado.hoje, externas, ferias]);
     if (cache?.chave === chave && cache.vizinhas === vizinhas) return cache.calc;
     const semanas = new Map(vizinhas.linhas);
     const retrato = semana.semana?.retrato;
     const retratos = new Map([...vizinhas.retratos, ...(publicada() && retrato ? [[segunda, retrato] as const] : [])]);
     semanas.set(segunda, Object.fromEntries(Object.entries(semana.linhas).map(([id, l]) => [id, l.dias])));
     const colaboradores = Object.fromEntries(equipe.map(c => [c.id, c]));
-    const entrada = paraEntrada({ loja, config, colaboradores, pacotes }, lojaId, segunda, estado.hoje, semanas, externas, retratos);
+    const entrada = paraEntrada({ loja, config, colaboradores, pacotes, ferias }, lojaId, segunda, estado.hoje, semanas, externas, retratos);
     const dias = diasDaSemana(entrada);
     // Na semana publicada, quem saiu da equipe depois continua aparecendo.
     const pessoas = equipe.filter(c => c.ativo || (publicada() && semana.linhas[c.id]));
@@ -121,10 +124,16 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   const nomesDosTurnos = () => Object.fromEntries((configDaSemana()?.turnos ?? []).map(t => [t.id, t.nome]));
   const temEscala = () => Object.keys(s.semana?.linhas ?? {}).length > 0;
   const podeMexer = () => ['dono', 'supervisor', 'gerente'].includes(estado.membro?.papel ?? '');
+  const podeMarcarFerias = () => podeMexer() && lojaGravavel(s.loja);
   const gestor = () => ['dono', 'supervisor'].includes(estado.membro?.papel ?? '');
   const publicada = () => s.semana?.semana?.status === 'publicada';
   const editavel = () => podeMexer() && lojaGravavel(s.loja) && !publicada() && !antesDaLei();
-  const linhaDe = (id: string): Celula[] => s.semana?.linhas[id]?.dias ?? vazia();
+  /** Dias de férias da pessoa nesta semana: na publicada, os guardados ao publicar. */
+  const feriasNaSemana = (id: string): number[] => {
+    const retrato = publicada() ? s.semana?.semana?.retrato : undefined;
+    return retrato ? retrato.ferias?.[id] ?? [] : diasDeFerias((s.ferias ?? []).filter(f => f.colaboradorId === id), segunda);
+  };
+  const linhaDe = (id: string): Celula[] => comFerias(s.semana?.linhas[id]?.dias ?? vazia(), feriasNaSemana(id));
   const turnoPorId = (id: string): Turno | undefined => {
     const cfg = configDaSemana();
     return cfg?.turnos.find(t => t.id === id) ?? cfg?.turnosArquivados.find(t => t.id === id);
@@ -227,7 +236,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       const linha = linhaDe(p.id);
       const naquele = linha[f.dia] ?? FOLGA;
       if (naquele.tipo === 'TURNO' && (!f.turnoId || naquele.turnoId === f.turnoId)) continue;
-      if (naquele.tipo === 'AUSENCIA') { naoPodem.push({ colab: p, motivo: 'Está ausente neste dia.' }); continue; }
+      if (naquele.tipo === 'AUSENCIA') { naoPodem.push({ colab: p, motivo: naquele.ferias ? 'Está de férias neste dia.' : 'Está ausente neste dia.' }); continue; }
       const ordem = [...turnos].sort((a, b) => Number(b.id === p.turnoPadrao) - Number(a.id === p.turnoPadrao));
       const folgas = [-1, ...linha.flatMap((x, o) => (o !== f.dia && x.tipo === 'TURNO' ? [o] : []))];
       let motivo = '';
@@ -263,13 +272,13 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       }
       return `<span class="shut">${rotulo}</span>`;
     }
-    if (!s.semana?.linhas[p.id]) {
+    if (!s.semana?.linhas[p.id] && !x.ferias) {
       return `<button type="button" class="cell" ${acao} aria-label="${esc(`${p.nome}, ${NOMES_DIAS_COMPLETOS[d] ?? ''}: sem escala. Mudar`)}">—</button>`;
     }
     const t = x.tipo === 'TURNO' ? turnoPorId(x.turnoId) : undefined;
     const feriado = x.tipo === 'FOLGA' && !!dia?.feriadoQueConta;
     const fora = x.tipo === 'FOLGA' && emOutraLoja(p.id, dia?.data);
-    const texto = t ? t.nome : fora ? 'Outra loja' : feriado ? 'Feriado' : x.tipo === 'FOLGA' ? 'Folga' : 'Ausente';
+    const texto = t ? t.nome : fora ? 'Outra loja' : feriado ? 'Feriado' : x.tipo === 'FOLGA' ? 'Folga' : x.ferias ? 'Férias' : 'Ausente';
     const dica = t ? `${t.inicio} às ${t.fim}` : fora ? 'Trabalha em outra loja neste dia' : feriado ? 'Descanso do feriado, à parte das 2 folgas da semana' : '';
     const classe = fora ? 'fora' : feriado ? 'hol' : x.tipo === 'FOLGA' ? 'off' : x.tipo === 'AUSENCIA' ? 'gone' : '';
     return `<button type="button" class="cell ${classe} ${se(sel, 'sel')}" ${se(dica, `title="${esc(dica)}"`)} ${acao}
@@ -375,14 +384,16 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       g.lista.push(p);
       grupos.set(chave, g);
     };
-    c.pessoas.filter(p => s.semana?.linhas[p.id]).forEach(p => {
+    c.pessoas.forEach(p => {
       const x = linhaDe(p.id)[d] ?? FOLGA;
+      if (!s.semana?.linhas[p.id] && !x.ferias) return;
       const t = x.tipo === 'TURNO' ? turnoPorId(x.turnoId) : undefined;
       if (dia?.fechado && !t) return;
       if (t) por(`T|${t.id}`, { titulo: `${t.nome}${dia?.fechado ? ', com a loja fechada' : ''}`, hora: `${t.inicio} às ${t.fim}`, ordem: t.inicio, classe: dia?.fechado ? 'gone' : '' }, p);
       else if (x.tipo === 'FOLGA' && emOutraLoja(p.id, dia?.data)) por('FORA', { titulo: 'Em outra loja', hora: '', ordem: 'x0', classe: '' }, p);
       else if (x.tipo === 'FOLGA' && dia?.feriadoQueConta) por('FER', { titulo: 'Descanso do feriado', hora: 'à parte das 2 folgas', ordem: 'x1', classe: 'hol' }, p);
       else if (x.tipo === 'FOLGA') por('FOLGA', { titulo: 'De folga', hora: '', ordem: 'y', classe: 'off' }, p);
+      else if (x.ferias) por('FERIAS', { titulo: 'De férias', hora: '', ordem: 'x', classe: 'gone' }, p);
       else por('AUS', { titulo: 'Ausente', hora: '', ordem: 'x', classe: 'gone' }, p);
     });
     const faltas = explicarFaltas(c.faltas.filter(f => f.dia === d), nomesDosSetores(), nomesDosTurnos());
@@ -402,7 +413,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         ${grupos.size ? `<div class="card">${[...grupos.values()].sort((a, b) => a.ordem.localeCompare(b.ordem)).map(g => `
           <section class="turn ${g.classe}">
             <div class="turn-head"><h2>${esc(g.titulo)}</h2>${g.hora ? `<span>${esc(g.hora)}</span>` : ''}</div>
-            ${g.lista.map(p => `<button type="button" class="who" ${editavel() ? `data-acao="dia" data-colab="${esc(p.id)}" data-dia="${d}"` : 'disabled'}>${esc(p.nome)}<span>${esc(nomesDosSetores()[p.setor] ?? '')}</span></button>`).join('')}
+            ${g.lista.map(p => `<button type="button" class="who" ${editavel() ? `data-acao="dia" data-colab="${esc(p.id)}" data-dia="${d}"` : `data-acao="pessoa" data-colab="${esc(p.id)}"`}>${esc(p.nome)}<span>${esc(nomesDosSetores()[p.setor] ?? '')}</span></button>`).join('')}
           </section>`).join('')}</div>` : ''}
       </div>`;
   }
@@ -429,7 +440,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       const t = x.tipo === 'TURNO' ? turnoPorId(x.turnoId) : undefined;
       const dia = c?.dias[d];
       const [classe, rot] = t ? ['', t.codigo || t.nome.slice(0, 1)] : x.tipo === 'FOLGA' && emOutraLoja(colab, dia?.data) ? ['', 'Outra'] : dia?.fechado ? ['shut', 'Fech.']
-        : x.tipo === 'FOLGA' ? [dia?.feriadoQueConta ? 'hol' : 'off', dia?.feriadoQueConta ? 'Fer.' : 'Folga'] : ['gone', 'Falta'];
+        : x.tipo === 'FOLGA' ? [dia?.feriadoQueConta ? 'hol' : 'off', dia?.feriadoQueConta ? 'Fer.' : 'Folga'] : ['gone', x.ferias ? 'Férias' : 'Falta'];
       const mudou = !!antes && (antes[d]?.tipo !== x.tipo || antes[d]?.turnoId !== x.turnoId);
       return `<span class="${classe} ${se(mudou, 'ghost')}">${NOMES_DIAS[d] ?? ''}<small>${esc(rot)}</small></span>`;
     }).join('')}</div>`;
@@ -441,7 +452,13 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const atual = linhaDe(colab)[d] ?? FOLGA;
     const t = atual.tipo === 'TURNO' ? turnoPorId(atual.turnoId) : undefined;
     const dia = c.dias[d];
-    const agora = !s.semana?.linhas[colab] ? 'sem escala' : t ? `${t.nome}, ${t.inicio} às ${t.fim}` : atual.tipo === 'FOLGA' ? (dia?.feriadoQueConta ? 'descanso do feriado' : 'folga') : 'ausente';
+    const agora = !s.semana?.linhas[colab] ? 'sem escala' : t ? `${t.nome}, ${t.inicio} às ${t.fim}` : atual.tipo === 'FOLGA' ? (dia?.feriadoQueConta ? 'descanso do feriado' : 'folga') : atual.ferias ? 'férias' : 'ausente';
+    if (atual.ferias) {
+      return moldura(pessoa.nome, `${NOMES_DIAS_COMPLETOS[d] ?? ''}, ${diaMes(dia?.data ?? '')}: férias`, `
+        <p class="text">Este dia não muda enquanto as férias estiverem marcadas.</p>
+        ${blocoDeFerias(pessoa, s.ferias ?? [], podeMarcarFerias())}
+        <button type="button" class="link" style="align-self:flex-start" data-acao="pessoa" data-colab="${esc(colab)}">Ver a semana de ${esc(nomeCurto(pessoa))}</button>`);
+    }
     const o = opcoesDoDia(c, colab, d);
     const trabalhar = o.tituloTroca.startsWith('Trabalhar');
     return moldura(pessoa.nome, `${NOMES_DIAS_COMPLETOS[d] ?? ''}, ${diaMes(dia?.data ?? '')}: ${agora}`, `
@@ -478,8 +495,9 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       <dl class="facts">
         ${fato('Folgas', folgas.length ? `${folgas.length}, ${lista(folgas)}` : 'Nenhuma')}
         ${c.pacote ? fato('Dias seguidos', `${r?.maxDiasSeguidos ?? 0} de ${c.pacote.maxDiasSeguidos}`) : ''}
-        ${fato('Domingo', linha[6]?.tipo === 'TURNO' ? 'Trabalha' : emOutraLoja(colab, c.dias[6]?.data) ? 'Trabalha em outra loja' : c.dias[6]?.fechado ? 'Loja fechada' : linha[6]?.tipo === 'AUSENCIA' ? 'Ausente' : 'Folga')}
+        ${fato('Domingo', linha[6]?.tipo === 'TURNO' ? 'Trabalha' : emOutraLoja(colab, c.dias[6]?.data) ? 'Trabalha em outra loja' : linha[6]?.ferias ? 'Férias' : c.dias[6]?.fechado ? 'Loja fechada' : linha[6]?.tipo === 'AUSENCIA' ? 'Ausente' : 'Folga')}
       </dl>
+      ${blocoDeFerias(pessoa, s.ferias ?? [], podeMarcarFerias())}
       <h3>Mensagem para enviar</h3>
       <div class="msg">${esc(mensagem(c, pessoa))}</div>
       <button type="button" class="btn go" data-acao="copiar" data-colab="${esc(colab)}">Copiar mensagem</button>`);
@@ -535,7 +553,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const linhas = linhaDe(p.id).map((x, d) => {
       const t = x.tipo === 'TURNO' ? turnoPorId(x.turnoId) : undefined;
       const dia = c.dias[d];
-      const oque = t ? `${t.inicio} às ${t.fim}` : x.tipo === 'FOLGA' && emOutraLoja(p.id, dia?.data) ? 'trabalho em outra loja (confirme o horário)' : dia?.fechado ? 'folga, loja fechada' : dia?.feriadoQueConta && x.tipo === 'FOLGA' ? 'descanso do feriado' : x.tipo === 'FOLGA' ? 'folga' : 'ausente';
+      const oque = t ? `${t.inicio} às ${t.fim}` : x.tipo === 'FOLGA' && emOutraLoja(p.id, dia?.data) ? 'trabalho em outra loja (confirme o horário)' : x.ferias ? 'férias' : dia?.fechado ? 'folga, loja fechada' : dia?.feriadoQueConta && x.tipo === 'FOLGA' ? 'descanso do feriado' : x.tipo === 'FOLGA' ? 'folga' : 'ausente';
       return `${NOMES_DIAS[d] ?? ''} ${diaMes(dia?.data ?? '')}: ${oque}`;
     });
     return `Oi, ${p.nome.trim().split(' ')[0] ?? ''}! Sua escala de ${nomeDaSemana(segunda, estado.hoje)}:\n${linhas.join('\n')}`;
@@ -585,7 +603,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   /** Lê a semana como texto para quem usa leitor de tela (os quadros são só visuais). */
   const semanaEmTexto = (dias: Celula[]) => dias.map((x, d) => {
     const t = x.tipo === 'TURNO' ? turnoPorId(x.turnoId) : undefined;
-    return `${NOMES_DIAS[d] ?? ''}: ${t ? t.nome : x.tipo === 'FOLGA' ? 'folga' : 'ausente'}`;
+    return `${NOMES_DIAS[d] ?? ''}: ${t ? t.nome : x.tipo === 'FOLGA' ? 'folga' : x.ferias ? 'férias' : 'ausente'}`;
   }).join(', ');
 
   const antesEDepois = (c: Calculo | null, titulo: string, antes: Celula[], depois: Celula[]) => `
@@ -676,8 +694,9 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       const nova = montarSemana(calcular()?.entrada ?? c.entrada, { manterManual: true });
       let mudou = 0;
       for (const [id, dias] of Object.entries(nova)) {
-        if (JSON.stringify(dias) === JSON.stringify(s.semana?.linhas[id]?.dias)) continue;
-        gravar(linhaNova(segunda, id, dias, s.semana?.linhas[id]));
+        const g = linhaNova(segunda, id, dias, s.semana?.linhas[id]);
+        if (JSON.stringify(g.dias) === JSON.stringify(s.semana?.linhas[id]?.dias)) continue;
+        gravar(g);
         mudou++;
       }
       avisar(mudou ? `Escala montada: ${mudou} ${mudou === 1 ? 'pessoa' : 'pessoas'}.` : 'Nada mudou: a escala já estava montada.');
@@ -685,7 +704,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     if (!temEscala()) { void rodar(); return; }
     confirmar({
       titulo: 'Refazer a escala da semana?',
-      texto: 'O sistema monta de novo os dias que não foram mudados à mão. Ausências e mudanças manuais ficam como estão.',
+      texto: 'O sistema monta de novo os dias que não foram mudados à mão. Férias, ausências e mudanças manuais ficam como estão.',
       acoes: [{ rotulo: 'Refazer', executar: rodar }],
     });
   }
@@ -737,11 +756,12 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     if (!c || !g || !editavel()) return;
     const nome = s.equipe?.find(x => x.id === g.colab)?.nome ?? 'a pessoa';
     const atual = s.semana?.linhas[g.colab];
-    const novos = simular(c.entrada, g.colab, g.dias).problemasNovos.map(p => p.mensagem);
+    const minha = comFerias(g.dias, feriasNaSemana(g.colab));
+    const novos = simular(c.entrada, g.colab, minha).problemasNovos.map(p => p.mensagem);
     confirmar({
       titulo: `Refazer a sua mudança na semana de ${nome}?`,
       texto: 'Ela entra por cima da versão que está valendo agora.',
-      miolo: antesEDepois(c, 'Como fica', linhaDe(g.colab), g.dias) + (novos.length ? '<h3>Atenção: com a versão atual, isto sai da regra</h3>' : ''),
+      miolo: antesEDepois(c, 'Como fica', linhaDe(g.colab), minha) + (novos.length ? '<h3>Atenção: com a versão atual, isto sai da regra</h3>' : ''),
       lista: [...new Set(novos)],
       acoes: [{
         rotulo: 'Refazer', executar: async () => {
@@ -803,6 +823,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
           if (cfg && !s.pacotes) lerPacotes(cfg.pacoteRegras).then(p => { s.pacotes = p; redesenhar(); }, falhar);
           redesenhar();
         }, falhar),
+        // Das semanas que o motor olha em diante.
+        observarFerias(org, lojaId, semanasParaLer(segunda)[0] ?? segunda, f => { s.ferias = f; redesenhar(); }, falhar),
         observarEquipe(org, lojaId, eq => { s.equipe = eq; redesenhar(); }, falhar),
         observarSemana(org, lojaId, segunda, sem => { s.semana = sem; redesenhar(); }, falhar),
         caderno.ouvir(redesenhar),
@@ -831,6 +853,15 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       aplicar: el => {
         const cand = candidatas[Number(el.dataset.cand)];
         if (cand && editavel()) void aplicar(el.dataset.colab ?? '', cand);
+      },
+      'ferias-marcar': el => {
+        const p = s.equipe?.find(x => x.id === el.dataset.colab);
+        if (p && podeMarcarFerias()) abrirMarcarFerias(org, lojaId, p, s.ferias ?? [], segunda > estado.hoje ? segunda : estado.hoje);
+      },
+      'ferias-cancelar': el => {
+        const f = s.ferias?.find(x => x.id === el.dataset.id);
+        const p = s.equipe?.find(x => x.id === f?.colaboradorId);
+        if (f && p && podeMarcarFerias()) abrirCancelarFerias(org, lojaId, p, f);
       },
       corrigir: el => corrigir(el.dataset.colab ?? ''),
       copiar: async el => {

@@ -9,6 +9,7 @@ import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import type { Contexto } from './comum.js';
 import { aprovarCobertura as aprovar, horasEmOutrasLojas as horasFora, pedirCobertura as pedir } from './coberturas.js';
 import { alterarModoEquipe as alterarModo, criarEmpresa as criarEmp } from './empresa.js';
+import { cancelarFerias as cancelarFer, marcarFerias as marcarFer, semanasDoPeriodo } from './ferias.js';
 import { criarLoja as criarLj } from './lojas.js';
 import { alterarAcesso as alterarAc, convidarMembro as convidar } from './membros.js';
 import { publicarSemana as publicar, reabrirSemana as reabrir } from './publicar.js';
@@ -35,9 +36,18 @@ export const alterarAcesso = chamavel(alterarAc);
 export const alterarModoEquipe = chamavel(alterarModo);
 export const publicarSemana = chamavel(publicar);
 export const reabrirSemana = chamavel(reabrir);
+export const marcarFerias = chamavel(marcarFer);
+export const cancelarFerias = chamavel(cancelarFer);
 export const pedirCobertura = chamavel(pedir);
 export const aprovarCobertura = chamavel(aprovar);
 export const horasEmOutrasLojas = chamavel(horasFora);
+
+/** Férias marcadas ou canceladas: refaz os resumos das semanas do período. */
+export const gerarResumoDasFerias = onDocumentWritten('orgs/{org}/lojas/{loja}/ferias/{id}', async ev => {
+  const f = (ev.data?.after.data() ?? ev.data?.before.data()) as { inicio: string; fim: string } | undefined;
+  if (!f) return;
+  await Promise.all(semanasDoPeriodo(f.inicio, f.fim).map(s => atualizarResumo(db, ev.params.org, ev.params.loja, s, new Date())));
+});
 
 /** Atualiza resumos/{semana} quando a semana ou uma linha dela muda. */
 export const gerarResumo = onDocumentWritten('orgs/{org}/lojas/{loja}/semanas/{semana}', ev =>

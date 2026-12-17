@@ -19,7 +19,7 @@ import { atualizarResumo } from '../../../functions/src/resumos.ts';
 import { FERIADOS } from '../feriados.ts';
 import { REGRAS } from '../regras.ts';
 import {
-  GRUPO, HOJE, LOGINS, MARCACOES, ORG, SEMANA_ATUAL, SEMANAS_ANTES, SEMANAS_DEPOIS, SENHA_DO_EMULADOR, gerarLojas, type LojaDoPiloto,
+  FERIAS as FERIAS_DO_PILOTO, GRUPO, HOJE, LOGINS, MARCACOES, ORG, SEMANA_ATUAL, SEMANAS_ANTES, SEMANAS_DEPOIS, SENHA_DO_EMULADOR, gerarLojas, type LojaDoPiloto,
 } from './dados.ts';
 
 const PROJETO = 'demo-escalafacil';
@@ -52,9 +52,11 @@ gravar(db.doc(E), { nome: 'Rede Piloto (dados de teste)', cnpjRaiz: '00000000', 
 gravar(db.doc(`${E}/grupos/${GRUPO.id}`), { nome: GRUPO.nome, lojas: GRUPO.lojas });
 
 const lojas = gerarLojas(feriadosDaLoja([FERIADOS.nacional_2026, FERIADOS.nacional_2027]));
+const feriasDe = (l: LojaDoPiloto) => [{ colaboradorId: l.pessoas[FERIAS_DO_PILOTO.indice]?.id ?? '', inicio: FERIAS_DO_PILOTO.inicio, fim: FERIAS_DO_PILOTO.fim }];
 for (const l of lojas) {
   gravar(db.doc(L(l.id)), l.loja);
   gravar(db.doc(`${L(l.id)}/config/atual`), l.config);
+  feriasDe(l).forEach(f => gravar(db.doc(`${L(l.id)}/ferias/ferias-1`), { ...f, criadaPor: `gerente-${l.id}`, criadaEm: AGORA }));
   l.pessoas.forEach(p => {
     gravar(db.doc(`${L(l.id)}/colaboradores/${p.id}`), p.dados);
     gravar(db.doc(`${L(l.id)}/documentos/${p.id}`), { cpf: p.cpf });
@@ -95,6 +97,9 @@ const FOLGA: Celula = { tipo: 'FOLGA', turnoId: '' };
 /** Semanas que ficam sem escala, para testar "Montar a escala". */
 const NAO_MONTADAS = new Set(['gravata-matriz|2026-12-28', 'gravata-delicatessen|2026-12-28']);
 
+/** As férias ficam na caixa delas: a linha da semana guarda só o que estava escalado. */
+const semFerias = (linhas: Linhas): Linhas => Object.fromEntries(Object.entries(linhas).map(([id, dias]) => [id, dias.map(c => (c.ferias ? { ...FOLGA } : c))]));
+
 function montarLoja(l: LojaDoPiloto): Map<string, Linhas> {
   const semanas = new Map<string, Linhas>();
   const colaboradores = (config: ConfigLoja): Record<string, Colaborador> => Object.fromEntries(l.pessoas.map(p => {
@@ -112,8 +117,9 @@ function montarLoja(l: LojaDoPiloto): Map<string, Linhas> {
         : m.motivo === 'Folga' ? { ...FOLGA, manual: true } : { tipo: 'AUSENCIA', turnoId: '' }));
     });
     semanas.set(semana, base);
-    const dados = { loja: l.loja, config, colaboradores: colaboradores(config), pacotes: antes ? [pacoteAntes] : pacotes };
+    const dados = { loja: l.loja, config, colaboradores: colaboradores(config), pacotes: antes ? [pacoteAntes] : pacotes, ferias: feriasDe(l) };
     semanas.set(semana, montarSemana(paraEntrada(dados, l.id, semana, semana, semanas, externasDe(l)), { manterManual: true }));
+    semanas.set(semana, semFerias(semanas.get(semana) ?? {}));
   }
   return semanas;
 }

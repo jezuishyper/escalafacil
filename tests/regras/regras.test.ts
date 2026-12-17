@@ -225,6 +225,21 @@ describe('9b. cobertura: as duas lojas envolvidas veem, as outras não', () => {
   });
 });
 
+describe('9c. férias: quem acessa a loja lê; ninguém grava pelo navegador', () => {
+  const ferias = { colaboradorId: 'ana', inicio: '2027-01-04', fim: '2027-01-20', criadaPor: 'ger1' };
+  it('lê só as da própria loja', async () => {
+    for (const uid of ['dono_a', 'sup_a', 'ger1', 'leit1']) await assertSucceeds(getDocs(query(collection(db(uid), L('loja1', '/ferias')), where('fim', '>=', '2026-01-01'))));
+    for (const uid of ['ger2', 'desligado', 'dono_b']) await assertFails(getDocs(collection(db(uid), L('loja1', '/ferias'))));
+  });
+  it('nem o dono cria, muda ou apaga', async () => {
+    for (const uid of ['dono_a', 'ger1']) {
+      await assertFails(setDoc(doc(db(uid), L('loja1', '/ferias/nova')), ferias));
+      await assertFails(updateDoc(doc(db(uid), L('loja1', '/ferias/f1')), { fim: '2027-02-01' }));
+      await assertFails(deleteDoc(doc(db(uid), L('loja1', '/ferias/f1'))));
+    }
+  });
+});
+
 describe('10. jornada (horas em outras lojas) só o dono lê direto', () => {
   it('o gerente e o supervisor da loja da pessoa não leem a jornada, que tem horário e loja da outra', async () => {
     await assertSucceeds(getDoc(doc(db('dono_a'), 'orgs/A/jornadas/ana_2026-12-14')));

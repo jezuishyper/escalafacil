@@ -20,6 +20,11 @@ export const publicarSemana = (org: string, loja: string, semana: string) =>
   chamar<object, { publicacaoId: string; hash: string; pacote: string; alertas: number }>('publicarSemana', { org, loja, semana });
 export const reabrirSemana = (org: string, loja: string, semana: string, motivo: string) =>
   chamar<object, { versao: number }>('reabrirSemana', { org, loja, semana, motivo });
+export type ResultadoDasFerias = { id: string; reabertas: string[]; passadas: string[]; coberturas: string[] };
+export const marcarFerias = (org: string, loja: string, d: { colaboradorId: string; inicio: string; fim: string; reabrir: boolean }) =>
+  chamar<object, ResultadoDasFerias>('marcarFerias', { org, loja, ...d });
+export const cancelarFerias = (org: string, loja: string, id: string, reabrir: boolean) =>
+  chamar<object, ResultadoDasFerias>('cancelarFerias', { org, loja, id, reabrir });
 /** Modo compartilhada: só os totais de minutos e dias de cada pessoa em outras lojas. */
 export const horasEmOutrasLojas = (org: string, loja: string, semana: string) =>
   chamar<object, { semanas: HorasEmOutrasLojas }>('horasEmOutrasLojas', { org, loja, semana });

@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { aprovarCobertura, horasEmOutrasLojas, pedirCobertura } from '../src/coberturas.js';
 import { alterarModoEquipe, criarEmpresa } from '../src/empresa.js';
+import { cancelarFerias, marcarFerias } from '../src/ferias.js';
 import { criarLoja } from '../src/lojas.js';
 import { alterarAcesso, convidarMembro } from '../src/membros.js';
 import { hashDaPublicacao, publicarSemana, reabrirSemana } from '../src/publicar.js';
@@ -389,6 +390,87 @@ describe('pedirCobertura e aprovarCobertura', () => {
     expect(await aprovarCobertura(ctx('dono'), { org, id: outro.id, aprovar: false, motivo: 'Já resolvido' })).toEqual({ status: 'recusada' });
     expect(await auditoria('recusou a cobertura de Ana Souza')).toHaveLength(1);
 
+  });
+});
+
+describe('férias por período', () => {
+  const S2 = '2027-01-11';
+  const S3 = '2027-01-18';
+  const ferias = (extra: object = {}) => ({ org, loja: loja1, colaboradorId: 'ana', inicio: '2027-01-07', fim: '2027-01-19', ...extra });
+  const semana = async (s: string) => (await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${s}`).get()).data();
+  const minutos = async (s: string) => {
+    await atualizarResumo(db, org, loja1, s, AGORA);
+    return (await db.doc(`orgs/${org}/lojas/${loja1}/resumos/${s}`).get()).get('minutosPorColaborador').ana as number;
+  };
+  beforeEach(async () => {
+    await montarEmpresa();
+    for (const s of [SEMANA, S2, S3]) await rascunho(loja1, s, { ana: cincoDias, bruno: cincoDias });
+  });
+
+  it('valem nas três semanas que o período toca, sem mudar a linha gravada; cancelar devolve a escala', async () => {
+    const linha = () => db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}/linhas/ana`).get().then(d => d.data());
+    const antes = await linha();
+    const r = await marcarFerias(ctx('g1'), ferias());
+    expect(r).toMatchObject({ reabertas: [], passadas: [], coberturas: [] });
+    expect([await minutos(SEMANA), await minutos(S2), await minutos(S3)]).toEqual([3 * 440, 0, 3 * 440]); // seg a qua; nada; qua a sex
+    expect(await linha()).toEqual(antes);
+    expect(await auditoria('marcou férias de Ana Souza')).toHaveLength(1);
+    await cancelarFerias(ctx('sup'), { org, loja: loja1, id: r.id });
+    expect([await minutos(SEMANA), await minutos(S2), await minutos(S3)]).toEqual([5 * 440, 5 * 440, 5 * 440]);
+    expect(await auditoria('cancelou as férias de Ana Souza')).toHaveLength(1);
+  });
+
+  it('semana publicada: pede o ok, reabre com o motivo e a versão publicada fica guardada', async () => {
+    await publicarSemana(ctx('g1'), { org, loja: loja1, semana: S2 });
+    const e = await falha(marcarFerias(ctx('g1'), ferias()), 'failed-precondition', '1 semana publicada');
+    expect(e.details).toEqual({ semanasPublicadas: [S2] });
+    expect((await db.collection(`orgs/${org}/lojas/${loja1}/ferias`).get()).size).toBe(0); // recusou tudo
+
+    const r = await marcarFerias(ctx('g1'), ferias({ reabrir: true }));
+    expect(r.reabertas).toEqual([S2]);
+    expect(await semana(S2)).toMatchObject({ status: 'rascunho', versao: 2, motivoReabertura: 'Férias de Ana Souza, de 07/01/2027 a 19/01/2027' });
+    expect((await db.doc(`orgs/${org}/lojas/${loja1}/publicacoes/${S2}_v1`).get()).get('linhas.ana')).toEqual(cincoDias);
+
+    // Publicada de novo, guarda as férias: cancelar depois também pede o ok.
+    await publicarSemana(ctx('g1'), { org, loja: loja1, semana: S2 });
+    expect((await semana(S2))?.retrato.ferias).toEqual({ ana: [0, 1, 2, 3, 4, 5, 6] });
+    expect((await db.doc(`orgs/${org}/lojas/${loja1}/publicacoes/${S2}_v2`).get()).get('linhas.ana')[0]).toMatchObject({ tipo: 'AUSENCIA', ferias: true });
+    await falha(cancelarFerias(ctx('g1'), { org, loja: loja1, id: r.id }), 'failed-precondition', '1 semana publicada');
+    expect((await cancelarFerias(ctx('g1'), { org, loja: loja1, id: r.id, reabrir: true })).reabertas).toEqual([S2]);
+  });
+
+  it('semana publicada que já passou não muda', async () => {
+    await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA });
+    const depois = { ...ctx('g1'), agora: new Date('2027-01-13T15:00:00Z') };
+    expect(await marcarFerias(depois, ferias())).toMatchObject({ reabertas: [], passadas: [SEMANA] });
+    expect((await semana(SEMANA))?.status).toBe('publicada');
+    expect(await minutos(SEMANA)).toBe(5 * 440);
+  });
+
+  it('recusa período inválido, em cima de outro, pessoa de fora, papel leitura e gerente de outra loja', async () => {
+    await falha(marcarFerias(ctx('g1'), ferias({ fim: '2027-01-01' })), 'invalid-argument', 'depois do início');
+    await falha(marcarFerias(ctx('g1'), ferias({ fim: '2027-02-06' })), 'invalid-argument', 'no máximo 30 dias');
+    await falha(marcarFerias(ctx('g1'), ferias({ colaboradorId: 'ninguem' })), 'not-found');
+    await falha(marcarFerias(ctx('leit'), ferias()), 'permission-denied');
+    await falha(marcarFerias(ctx('g2'), ferias()), 'permission-denied');
+    await marcarFerias(ctx('g1'), ferias({ fim: '2027-02-05' })); // 30 dias certos
+    await falha(marcarFerias(ctx('g1'), ferias({ inicio: '2027-02-05', fim: '2027-02-10' })), 'already-exists', 'já tem férias');
+    await marcarFerias(ctx('g1'), ferias({ inicio: '2027-02-06', fim: '2027-02-10' }));
+    await db.doc(`orgs/${org}/lojas/${loja1}`).update({ 'assinatura.status': 'suspensa' });
+    await falha(marcarFerias(ctx('g1'), ferias({ inicio: '2027-05-01', fim: '2027-05-10' })), 'failed-precondition', 'só para consulta');
+  });
+
+  it('de férias não dá para cobrir outra loja; cobertura já aprovada é avisada', async () => {
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+    await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
+    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    const pedido = { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha' };
+    const { id } = await pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-09' });
+    const outra = await pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-15' });
+    await aprovarCobertura(ctx('sup'), { org, id });
+    expect((await marcarFerias(ctx('g1'), ferias())).coberturas).toEqual(['2027-01-09']);
+    await falha(aprovarCobertura(ctx('sup'), { org, id: outra.id }), 'failed-precondition', 'de férias');
+    await falha(pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-12' }), 'failed-precondition', 'de férias');
   });
 });
 

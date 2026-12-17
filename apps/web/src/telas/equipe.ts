@@ -3,12 +3,14 @@
 import type { Colaborador, ConfigLoja, Sexo } from '@escalafacil/tipos';
 import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
 import { importarColaboradores, observarCpfs, observarEquipe, salvarColaborador, type ColaboradorComId } from '../dados/equipe.js';
+import { observarFerias, type FeriasComId } from '../dados/ferias.js';
 import { mensagemDeErro } from '../dados/erros.js';
 import { lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
 import {
   cpfValido, formatarCpf, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, modeloCsv, normalizar, planejar,
   type ErroDeLinha, type Escolhas, type Existente, type ItemDoPlano,
 } from '../equipe/importacao.js';
+import { abrirMarcarFerias, periodo } from './ferias.js';
 import { avisar, confirmar } from '../ui/avisos.js';
 import { carregando, esc, falhou, se, vazio } from '../ui/html.js';
 
@@ -40,6 +42,7 @@ export function telaEquipe(lojaId: string): Tela {
     loja: undefined as LojaComId | null | undefined,
     config: undefined as ConfigLoja | null | undefined,
     equipe: undefined as ColaboradorComId[] | undefined,
+    ferias: [] as FeriasComId[],
     cpfs: {} as Record<string, string>,
     erro: '',
     busca: '',
@@ -51,6 +54,8 @@ export function telaEquipe(lojaId: string): Tela {
   const papel = () => estado.membro?.papel ?? '';
   const veCpf = () => papel() === 'dono' || papel() === 'gerente';
   const podeEditar = () => veCpf() && lojaGravavel(s.loja);
+  const podeFerias = () => ['dono', 'supervisor', 'gerente'].includes(papel()) && lojaGravavel(s.loja);
+  const proximasFerias = (id: string) => s.ferias.find(f => f.colaboradorId === id);
   const nomeSetor = (id: string) => s.config?.setores.find(x => x.id === id)?.nome ?? 'Sem setor';
   const nomeTurno = (id: string) => s.config?.turnos.find(x => x.id === id)?.nome ?? '';
 
@@ -242,11 +247,11 @@ export function telaEquipe(lojaId: string): Tela {
         ${grupos.map(g => `<tbody>
           <tr class="group"><th colspan="${veCpf() ? 5 : 4}" scope="rowgroup"><h2>${esc(g.id ? nomeSetor(g.id) : 'Sem setor')}</h2>${g.gente.length} ${g.gente.length === 1 ? 'pessoa' : 'pessoas'}</th></tr>
           ${g.gente.map(c => `<tr>
-            <th scope="row"><span class="who-name">${esc(c.nome)}</span>${c.ativo ? '' : '<span class="tag warn">Desligada</span>'}<div class="muted">${esc(c.funcao)}${c.sexo ? ` · ${c.sexo === 'F' ? 'Feminino' : 'Masculino'}` : ''}</div></th>
+            <th scope="row"><span class="who-name">${esc(c.nome)}</span>${c.ativo ? '' : '<span class="tag warn">Desligada</span>'}<div class="muted">${esc(c.funcao)}${c.sexo ? ` · ${c.sexo === 'F' ? 'Feminino' : 'Masculino'}` : ''}</div>${proximasFerias(c.id) ? `<div class="muted"><b>Férias:</b> ${esc(periodo(proximasFerias(c.id) as FeriasComId))}</div>` : ''}</th>
             <td>${esc(nomeTurno(c.turnoPadrao))}</td>
             ${veCpf() ? `<td>${s.cpfs[c.id] ? esc(formatarCpf(s.cpfs[c.id] ?? '')) : '<span class="muted">—</span>'}</td>` : ''}
             <td>${c.consentimentoWhatsApp ? 'Autorizou' : '<span class="muted">Não</span>'}</td>
-            <td>${podeEditar() ? `<button type="button" class="btn" data-acao="editar" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.nome)}">Editar</button>` : ''}</td>
+            <td><div class="row" style="justify-content:flex-end">${podeFerias() && c.ativo ? `<button type="button" class="btn" data-acao="ferias" data-id="${esc(c.id)}" aria-label="Marcar férias de ${esc(c.nome)}">Férias</button>` : ''}${podeEditar() ? `<button type="button" class="btn" data-acao="editar" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.nome)}">Editar</button>` : ''}</div></td>
           </tr>`).join('')}</tbody>`).join('')}
       </table></div>` : `<p class="text">Ninguém encontrado${termo ? ` para "${esc(s.busca)}"` : ''}.</p>`}`;
   }
@@ -280,6 +285,7 @@ export function telaEquipe(lojaId: string): Tela {
         observarLoja(org, lojaId, l => { s.loja = l; redesenhar(); }),
         observarConfig(org, lojaId, c => { s.config = c; redesenhar(); }, falhar),
         observarEquipe(org, lojaId, e => { s.equipe = e; redesenhar(); }, falhar),
+        observarFerias(org, lojaId, estado.hoje, f => { s.ferias = f; redesenhar(); }, falhar),
         // CPF: só quem pode ver pede (para os outros o banco recusaria).
         ...(veCpf() ? [observarCpfs(org, lojaId, c => { s.cpfs = c; redesenhar(); }, () => { s.cpfs = {}; })] : []),
       ];
@@ -289,6 +295,7 @@ export function telaEquipe(lojaId: string): Tela {
       'ir-loja': () => ir({ org, loja: lojaId, tela: 'loja' }),
       novo: () => abrirForm(),
       editar: el => abrirForm(s.equipe?.find(c => c.id === el.dataset.id)),
+      ferias: el => { const c = s.equipe?.find(x => x.id === el.dataset.id); if (c && podeFerias()) abrirMarcarFerias(org, lojaId, c, s.ferias); },
       fechar: () => { s.form = null; s.imp = null; redesenhar(); },
       campo: el => {
         if (!s.form) return;

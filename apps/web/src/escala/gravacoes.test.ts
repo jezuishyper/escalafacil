@@ -1,11 +1,24 @@
 import type { Celula } from '@escalafacil/motor';
 import type { LinhaDaSemana } from '@escalafacil/tipos';
 import { describe, expect, it } from 'vitest';
-import { gravacoesDaCorrecao } from './gravacoes.js';
+import { gravacoesDaCorrecao, linhaNova } from './gravacoes.js';
 
 const T = (turnoId = 'm'): Celula => ({ tipo: 'TURNO', turnoId });
 const F: Celula = { tipo: 'FOLGA', turnoId: '' };
 const A: Celula = { tipo: 'AUSENCIA', turnoId: '' };
+
+describe('linhaNova com férias', () => {
+  const X: Celula = { tipo: 'AUSENCIA', turnoId: '', ferias: true };
+  it('o dia de férias não é gravado: fica o que estava escalado antes', () => {
+    const antes: LinhaDaSemana = { dias: [T(), T(), A, T(), T(), F, F], versao: 3, atualizadoPor: 'x', ausencias: [{ dia: 2, motivo: 'Atestado' }] };
+    const g = linhaNova('2027-01-04', 'ana', [X, X, X, T('n'), T(), F, F], antes);
+    expect(g.dias).toEqual([T(), T(), A, T('n'), T(), F, F]);
+    expect(g.ausencias).toEqual([{ dia: 2, motivo: 'Atestado' }]);
+  });
+  it('sem linha antes: o dia de férias fica como folga', () => {
+    expect(linhaNova('2027-01-04', 'ana', [X, T(), T(), T(), T(), T(), F], undefined).dias[0]).toEqual(F);
+  });
+});
 
 describe('gravacoesDaCorrecao', () => {
   it('a semana seguinte mantém as ausências que já estavam marcadas (bug: gravava vazio)', () => {

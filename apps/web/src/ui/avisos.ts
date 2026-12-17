@@ -11,7 +11,7 @@ export function avisar(msg: string): void {
   relogio = setTimeout(() => { el.hidden = true; }, Math.min(12000, 4200 + Math.max(0, msg.length - 90) * 40));
 }
 
-export type AcaoDaJanela = { rotulo: string; executar: (valor: string) => void | Promise<void> };
+export type AcaoDaJanela = { rotulo: string; /** `dados`: campos com nome que vieram no miolo da janela. */ executar: (valor: string, dados: FormData) => void | Promise<void> };
 type Janela = { acoes: AcaoDaJanela[]; aoCancelar?: (() => void) | undefined; campo: boolean };
 let janela: Janela | undefined;
 let focoAntes: HTMLElement | null = null;
@@ -46,7 +46,7 @@ export function confirmar(o: {
         </div>
       </form>
     </div>`;
-  (raiz.querySelector<HTMLElement>('#janelaCampo') ?? raiz.querySelector<HTMLElement>('[data-acao="janela-cancelar"]'))?.focus();
+  (raiz.querySelector<HTMLElement>('#janelaCampo, #modalRoot input') ?? raiz.querySelector<HTMLElement>('[data-acao="janela-cancelar"]'))?.focus();
 }
 
 export const janelaAberta = (): boolean => !!janela;
@@ -71,8 +71,9 @@ export async function acaoDaJanela(nome: string, ev: Event): Promise<void> {
   const campo = document.querySelector<HTMLTextAreaElement>('#janelaCampo');
   const valor = campo?.value.trim() ?? '';
   if (janela.campo && !valor) { campo?.reportValidity(); return; }
+  const dados = new FormData(document.querySelector<HTMLFormElement>('#modalRoot form') ?? undefined);
   fecharJanela(false);
-  await acao.executar(valor);
+  await acao.executar(valor, dados);
 }
 
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && janela) fecharJanela(); });

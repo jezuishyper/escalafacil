@@ -2,6 +2,7 @@
 // planWeek, searchWeek e fixPerson). Trabalham sobre o contexto da execução.
 import { abreNo, diaFechado, lojaNoDia, pacoteDaSemana, semanaVazia, temExterna, turnosNoDia, type Contexto } from './contexto.js';
 import { numeroDaSemana, somarDias } from './datas.js';
+import { comFerias, diasDeFerias } from './ferias.js';
 import { novasOcorrencias, semanasDesdeDomingo, validar } from './regras.js';
 import type { Celula, Colaborador, ConfigLoja, Linhas, Setor } from './tipos.js';
 
@@ -43,12 +44,13 @@ export function montar(ctx: Contexto, segunda: string, pessoas: Colaborador[], m
 
   const travados = new Set<string>();
   pessoas.forEach(c => {
-    const velha = semana[c.id] ?? [];
+    const deFerias = diasDeFerias(ctx.ferias[c.id], segunda);
+    const velha = comFerias(semana[c.id] ?? (deFerias.length ? semanaVazia() : []), deFerias);
     semana[c.id] = semanaVazia().map((folga, d) => {
       const anterior = velha[d];
       // Dia que já passou fica como foi registrado, mesmo com a loja fechada hoje.
       const passado = !!anterior && somarDias(segunda, d) < ctx.hoje;
-      const manter = passado || (manterManual && !!anterior && manterDia(anterior, d) && !diaFechado(ctx, segunda, d));
+      const manter = passado || !!anterior?.ferias || (manterManual && !!anterior && manterDia(anterior, d) && !diaFechado(ctx, segunda, d));
       if (manter) travados.add(`${c.id}|${d}`);
       return manter && anterior ? { ...anterior } : folga;
     });
@@ -131,10 +133,10 @@ export function buscar(ctx: Contexto, c: Colaborador, segunda: string, manterDia
   const semana = semanaNoContexto(ctx, segunda);
   const velha = linhaObrigatoria(semana, c.id);
   const fechado = (d: number) => diaFechado(ctx, segunda, d);
-  // Dia que já passou e foi registrado nunca muda; os outros mantidos seguem `manterDia`.
+  // Dia de férias ou que já passou e foi registrado nunca muda; os outros mantidos seguem `manterDia`.
   const fixo = (d: number) => {
     const x = velha[d];
-    return (!!x && somarDias(segunda, d) < ctx.hoje) || (!fechado(d) && !!x && manterDia(x, d));
+    return (!!x && (x.ferias || somarDias(segunda, d) < ctx.hoje)) || (!fechado(d) && !!x && manterDia(x, d));
   };
   const base = semanaVazia().map((folga, d) => (fixo(d) ? { ...(velha[d] ?? folga) } : folga));
   // Dia em que a pessoa já está em outra loja não entra na busca.

@@ -4,7 +4,7 @@ import { escolherPacote, type PacoteRegras } from './pacote.js';
 import { segundaDaSemana, somarDias } from './datas.js';
 import { intervalo, minutosLiquidos } from './tempo.js';
 import type {
-  Celula, Colaborador, ConfigLoja, DiaFuncionamento, EntradaMotor, Feriado, HorasExternas, Linhas, ModoLoja, Turno,
+  Celula, Colaborador, ConfigLoja, DiaFuncionamento, EntradaMotor, Feriado, HorasExternas, Linhas, ModoLoja, PeriodoDeFerias, Turno,
 } from './tipos.js';
 
 export type Contexto = {
@@ -16,6 +16,7 @@ export type Contexto = {
   semanas: Map<string, Linhas>;
   externas: HorasExternas;
   congelados: Record<string, Turno[]>;
+  ferias: Record<string, PeriodoDeFerias[]>;
 };
 
 // Os dados do motor são JSON puro: a cópia por JSON basta e roda em qualquer ambiente.
@@ -40,6 +41,7 @@ export function criarContexto(e: EntradaMotor): Contexto {
     semanas,
     externas: copiar(e.horasExternas ?? {}),
     congelados: copiar(e.turnosCongelados ?? {}),
+    ferias: copiar(e.ferias ?? {}),
   };
 }
 

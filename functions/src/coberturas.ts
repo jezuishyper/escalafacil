@@ -4,7 +4,7 @@ import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import {
   minutosLiquidos, segundaDaSemana, semanasParaLer, somarDias, validarSemana, type Celula, type EntradaMotor, type JornadaExterna, type Problema,
 } from '@escalafacil/motor';
-import type { Cobertura, ConfigLoja, Empresa, HorasEmOutrasLojas, Jornada } from '@escalafacil/tipos';
+import type { Cobertura, ConfigLoja, Empresa, Ferias, HorasEmOutrasLojas, Jornada } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
 import { acessaLoja, erro, exigirData, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, lojaGravavel, type Contexto } from './comum.js';
 import { lerDadosDaLoja, lerRetratos, montarEntrada, type DadosDaLoja } from './entrada.js';
@@ -15,6 +15,8 @@ async function exigirCompartilhada(ctx: Contexto, org: string, tx: Transaction):
     throw erro('failed-precondition', 'Coberturas entre lojas só existem no modo de equipe compartilhada.');
   }
 }
+
+const DE_FERIAS = 'Esta pessoa está de férias neste dia. Escolha outra.';
 
 /** Configuração da loja naquela semana: se ela está publicada, a que foi guardada ao publicar. */
 async function configNaSemana(ctx: Contexto, tx: Transaction, org: string, loja: string, semana: string, config: ConfigLoja): Promise<ConfigLoja> {
@@ -49,6 +51,8 @@ export async function pedirCobertura(ctx: Contexto, dados: Record<string, unknow
       tx.get(ctx.db.doc(`orgs/${org}/lojas/${lojaDestino}/config/atual`)),
     ]);
     if (!colab.exists || colab.get('ativo') !== true) throw erro('not-found', 'Pessoa não encontrada na loja dela.');
+    const ferias = (await tx.get(ctx.db.collection(`orgs/${org}/lojas/${lojaBase}/ferias`).where('colaboradorId', '==', colaboradorId))).docs.map(d => d.data() as Ferias);
+    if (ferias.some(f => f.inicio <= dia && dia <= f.fim)) throw erro('failed-precondition', DE_FERIAS);
     const daLoja = config.data() as ConfigLoja | undefined;
     const turno = daLoja && (await configNaSemana(ctx, tx, org, lojaDestino, segundaDaSemana(dia), daLoja)).turnos.find(t => t.id === turnoId);
     if (!turno) throw erro('not-found', 'Turno não encontrado na loja.');
@@ -137,6 +141,7 @@ export async function aprovarCobertura(ctx: Contexto, dados: { org?: unknown; id
       tx.get(jornadaRef),
     ]);
     destino.config = await configNaSemana(ctx, tx, org, c.lojaDestino, semana, destino.config);
+    if ((base.ferias?.[c.colaboradorId] ?? []).some(f => f.inicio <= c.dia && c.dia <= f.fim)) throw erro('failed-precondition', DE_FERIAS);
     const turno = destino.config.turnos.find(t => t.id === c.turnoId);
     if (!turno) throw erro('not-found', 'O turno pedido não existe mais na loja.');
     const nova: JornadaExterna = { data: c.dia, lojaId: c.lojaDestino, inicio: turno.inicio, fim: turno.fim, pausaMin: turno.pausaMin };

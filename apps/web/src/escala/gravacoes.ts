@@ -26,8 +26,13 @@ export function gravacoesDaCorrecao(
   return lista;
 }
 
-/** Nova versão da linha: guarda as ausências que continuam sendo ausência nos dias novos. */
-export function linhaNova(semana: string, colab: string, dias: Celula[], antes: LinhaDaSemana | undefined): Gravacao {
+/**
+ * Nova versão da linha: guarda as ausências que continuam sendo ausência nos dias novos.
+ * Dia de férias não é gravado na linha (vem da caixa Férias): fica o que estava escalado antes,
+ * para a escala voltar se as férias forem canceladas.
+ */
+export function linhaNova(semana: string, colab: string, novos: Celula[], antes: LinhaDaSemana | undefined): Gravacao {
+  const dias = novos.map((c, d): Celula => (c.ferias ? antes?.dias[d] ?? { tipo: 'FOLGA', turnoId: '' } : c));
   return {
     semana, colab, dias,
     ausencias: (antes?.ausencias ?? []).filter(a => dias[a.dia]?.tipo === 'AUSENCIA'),

@@ -31,7 +31,7 @@ describe('semente do piloto (só emulador)', () => {
   });
   it('um grupo de 2 lojas, e folga, férias e atestado marcados', () => {
     expect(GRUPO.lojas).toHaveLength(2);
-    expect(new Set(MARCACOES.map(m => m.motivo))).toEqual(new Set(['Folga', 'Férias', 'Atestado']));
+    expect(new Set(MARCACOES.map(m => m.motivo))).toEqual(new Set(['Folga', 'Atestado']));
   });
   it('quem grava só conhece o projeto de demonstração', () => {
     const codigo = readFileSync(new URL('./carregar.ts', import.meta.url), 'utf8');

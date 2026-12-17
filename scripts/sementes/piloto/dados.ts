@@ -162,11 +162,12 @@ export const LOGINS: LoginDoPiloto[] = [
 ];
 
 // ---------- ausências ----------
-export type Marcacao = { semana: string; indice: number; motivo: 'Férias' | 'Atestado' | 'Folga'; dias: number[] };
+/** Em cada loja, uma pessoa (pelo índice) de férias por 28 dias, atravessando várias semanas. */
+export const FERIAS = { indice: 5, inicio: SEMANA_ATUAL, fim: '2027-01-10' };
+export type Marcacao = { semana: string; indice: number; motivo: 'Atestado' | 'Folga'; dias: number[] };
 /** Em cada loja: quem (posição na equipe), quando e por quê. "Folga" é folga marcada à mão, não ausência. */
 export const MARCACOES: Marcacao[] = [
   { semana: '2026-12-07', indice: 3, motivo: 'Atestado', dias: [1, 2] },
-  ...[SEMANA_ATUAL, ...SEMANAS_DEPOIS].map((semana): Marcacao => ({ semana, indice: 5, motivo: 'Férias', dias: [0, 1, 2, 3, 4, 5, 6] })),
   { semana: SEMANA_ATUAL, indice: 8, motivo: 'Atestado', dias: [2, 3, 4] },
   { semana: SEMANA_ATUAL, indice: 10, motivo: 'Folga', dias: [5] },
   { semana: '2026-12-21', indice: 13, motivo: 'Atestado', dias: [0] },

@@ -268,11 +268,13 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
   // Dia em outra loja (modo compartilhada) também tira uma das folgas.
   const diasExternos = [0, 1, 2, 3, 4, 5, 6].filter(d => celulas[d]?.tipo !== 'TURNO' && celulas[d]?.tipo !== 'AUSENCIA' && temExterna(ctx, c.id, segunda, d)).length;
   const escalados = celulas.filter(x => x?.tipo === 'TURNO' || x?.tipo === 'AUSENCIA').length + diasExternos;
+  // Férias são descanso: completam a semana, mas não tiram as folgas de quem trabalha antes ou depois delas.
+  const deTrabalho = escalados - celulas.filter(x => x?.ferias).length;
   const resto = 7 - escalados - q.feriados;
   const dias = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'} de trabalho`;
   const texto5x2 = `${q.feriados ? 'Na semana com feriado' : 'Na escala 5x2'} são ${dias(q.min)}${q.feriados ? ', o feriado' : ''} e ${7 - q.min - q.feriados} folgas.`;
-  if ((diasTrabalhados > 0 || diasExternos > 0) && escalados > q.max) {
-    add('regime', escalados - q.max, `${resto > 0 ? 'Ficaria só 1 folga' : 'Ficaria sem folga'} na semana. ${texto5x2}`);
+  if ((diasTrabalhados > 0 || diasExternos > 0) && deTrabalho > q.max) {
+    add('regime', deTrabalho - q.max, `${resto > 0 ? 'Ficaria só 1 folga' : 'Ficaria sem folga'} na semana. ${texto5x2}`);
   }
   if (escalados < q.min) add('idle', q.min - escalados, `Seriam ${resto} folgas na semana. ${texto5x2}`);
 

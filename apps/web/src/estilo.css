@@ -130,6 +130,7 @@ input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .
 .cell.hol:hover { background: #CEE7FB; }
 .cell.gone { background: var(--warn); color: var(--warnInk); font-weight: 700; padding: 4px; }
 .cell.fora { border: 2px dashed var(--pine2); font-weight: 700; padding: 4px; } /* trabalha em outra loja do grupo */
+.board span.cell.fora { padding: 4px 0; font-size: 12px; gap: 2px; }
 .cell.fora small { font-size: 12px; font-weight: 600; color: var(--ink2); }
 .board .name.vem { display: block; min-height: 0; margin: 0; padding: 0; background: none; }
 .board th .name.vem + small { font-size: 13px; font-weight: 500; }
@@ -190,7 +191,7 @@ input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .
 .facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--edge); }
 .facts dd { margin: 0; font-weight: 700; text-align: right; }
 .msg { padding: 16px 18px; border-radius: 6px 18px 18px 18px; background: var(--off); font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
-@media (min-width: 1200px) { .option .mine { display: none; } .option[data-cover] { transition: border-color .15s; } .option[data-cover]:hover, .option[data-cover].seen { border-color: var(--pine); } }
+@media (min-width: 1200px) { .option[data-cover] .mine { display: none; } .option[data-cover] { transition: border-color .15s; } .option[data-cover]:hover, .option[data-cover].seen { border-color: var(--pine); } }
 @media (max-width: 1199px) { .wide { display: none; } }
 .shade { display: none; }
 @media (max-width: 1199px) {

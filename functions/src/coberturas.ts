@@ -44,7 +44,7 @@ export async function pedirCobertura(ctx: Contexto, dados: Record<string, unknow
     const ref = ctx.db.collection(`orgs/${org}/coberturas`).doc();
     const cobertura: Omit<Cobertura, 'pedidaEm'> = { colaboradorId, lojaBase, lojaDestino, dia, turnoId, status: 'pedida', pedidaPor: ctx.uid };
     tx.set(ref, { ...cobertura, pedidaEm: FieldValue.serverTimestamp() });
-    registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `pediu cobertura de ${colaboradorId} em ${dia}`, lojaId: lojaDestino, detalhes: { lojaBase } });
+    registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `pediu cobertura de ${String(colab.get('nome'))} em ${dia}`, lojaId: lojaDestino, detalhes: { lojaBase, colaboradorId } });
     return { id: ref.id };
   });
 }
@@ -106,8 +106,9 @@ export async function aprovarCobertura(ctx: Contexto, dados: { org?: unknown; id
       throw erro('permission-denied', 'Para aprovar, você precisa ter acesso às duas lojas.');
     }
     if (!aprovar) {
+      const pessoa = await tx.get(ctx.db.doc(`orgs/${org}/lojas/${c.lojaBase}/colaboradores/${c.colaboradorId}`));
       tx.update(ref, { status: 'recusada', aprovadaPor: ctx.uid, aprovadaEm: FieldValue.serverTimestamp(), ...(typeof dados.motivo === 'string' ? { motivo: dados.motivo.slice(0, 500) } : {}) });
-      registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `recusou a cobertura ${id}`, lojaId: c.lojaDestino });
+      registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `recusou a cobertura de ${String(pessoa.get('nome') ?? 'pessoa removida')} em ${c.dia}`, lojaId: c.lojaDestino, detalhes: { cobertura: id } });
       return { status: 'recusada' as const };
     }
 
@@ -146,7 +147,7 @@ export async function aprovarCobertura(ctx: Contexto, dados: { org?: unknown; id
       minutosPorLoja: minutos, dias: [...(atual?.dias ?? []), nova], atualizadoEm: FieldValue.serverTimestamp(),
     });
     tx.update(ref, { status: 'aprovada', aprovadaPor: ctx.uid, aprovadaEm: FieldValue.serverTimestamp() });
-    registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `aprovou a cobertura de ${c.colaboradorId} em ${c.dia}`, lojaId: c.lojaDestino, detalhes: { lojaBase: c.lojaBase } });
+    registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `aprovou a cobertura de ${base.colaboradores.find(p => p.id === c.colaboradorId)?.nome ?? 'pessoa removida'} em ${c.dia}`, lojaId: c.lojaDestino, detalhes: { lojaBase: c.lojaBase, colaboradorId: c.colaboradorId } });
     return { status: 'aprovada' as const };
   });
 }

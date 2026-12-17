@@ -7,6 +7,9 @@ import { mensagemDeErro } from '../dados/erros.js';
 import { lerPublicacoes, type PublicacaoComId } from '../dados/escala.js';
 import { carregando, esc, se, nomeDaSemana, quando } from '../ui/html.js';
 
+/** O servidor grava a data em ISO; na tela ela aparece como 16/12/2026. */
+const datasLegiveis = (t: string): string => t.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1');
+
 export function telaHistorico(): Tela {
   const org = estado.org;
   const dono = estado.membro?.papel === 'dono';
@@ -60,7 +63,7 @@ export function telaHistorico(): Tela {
           <h2 id="hAud">Quem fez o quê</h2>
           ${s.auditoria === undefined ? carregando('Carregando...') : s.auditoria.length ? `<div class="scroll"><table class="people">
             <thead><tr><th scope="col">Quando</th><th scope="col">Quem</th><th scope="col">O quê</th>${s.loja ? '' : '<th scope="col">Loja</th>'}</tr></thead>
-            <tbody>${s.auditoria.map(r => `<tr><td>${esc(quando(r.quando))}</td><td>${esc(quem(r.quem))}</td><td>${esc(r.oQue)}</td>${s.loja ? '' : `<td>${esc(nomeLoja(r.lojaId) || '—')}</td>`}</tr>`).join('')}</tbody>
+            <tbody>${s.auditoria.map(r => `<tr><td>${esc(quando(r.quando))}</td><td>${esc(quem(r.quem))}</td><td>${esc(datasLegiveis(r.oQue))}</td>${s.loja ? '' : `<td>${esc(nomeLoja(r.lojaId) || '—')}</td>`}</tr>`).join('')}</tbody>
           </table></div>
           ${s.auditoria.length >= s.max ? '<button type="button" class="btn" style="align-self:flex-start" data-acao="mais">Ver mais</button>' : ''}`
           : '<p class="muted">Nada registrado ainda.</p>'}

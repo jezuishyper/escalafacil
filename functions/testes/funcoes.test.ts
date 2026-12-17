@@ -36,7 +36,7 @@ async function montarEmpresa(): Promise<void> {
     });
     for (const [id, sexo] of [['ana', 'F'], ['bruno', 'M']]) {
       await db.doc(`orgs/${org}/lojas/${loja}/colaboradores/${id}`).set({
-        nome: id, funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo, telefone: '', consentimentoWhatsApp: false, ativo: true, historicoLojas: [],
+        nome: id === 'ana' ? 'Ana Souza' : 'Bruno Lima', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo, telefone: '', consentimentoWhatsApp: false, ativo: true, historicoLojas: [],
       });
     }
   }
@@ -317,7 +317,7 @@ describe('pedirCobertura e aprovarCobertura', () => {
     expect((await db.doc(`orgs/${org}/lojas/${loja2}/resumos/${SEMANA}`).get()).get('coberturas')).toBe(1);
     const outro = await pedirCobertura(ctx('g2'), pedido('2027-01-08'));
     expect(await aprovarCobertura(ctx('dono'), { org, id: outro.id, aprovar: false, motivo: 'Já resolvido' })).toEqual({ status: 'recusada' });
-    expect(await auditoria('recusou a cobertura')).toHaveLength(1);
+    expect(await auditoria('recusou a cobertura de Ana Souza')).toHaveLength(1);
 
   });
 });

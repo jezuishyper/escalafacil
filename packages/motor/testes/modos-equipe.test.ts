@@ -127,3 +127,22 @@ describe('modo compartilhada: a regra é da pessoa, não da loja', () => {
     });
   });
 });
+
+describe('modo compartilhada no app: só o total de minutos por dia, sem horário nem loja', () => {
+  const soMinutos = (data: string, minutos: number) => ({ data, minutos, inicio: '', fim: '', pausaMin: 0, lojaId: '' });
+
+  it('conta para o limite semanal igual à jornada com horário', () => {
+    const e = com({ ana: [soMinutos('2026-12-19', 360)] }); // sábado, 6h
+    expect(validarSemana(e).resumo.porColaborador.ana?.minutosTrabalhados).toBe(2560);
+    expect(validarSemana(e).problemas.find(p => p.regra === 'limite-semanal')?.mensagem).toBe('Seriam 42h40 na semana. O máximo é 42h.');
+  });
+
+  it('conta para os dias seguidos', () => {
+    const anterior = ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'];
+    expect(regrasDaAna(com({ ana: anterior.map(d => soMinutos(d, 240)) }))).toContain('dias-seguidos:null');
+  });
+
+  it('sem horário, não inventa problema de descanso entre jornadas', () => {
+    expect(regrasDaAna(com({ ana: [soMinutos('2026-12-14', 480)] }))).not.toContain('descanso-entre-jornadas:1');
+  });
+});

@@ -107,7 +107,7 @@ export const externasNoDia = (ctx: Contexto, colaboradorId: string, dataIso: str
   (ctx.externas[colaboradorId] ?? []).filter(j => j.data === dataIso);
 
 export const minutosExternos = (ctx: Contexto, colaboradorId: string, dataIso: string): number =>
-  externasNoDia(ctx, colaboradorId, dataIso).reduce((s, j) => s + minutosLiquidos(j), 0);
+  externasNoDia(ctx, colaboradorId, dataIso).reduce((s, j) => s + (j.minutos ?? minutosLiquidos(j)), 0);
 
 /** A pessoa tem jornada em outra loja no dia (modo compartilhada). */
 export const temExterna = (ctx: Contexto, colaboradorId: string, segunda: string, d: number): boolean =>
@@ -122,7 +122,7 @@ export function trabalhou(ctx: Contexto, colaboradorId: string, segunda: string,
 export function intervalosExternos(ctx: Contexto, colaboradorId: string, segunda: string, de: number, ate: number) {
   const lista: { dia: number; inicio: number; fim: number }[] = [];
   for (let d = de; d <= ate; d++) {
-    externasNoDia(ctx, colaboradorId, somarDias(segunda, d)).forEach(j => {
+    externasNoDia(ctx, colaboradorId, somarDias(segunda, d)).filter(j => j.inicio && j.fim).forEach(j => {
       const [a, b] = intervalo(j.inicio, j.fim);
       lista.push({ dia: d, inicio: d * 1440 + a, fim: d * 1440 + b });
     });

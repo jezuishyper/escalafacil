@@ -103,10 +103,16 @@ export type Colaborador = {
 /** Jornada da pessoa em outra loja do grupo (modo `compartilhada`). */
 export type JornadaExterna = {
   data: string;
+  /** Vazio quando só o total é conhecido (no app, que não vê o horário das outras lojas). */
   inicio: string;
   fim: string;
   pausaMin: number;
   lojaId: string;
+  /**
+   * Minutos trabalhados no dia, quando o horário não vem (app). Conta para o limite semanal,
+   * os dias seguidos e o domingo; o descanso entre jornadas só o servidor confere, com o horário.
+   */
+  minutos?: number;
 };
 
 /** colaboradorId → jornadas em outras lojas. Vazio no modo `independentes`. */

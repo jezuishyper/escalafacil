@@ -13,7 +13,7 @@ import { detalhesDoErro, mensagemDeErro } from '../dados/erros.js';
 import {
   ConflitoDeVersao, garantirRascunho, gravarLinha, lerVariasSemanas, lerLinha, observarSemana, type EstadoSemana,
 } from '../dados/escala.js';
-import { linhaNova, type Gravacao } from '../escala/gravacoes.js';
+import { gravacoesDaCorrecao, linhaNova, type Gravacao } from '../escala/gravacoes.js';
 import { publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
 import { avisar, confirmar } from '../ui/avisos.js';
@@ -106,16 +106,9 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     try { await garantirRascunho(org, lojaId, segunda); return true; } catch (e) { avisar(mensagemDeErro(e)); return false; }
   }
 
-  async function aplicar(colab: string, dias: Celula[], seguinte?: Celula[]): Promise<void> {
+  async function aplicar(colab: string, dias: Celula[]): Promise<void> {
     if (!await prepararSemana()) return;
     gravar(linhaNova(segunda, colab, dias, s.semana?.linhas[colab]));
-    if (seguinte) {
-      const prox = somarDias(segunda, 7);
-      try {
-        await garantirRascunho(org, lojaId, prox);
-        gravar(linhaNova(prox, colab, seguinte, await lerLinha(org, lojaId, prox, colab)));
-      } catch (e) { avisar(`A semana seguinte não foi ajustada: ${mensagemDeErro(e)}`); }
-    }
     s.painel = null;
     redesenhar();
   }
@@ -360,10 +353,10 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     return `<button type="button" class="${classe}" data-acao="aplicar" data-colab="${esc(colab)}" data-cand="${candidatas.length - 1}" ${aria ? `aria-label="${esc(`${rotulo}. ${aria}`)}"` : ''}>${esc(rotulo)}${nota ? `<small>${esc(nota)}</small>` : ''}</button>`;
   };
 
-  function quadros(c: Calculo, cand: Celula[], antes?: Celula[]): string {
+  function quadros(c: Calculo | null, cand: Celula[], antes?: Celula[]): string {
     return `<div class="mine" aria-hidden="true">${cand.map((x, d) => {
       const t = x.tipo === 'TURNO' ? turnoPorId(x.turnoId) : undefined;
-      const dia = c.dias[d];
+      const dia = c?.dias[d];
       const [classe, rot] = t ? ['', t.codigo || t.nome.slice(0, 1)] : dia?.fechado ? ['shut', 'Fech.']
         : x.tipo === 'FOLGA' ? [dia?.feriadoQueConta ? 'hol' : 'off', dia?.feriadoQueConta ? 'Fer.' : 'Folga'] : ['gone', 'Falta'];
       const mudou = !!antes && (antes[d]?.tipo !== x.tipo || antes[d]?.turnoId !== x.turnoId);
@@ -506,14 +499,52 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       ${s.semana?.pendente ? '<div class="alert" role="status">Sem conexão com o servidor: suas mudanças estão guardadas neste aparelho e sobem quando a internet voltar.</div>' : ''}`;
   }
 
-  function corrigir(colab: string): void {
+  /** Lê a semana como texto para quem usa leitor de tela (os quadros são só visuais). */
+  const semanaEmTexto = (dias: Celula[]) => dias.map((x, d) => {
+    const t = x.tipo === 'TURNO' ? turnoPorId(x.turnoId) : undefined;
+    return `${NOMES_DIAS[d] ?? ''}: ${t ? t.nome : x.tipo === 'FOLGA' ? 'folga' : 'ausente'}`;
+  }).join(', ');
+
+  const antesEDepois = (c: Calculo | null, titulo: string, antes: Celula[], depois: Celula[]) => `
+    <h3>${esc(titulo)}</h3>
+    <div class="stack" style="gap:6px">
+      <div class="muted">Antes</div>${quadros(c, antes)}<span class="sr">${esc(semanaEmTexto(antes))}</span>
+      <div class="muted">Depois (as mudanças estão destacadas)</div>${quadros(c, depois, antes)}<span class="sr">${esc(semanaEmTexto(depois))}</span>
+    </div>`;
+
+  /** O Escaleto propõe a correção; só grava depois que a pessoa vê o antes e o depois e confirma. */
+  async function corrigir(colab: string): Promise<void> {
     const c = calcular();
     if (!c || !editavel()) return;
     const r = sugerirCorrecao(c.entrada, colab);
     const nome = s.equipe?.find(x => x.id === colab)?.nome ?? 'a pessoa';
     if (!r.corrigiu) { avisar(`Não achei uma semana dentro da regra para ${nome} sem mexer em dias marcados à mão. Mude um dia e tente de novo.`); return; }
-    void aplicar(colab, r.semana, r.semanaSeguinte);
-    avisar(`Semana de ${nome} corrigida${r.semanaSeguinte ? ', e a semana seguinte também' : ''}.`);
+    const prox = somarDias(segunda, 7);
+    const atual = s.semana?.linhas[colab];
+    let seguinte;
+    try { seguinte = r.semanaSeguinte ? await lerLinha(org, lojaId, prox, colab) : undefined; } catch (e) { avisar(mensagemDeErro(e)); return; }
+    const gravacoes = gravacoesDaCorrecao(colab, segunda, prox, atual, seguinte, r);
+    const resolve = c.validacao.problemas.filter(p => p.colaboradorId === colab).map(p => p.mensagem);
+    confirmar({
+      titulo: `Corrigir a semana de ${nome}?`,
+      texto: 'Esta é a mudança que deixa a semana dentro da regra. Nada é gravado antes de você confirmar.',
+      miolo: antesEDepois(c, nomeDaSemana(segunda, estado.hoje), linhaDe(colab), r.semana)
+        + (r.semanaSeguinte ? antesEDepois(null, `Também muda a semana seguinte (${nomeDaSemana(prox, estado.hoje)})`, seguinte?.dias ?? vazia(), r.semanaSeguinte) : '')
+        + (resolve.length ? '<h3>O que fica resolvido</h3>' : ''),
+      lista: [...new Set(resolve)],
+      acoes: [{
+        rotulo: 'Aplicar a correção', executar: async () => {
+          if (!editavel() || !await prepararSemana()) return;
+          if (r.semanaSeguinte) {
+            try { await garantirRascunho(org, lojaId, prox); } catch (e) { avisar(`A semana seguinte não foi ajustada: ${mensagemDeErro(e)}`); gravacoes.pop(); }
+          }
+          gravacoes.forEach(gravar);
+          s.painel = null;
+          redesenhar();
+          avisar(`Semana de ${nome} corrigida${gravacoes.length > 1 ? ', e a semana seguinte também' : ''}.`);
+        },
+      }],
+    });
   }
 
   function publicar(): void {
@@ -663,7 +694,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         const c = calcular();
         const a = c?.itens.find(i => i.chave === el.dataset.item)?.acao;
         if (!c || !a) return;
-        if (a.tipo === 'corrigir') corrigir(a.colaboradorId);
+        if (a.tipo === 'corrigir') void corrigir(a.colaboradorId);
         else if (a.tipo === 'revisar-turnos') ir({ org, loja: lojaId, tela: 'loja' });
         else if (a.tipo === 'publicar') publicar();
         else {

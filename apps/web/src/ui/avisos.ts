@@ -23,6 +23,8 @@ let focoAntes: HTMLElement | null = null;
 export function confirmar(o: {
   titulo: string; texto?: string; lista?: string[]; acoes: AcaoDaJanela[]; cancelar?: string; aoCancelar?: () => void;
   campo?: { rotulo: string; dica?: string; max?: number };
+  /** HTML já escapado por quem chama (ex.: prévia do antes e depois). */
+  miolo?: string;
 }): void {
   const raiz = document.getElementById('modalRoot');
   if (!raiz) return;
@@ -33,6 +35,7 @@ export function confirmar(o: {
       <form role="dialog" aria-modal="true" aria-labelledby="janelaTitulo" class="card" data-acao="janela-0">
         <h2 id="janelaTitulo">${esc(o.titulo)}</h2>
         ${o.texto ? `<p class="text">${esc(o.texto)}</p>` : ''}
+        ${o.miolo ?? ''}
         ${o.lista?.length ? `<ul>${o.lista.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         ${o.campo ? `<label class="field">${esc(o.campo.rotulo)}
           <textarea id="janelaCampo" class="in" rows="3" required maxlength="${o.campo.max ?? 500}"></textarea>

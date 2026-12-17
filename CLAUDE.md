@@ -42,7 +42,7 @@ Firebase Auth, Firestore (cache offline com `persistentLocalCache`), Cloud Stora
 | `supervisor` | Lojas da lista dele | Montar, publicar, aprovar coberturas, relatórios dessas lojas |
 | `gerente` | Lojas da lista dele (normalmente 1) | Equipe, montar, publicar, pedir cobertura |
 | `leitura` | Lojas da lista dele | Ver escalas e baixar PDFs |
-| admin da plataforma | Nada por padrão | Regras, feriados, convenções e cadastrar empresas (`criarEmpresa`, até entrar o Asaas). Custom claim `admin: true`, dado com `npm run admin:dev -w scripts -- --email ...` |
+| admin da plataforma | Nada dentro das empresas. No painel `/admin`, só números agregados (quantidades, status, valores), nunca nomes, CPFs ou escalas de funcionários | Regras, feriados, convenções, cadastrar empresas e as ações da ficha (suspender, reativar, cancelar, isentar, desconto, estender teste, trocar plano, reenviar convite), sempre com motivo e auditoria. Custom claim `admin: true`, dado com `npm run admin:dev -w scripts -- --email ...`. Só entra com a verificação em duas etapas (aplicativo autenticador) |
 
 Papéis e listas de lojas **só o servidor grava**.
 

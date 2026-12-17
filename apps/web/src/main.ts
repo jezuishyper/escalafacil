@@ -84,6 +84,7 @@ async function rotear(): Promise<void> {
   const item = permitidas.find(i => i.tela === tela);
   if (!item) { ir({ org: r.org, tela: inicial() }); return; }
   if (item.daLoja && !lojas.some(l => l.id === r.loja)) {
+    if (r.loja) avisar('Você não tem acesso a essa loja.');
     const unica = lojas[0];
     if (lojas.length === 1 && unica) { ir({ org: r.org, loja: unica.id, tela }); return; }
     ultimaChave = `${r.org}/lojas`; mostrar(telaLojas()); return;

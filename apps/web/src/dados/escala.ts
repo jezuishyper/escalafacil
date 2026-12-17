@@ -4,7 +4,7 @@
 import type { Linhas } from '@escalafacil/motor';
 import type { LinhaDaSemana, Publicacao, Resumo, RetratoDaConfig, Semana } from '@escalafacil/tipos';
 import {
-  collection, doc, getDoc, getDocFromServer, getDocs, limit, onSnapshot, orderBy, query, runTransaction, setDoc,
+  collection, doc, getDoc, getDocFromServer, getDocs, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc,
   waitForPendingWrites, type Unsubscribe,
 } from 'firebase/firestore';
 import { Caderno, situacaoNoServidor, type Guardada } from '../escala/guardadas.js';
@@ -71,8 +71,8 @@ export async function garantirRascunho(org: string, loja: string, s: string): Pr
   if ((await getDoc(ref).catch(() => null))?.exists()) return;
   await runTransaction(db, async tx => {
     if ((await tx.get(ref)).exists()) return;
-    const nova: Semana = { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' };
-    tx.set(ref, nova);
+    const nova: Omit<Semana, 'criadaEm'> = { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '', criadaPor: fb().auth.currentUser?.uid ?? '' };
+    tx.set(ref, { ...nova, criadaEm: serverTimestamp() });
   });
 }
 

@@ -1,7 +1,7 @@
 // Colaboradores da loja. Desligar = ativo: false (o histórico fica).
 // CPF e celular ficam na caixa Documentos, que só o dono e o gerente da loja leem.
 import type { Colaborador, DocumentoColaborador } from '@escalafacil/tipos';
-import { collection, doc, onSnapshot, writeBatch, type Unsubscribe } from 'firebase/firestore';
+import { collection, doc, getDoc, onSnapshot, writeBatch, type Unsubscribe } from 'firebase/firestore';
 import type { GravacaoDePessoa } from '../equipe/importacao.js';
 import { C } from './caminhos.js';
 import { fb } from './firebase.js';
@@ -20,6 +20,11 @@ export function observarEquipe(org: string, loja: string, aoMudar: (c: Colaborad
 export function observarDocumentos(org: string, loja: string, aoMudar: (c: Record<string, DocumentoColaborador>) => void, aoFalhar: (e: unknown) => void): Unsubscribe {
   return onSnapshot(collection(fb().db, documentos(org, loja)),
     s => aoMudar(Object.fromEntries(s.docs.map(d => [d.id, d.data() as DocumentoColaborador]))), aoFalhar);
+}
+
+/** CPF e celular de uma pessoa (só dono e gerente). */
+export async function lerDocumento(org: string, loja: string, id: string): Promise<DocumentoColaborador> {
+  return ((await getDoc(doc(fb().db, documentos(org, loja), id))).data() ?? {}) as DocumentoColaborador;
 }
 
 /**

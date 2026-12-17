@@ -14,7 +14,7 @@ import {
   montarSemana, paraEntrada, paraPacote, retratoDaConfig, segundaDaSemana, semanasParaLer, somarDias, validarSemana,
   type Celula, type HorasExternas, type Linhas, type PacoteRegras,
 } from '@escalafacil/motor';
-import type { Colaborador, ConfigLoja, LinhaDaSemana } from '../../../packages/tipos/src/index.ts';
+import type { Colaborador, ConfigLoja, FolhaDaPublicacao, LinhaDaSemana } from '../../../packages/tipos/src/index.ts';
 import { aprovarCobertura, pedirCobertura } from '../../../functions/src/coberturas.ts';
 import type { Contexto } from '../../../functions/src/comum.ts';
 import { feriadosDaLoja } from '../../../functions/src/padroes.ts';
@@ -186,6 +186,21 @@ for (const l of lojas) {
       gravar(db.doc(`${L(l.id)}/publicacoes/${semana}_v1`), {
         semana, versao: 1, linhas, config: retrato, hash: hashDaPublicacao(semana, linhas, pacoteAntes.id, retrato), pacote: pacoteAntes.id,
         publicadaPor: `gerente-${l.id}`, publicadaEm: domingo,
+        // A folha (nomes, ausências, regra e quem publicou), como o servidor guarda ao publicar: o PDF sai dela.
+        folha: {
+          loja: { nome: l.loja.nome, cidade: l.loja.cidade, uf: l.loja.uf, fuso: l.loja.fuso || 'America/Recife' },
+          regra: { limiteSemanalMin: pacoteAntes.limiteSemanalMin, limiteDiarioMin: pacoteAntes.limiteDiarioMin, inicio: pacoteAntes.inicio, ...(pacoteAntes.fim ? { fim: pacoteAntes.fim } : {}) },
+          publicadaPorNome: LOGINS.find(x => x.uid === `gerente-${l.id}`)?.nome ?? '',
+          pessoas: Object.fromEntries(Object.keys(linhas).map(id => {
+            const d = l.pessoas.find(x => x.id === id)?.dados;
+            return [id, { nome: d?.nome ?? 'Sem nome', funcao: d?.funcao ?? '', setor: d?.setor ?? '' }];
+          })),
+          ausencias: Object.fromEntries(Object.entries(linhas).flatMap(([id, dias]) => {
+            const a = ausenciasDe(l, semana, id, dias);
+            return a.length ? [[id, a.map(x => ({ dia: x.dia, motivo: x.motivo }))]] : [];
+          })),
+          emOutraLoja: {}, quemVem: [],
+        } satisfies FolhaDaPublicacao,
       });
       const colaboradores = Object.fromEntries(l.pessoas.map(p => [p.id, p.dados]));
       const { resumo } = validarSemana(paraEntrada({ loja: l.loja, config: l.config, colaboradores, pacotes: [pacoteAntes] }, l.id, semana, HOJE,

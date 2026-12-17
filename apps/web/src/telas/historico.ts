@@ -59,7 +59,8 @@ export function telaHistorico(): Tela {
     return filtros + (visiveis.length ? dias.map(dia => `<div class="dia-hist"><h3>${esc(nomeDoDia(dia))}</h3><ol class="tempo">
       ${visiveis.filter(x => x.dia === dia).map(({ r, tipo, hora }) => `<li>
         <span class="ic ${TIPOS[tipo].cor}" aria-hidden="true">${TIPOS[tipo].icone}</span>
-        <div class="txt"><p><b>${esc(quem(r.quem))}</b> ${esc(datasLegiveis(r.oQue))}</p>
+        <div class="txt"><p><b>${esc(r.detalhes?.plataforma ? 'EscalaFácil' : quem(r.quem))}</b> ${esc(datasLegiveis(r.oQue))}${
+          r.detalhes?.plataforma && typeof r.detalhes.motivo === 'string' ? `<br><span class="muted">Motivo: ${esc(r.detalhes.motivo)}</span>` : ''}</p>
           <span class="meta"><span class="tag ${TIPOS[tipo].cor}">${TIPOS[tipo].rotulo}</span>${!s.loja && nomeLoja(r.lojaId) ? `<span>${esc(nomeLoja(r.lojaId))}</span>` : ''}</span></div>
         <time>${esc(hora)}</time>
       </li>`).join('')}</ol></div>`).join('') : '<p class="muted">Nada deste tipo nos registros carregados.</p>');

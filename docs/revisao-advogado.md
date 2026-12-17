@@ -179,8 +179,40 @@ O sistema exige 35h de descanso quando há 1 folga entre duas jornadas e 59h qua
 ### 5.7 Feriado aberto com adicional de 100%
 O aviso diz "adicional/compensação 100%". Está correto? A base é a Lei 605/1949, art. 9º?
 
-### 5.8 Bases legais citadas
+### 5.8 Férias na semana da volta contam como dias de trabalho
+Na semana em que a pessoa sai de férias ou volta delas, parte dos dias é de férias e parte é de trabalho.
+
+**O que o sistema faz hoje:** cada dia de férias ocupa o lugar de um dia de trabalho na conta da 5x2. A semana continua com 5 dias ocupados e 2 folgas.
+
+**Exemplo:** as férias acabam na quarta e a pessoa volta na quinta. Segunda, terça e quarta contam como 3 dias de trabalho. De quinta a domingo, a pessoa trabalha 2 dias e folga 2. Os dias de férias não somam horas no limite semanal nem entram na conta de dias seguidos.
+
+**Outra leitura possível:** os dias de férias ficam fora da conta, e as 2 folgas valem só de forma proporcional aos dias que sobraram (a pessoa poderia trabalhar 3 ou 4 dias, de quinta a domingo).
+
+**Pergunta:** a leitura atual está correta? Ela vale também para a semana em que as férias começam?
+
+### 5.9 Dia de início das férias (CLT, art. 134, § 3º)
+O § 3º proíbe que as férias comecem nos dois dias antes de um feriado ou do descanso semanal remunerado.
+
+**O que o sistema faz hoje:** não confere. Aceita férias começando em qualquer dia, sem aviso.
+
+**Perguntas:**
+- O sistema deve impedir esse início ou só avisar?
+- Na 5x2, com 2 folgas por semana que mudam de dia, qual é o "descanso semanal remunerado" desta regra: o domingo, as duas folgas da pessoa naquela semana ou só uma delas?
+- O feriado em que a loja abre também conta?
+
+### 5.10 Férias em até 3 períodos (CLT, art. 134, § 1º)
+Com a concordância do empregado, as férias podem ser divididas em até 3 períodos: um deles com 14 dias corridos ou mais, e os outros com 5 dias corridos ou mais cada um.
+
+**O que o sistema faz hoje:** aceita períodos de 1 a 30 dias e não deixa dois períodos da mesma pessoa se cruzarem. **Não confere** quantos períodos foram marcados, o tamanho mínimo de cada um, o total de dias a que a pessoa tem direito nem a concordância dela.
+
+**Perguntas:**
+- O sistema deve impedir ou só avisar quando houver um 4º período, nenhum período de 14 dias ou um período com menos de 5 dias?
+- Para contar os períodos, é preciso saber o período aquisitivo de cada pessoa (a data de admissão), que hoje não é pedida. Vale passar a pedir?
+- A concordância do empregado precisa ficar registrada no sistema?
+
+### 5.11 Bases legais citadas
 Confirmar todas as citações das seções 2 e 3, em especial:
 - EC 141/2026 e Portaria MTE 2.041/2026, art. 4º;
 - Lei 10.101/2000, art. 6º;
-- CLT, arts. 66, 67, 71 e 386.
+- CLT, arts. 66, 67, 71 e 386;
+- CLT, art. 134, §§ 1º e 3º (citados só neste documento; o sistema ainda não os usa).

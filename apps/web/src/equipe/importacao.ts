@@ -1,0 +1,245 @@
+// Importação da equipe por planilha (CSV ou XLSX): ler, conferir linha a linha, reconhecer quem
+// já está cadastrado e montar o que gravar. Tudo puro: a tela mostra a prévia e só grava depois.
+// Reconhece a pessoa pelo CPF; sem CPF, por nome + função. Se houver mais de uma pessoa possível,
+// não junta sozinho: a prévia pergunta.
+import type { Colaborador, ConfigLoja, Sexo } from '@escalafacil/tipos';
+
+export type Existente = { id: string; dados: Colaborador; cpf?: string };
+export type LinhaLida = {
+  /** Número da linha na planilha (como o Excel mostra). */
+  linha: number;
+  nome: string;
+  funcao: string;
+  setor: string;
+  turnoPadrao: string;
+  /** undefined = coluna vazia: mantém o que já estava. */
+  sexo: Sexo | undefined;
+  telefone: string | undefined;
+  cpf: string;
+};
+export type ErroDeLinha = { linha: number; mensagem: string };
+
+export const normalizar = (s: string): string =>
+  s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const soDigitos = (s: string) => s.replace(/\D/g, '');
+
+/** CPF com os dois dígitos verificadores certos (11 números, não todos iguais). */
+export function cpfValido(cpf: string): boolean {
+  if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
+  const digito = (n: number) => {
+    let soma = 0;
+    for (let i = 0; i < n; i++) soma += Number(cpf[i]) * (n + 1 - i);
+    const r = (soma * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  return digito(9) === Number(cpf[9]) && digito(10) === Number(cpf[10]);
+}
+
+export const formatarCpf = (cpf: string): string => cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+
+// ---------- leitura do arquivo ----------
+/** CSV com vírgula, ponto e vírgula (Excel em português) ou tabulação; aspas e quebras de linha. */
+export function lerCsv(texto: string): string[][] {
+  const t = texto.replace(/^﻿/, '');
+  const primeira = t.split(/\r?\n/, 1)[0] ?? '';
+  const contar = (c: string) => primeira.split(c).length - 1;
+  const sep = [';', '\t', ','].reduce((a, b) => (contar(b) > contar(a) ? b : a), ',');
+  const linhas: string[][] = [];
+  let linha: string[] = [];
+  let campo = '';
+  let aspas = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i] ?? '';
+    if (aspas) {
+      if (c === '"' && t[i + 1] === '"') { campo += '"'; i++; } else if (c === '"') aspas = false; else campo += c;
+    } else if (c === '"') aspas = true;
+    else if (c === sep) { linha.push(campo); campo = ''; } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && t[i + 1] === '\n') i++;
+      linha.push(campo); linhas.push(linha); linha = []; campo = '';
+    } else campo += c;
+  }
+  if (campo || linha.length) { linha.push(campo); linhas.push(linha); }
+  return linhas;
+}
+
+/** Primeira aba da planilha do Excel. A biblioteca só carrega quando alguém escolhe um XLSX. */
+export async function lerXlsx(dados: ArrayBuffer): Promise<string[][]> {
+  const XLSX = await import('xlsx');
+  const wb = XLSX.read(dados, { type: 'array' });
+  const aba = wb.Sheets[wb.SheetNames[0] ?? ''];
+  if (!aba) return [];
+  return XLSX.utils.sheet_to_json<unknown[]>(aba, { header: 1, raw: false, defval: '' }).map(l => l.map(c => String(c ?? '')));
+}
+
+// ---------- conferência ----------
+const COLUNAS: Record<'nome' | 'funcao' | 'setor' | 'turno' | 'sexo' | 'telefone' | 'cpf', string[]> = {
+  nome: ['nome', 'nome completo', 'colaborador', 'funcionario', 'funcionaria'],
+  funcao: ['funcao', 'cargo'],
+  setor: ['setor', 'departamento', 'secao'],
+  turno: ['turno', 'turno padrao'],
+  sexo: ['sexo', 'genero'],
+  telefone: ['telefone', 'celular', 'whatsapp', 'fone'],
+  cpf: ['cpf'],
+};
+const SEXOS: Record<string, Sexo> = { m: 'M', masculino: 'M', homem: 'M', f: 'F', feminino: 'F', mulher: 'F' };
+
+export function interpretar(tabela: string[][], config: Pick<ConfigLoja, 'setores' | 'turnos'>): { linhas: LinhaLida[]; erros: ErroDeLinha[]; geral?: string } {
+  const inicio = tabela.findIndex(l => l.some(c => c.trim()));
+  const cab = (tabela[inicio] ?? []).map(normalizar);
+  const col = Object.fromEntries(Object.entries(COLUNAS).map(([k, nomes]) => [k, cab.findIndex(c => nomes.includes(c))])) as Record<keyof typeof COLUNAS, number>;
+  if (inicio < 0 || col.nome < 0) return { linhas: [], erros: [], geral: 'A planilha precisa de uma linha de títulos com a coluna "Nome". Baixe o modelo para ver o formato.' };
+  if (col.funcao < 0) return { linhas: [], erros: [], geral: 'A planilha precisa da coluna "Função": ela ajuda a reconhecer quem já está cadastrado.' };
+
+  const setores = config.setores;
+  const achaSetor = (v: string) => setores.find(s => normalizar(s.nome) === normalizar(v) || s.id === v);
+  const achaTurno = (v: string) => config.turnos.find(t => normalizar(t.nome) === normalizar(v) || normalizar(t.codigo) === normalizar(v) || t.id === v);
+  const linhas: LinhaLida[] = [];
+  const erros: ErroDeLinha[] = [];
+  const porCpf = new Map<string, number>();
+  const porNome = new Map<string, LinhaLida>();
+
+  tabela.slice(inicio + 1).forEach((cels, i) => {
+    const linha = inicio + i + 2;
+    const v = (k: keyof typeof COLUNAS) => (col[k] >= 0 ? (cels[col[k]] ?? '').trim() : '');
+    if (!cels.some(c => c.trim())) return;
+    const problemas: string[] = [];
+    const nome = v('nome').replace(/\s+/g, ' ');
+    const funcao = v('funcao').replace(/\s+/g, ' ');
+    if (!nome) problemas.push('Falta o nome.');
+    else if (nome.length > 120) problemas.push('Nome com mais de 120 letras.');
+    if (!funcao) problemas.push('Falta a função (ela ajuda a reconhecer a pessoa quando não há CPF).');
+    else if (funcao.length > 60) problemas.push('Função com mais de 60 letras.');
+
+    let setor = '';
+    const setorTexto = v('setor');
+    if (setorTexto) {
+      const s = achaSetor(setorTexto);
+      if (s) setor = s.id;
+      else problemas.push(`O setor "${setorTexto}" não existe nesta loja. Setores: ${setores.map(x => x.nome).join(', ') || 'nenhum'}.`);
+    } else if (setores.length === 1) setor = setores[0]?.id ?? '';
+    else problemas.push('Falta o setor.');
+
+    let turnoPadrao = config.turnos[0]?.id ?? '';
+    const turnoTexto = v('turno');
+    if (turnoTexto) {
+      const t = achaTurno(turnoTexto);
+      if (t) turnoPadrao = t.id;
+      else problemas.push(`O turno "${turnoTexto}" não existe nesta loja. Turnos: ${config.turnos.map(x => x.nome).join(', ') || 'nenhum'}.`);
+    }
+
+    const sexoTexto = normalizar(v('sexo'));
+    const sexo = sexoTexto ? SEXOS[sexoTexto] : undefined;
+    if (sexoTexto && !sexo) problemas.push(`Sexo "${v('sexo')}" não reconhecido. Use M, F ou deixe em branco.`);
+
+    const telefoneTexto = v('telefone');
+    const telefone = telefoneTexto ? soDigitos(telefoneTexto) : undefined;
+    if (telefone && (telefone.length < 10 || telefone.length > 13)) problemas.push('Telefone deve ter DDD e número (10 a 13 números).');
+
+    let cpf = soDigitos(v('cpf'));
+    // O Excel guarda CPF como número e some com o zero da frente.
+    if (cpf && cpf.length >= 9 && cpf.length < 11) cpf = cpf.padStart(11, '0');
+    if (cpf && !cpfValido(cpf)) problemas.push('CPF inválido: confira os números.');
+
+    // Mesma pessoa duas vezes no arquivo.
+    if (!problemas.length) {
+      const chaveNome = `${normalizar(nome)}|${normalizar(funcao)}`;
+      const antes = cpf ? porCpf.get(cpf) : undefined;
+      const outra = porNome.get(chaveNome);
+      if (antes) problemas.push(`CPF repetido: já está na linha ${antes}.`);
+      else if (outra && (!cpf || !outra.cpf)) problemas.push(`Repetida: mesmo nome e função da linha ${outra.linha}.`);
+    }
+
+    if (problemas.length) { erros.push({ linha, mensagem: problemas.join(' ') }); return; }
+    const lida: LinhaLida = { linha, nome, funcao, setor, turnoPadrao, sexo, telefone, cpf };
+    if (cpf) porCpf.set(cpf, linha);
+    porNome.set(`${normalizar(nome)}|${normalizar(funcao)}`, lida);
+    linhas.push(lida);
+  });
+  return { linhas, erros };
+}
+
+// ---------- quem é quem ----------
+export type ItemDoPlano =
+  | { tipo: 'nova'; linha: LinhaLida }
+  | { tipo: 'atualizar'; linha: LinhaLida; id: string; mudancas: string[] }
+  | { tipo: 'igual'; linha: LinhaLida; id: string }
+  /** Mais de uma pessoa cadastrada pode ser esta: a tela pergunta. */
+  | { tipo: 'duvida'; linha: LinhaLida; candidatos: Existente[] };
+
+/** Campos que a linha muda na pessoa cadastrada. */
+export function mudancasDe(l: LinhaLida, e: Existente): string[] {
+  const m: string[] = [];
+  if (l.nome !== e.dados.nome) m.push('nome');
+  if (l.funcao !== e.dados.funcao) m.push('função');
+  if (l.setor !== e.dados.setor) m.push('setor');
+  if (l.turnoPadrao !== e.dados.turnoPadrao) m.push('turno');
+  if (l.sexo !== undefined && l.sexo !== e.dados.sexo) m.push('sexo');
+  if (l.telefone !== undefined && l.telefone !== e.dados.telefone) m.push('telefone');
+  if (l.cpf && l.cpf !== e.cpf) m.push('CPF');
+  if (!e.dados.ativo) m.push('volta a ficar ativa');
+  return m;
+}
+
+export function planejar(linhas: LinhaLida[], existentes: Existente[]): ItemDoPlano[] {
+  const usados = new Set<string>();
+  return linhas.map((l): ItemDoPlano => {
+    const livres = existentes.filter(e => !usados.has(e.id));
+    let achou = l.cpf ? livres.find(e => e.cpf === l.cpf) : undefined;
+    if (!achou) {
+      // Sem CPF (na planilha ou no cadastro), nome + função. CPFs diferentes = pessoas diferentes.
+      const candidatos = livres.filter(e => normalizar(e.dados.nome) === normalizar(l.nome)
+        && normalizar(e.dados.funcao) === normalizar(l.funcao) && (!l.cpf || !e.cpf));
+      if (candidatos.length > 1) return { tipo: 'duvida', linha: l, candidatos };
+      achou = candidatos[0];
+    }
+    if (!achou) return { tipo: 'nova', linha: l };
+    usados.add(achou.id);
+    const mudancas = mudancasDe(l, achou);
+    return mudancas.length ? { tipo: 'atualizar', linha: l, id: achou.id, mudancas } : { tipo: 'igual', linha: l, id: achou.id };
+  });
+}
+
+// ---------- o que gravar ----------
+/** Resposta da dúvida: o id da pessoa cadastrada, ou "nova". */
+export type Escolhas = Record<number, string>;
+export type GravacaoDePessoa = { id?: string; dados: Colaborador; cpf?: string };
+
+export function gravacoesDaImportacao(plano: ItemDoPlano[], existentes: Existente[], escolhas: Escolhas): { gravacoes: GravacaoDePessoa[]; semResposta: number[] } {
+  const porId = new Map(existentes.map(e => [e.id, e]));
+  const gravacoes: GravacaoDePessoa[] = [];
+  const semResposta: number[] = [];
+  const nova = (l: LinhaLida): GravacaoDePessoa => ({
+    dados: {
+      nome: l.nome, funcao: l.funcao, setor: l.setor, turnoPadrao: l.turnoPadrao, sexo: l.sexo ?? '', telefone: l.telefone ?? '',
+      // Autorização de WhatsApp não vem de planilha: a pessoa autoriza e o registro é feito na tela.
+      consentimentoWhatsApp: false, ativo: true, historicoLojas: [],
+    },
+    ...(l.cpf ? { cpf: l.cpf } : {}),
+  });
+  const atualizar = (l: LinhaLida, e: Existente): GravacaoDePessoa => ({
+    id: e.id,
+    dados: {
+      ...e.dados, nome: l.nome, funcao: l.funcao, setor: l.setor, turnoPadrao: l.turnoPadrao, ativo: true,
+      ...(l.sexo !== undefined ? { sexo: l.sexo } : {}), ...(l.telefone !== undefined ? { telefone: l.telefone } : {}),
+    },
+    ...(l.cpf && l.cpf !== e.cpf ? { cpf: l.cpf } : {}),
+  });
+  for (const item of plano) {
+    if (item.tipo === 'igual') continue;
+    if (item.tipo === 'nova') { gravacoes.push(nova(item.linha)); continue; }
+    if (item.tipo === 'atualizar') { const e = porId.get(item.id); if (e) gravacoes.push(atualizar(item.linha, e)); continue; }
+    const escolha = escolhas[item.linha.linha];
+    const e = escolha ? porId.get(escolha) : undefined;
+    if (escolha === 'nova') gravacoes.push(nova(item.linha));
+    else if (e && item.candidatos.some(c => c.id === e.id)) gravacoes.push(atualizar(item.linha, e));
+    else semResposta.push(item.linha.linha);
+  }
+  return { gravacoes, semResposta };
+}
+
+/** Modelo para baixar: os títulos que a importação entende. */
+export function modeloCsv(config: Pick<ConfigLoja, 'setores' | 'turnos'>): string {
+  const setor = config.setores[0]?.nome ?? 'Caixa';
+  const turno = config.turnos[0]?.nome ?? '';
+  return `﻿Nome;Função;Setor;Turno;Sexo;Telefone;CPF\r\nMaria da Silva;Operadora de caixa;${setor};${turno};F;11987654321;\r\n`;
+}

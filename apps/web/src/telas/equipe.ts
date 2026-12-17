@@ -1,0 +1,319 @@
+// Equipe da loja: lista por setor, cadastro e importação por planilha (CSV ou XLSX) com prévia.
+// Gravam: dono e gerente. CPF: só dono e gerente veem (caixa Documentos).
+import type { Colaborador, ConfigLoja, Sexo } from '@escalafacil/tipos';
+import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
+import { importarColaboradores, observarCpfs, observarEquipe, salvarColaborador, type ColaboradorComId } from '../dados/equipe.js';
+import { mensagemDeErro } from '../dados/erros.js';
+import { lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
+import {
+  cpfValido, formatarCpf, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, modeloCsv, normalizar, planejar,
+  type ErroDeLinha, type Escolhas, type Existente, type ItemDoPlano,
+} from '../equipe/importacao.js';
+import { avisar, confirmar } from '../ui/avisos.js';
+import { carregando, esc, falhou, se, vazio } from '../ui/html.js';
+
+type Formulario = {
+  id?: string;
+  nome: string; funcao: string; setor: string; turnoPadrao: string; sexo: Sexo; telefone: string; cpf: string; consentimentoWhatsApp: boolean;
+  erro: string;
+};
+type Importacao = {
+  etapa: 'escolher' | 'lendo' | 'previa' | 'gravando';
+  arquivo: string;
+  geral?: string;
+  erros: ErroDeLinha[];
+  plano: ItemDoPlano[];
+  existentes: Existente[];
+  escolhas: Escolhas;
+};
+
+const SEXOS: { v: Sexo; rotulo: string }[] = [{ v: '', rotulo: 'Não informado' }, { v: 'F', rotulo: 'Feminino' }, { v: 'M', rotulo: 'Masculino' }];
+
+/** Texto do arquivo: CSV do Excel em português costuma vir em Windows-1252, não em UTF-8. */
+function decodificar(buf: ArrayBuffer): string {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return new TextDecoder('windows-1252').decode(buf); }
+}
+
+export function telaEquipe(lojaId: string): Tela {
+  const org = estado.org;
+  const s = {
+    loja: undefined as LojaComId | null | undefined,
+    config: undefined as ConfigLoja | null | undefined,
+    equipe: undefined as ColaboradorComId[] | undefined,
+    cpfs: {} as Record<string, string>,
+    erro: '',
+    busca: '',
+    desligados: false,
+    form: null as Formulario | null,
+    imp: null as Importacao | null,
+    salvando: false,
+  };
+  const papel = () => estado.membro?.papel ?? '';
+  const veCpf = () => papel() === 'dono' || papel() === 'gerente';
+  const podeEditar = () => veCpf() && lojaGravavel(s.loja);
+  const nomeSetor = (id: string) => s.config?.setores.find(x => x.id === id)?.nome ?? 'Sem setor';
+  const nomeTurno = (id: string) => s.config?.turnos.find(x => x.id === id)?.nome ?? '';
+
+  // ---------- formulário ----------
+  function abrirForm(c?: ColaboradorComId): void {
+    const cfg = s.config;
+    s.imp = null;
+    s.form = c
+      ? { id: c.id, nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, telefone: c.telefone, cpf: s.cpfs[c.id] ? formatarCpf(s.cpfs[c.id] ?? '') : '', consentimentoWhatsApp: c.consentimentoWhatsApp, erro: '' }
+      : { nome: '', funcao: '', setor: cfg?.setores[0]?.id ?? '', turnoPadrao: cfg?.turnos[0]?.id ?? '', sexo: '', telefone: '', cpf: '', consentimentoWhatsApp: false, erro: '' };
+    redesenhar();
+    document.getElementById('f-nome')?.focus();
+  }
+
+  async function salvar(ativo?: boolean): Promise<void> {
+    const f = s.form;
+    if (!f || !podeEditar()) return;
+    const cpf = f.cpf.replace(/\D/g, '');
+    if (cpf && !cpfValido(cpf)) { f.erro = 'CPF inválido: confira os números.'; redesenhar(); return; }
+    const outro = cpf ? Object.entries(s.cpfs).find(([id, x]) => x === cpf && id !== f.id) : undefined;
+    if (outro) { f.erro = `Este CPF já é de ${s.equipe?.find(c => c.id === outro[0])?.nome ?? 'outra pessoa'} nesta loja.`; redesenhar(); return; }
+    const telefone = f.telefone.replace(/\D/g, '');
+    if (telefone && (telefone.length < 10 || telefone.length > 13)) { f.erro = 'Telefone deve ter DDD e número.'; redesenhar(); return; }
+    const antes = s.equipe?.find(c => c.id === f.id);
+    const dados: Colaborador = {
+      ...(antes ?? { historicoLojas: [] }),
+      nome: f.nome.trim().replace(/\s+/g, ' '), funcao: f.funcao.trim(), setor: f.setor, turnoPadrao: f.turnoPadrao,
+      sexo: f.sexo, telefone, consentimentoWhatsApp: f.consentimentoWhatsApp && !!telefone, ativo: ativo ?? antes?.ativo ?? true,
+      historicoLojas: antes?.historicoLojas ?? [],
+    };
+    s.salvando = true; redesenhar();
+    try {
+      await salvarColaborador(org, lojaId, f.id, dados, cpf || (f.id && s.cpfs[f.id] ? null : undefined));
+      avisar(ativo === false ? `${dados.nome} foi desligada da equipe. O histórico fica guardado.` : f.id ? 'Cadastro atualizado.' : `${dados.nome} entrou na equipe.`);
+      s.form = null;
+    } catch (e) { f.erro = mensagemDeErro(e); }
+    s.salvando = false; redesenhar();
+  }
+
+  function formulario(f: Formulario): string {
+    const cfg = s.config;
+    const campo = (k: 'nome' | 'funcao' | 'telefone' | 'cpf', rotulo: string, extra: string, dica = '') =>
+      `<label class="field">${rotulo}<input id="f-${k}" class="in" value="${esc(f[k])}" data-mudar="campo" data-campo="${k}" ${extra}/>${dica ? `<small>${dica}</small>` : ''}</label>`;
+    const antes = s.equipe?.find(c => c.id === f.id);
+    return `
+      <form class="card pad stack" data-acao="salvar" aria-labelledby="formTitulo">
+        <div class="between"><h2 id="formTitulo">${f.id ? `Editar ${esc(antes?.nome ?? '')}` : 'Adicionar pessoa'}</h2>
+          <button type="button" class="link" data-acao="fechar">Fechar</button></div>
+        ${f.erro ? `<div class="alert" role="alert">${esc(f.erro)}</div>` : ''}
+        <div class="two">${campo('nome', 'Nome', 'required maxlength="120" autocomplete="off"')}${campo('funcao', 'Função', 'required maxlength="60"', 'Ex.: Operadora de caixa')}</div>
+        <div class="two">
+          <label class="field">Setor<select id="f-setor" class="in" data-mudar="campo" data-campo="setor" required>
+            ${(cfg?.setores ?? []).map(x => `<option value="${esc(x.id)}" ${se(x.id === f.setor, 'selected')}>${esc(x.nome)}</option>`).join('')}</select></label>
+          <label class="field">Turno de costume<select id="f-turnoPadrao" class="in" data-mudar="campo" data-campo="turnoPadrao">
+            ${(cfg?.turnos ?? []).map(x => `<option value="${esc(x.id)}" ${se(x.id === f.turnoPadrao, 'selected')}>${esc(x.nome)} (${x.inicio} às ${x.fim})</option>`).join('')}</select></label>
+        </div>
+        <div class="two">
+          <label class="field">Sexo<select id="f-sexo" class="in" data-mudar="campo" data-campo="sexo">
+            ${SEXOS.map(x => `<option value="${x.v}" ${se(x.v === f.sexo, 'selected')}>${x.rotulo}</option>`).join('')}</select>
+            <small>Conta para o rodízio de domingos. Sem informar, vale a regra mais protetora (domingo a cada 15 dias).</small></label>
+          ${campo('cpf', 'CPF', 'inputmode="numeric" maxlength="14" autocomplete="off"', 'Opcional. Só o dono e o gerente da loja veem. Ajuda a reconhecer a pessoa ao importar planilha.')}
+        </div>
+        <div class="two">
+          ${campo('telefone', 'Celular com DDD', 'inputmode="tel" maxlength="20" autocomplete="off"', 'Opcional.')}
+          <label class="check" style="align-self:end"><input type="checkbox" id="f-consent" data-mudar="consentimento" ${se(f.consentimentoWhatsApp, 'checked')} ${se(!f.telefone.replace(/\D/g, ''), 'disabled')}/>
+            <span>A pessoa autorizou receber a escala por WhatsApp</span></label>
+        </div>
+        <div class="row">
+          <button type="submit" class="btn main" ${se(s.salvando, 'disabled')}>${s.salvando ? 'Salvando...' : f.id ? 'Salvar' : 'Adicionar'}</button>
+          ${antes ? (antes.ativo
+            ? '<button type="button" class="btn bare" data-acao="desligar">Desligar da equipe</button>'
+            : '<button type="button" class="btn" data-acao="religar">Voltar para a equipe</button>') : ''}
+        </div>
+      </form>`;
+  }
+
+  // ---------- importação ----------
+  function existentes(): Existente[] {
+    return (s.equipe ?? []).map(({ id, ...dados }) => ({ id, dados, ...(s.cpfs[id] ? { cpf: s.cpfs[id] } : {}) }));
+  }
+
+  async function lerArquivo(arquivo: File): Promise<void> {
+    const cfg = s.config;
+    if (!cfg || !s.imp) return;
+    s.imp = { ...s.imp, etapa: 'lendo', arquivo: arquivo.name };
+    redesenhar();
+    try {
+      if (arquivo.size > 5 * 1024 * 1024) throw new Error('O arquivo passa de 5 MB. Deixe só a aba da equipe e tente de novo.');
+      const buf = await arquivo.arrayBuffer();
+      const tabela = /\.(xlsx|xls|ods)$/i.test(arquivo.name) ? await lerXlsx(buf) : lerCsv(decodificar(buf));
+      const r = interpretar(tabela, cfg);
+      const ex = existentes();
+      s.imp = { etapa: 'previa', arquivo: arquivo.name, erros: r.erros, plano: planejar(r.linhas, ex), existentes: ex, escolhas: {}, ...(r.geral ? { geral: r.geral } : {}) };
+    } catch (e) {
+      s.imp = { etapa: 'escolher', arquivo: '', erros: [], plano: [], existentes: [], escolhas: {}, geral: e instanceof Error && !('code' in e) ? e.message : 'Não deu para ler o arquivo. Salve como CSV ou XLSX e tente de novo.' };
+    }
+    redesenhar();
+  }
+
+  async function gravarImportacao(): Promise<void> {
+    const imp = s.imp;
+    if (!imp || !podeEditar()) return;
+    const { gravacoes, semResposta } = gravacoesDaImportacao(imp.plano, imp.existentes, imp.escolhas);
+    if (semResposta.length) { avisar(`Responda quem é a pessoa da linha ${semResposta.join(', ')} antes de gravar.`); return; }
+    s.imp = { ...imp, etapa: 'gravando' };
+    redesenhar();
+    try {
+      const n = await importarColaboradores(org, lojaId, gravacoes);
+      avisar(n ? `${n} ${n === 1 ? 'pessoa gravada' : 'pessoas gravadas'}. Quem já estava igual ficou como estava.` : 'Nada mudou: todos já estavam cadastrados assim.');
+      s.imp = null;
+    } catch (e) {
+      avisar(mensagemDeErro(e));
+      s.imp = { ...imp, etapa: 'previa' };
+    }
+    redesenhar();
+  }
+
+  function painelImportacao(imp: Importacao): string {
+    const cfg = s.config;
+    const modelo = `data:text/csv;charset=utf-8,${encodeURIComponent(modeloCsv(cfg ?? { setores: [], turnos: [] }))}`;
+    const cab = `<div class="between"><h2 id="impTitulo">Importar planilha</h2><button type="button" class="link" data-acao="fechar">Fechar</button></div>`;
+    if (imp.etapa === 'escolher' || imp.etapa === 'lendo') {
+      return `<section class="card pad stack" aria-labelledby="impTitulo">${cab}
+        ${imp.geral ? `<div class="alert" role="alert">${esc(imp.geral)}</div>` : ''}
+        <p class="text">Uma linha por pessoa, com títulos na primeira linha: <b>Nome</b> e <b>Função</b> (obrigatórios), <b>Setor</b>, <b>Turno</b>, <b>Sexo</b>, <b>Telefone</b> e <b>CPF</b>.
+          Nada é gravado antes de você ver a prévia.</p>
+        <p class="text">Quem já está cadastrado é reconhecido pelo CPF, ou por nome e função quando não há CPF. Importar a mesma planilha de novo não duplica ninguém.</p>
+        <div class="row">
+          <label class="btn main" for="arquivo">${imp.etapa === 'lendo' ? 'Lendo...' : 'Escolher arquivo (CSV ou XLSX)'}</label>
+          <input id="arquivo" type="file" class="sr" accept=".csv,.xlsx,.xls,.ods,text/csv" data-mudar="arquivo" ${se(imp.etapa === 'lendo', 'disabled')}/>
+          <a class="link" href="${modelo}" download="modelo-equipe.csv">Baixar modelo</a>
+        </div>
+      </section>`;
+    }
+    const conta = (t: ItemDoPlano['tipo']) => imp.plano.filter(i => i.tipo === t).length;
+    const duvidas = imp.plano.filter((i): i is Extract<ItemDoPlano, { tipo: 'duvida' }> => i.tipo === 'duvida');
+    const faltam = duvidas.filter(d => !imp.escolhas[d.linha.linha]).length;
+    const { gravacoes } = gravacoesDaImportacao(imp.plano, imp.existentes, imp.escolhas);
+    const resumo = [
+      [conta('nova'), 'novas'], [conta('atualizar'), 'com mudança'], [conta('igual'), 'já cadastradas, sem mudança'],
+      [duvidas.length, 'com dúvida'], [imp.erros.length, 'com erro (ficam de fora)'],
+    ] as const;
+    const pessoa = (e: Existente) => `${esc(e.dados.nome)} · ${esc(e.dados.funcao)} · ${esc(nomeSetor(e.dados.setor))}${e.dados.ativo ? '' : ' · desligada'}${veCpf() && e.cpf ? ` · CPF ${formatarCpf(e.cpf)}` : ''}`;
+    return `<section class="card pad stack" aria-labelledby="impTitulo">${cab}
+      <p class="muted">Arquivo: ${esc(imp.arquivo)}</p>
+      ${imp.geral ? `<div class="alert" role="alert">${esc(imp.geral)}</div>` : ''}
+      <dl class="facts">${resumo.map(([n, r]) => `<div><dt>${r}</dt><dd>${n}</dd></div>`).join('')}</dl>
+      ${imp.erros.length ? `<details open><summary><b>Linhas com erro</b></summary>
+        <table class="people"><thead><tr><th scope="col" style="width:80px">Linha</th><th scope="col">O que corrigir</th></tr></thead>
+        <tbody>${imp.erros.map(e => `<tr><td>${e.linha}</td><td>${esc(e.mensagem)}</td></tr>`).join('')}</tbody></table>
+        <p class="muted">Corrija na planilha e importe de novo: quem já entrou não duplica.</p></details>` : ''}
+      ${duvidas.map(d => `
+        <fieldset class="option stack" style="gap:8px">
+          <legend><b>Linha ${d.linha.linha}: ${esc(d.linha.nome)}, ${esc(d.linha.funcao)}</b></legend>
+          <span class="text">Há mais de uma pessoa cadastrada com este nome e função. Quem é?</span>
+          ${d.candidatos.map(c => `<label class="check"><input type="radio" name="d${d.linha.linha}" value="${esc(c.id)}" data-mudar="escolha" data-linha="${d.linha.linha}" ${se(imp.escolhas[d.linha.linha] === c.id, 'checked')}/><span>${pessoa(c)}</span></label>`).join('')}
+          <label class="check"><input type="radio" name="d${d.linha.linha}" value="nova" data-mudar="escolha" data-linha="${d.linha.linha}" ${se(imp.escolhas[d.linha.linha] === 'nova', 'checked')}/><span>É outra pessoa: cadastrar nova</span></label>
+        </fieldset>`).join('')}
+      ${imp.plano.some(i => i.tipo === 'nova' || i.tipo === 'atualizar') ? `<details><summary><b>Ver quem entra e quem muda</b></summary>
+        <table class="people"><thead><tr><th scope="col" style="width:80px">Linha</th><th scope="col">Pessoa</th><th scope="col">O que acontece</th></tr></thead><tbody>
+        ${imp.plano.filter(i => i.tipo === 'nova' || i.tipo === 'atualizar').map(i => `<tr><td>${i.linha.linha}</td><td>${esc(i.linha.nome)} · ${esc(i.linha.funcao)}</td>
+          <td>${i.tipo === 'nova' ? 'Entra na equipe' : `Muda ${esc(i.mudancas.join(', '))}`}</td></tr>`).join('')}
+        </tbody></table></details>` : ''}
+      <div class="row">
+        <button type="button" class="btn main" data-acao="gravar-importacao" ${se(faltam || imp.etapa === 'gravando' || !gravacoes.length, 'disabled')}>
+          ${imp.etapa === 'gravando' ? 'Gravando...' : gravacoes.length ? `Gravar ${gravacoes.length} ${gravacoes.length === 1 ? 'pessoa' : 'pessoas'}` : 'Nada para gravar'}</button>
+        <button type="button" class="btn bare" data-acao="outro-arquivo">Escolher outro arquivo</button>
+        ${faltam ? `<span class="muted">Responda ${faltam === 1 ? 'a dúvida' : `as ${faltam} dúvidas`} para gravar.</span>` : ''}
+      </div>
+    </section>`;
+  }
+
+  // ---------- lista ----------
+  function lista(): string {
+    const eq = s.equipe ?? [];
+    const termo = normalizar(s.busca);
+    const visiveis = eq.filter(c => (s.desligados || c.ativo) && (!termo || normalizar(`${c.nome} ${c.funcao}`).includes(termo)));
+    const setores = [...(s.config?.setores ?? []).map(x => x.id), ''];
+    const grupos = setores.map(id => ({ id, gente: visiveis.filter(c => (id ? c.setor === id : !s.config?.setores.some(x => x.id === c.setor))) })).filter(g => g.gente.length);
+    const desligados = eq.filter(c => !c.ativo).length;
+    return `
+      <div class="row">
+        <label class="field" style="flex:1;min-width:220px"><span class="sr">Buscar</span>
+          <input id="busca" class="in" type="search" placeholder="Buscar por nome ou função" value="${esc(s.busca)}" data-mudar="busca" autocomplete="off"/></label>
+        ${desligados ? `<label class="check"><input type="checkbox" data-mudar="desligados" ${se(s.desligados, 'checked')}/><span>Mostrar desligados (${desligados})</span></label>` : ''}
+      </div>
+      ${grupos.length ? `<div class="card scroll"><table class="people">
+        <thead><tr><th scope="col">Nome</th><th scope="col">Turno</th>${veCpf() ? '<th scope="col">CPF</th>' : ''}<th scope="col">WhatsApp</th><th scope="col"><span class="sr">Ações</span></th></tr></thead>
+        ${grupos.map(g => `<tbody>
+          <tr class="group"><th colspan="${veCpf() ? 5 : 4}" scope="rowgroup"><h2>${esc(g.id ? nomeSetor(g.id) : 'Sem setor')}</h2>${g.gente.length} ${g.gente.length === 1 ? 'pessoa' : 'pessoas'}</th></tr>
+          ${g.gente.map(c => `<tr>
+            <th scope="row"><span class="who-name">${esc(c.nome)}</span>${c.ativo ? '' : '<span class="tag warn">Desligada</span>'}<div class="muted">${esc(c.funcao)}${c.sexo ? ` · ${c.sexo === 'F' ? 'Feminino' : 'Masculino'}` : ''}</div></th>
+            <td>${esc(nomeTurno(c.turnoPadrao))}</td>
+            ${veCpf() ? `<td>${s.cpfs[c.id] ? esc(formatarCpf(s.cpfs[c.id] ?? '')) : '<span class="muted">—</span>'}</td>` : ''}
+            <td>${c.consentimentoWhatsApp ? 'Autorizou' : '<span class="muted">Não</span>'}</td>
+            <td>${podeEditar() ? `<button type="button" class="btn" data-acao="editar" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.nome)}">Editar</button>` : ''}</td>
+          </tr>`).join('')}</tbody>`).join('')}
+      </table></div>` : `<p class="text">Ninguém encontrado${termo ? ` para "${esc(s.busca)}"` : ''}.</p>`}`;
+  }
+
+  const falhar = (e: unknown) => { s.erro = mensagemDeErro(e); redesenhar(); };
+
+  return {
+    desenhar() {
+      if (s.erro) return falhou(s.erro);
+      if (s.loja === null) return falhou('Loja não encontrada ou sem acesso.');
+      if (s.config === null) {
+        return vazio('A loja ainda não tem setores e turnos', 'Configure a loja antes de cadastrar a equipe: cada pessoa entra num setor.',
+          ['dono', 'supervisor'].includes(papel()) ? '<button type="button" class="btn main" data-acao="ir-loja">Configurar a loja</button>' : '');
+      }
+      if (!s.equipe || !s.config || s.loja === undefined) return carregando('Carregando a equipe...');
+      const ativos = s.equipe.filter(c => c.ativo).length;
+      return `
+        <div class="between">
+          <div><h1>Equipe</h1><p class="muted">${esc(s.loja.nome)} · ${ativos} ${ativos === 1 ? 'pessoa ativa' : 'pessoas ativas'}</p></div>
+          ${podeEditar() ? `<div class="row"><button type="button" class="btn" data-acao="importar">Importar planilha</button><button type="button" class="btn main" data-acao="novo">Adicionar pessoa</button></div>` : ''}
+        </div>
+        ${!lojaGravavel(s.loja) ? '<div class="alert" role="status">A assinatura desta loja não está em dia: a equipe fica só para consulta.</div>' : ''}
+        ${!veCpf() ? '<p class="muted">Você vê a equipe para consulta. Quem cadastra é o dono ou o gerente da loja.</p>' : ''}
+        ${s.imp ? painelImportacao(s.imp) : ''}
+        ${s.form ? formulario(s.form) : ''}
+        ${s.equipe.length ? lista() : vazio('Nenhuma pessoa cadastrada', 'Adicione uma a uma ou importe a planilha que você já usa.',
+          podeEditar() ? '<div class="row"><button type="button" class="btn main" data-acao="importar">Importar planilha</button><button type="button" class="btn" data-acao="novo">Adicionar pessoa</button></div>' : '')}`;
+    },
+    ligar() {
+      const desligar = [
+        observarLoja(org, lojaId, l => { s.loja = l; redesenhar(); }),
+        observarConfig(org, lojaId, c => { s.config = c; redesenhar(); }, falhar),
+        observarEquipe(org, lojaId, e => { s.equipe = e; redesenhar(); }, falhar),
+        // CPF: só quem pode ver pede (para os outros o banco recusaria).
+        ...(veCpf() ? [observarCpfs(org, lojaId, c => { s.cpfs = c; redesenhar(); }, () => { s.cpfs = {}; })] : []),
+      ];
+      return () => desligar.forEach(f => f());
+    },
+    acoes: {
+      'ir-loja': () => ir({ org, loja: lojaId, tela: 'loja' }),
+      novo: () => abrirForm(),
+      editar: el => abrirForm(s.equipe?.find(c => c.id === el.dataset.id)),
+      fechar: () => { s.form = null; s.imp = null; redesenhar(); },
+      campo: el => {
+        if (!s.form) return;
+        const k = el.dataset.campo as 'nome' | 'funcao' | 'setor' | 'turnoPadrao' | 'sexo' | 'telefone' | 'cpf';
+        (s.form as Record<typeof k, string>)[k] = (el as HTMLInputElement).value;
+        if (k === 'telefone') redesenhar(); // liga ou desliga a autorização de WhatsApp
+      },
+      consentimento: el => { if (s.form) s.form.consentimentoWhatsApp = (el as HTMLInputElement).checked; },
+      salvar: el => { if ((el as HTMLFormElement).reportValidity()) void salvar(); },
+      desligar: () => {
+        const nome = s.equipe?.find(c => c.id === s.form?.id)?.nome ?? 'esta pessoa';
+        confirmar({
+          titulo: `Desligar ${nome} da equipe?`,
+          texto: 'Ela sai das próximas escalas. As escalas que já passaram e o histórico ficam guardados, e dá para trazer de volta depois.',
+          acoes: [{ rotulo: 'Desligar', executar: () => salvar(false) }],
+        });
+      },
+      religar: () => salvar(true),
+      busca: el => { s.busca = (el as HTMLInputElement).value; redesenhar(); },
+      desligados: el => { s.desligados = (el as HTMLInputElement).checked; redesenhar(); },
+      importar: () => { s.form = null; s.imp = { etapa: 'escolher', arquivo: '', erros: [], plano: [], existentes: [], escolhas: {} }; redesenhar(); },
+      'outro-arquivo': () => { s.imp = { etapa: 'escolher', arquivo: '', erros: [], plano: [], existentes: [], escolhas: {} }; redesenhar(); },
+      arquivo: el => { const a = (el as HTMLInputElement).files?.[0]; if (a) void lerArquivo(a); },
+      escolha: el => { if (s.imp) { s.imp.escolhas[Number(el.dataset.linha)] = (el as HTMLInputElement).value; redesenhar(); } },
+      'gravar-importacao': () => gravarImportacao(),
+    },
+  };
+}

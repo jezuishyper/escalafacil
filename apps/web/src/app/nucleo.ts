@@ -111,10 +111,9 @@ async function despachar(ev: Event, atributo: 'acao' | 'mudar'): Promise<void> {
 export function ligarEventos(): void {
   document.addEventListener('click', ev => { void despachar(ev, 'acao'); });
   document.addEventListener('submit', ev => { void despachar(ev, 'acao'); });
-  document.addEventListener('input', ev => { void despachar(ev, 'mudar'); });
-  document.addEventListener('change', ev => {
-    const el = ev.target as HTMLElement;
-    // Caixas de seleção e listas mudam no "change"; campos de texto já mudaram no "input".
-    if (el.matches('select, input[type=checkbox], input[type=radio], input[type=file]')) void despachar(ev, 'mudar');
-  });
+  // Caixas de seleção, listas e arquivos mudam no "change" (o navegador também dispara "input"
+  // neles, e o arquivo seria lido duas vezes); campos de texto mudam no "input".
+  const noChange = 'select, input[type=checkbox], input[type=radio], input[type=file]';
+  document.addEventListener('input', ev => { if (!(ev.target as HTMLElement).matches(noChange)) void despachar(ev, 'mudar'); });
+  document.addEventListener('change', ev => { if ((ev.target as HTMLElement).matches(noChange)) void despachar(ev, 'mudar'); });
 }

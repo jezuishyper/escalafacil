@@ -15,6 +15,7 @@
     "producao:conferir": "bash producao/conferir.sh",
     "producao:deploy": "bash producao/deploy.sh",
     "admin:emulador": "node admin.ts --destino emulador",
+    "admin:recuperar": "node admin-recuperar.ts",
     "semente:piloto": "npm run build -w @escalafacil/motor --prefix .. && firebase emulators:exec --only auth,firestore --project demo-escalafacil --export-on-exit ../firebase-export-piloto \"node sementes/piloto/executar.mjs\"",
     "emulador:piloto": "npm run build -w @escalafacil/motor --prefix .. && npm run build -w @escalafacil/functions --prefix .. && firebase emulators:start --only auth,firestore,functions,storage --project demo-escalafacil --import ../firebase-export-piloto",
     "semente:admin": "node sementes/admin-exemplos.ts",

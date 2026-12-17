@@ -1,9 +1,9 @@
 // Caixa admins/{uid}: códigos de recuperação da verificação em duas etapas do admin da plataforma.
 // Perdeu o celular do aplicativo? Um código (vale uma vez) tira o aplicativo da conta; a senha
 // continua sendo pedida, e o app pede para ativar um aplicativo novo. Sem os códigos, só o script
-// scripts/admin-recuperar.ts, rodado por quem tem acesso ao projeto.
+// scripts/admin-recuperar.ts (scripts/recuperacao-admin.ts), rodado por quem tem acesso ao projeto.
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
-import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import type { Auth } from 'firebase-admin/auth';
 import type { CodigosDeRecuperacao, EventoDaRecuperacao, RecuperacaoDoAdmin } from '@escalafacil/tipos';
 import { erro, exigirAdmin, exigirEmail, exigirTexto, type Contexto } from './comum.js';
@@ -100,13 +100,4 @@ export async function recuperarDuasEtapas(ctx: Contexto, dados: Record<string, u
   }
   await removerSegundoFator(ctx.auth, uid);
   return { restantes: resultado.restantes };
-}
-
-/** Usado pelo script: tira o aplicativo, invalida os códigos e registra o motivo. */
-export async function recuperarPeloScript(db: Firestore, auth: Auth, uid: string, motivo: string, agora: Date): Promise<void> {
-  await removerSegundoFator(auth, uid);
-  const quando = Timestamp.fromDate(agora);
-  await db.doc(caminho(uid)).set({
-    codigos: [], tentativas: FieldValue.delete(), historico: FieldValue.arrayUnion(evento(quando, 'script', motivo)),
-  }, { merge: true });
 }

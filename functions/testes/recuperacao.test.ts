@@ -1,7 +1,8 @@
 // Recuperação da verificação em duas etapas do admin: códigos que valem uma vez, limite de
 // tentativas, respostas que não revelam quem é admin, e o caminho do script.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { codigosDoAdmin, recuperarDuasEtapas, recuperarPeloScript } from '../src/recuperacao.js';
+import { recuperarPeloScript } from '../../scripts/recuperacao-admin.ts';
+import { codigosDoAdmin, recuperarDuasEtapas } from '../src/recuperacao.js';
 import { AGORA, auth, ctx, ctxAdmin, ctxAdminSemDuasEtapas, db, falha, limpar } from './ambiente.js';
 
 const EMAIL = 'admin@teste.com';
@@ -88,7 +89,7 @@ describe('recuperarDuasEtapas', () => {
   });
 });
 
-describe('recuperarPeloScript', () => {
+describe('script admin-recuperar (scripts/recuperacao-admin.ts)', () => {
   it('tira o aplicativo, invalida todos os códigos e guarda o motivo', async () => {
     const codigos = (await codigosDoAdmin(ctxAdmin(), { gerar: true })).codigos ?? [];
     await recuperarPeloScript(db, auth, 'admin', 'Perdeu o celular e os códigos', AGORA);

@@ -62,10 +62,34 @@ Emulador com a semente do piloto e as empresas de exemplo (`npm run semente:admi
 | ![](prints/08-celular-visao-geral.jpg) | ![](prints/09-celular-empresas.jpg) |
 | ![](prints/10-celular-ficha.jpg) | |
 
-## Publicação
-PENDENTE: ver abaixo.
+## Publicação (escalafacil-dev, 17/12/2026)
+- Com o ok do Jezuis, o escalafacil-dev passou para o **Firebase Authentication com Identity Platform**, e a verificação em duas etapas por aplicativo (TOTP) foi ligada. Não tem volta. Continua grátis até 50 mil usuários ativos por mês.
+- A conta de serviço das funções tem o papel Editor, que já lê o Cloud Monitoring (tela Saúde).
+- `bash scripts/producao/deploy.sh dev` rodou typecheck, lint e a bateria completa: **377 testes, todos passaram** (motor 133, functions 108, web 60, scripts 17, regras 59). Depois publicou e conferiu o site (abre, aponta para o dev, CSP, HSTS, link de PDF falso recusado, backups agendados).
+
+### Duas etapas testadas de verdade no dev
+Com uma conta de teste temporária (senha sorteada e nunca mostrada, apagada no fim), pela API do Firebase:
+
+| Passo | Resultado |
+|---|---|
+| Admin entra só com a senha e chama `adminVisaoGeral` | recusado (403): "Entre com a verificação em duas etapas para usar a área do admin." |
+| Ativar: o servidor gera a chave e aceita o código do aplicativo | ok |
+| Depois de ativar, entrar só com a senha | não entrega a sessão: pede o código |
+| Código errado | recusado (INVALID_CODE) |
+| Senha + código certo | entra; o token marca a segunda etapa (`totp`) |
+| `adminVisaoGeral` | 1 empresa, 7 lojas, 300 ativos, 1 ativa, R$ 1.493,00 por mês |
+| `adminEmpresas` | 1 empresa |
+| `adminSaude` | disponível; 676 erros em 24 h em `gerarResumoDaLinha` (veja abaixo) |
+| Conta de teste apagada | ok |
+
+As telas de ativar e de digitar o código não têm print: no emulador elas não aparecem, porque o emulador não faz TOTP. No dev, a primeira ativação é a do próprio Jezuis: ao abrir `#/admin` com a conta dele, o app mostra a tela de ativar.
+
+### A Saúde já achou um problema (de antes desta etapa)
+`gerarResumoDaLinha` estourou a memória (256 MiB) 676 vezes no dev, a última às 04:21 de 17/12/2026, quando a semente do piloto gravou as 300 pessoas de uma vez. Não é da Etapa 7. Fica como próximo passo: dar mais memória à função ou fazer ela ler menos de uma vez.
 
 ## O que falta
 - **Prod:** antes de publicar a Etapa 7 lá, ligar no escalafacil-prod o Firebase Authentication com Identity Platform e a verificação em duas etapas por aplicativo (TOTP). Sem isso o admin não consegue entrar no painel.
 - **Preços de verdade** em `functions/src/precos.json`.
 - **Etapa 8:** webhook do Asaas usando `aplicarEventoDoAsaas`.
+- **Memória de `gerarResumoDaLinha`** (acima).
+- **GitHub:** o repositório local ainda não tem remoto `origin`, então nada foi enviado. Falta o endereço do repositório.

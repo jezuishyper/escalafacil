@@ -39,3 +39,15 @@ export function linhaNova(semana: string, colab: string, novos: Celula[], antes:
     versaoVista: antes?.versao ?? 0,
   };
 }
+
+/**
+ * Mudança de uma pessoa, com a espera de criar a semana no meio. `vista` é lida ANTES da espera: a
+ * versão vista é a da tela em que a pessoa tocou. Lida depois, a mudança que outra pessoa fez nesse
+ * meio tempo passaria por vista e seria apagada sem aviso.
+ */
+export async function mudancaDaPessoa(
+  semana: string, colab: string, novos: Celula[], vista: () => LinhaDaSemana | undefined, preparar: () => Promise<boolean>,
+): Promise<Gravacao | null> {
+  const g = linhaNova(semana, colab, novos, vista());
+  return await preparar() ? g : null;
+}

@@ -16,7 +16,7 @@ import {
 } from '../dados/escala.js';
 import { observarQuemVem, type CoberturaComId } from '../dados/coberturas.js';
 import { quemVemCobrir } from '../escala/coberturas.js';
-import { gravacoesDaCorrecao, linhaNova, type Gravacao } from '../escala/gravacoes.js';
+import { gravacoesDaCorrecao, linhaNova, mudancaDaPessoa, type Gravacao } from '../escala/gravacoes.js';
 import { atualizarHorarios, horasEmOutrasLojas, publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
 import { paraHorasExternas } from '../escala/externas.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
@@ -172,10 +172,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   }
 
   async function aplicar(colab: string, dias: Celula[]): Promise<void> {
-    // Antes de esperar: a versão vista é a da tela em que a pessoa tocou. Lida depois, a mudança que
-    // outra pessoa fez nesse meio tempo passaria por vista e seria apagada sem aviso.
-    const g = linhaNova(segunda, colab, dias, s.semana?.linhas[colab]);
-    if (!await prepararSemana()) return;
+    const g = await mudancaDaPessoa(segunda, colab, dias, () => s.semana?.linhas[colab], prepararSemana);
+    if (!g) return;
     gravar(g);
     s.painel = null;
     redesenhar();

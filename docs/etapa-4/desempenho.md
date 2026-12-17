@@ -28,3 +28,23 @@ Causa (perfil do Chrome, uma execução de 1,36 s que mudou 32 pessoas):
 O tempo cresce com o número de pessoas alteradas. Nada foi otimizado.
 
 Correção sugerida: redesenhar uma vez só, depois de gravar todas. Pela medição, "Refazer" cairia para perto de 0,3 s no computador e para algo entre 1 e 2 s no aparelho lento, que aí seria o próprio motor. É uma estimativa, a confirmar medindo de novo.
+
+## Depois da correção (17/12/2026)
+
+O que mudou:
+
+- A tela junta os avisos de gravação que chegam juntos num desenho só (`redesenharLogo`, em `apps/web/src/app/nucleo.ts`) e não se redesenha quando o que aparece não mudou.
+- O motor monta a semana fora da tela principal, num Web Worker (`apps/web/src/escala/montagem.ts`). Enquanto calcula, a tela mostra "Montando a escala..." e continua respondendo ao toque. Vale para "Montar escala" e "Refazer escala", que são o mesmo botão. Se o navegador não abrir o worker, monta na própria tela, como antes.
+- Se a semana mudar durante o cálculo (outra pessoa gravou), monta de novo com os dados novos. Nada é gravado em cima do que o cálculo não viu.
+
+Medição: maior loja (62 pessoas), semana de 21/12 em rascunho, "Refazer escala" com o gerente. Emulador reiniciado com a semente do piloto limpa e navegador zerado antes de cada medição, uma medição por coluna. App em modo de desenvolvimento (`npm run dev`), como na medição anterior.
+
+| "Refazer escala", na maior loja | Antes, computador | Depois, computador | Antes, aparelho lento | Depois, aparelho lento |
+|---|---|---|---|---|
+| Do toque até a última mudança na tela (inclui o banco confirmar cada gravação) | 12,0 s | 1,6 s | 16,9 s | 3,9 s |
+| Maior tempo com a tela congelada | 1,5 s | 0,08 s | **6,4 s** | **0,17 s** |
+| Tempo congelado somado | 1,9 s | 0,14 s | 11,6 s | 1,4 s |
+| Pior demora para a tela responder a um toque | 1,6 s | 0,08 s | 6,5 s | 0,39 s |
+| Vezes que a tela inteira foi redesenhada | 121 | 12 | 41 | 10 |
+
+No aparelho lento, o tempo total continua acima de 1 segundo (3,9 s), porque o motor leva perto de 1,5 s para montar e o banco confirma pessoa por pessoa. Mas a tela não congela mais: o maior travamento caiu de 6,4 s para 0,17 s, e durante o cálculo aparece "Montando a escala...".

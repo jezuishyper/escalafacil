@@ -43,6 +43,23 @@ const xlsxDe = (linhas: unknown[][]) => {
   return XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
 };
 
+describe('planilha com várias abas', () => {
+  it('lê a aba "Equipe", mesmo com as instruções na primeira aba', async () => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Como preencher'], ['Nome', 'Função'], ['Exemplo da Silva', 'Caixa']]), 'Instruções');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Nome', 'Função', 'Setor'], ['Ana Souza', 'Operadora de caixa', 'Caixa']]), 'Equipe');
+    const tabela = await lerXlsx(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
+    expect(tabela[1]?.[0]).toBe('Ana Souza');
+  });
+
+  it('sem aba "Equipe", lê a primeira que começa com a coluna Nome', async () => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Leia antes'], ['texto']]), 'Leia');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Nome', 'Cargo'], ['Bruno Lima', 'Açougueiro']]), 'Planilha2');
+    expect((await lerXlsx(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer))[1]?.[0]).toBe('Bruno Lima');
+  });
+});
+
 describe('celular da planilha', () => {
   it('vai para Documentos (só dono e gerente leem), nunca para o cadastro', () => {
     const { gravacoes } = importar(lerCsv(CSV), []);

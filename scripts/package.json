@@ -12,7 +12,8 @@
     "admin:dev": "node admin.ts --destino dev",
     "admin:emulador": "node admin.ts --destino emulador",
     "semente:piloto": "npm run build -w @escalafacil/motor --prefix .. && firebase emulators:exec --only auth,firestore --project demo-escalafacil --export-on-exit ../firebase-export-piloto \"node sementes/piloto/executar.mjs\"",
-    "emulador:piloto": "npm run build -w @escalafacil/motor --prefix .. && npm run build -w @escalafacil/functions --prefix .. && firebase emulators:start --only auth,firestore,functions,storage --project demo-escalafacil --import ../firebase-export-piloto"
+    "emulador:piloto": "npm run build -w @escalafacil/motor --prefix .. && npm run build -w @escalafacil/functions --prefix .. && firebase emulators:start --only auth,firestore,functions,storage --project demo-escalafacil --import ../firebase-export-piloto",
+    "semente:piloto:dev": "npm run build -w @escalafacil/motor --prefix .. && node sementes/piloto/executar.mjs --destino dev"
   },
   "dependencies": {
     "@escalafacil/motor": "*",

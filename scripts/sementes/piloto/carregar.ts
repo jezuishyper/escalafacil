@@ -1,8 +1,12 @@
-// Grava a semente do piloto NO EMULADOR (Auth e Firestore). Apaga o que houver lá antes.
-// Uso: npm run semente:piloto -w scripts   (sobe o emulador, grava e guarda em firebase-export-piloto/)
-// Nunca grava em projeto de verdade: o ID é fixo (demo-*, que o Firebase só aceita no emulador)
-// e os endereços precisam ser desta máquina.
+// Grava a semente do piloto (Auth e Firestore).
+// - Emulador (padrão): npm run semente:piloto -w scripts. Apaga tudo o que houver no emulador antes,
+//   e os endereços precisam ser desta máquina. Senha de todos: SENHA_DO_EMULADOR.
+// - Projeto de teste: npm run semente:piloto:dev -w scripts. Só aceita escalafacil-dev. Apaga e regrava
+//   só a empresa "piloto" e as contas dela (@piloto.test); o resto do projeto fica como está.
+//   Cada conta ganha uma senha sorteada, mostrada só na tela e nunca gravada em arquivo.
+// Produção nunca: não há destino para ela aqui.
 // Publicar, reabrir e coberturas passam pelas funções do servidor, para a semente respeitar as mesmas regras.
+import { randomBytes } from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type DocumentReference } from 'firebase-admin/firestore';
@@ -22,11 +26,22 @@ import {
   FERIAS as FERIAS_DO_PILOTO, GRUPO, HOJE, LOGINS, MARCACOES, ORG, SEMANA_ATUAL, SEMANAS_ANTES, SEMANAS_DEPOIS, SENHA_DO_EMULADOR, gerarLojas, type LojaDoPiloto,
 } from './dados.ts';
 
-const PROJETO = 'demo-escalafacil';
+const PROJETOS = { emulador: 'demo-escalafacil', dev: 'escalafacil-dev-44012' } as const;
+const indice = process.argv.indexOf('--destino');
+const destino = indice < 0 ? 'emulador' : process.argv[indice + 1] ?? '';
+if (destino !== 'emulador' && destino !== 'dev') {
+  console.error('Use --destino emulador ou --destino dev. Produção não tem semente do piloto.');
+  process.exit(1);
+}
+const PROJETO = PROJETOS[destino];
 for (const nome of ['FIRESTORE_EMULATOR_HOST', 'FIREBASE_AUTH_EMULATOR_HOST']) {
   const endereco = process.env[nome] ?? '';
-  if (!/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(endereco)) {
-    console.error(`A semente do piloto só grava no emulador desta máquina, e ${nome} está "${endereco}". Use: npm run semente:piloto -w scripts`);
+  if (destino === 'emulador' && !/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(endereco)) {
+    console.error(`No emulador, a semente só grava nesta máquina, e ${nome} está "${endereco}". Use: npm run semente:piloto -w scripts`);
+    process.exit(1);
+  }
+  if (destino === 'dev' && endereco) {
+    console.error(`Para gravar no escalafacil-dev, ${nome} precisa estar vazio (está "${endereco}").`);
     process.exit(1);
   }
 }
@@ -34,8 +49,19 @@ const app = initializeApp({ projectId: PROJETO });
 const db = getFirestore(app);
 const auth = getAuth(app);
 
-await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${PROJETO}/databases/(default)/documents`, { method: 'DELETE' });
-await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/emulator/v1/projects/${PROJETO}/accounts`, { method: 'DELETE' });
+/** Senha de cada conta: no emulador, a fixa; no dev, uma sorteada por conta (só aparece na tela, no fim). */
+const senhas = new Map(LOGINS.map(l => [l.uid, destino === 'emulador' ? SENHA_DO_EMULADOR : randomBytes(12).toString('base64url')]));
+
+if (destino === 'emulador') {
+  await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${PROJETO}/databases/(default)/documents`, { method: 'DELETE' });
+  await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/emulator/v1/projects/${PROJETO}/accounts`, { method: 'DELETE' });
+} else {
+  // Só a empresa do piloto e as contas dela. Regras e feriados são regravados iguais aos das sementes.
+  await db.recursiveDelete(db.doc(`orgs/${ORG}`));
+  const r = await auth.deleteUsers(LOGINS.map(l => l.uid));
+  const outras = r.errors.filter(e => e.error.code !== 'auth/user-not-found');
+  if (outras.length) { console.error(`Não deu para apagar ${outras.length} contas antigas do piloto: ${outras[0]?.error.message}`); process.exit(1); }
+}
 
 const AGORA = new Date(`${HOJE}T15:00:00Z`);
 const como = (uid: string): Contexto => ({ db, auth, uid, admin: false, agora: AGORA });
@@ -63,7 +89,7 @@ for (const l of lojas) {
   });
 }
 for (const { uid, email, nome, papel, lojas: lista } of LOGINS) {
-  await auth.createUser({ uid, email, displayName: nome, password: SENHA_DO_EMULADOR, emailVerified: true });
+  await auth.createUser({ uid, email, displayName: nome, password: senhas.get(uid) ?? '', emailVerified: true });
   gravar(db.doc(`${E}/members/${uid}`), { uid, nome, email, papel, lojas: lista, ativo: true });
 }
 
@@ -198,9 +224,13 @@ for (const l of lojas) for (const semana of [SEMANA_ATUAL, ...SEMANAS_DEPOIS]) a
 
 // ---------- conferência ----------
 const pessoas = lojas.reduce((n, l) => n + l.pessoas.length, 0);
-console.warn(`\nSemente do piloto gravada no emulador (${PROJETO}): ${lojas.length} lojas, ${pessoas} pessoas, ${LOGINS.length} logins.`);
+console.warn(`\nSemente do piloto gravada no ${destino === 'emulador' ? 'emulador' : 'projeto de teste'} (${PROJETO}):${lojas.length} lojas, ${pessoas} pessoas, ${LOGINS.length} logins.`);
 for (const l of lojas) {
   const r = await db.collection(`${L(l.id)}/resumos`).where('semana', '>=', SEMANA_ATUAL).get();
   console.warn(`  ${l.loja.nome} (${l.loja.cidade}), ${l.pessoas.length} pessoas: ${r.docs.map(d => `${d.id} ${d.get('status')}, ${d.get('bloqueios')} bloqueios, ${d.get('alertas')} alertas`).join(' · ')}`);
+}
+if (destino === 'dev') {
+  console.warn('\nLogins (as senhas não ficam gravadas em lugar nenhum; para trocar, rode a semente de novo):');
+  for (const l of LOGINS) console.warn(`  ${l.papel.padEnd(10)} ${l.email.padEnd(42)} ${senhas.get(l.uid) ?? ''}`);
 }
 if (falhas.length) { console.error(`\n${falhas.length} passos recusados pelo servidor:\n- ${falhas.join('\n- ')}`); process.exitCode = 1; }

@@ -1,10 +1,10 @@
-// Semente do piloto, SÓ PARA O EMULADOR: dados inventados de uma empresa do tamanho do piloto.
+// Semente do piloto, para o emulador e o escalafacil-dev: dados inventados de uma empresa do tamanho do piloto.
 // Aqui ficam só os dados (função pura, sempre o mesmo resultado); quem grava é carregar.ts.
 // Nomes fictícios e CPFs inválidos de propósito (dígito verificador errado): nada aqui é de gente real.
 import type { Colaborador, ConfigLoja, DiaFuncionamento, FeriadoDaLoja, Grupo, Loja, Papel, Setor, Turno } from '../../../packages/tipos/src/index.ts';
 
 export const ORG = 'piloto';
-/** Só vale no emulador: as contas não existem em nenhum projeto de verdade. */
+/** Só vale no emulador. No escalafacil-dev, carregar.ts sorteia uma senha por conta. */
 export const SENHA_DO_EMULADOR = 'emulador123';
 /** A semente usa esta data como "hoje", para dar sempre o mesmo resultado. */
 export const HOJE = '2026-12-16';

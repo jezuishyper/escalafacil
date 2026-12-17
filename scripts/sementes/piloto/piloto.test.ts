@@ -7,7 +7,7 @@ import { GRUPO, LOGINS, LOJAS, MARCACOES, gerarLojas } from './dados.ts';
 const lojas = gerarLojas([]);
 const pessoas = lojas.flatMap(l => l.pessoas);
 
-describe('semente do piloto (só emulador)', () => {
+describe('semente do piloto (emulador e dev)', () => {
   it('5 supermercados e 2 delicatessens em 2 cidades de PE, 300 pessoas', () => {
     expect(LOJAS.filter(l => l.tipo === 'supermercado')).toHaveLength(5);
     expect(LOJAS.filter(l => l.tipo === 'delicatessen')).toHaveLength(2);
@@ -33,9 +33,14 @@ describe('semente do piloto (só emulador)', () => {
     expect(GRUPO.lojas).toHaveLength(2);
     expect(new Set(MARCACOES.map(m => m.motivo))).toEqual(new Set(['Folga', 'Atestado']));
   });
-  it('quem grava só conhece o projeto de demonstração', () => {
+  it('quem grava só conhece o emulador e o escalafacil-dev, nunca produção', () => {
     const codigo = readFileSync(new URL('./carregar.ts', import.meta.url), 'utf8');
-    expect(codigo).toContain("const PROJETO = 'demo-escalafacil'");
-    expect(codigo).not.toMatch(/escalafacil-(dev|prod)/);
+    expect(codigo).toContain("const PROJETOS = { emulador: 'demo-escalafacil', dev: 'escalafacil-dev-44012' } as const;");
+    expect(codigo).not.toMatch(/escalafacil-prod|prod-83fed/);
+  });
+  it('no dev, nenhuma senha fixa: cada conta ganha uma sorteada', () => {
+    const codigo = readFileSync(new URL('./carregar.ts', import.meta.url), 'utf8');
+    expect(codigo).toContain("destino === 'emulador' ? SENHA_DO_EMULADOR : randomBytes(12)");
+    expect(codigo).not.toMatch(/password: SENHA_DO_EMULADOR/);
   });
 });

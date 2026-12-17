@@ -51,5 +51,6 @@ const dados: DadosDaLoja[] = await Promise.all(lojas.docs.map(async l => {
   };
 }));
 dados.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-console.log(relatorio(semana, dados.map(d => linhaDaLoja(semana, d))));
+process.stdout.write(`${relatorio(semana, dados.map(d => linhaDaLoja(semana, d)))}
+`);
 if (destino !== 'emulador') console.log(`\nErros do servidor: https://console.cloud.google.com/errors?project=${projectId}`);

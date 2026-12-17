@@ -12,7 +12,7 @@ export type Tela = {
   desenhar(): string;
   acoes?: Record<string, Acao>;
   /** Liga os observadores do banco; devolve a função que desliga. */
-  ligar?(): (() => void) | void;
+  ligar?(): (() => void) | undefined;
   /** Tela larga (escala) ou estreita (formulários). */
   larga?: boolean;
 };
@@ -60,7 +60,7 @@ export const ir = (r: Partial<Rota>): void => { location.hash = caminho(r); };
 
 // ---------- desenho ----------
 let telaAtual: Tela | undefined;
-let desligar: (() => void) | void;
+let desligar: (() => void) | undefined;
 let moldura: (tela: Tela) => string = t => t.desenhar();
 const acoesGlobais: Record<string, Acao> = {};
 

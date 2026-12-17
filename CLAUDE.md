@@ -111,6 +111,12 @@ Esses valores vivem na caixa **Regras** (pacotes com vigência), nunca fixos no 
 Manter a identidade do legado: cores `--pine #063729`, `--pine2 #0E4636`, `--lime #8EEB5B`, `--off #DDF8CB`, `--bg #F6F8F6`, `--line #DDE5E0`, `--warn #FFE6D1`, `--warnInk #5E2503`; fontes Plus Jakarta Sans (texto) e Urbanist 800 (títulos); logo de barras do legado.
 
 ## Andamento
+**Etapa 5 — PDF da escala e envio por WhatsApp (branch `etapa-5`, no escalafacil-dev, aguardando o ok).** Relatório em `docs/etapa-5/relatorio.md`.
+- PDF da loja e individual gerados no servidor só da publicação (que guarda a "folha"); versão antiga marcada "substituída"; loja suspensa não gera. Download só por link assinado (15 min no app, 24 h no WhatsApp).
+- Enviar: no celular, compartilhamento do aparelho com o arquivo; no computador, WhatsApp Web com o link. Tudo atrás de `Enviador` (`apps/web/src/envio/`). Cada envio fica na caixa Envios (feito pelo app, não "entregue").
+- Celular do funcionário saiu do cadastro e foi para Documentos (só dono e gerente).
+- Antes do prod: criar o segredo `CHAVE_LINKS_PDF` lá e mover `telefone` de colaboradores para documentos, se houver.
+
 **Etapa 4 — app completo para o piloto (fechada em 17/12/2026, tag `etapa-4`).**
 O que entrou:
 - App web com todas as telas: Escala (grade por setor, Escaleto, montar, corrigir com antes e depois, publicar, reabrir), Equipe (cadastro, CPF à parte, importação CSV/XLSX), Loja (horários, turnos, setores e mínimos, feriados), Empresa (pessoas e acessos por convite, lojas, modo de equipe, grupos), Coberturas, Férias, Histórico e Painel do dono. Mobile first.
@@ -125,5 +131,5 @@ O que entrou:
 Pendente:
 - **Férias, art. 134 da CLT:** aguardando o advogado (dúvidas 5.8, 5.9 e 5.10 em `docs/revisao-advogado.md`). Hoje o sistema não confere o início perto de feriado ou descanso (§ 3º) nem a quantidade e o tamanho dos períodos (§ 1º), e conta os dias de férias da semana da volta como dias de trabalho.
 - **Feriados de PE e das 2 cidades do piloto (Caruaru e Gravatá):** as sementes só têm os nacionais de 2026 e 2027. Faltam os estaduais e os municipais em `scripts/sementes/feriados.ts`.
-- **Avisos de cobertura só no app:** pedido, aprovação e cancelamento aparecem na tela Escala e em Coberturas. Ainda não vão por WhatsApp nem por e-mail (o provedor de WhatsApp está em decisão).
+- **Avisos de cobertura:** desde a Etapa 5 têm o botão de enviar pelo WhatsApp do próprio aparelho. Envio automático (API oficial ou e-mail) ainda não: o provedor de WhatsApp está em decisão.
 - No aparelho lento simulado, "Refazer" na maior loja leva 3,9 s até a tela ficar pronta, mas sem congelar (maior travamento: 0,17 s).

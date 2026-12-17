@@ -40,7 +40,7 @@ export const formatarCpf = (cpf: string): string => cpf.replace(/^(\d{3})(\d{3})
 // ---------- leitura do arquivo ----------
 /** CSV com vírgula, ponto e vírgula (Excel em português) ou tabulação; aspas e quebras de linha. */
 export function lerCsv(texto: string): string[][] {
-  const t = texto.replace(/^﻿/, '');
+  const t = texto.replace(/^\uFEFF/, '');
   const primeira = t.split(/\r?\n/, 1)[0] ?? '';
   const contar = (c: string) => primeira.split(c).length - 1;
   const sep = [';', '\t', ','].reduce((a, b) => (contar(b) > contar(a) ? b : a), ',');
@@ -241,5 +241,5 @@ export function gravacoesDaImportacao(plano: ItemDoPlano[], existentes: Existent
 export function modeloCsv(config: Pick<ConfigLoja, 'setores' | 'turnos'>): string {
   const setor = config.setores[0]?.nome ?? 'Caixa';
   const turno = config.turnos[0]?.nome ?? '';
-  return `﻿Nome;Função;Setor;Turno;Sexo;Telefone;CPF\r\nMaria da Silva;Operadora de caixa;${setor};${turno};F;11987654321;\r\n`;
+  return `\uFEFFNome;Função;Setor;Turno;Sexo;Telefone;CPF\r\nMaria da Silva;Operadora de caixa;${setor};${turno};F;11987654321;\r\n`;
 }

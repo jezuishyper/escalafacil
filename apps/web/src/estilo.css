@@ -691,3 +691,31 @@ details.nota[open] > summary { margin-bottom: 8px; }
   .cob-onde b::before { content: "→ "; color: var(--ink3); font-weight: 500; }
   .cob-status { grid-column: 2; grid-row: 1; align-items: flex-end; }
 }
+
+/* Histórico: linha do tempo por dia, com ícone e etiqueta por tipo e filtros. */
+.filtros { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; border: 1px solid var(--line2); border-radius: 999px; background: #fff; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink2); cursor: pointer; }
+.chip small { font-size: 12px; font-weight: 600; color: var(--ink3); }
+.chip:hover { border-color: var(--pine); color: var(--pine); }
+.chip[aria-pressed=true] { border-color: var(--pine); background: var(--pine); color: #fff; }
+.chip[aria-pressed=true] small { color: var(--off); }
+.dia-hist h3 { margin: 6px 0 2px; padding: 10px 0; border-bottom: 1px solid var(--edge); font-size: 16px; color: var(--pine); }
+.tempo { position: relative; margin: 0; padding: 0; list-style: none; }
+.tempo li { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 12px 0; }
+.tempo li + li::before { content: ""; position: absolute; left: 17px; top: -12px; height: 24px; border-left: 2px solid var(--edge); }
+.tempo .ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--soft); color: var(--ink2); }
+.tempo .ic svg { width: 18px; height: 18px; }
+.tempo .ic.ok { background: var(--off); color: #1F5A12; }
+.tempo .ic.info { background: #E3F1FD; color: #0B3D60; }
+.tempo .ic.warn { background: var(--warn); color: var(--warnInk); }
+.tempo .txt p { margin: 0; font-size: 15px; line-height: 1.4; color: var(--ink2); }
+.tempo .txt b { color: var(--pine); font-weight: 700; }
+.tempo .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font-size: 13px; color: var(--ink3); }
+.tempo .meta .tag { margin: 0; min-height: 22px; padding: 0 9px; font-size: 12px; }
+.tempo time { padding-top: 8px; font-size: 13px; font-weight: 600; color: var(--ink3); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .tempo li { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; }
+  .tempo .ic { width: 32px; height: 32px; border-radius: 10px; }
+  .tempo li + li::before { left: 15px; }
+  .chip { min-height: 44px; }
+}

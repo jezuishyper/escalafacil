@@ -57,6 +57,7 @@ export async function semear(amb: RulesTestEnvironment): Promise<void> {
       await set(`orgs/A/lojas/${loja}/semanas/${PUBLICADA}/linhas/ana`, linha(1, 'ger1'));
       await set(`orgs/A/lojas/${loja}/resumos/${SEMANA}`, { status: 'rascunho' });
       await set(`orgs/A/lojas/${loja}/publicacoes/p1`, { semana: PUBLICADA });
+      await set(`orgs/A/lojas/${loja}/envios/e1`, { quem: 'ger1', tipo: 'loja', canal: 'compartilhar', semana: PUBLICADA, versao: 1 });
     }
     await set('orgs/A/coberturas/c1', { lojaBase: 'loja1', lojaDestino: 'loja2', status: 'pedida' });
     await set('orgs/A/jornadas/ana_2026-12-14', { lojaBase: 'loja1' });

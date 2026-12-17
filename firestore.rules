@@ -194,6 +194,10 @@ service cloud.firestore {
         match /resumos/{semana} {
           allow read: if acessaLoja(org, loja);
         }
+        // Registro de envios pelo app (quem, quando, o quê, por onde): só o servidor grava.
+        match /envios/{id} {
+          allow read: if acessaLoja(org, loja);
+        }
       }
     }
 

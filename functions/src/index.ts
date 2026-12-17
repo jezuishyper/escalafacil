@@ -13,6 +13,7 @@ import type { Cobertura } from '@escalafacil/tipos';
 import type { Contexto } from './comum.js';
 import { aprovarCobertura as aprovar, cancelarCobertura as cancelarCob, horasEmOutrasLojas as horasFora, pedirCobertura as pedir } from './coberturas.js';
 import { alterarModoEquipe as alterarModo, criarEmpresa as criarEmp } from './empresa.js';
+import { registrarEnvio as registrarEnv } from './envios.js';
 import { cancelarFerias as cancelarFer, marcarFerias as marcarFer, semanasDoPeriodo } from './ferias.js';
 import { linkDoPdf as linkPdf, responderLink, tokenDoCaminho } from './links.js';
 import { criarLoja as criarLj } from './lojas.js';
@@ -52,6 +53,7 @@ export const pedirCobertura = chamavel(pedir);
 export const aprovarCobertura = chamavel(aprovar);
 export const cancelarCobertura = chamavel(cancelarCob);
 export const horasEmOutrasLojas = chamavel(horasFora);
+export const registrarEnvio = chamavel(registrarEnv);
 export const linkDoPdf = onCall({ secrets: [chaveDosLinks] }, req => linkPdf(contexto(req), (req.data ?? {}) as Dados, chaveDosLinks.value()));
 
 /** /pdf/<token>: entrega o PDF se o link estiver assinado e dentro da validade. */

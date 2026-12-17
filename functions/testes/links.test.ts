@@ -2,6 +2,7 @@
 // valem e o que o link entrega.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { criarEmpresa } from '../src/empresa.js';
+import { registrarEnvio } from '../src/envios.js';
 import { assinarLink, conferirLink, linkDoPdf, responderLink, tokenDoCaminho, VALIDADE_NO_APP_MIN, VALIDADE_NO_WHATSAPP_MIN } from '../src/links.js';
 import { criarLoja } from '../src/lojas.js';
 import { aoPublicar } from '../src/pdf.js';
@@ -106,5 +107,41 @@ describe('link assinado do PDF', () => {
     expect((await responderLink(CHAVE, balde, 'abc', AGORA)).status).toBe(403);
     expect((await responderLink('', balde, 'abc.def', AGORA)).status).toBe(403);
     expect(() => assinarLink('', { o: '', l: '', s: '', v: 1, n: '', e: 1 })).toThrow('Chave');
+  });
+});
+
+describe('registro de envio', () => {
+  const envios = async (loja: string) => (await db.collection(`orgs/${org}/lojas/${loja}/envios`).get()).docs.map(d => d.data());
+
+  it('guarda quem enviou, quando, qual versão, se foi o PDF da loja ou individual, e por onde', async () => {
+    await registrarEnvio(ctx('gA'), { org, loja: lojaA, tipo: 'loja', canal: 'whatsapp-web', semana: SEMANA });
+    await registrarEnvio(ctx('gA'), { org, loja: lojaA, tipo: 'individual', canal: 'compartilhar', semana: SEMANA, colaboradorId: 'ana' });
+    const lista = await envios(lojaA);
+    expect(lista).toHaveLength(2);
+    expect(lista).toEqual(expect.arrayContaining([
+      expect.objectContaining({ quem: 'gA', quemNome: 'gA', tipo: 'loja', canal: 'whatsapp-web', semana: SEMANA, versao: 1, publicacaoId: `${SEMANA}_v1` }),
+      expect.objectContaining({ tipo: 'individual', canal: 'compartilhar', colaboradorId: 'ana', versao: 1 }),
+    ]));
+    expect(lista[0]?.quando).toBeTruthy();
+    const auditoria = (await db.collection(`orgs/${org}/auditoria`).where('lojaId', '==', lojaA).get()).docs.map(d => d.get('oQue') as string);
+    expect(auditoria).toContain(`enviou a escala de Ana Souza da semana de ${SEMANA} (versão 1) pelo compartilhamento do aparelho`);
+  });
+
+  it('aviso de cobertura: só numa das duas lojas da cobertura', async () => {
+    await db.doc(`orgs/${org}/coberturas/c1`).set({ colaboradorId: 'ana', lojaBase: lojaB, lojaDestino: lojaA, dia: '2027-01-06', turnoId: 'manha', nome: 'Ana Souza', status: 'aprovada', pedidaPor: 'gB', pedidaEm: AGORA });
+    await registrarEnvio(ctx('gA'), { org, loja: lojaA, tipo: 'cobertura', canal: 'whatsapp-web', coberturaId: 'c1', assunto: 'aprovacao' });
+    expect(await envios(lojaA)).toEqual([expect.objectContaining({ tipo: 'cobertura', coberturaId: 'c1', assunto: 'aprovacao' })]);
+    await db.doc(`orgs/${org}/coberturas/c2`).set({ colaboradorId: 'ana', lojaBase: lojaB, lojaDestino: lojaB, dia: '2027-01-06', status: 'pedida' });
+    await falha(registrarEnvio(ctx('gA'), { org, loja: lojaA, tipo: 'cobertura', canal: 'whatsapp-web', coberturaId: 'c2', assunto: 'pedido' }), 'not-found');
+  });
+
+  it('não registra: rascunho, outra loja, papel leitura, tipo ou canal inválido', async () => {
+    await db.doc(`orgs/${org}/lojas/${lojaA}/semanas/2027-01-11`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
+    await falha(registrarEnvio(ctx('gA'), { org, loja: lojaA, tipo: 'loja', canal: 'compartilhar', semana: '2027-01-11' }), 'failed-precondition', 'publicada');
+    await falha(registrarEnvio(ctx('gA'), { org, loja: lojaB, tipo: 'loja', canal: 'compartilhar', semana: SEMANA }), 'permission-denied');
+    await falha(registrarEnvio(ctx('leitA'), { org, loja: lojaA, tipo: 'loja', canal: 'compartilhar', semana: SEMANA }), 'permission-denied');
+    await falha(registrarEnvio(ctx('gA'), { org, loja: lojaA, tipo: 'email', canal: 'compartilhar', semana: SEMANA }), 'invalid-argument');
+    await falha(registrarEnvio(ctx('gA'), { org, loja: lojaA, tipo: 'loja', canal: 'sms', semana: SEMANA }), 'invalid-argument');
+    expect(await envios(lojaA)).toEqual([]);
   });
 });

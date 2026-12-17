@@ -157,10 +157,11 @@ describe('6. papel leitura não escreve', () => {
   });
 });
 
-describe('7. ninguém grava coberturas, jornadas, resumos, publicações ou auditoria pelo navegador', () => {
+describe('7. ninguém grava coberturas, jornadas, resumos, publicações, envios ou auditoria pelo navegador', () => {
   const caixasDoServidor = [
     'orgs/A/coberturas/c2', 'orgs/A/coberturas/c1', 'orgs/A/jornadas/ana_2026-12-21', 'orgs/A/disponibilidade/loja1_2026-12-14',
     'orgs/A/auditoria/a2', L('loja1', `/resumos/${SEMANA}`), L('loja1', '/publicacoes/p2'), L('loja1', '/publicacoes/p1'),
+    L('loja1', '/envios/e1'), L('loja1', '/envios/novo'),
     'orgs/A', L('loja1'),
   ];
   it.each(['dono_a', 'sup_a', 'ger1'])('%s não grava nem apaga', async uid => {
@@ -181,6 +182,13 @@ describe('7. ninguém grava coberturas, jornadas, resumos, publicações ou audi
   });
   it('nem o PDF no Storage', async () => {
     await assertFails(uploadString(ref(amb.authenticatedContext('dono_a').storage(), 'orgs/A/lojas/loja1/pdf/novo.pdf'), 'x'));
+  });
+});
+
+describe('7b. registro de envios: quem acessa a loja lê; outra loja não', () => {
+  it('dono, supervisor, gerente e leitura da loja leem; gerente de outra loja, desligado e sem login não', async () => {
+    for (const uid of ['dono_a', 'sup_a', 'ger1', 'leit1']) await assertSucceeds(getDoc(doc(db(uid), L('loja1', '/envios/e1'))));
+    for (const uid of ['ger2', 'desligado', 'dono_b', null]) await assertFails(getDoc(doc(db(uid), L('loja1', '/envios/e1'))));
   });
 });
 

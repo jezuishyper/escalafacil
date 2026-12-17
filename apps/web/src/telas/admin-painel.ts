@@ -1,10 +1,11 @@
 // Painel do admin da plataforma: visão geral, empresas, ficha da empresa (com as ações) e saúde.
 // Tudo vem das funções do servidor, só com números agregados, status e dados da empresa e do dono:
 // o admin nunca vê nome, CPF, telefone ou escala de funcionário.
-import type { AcaoDoAdmin, EmpresaNaLista, FichaDaEmpresa, SaudeDasFuncoes, StatusEmpresa, VisaoGeralDaPlataforma } from '@escalafacil/tipos';
+import type { AcaoDoAdmin, CodigosDeRecuperacao, EmpresaNaLista, FichaDaEmpresa, SaudeDasFuncoes, StatusEmpresa, VisaoGeralDaPlataforma } from '@escalafacil/tipos';
 import { somarDias } from '@escalafacil/motor';
 import { estado, redesenhar, type Tela } from '../app/nucleo.js';
-import { executarAcao, lerEmpresas, lerFicha, lerSaude, lerVisaoGeral } from '../dados/admin.js';
+import { executarAcao, lerCodigos, lerEmpresas, lerFicha, lerSaude, lerVisaoGeral } from '../dados/admin.js';
+import { avisoDosCodigos } from './admin-seguranca.js';
 import { mensagemDeErro } from '../dados/erros.js';
 import { fb } from '../dados/firebase.js';
 import { avisar, confirmar } from '../ui/avisos.js';
@@ -53,11 +54,12 @@ const atualizado = (quando: string) => quando ? `<div class="row"><span class="m
 // ---------- visão geral ----------
 export function telaVisaoGeral(): Tela {
   const { s, carregar } = carregador<VisaoGeralDaPlataforma>(lerVisaoGeral);
+  let codigos: CodigosDeRecuperacao | undefined;
   return {
     larga: true,
     desenhar() {
       const v = s.dados;
-      const topo = `<div class="between"><h1>Visão geral</h1>${atualizado(s.quando)}</div>`;
+      const topo = `<div class="between"><h1>Visão geral</h1>${atualizado(s.quando)}</div>${avisoDosCodigos(codigos)}`;
       if (s.erro) return topo + falhou(s.erro, 'recarregar-admin');
       if (!v) return topo + carregando('Somando as empresas...');
       if (!v.empresas) return topo + vazio('Nenhuma empresa ainda', 'Cadastre a primeira empresa para ver os números aqui.', '<a class="btn main" href="#/admin/cadastrar">Cadastrar empresa</a>');
@@ -78,7 +80,11 @@ export function telaVisaoGeral(): Tela {
           <p class="muted">Preços pela tabela em <code>functions/src/precos.json</code>, com os descontos em vigor. Isentas, suspensas e canceladas não entram na receita.</p>
         </section>`;
     },
-    ligar() { void carregar(); return undefined; },
+    ligar() {
+      void carregar();
+      lerCodigos().then(c => { codigos = c; redesenhar(); }, () => undefined); // o aviso é só um lembrete
+      return undefined;
+    },
     acoes: {
       'recarregar-admin': () => carregar(),
       'filtrar-status': el => { filtroDaLista = el.dataset.status as StatusEmpresa; location.hash = '#/admin/empresas'; },

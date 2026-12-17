@@ -59,6 +59,7 @@ function molduraAdmin(tela: Tela): string {
         <summary aria-label="Sua conta"><span aria-hidden="true">${esc(iniciais(nome))}</span></summary>
         <div class="folha">
           <p><b>${esc(nome)}</b><small>Admin da plataforma</small></p>
+          <a href="#/admin/seguranca">Segurança e códigos</a>
           ${(estado.vinculos?.length ?? 0) ? '<a href="#/">Ir para as empresas</a>' : ''}
           <button type="button" data-acao="sair">Sair</button>
         </div>

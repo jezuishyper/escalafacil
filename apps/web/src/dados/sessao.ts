@@ -3,6 +3,7 @@ import {
   getMultiFactorResolver, multiFactor, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut,
   TotpMultiFactorGenerator, type MultiFactorError, type MultiFactorResolver, type TotpSecret, type Unsubscribe, type User,
 } from 'firebase/auth';
+import { httpsCallable } from 'firebase/functions';
 import { fb } from './firebase.js';
 
 export type Usuario = {
@@ -45,6 +46,16 @@ export async function confirmarCodigo(codigo: string): Promise<void> {
   if (!resolvedor || !dica) throw Object.assign(new Error('Entre de novo com a senha.'), { code: 'auth/sem-segunda-etapa' });
   await resolvedor.resolveSignIn(TotpMultiFactorGenerator.assertionForSignIn(dica.uid, codigo.replace(/\D/g, '')));
   resolvedor = undefined;
+}
+
+/**
+ * Perdeu o celular do aplicativo: um código de recuperação (vale uma vez) tira o aplicativo da conta.
+ * Depois a pessoa entra só com a senha e ativa um aplicativo novo. Devolve quantos códigos ainda valem.
+ */
+export async function usarCodigoDeRecuperacao(email: string, codigo: string): Promise<number> {
+  const r = await httpsCallable<object, { restantes: number }>(fb().funcoes, 'recuperarDuasEtapas')({ email: email.trim(), codigo });
+  resolvedor = undefined;
+  return r.data.restantes;
 }
 
 /** Começa a ativar as duas etapas: a chave e o endereço do QR code para o aplicativo autenticador. */

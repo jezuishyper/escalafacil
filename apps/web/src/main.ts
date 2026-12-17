@@ -17,6 +17,7 @@ import { telaEmpresa } from './telas/empresa.js';
 import { telaEntrar } from './telas/entrar.js';
 import { telaEquipe } from './telas/equipe.js';
 import { telaEscala } from './telas/escala.js';
+import { telaSeguranca } from './telas/admin-seguranca.js';
 import { telaHistorico } from './telas/historico.js';
 import { telaCarregando, telaEmpresas, telaErroGeral, telaLojas, telaSemEmpresa } from './telas/inicio.js';
 import { telaLoja } from './telas/loja.js';
@@ -123,6 +124,7 @@ function rotearAdmin(): void {
     empresa: () => telaFichaAdmin(id),
     saude: telaSaude,
     cadastrar: telaAdmin,
+    seguranca: telaSeguranca,
   };
   mostrar((telas[parte] ?? telaVisaoGeral)());
 }

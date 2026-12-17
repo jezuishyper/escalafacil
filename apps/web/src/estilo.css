@@ -808,3 +808,7 @@ details.nota[open] > summary { margin-bottom: 8px; }
 .adm-lojas { gap: 0; }
 .adm-lojas > h2 { margin-bottom: 12px; }
 .adm-lojas .line:first-of-type { border-top: 0; }
+/* Códigos de recuperação do admin: dois por linha no computador, um no celular. */
+.codigos-rec { list-style: decimal; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin: 0; padding-left: 28px; }
+.codigos-rec code { font-size: 18px; font-weight: 700; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) { .codigos-rec { grid-template-columns: 1fr; } }

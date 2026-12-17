@@ -54,7 +54,7 @@ export const aprovarCobertura = chamavel(aprovar);
 export const cancelarCobertura = chamavel(cancelarCob);
 export const horasEmOutrasLojas = chamavel(horasFora);
 export const registrarEnvio = chamavel(registrarEnv);
-export const linkDoPdf = onCall({ secrets: [chaveDosLinks] }, req => linkPdf(contexto(req), (req.data ?? {}) as Dados, chaveDosLinks.value()));
+export const linkDoPdf = onCall({ secrets: [chaveDosLinks] }, req => linkPdf(contexto(req), (req.data ?? {}) as Dados, chaveDosLinks.value(), balde()));
 
 /** /pdf/<token>: entrega o PDF se o link estiver assinado e dentro da validade. */
 export const baixarPdf = onRequest({ secrets: [chaveDosLinks], memory: '256MiB' }, async (req, res) => {

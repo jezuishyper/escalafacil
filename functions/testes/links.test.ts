@@ -6,7 +6,7 @@ import { registrarEnvio } from '../src/envios.js';
 import { assinarLink, conferirLink, linkDoPdf, responderLink, tokenDoCaminho, VALIDADE_NO_APP_MIN, VALIDADE_NO_WHATSAPP_MIN } from '../src/links.js';
 import { criarLoja } from '../src/lojas.js';
 import { aoPublicar } from '../src/pdf.js';
-import { publicarSemana } from '../src/publicar.js';
+import { publicarSemana, reabrirSemana } from '../src/publicar.js';
 import { AGORA, F, T, balde, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
 
 const CHAVE = 'chave-de-teste-dos-links';
@@ -96,6 +96,15 @@ describe('link assinado do PDF', () => {
     expect(zap.validadeMin).toBe(VALIDADE_NO_WHATSAPP_MIN);
     expect((await abrir(zap.link, depois(23 * 60))).status).toBe(200);
     expect((await abrir(zap.link, depois(25 * 60))).status).toBe(410);
+  });
+
+  it('publicação ainda sem PDF (gatilho atrasado): o link gera na hora', async () => {
+    await reabrirSemana(ctx('dono'), { org, loja: lojaA, semana: SEMANA, motivo: 'Teste do gatilho atrasado' });
+    const { publicacaoId } = await publicarSemana(ctx('dono'), { org, loja: lojaA, semana: SEMANA });
+    await falha(linkDoPdf(ctx('gA'), { org, loja: lojaA, semana: SEMANA }, CHAVE), 'failed-precondition', 'sendo gerado');
+    const r = await linkDoPdf(ctx('gA'), { org, loja: lojaA, semana: SEMANA }, CHAVE, balde);
+    expect(r).toMatchObject({ publicacaoId, versao: 2 });
+    expect((await abrir(r.link)).status).toBe(200);
   });
 
   it('semana em rascunho não tem PDF nem link', async () => {

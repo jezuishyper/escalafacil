@@ -4,7 +4,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Publicacao, Semana } from '@escalafacil/tipos';
 import { acessaLoja, erro, exigirSegunda, exigirTexto, membroAtivo, type Contexto } from './comum.js';
-import { pastaDaPublicacao, type Balde } from './pdf.js';
+import { gerarPdfsDaPublicacao, pastaDaPublicacao, type Balde } from './pdf.js';
 
 /** Abrir ou compartilhar o arquivo pelo app: 15 minutos. */
 export const VALIDADE_NO_APP_MIN = 15;
@@ -45,7 +45,8 @@ export const nomeDoArquivo = (quem: string, semana: string, versao: number) => `
  * Link assinado para o PDF da loja ou de uma pessoa. Qualquer papel com acesso à loja baixa
  * (a leitura também: ver escalas e baixar PDFs). Só semana publicada, com o PDF pronto.
  */
-export async function linkDoPdf(ctx: Contexto, dados: { org?: unknown; loja?: unknown; semana?: unknown; colaboradorId?: unknown; para?: unknown }, chave: string) {
+/** Com `balde`, gera o PDF na hora se a publicação ainda não tem (o gatilho de publicar atrasou ou falhou). */
+export async function linkDoPdf(ctx: Contexto, dados: { org?: unknown; loja?: unknown; semana?: unknown; colaboradorId?: unknown; para?: unknown }, chave: string, balde?: Balde) {
   const org = exigirTexto(dados.org, 'a empresa', 60);
   const loja = exigirTexto(dados.loja, 'a loja', 60);
   const semana = exigirSegunda(dados.semana);
@@ -58,8 +59,8 @@ export async function linkDoPdf(ctx: Contexto, dados: { org?: unknown; loja?: un
   if (s.status !== 'publicada') throw erro('failed-precondition', 'A semana está em rascunho: o PDF sai só da semana publicada.');
   const publicacaoId = `${semana}_v${s.versao}`;
   const pub = (await ctx.db.doc(`orgs/${org}/lojas/${loja}/publicacoes/${publicacaoId}`).get()).data() as Publicacao | undefined;
-  const pdf = pub?.pdf;
-  if (!pub || !pdf) throw erro('unavailable', 'O PDF ainda está sendo gerado. Tente de novo em alguns segundos.');
+  const pdf = pub && !pub.pdf && balde ? await gerarPdfsDaPublicacao(ctx.db, balde, org, loja, publicacaoId) : pub?.pdf;
+  if (!pub || !pdf) throw erro('failed-precondition', 'O PDF ainda está sendo gerado. Tente de novo em alguns segundos.');
   if (pdf.status === 'bloqueado') throw erro('failed-precondition', pdf.mensagem ?? 'Loja sem assinatura ativa: não há PDF.');
   if (pdf.status === 'erro') throw erro('failed-precondition', 'Não deu para gerar o PDF desta semana. Peça para gerar de novo.');
   if (colab && !pdf.pessoas?.[colab]) throw erro('not-found', 'Esta pessoa não está na escala publicada.');

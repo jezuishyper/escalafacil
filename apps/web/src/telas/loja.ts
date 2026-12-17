@@ -71,6 +71,8 @@ export function telaLoja(lojaId: string): Tela {
     s.salvando = true; redesenhar();
     try {
       await salvarConfig(org, lojaId, nova);
+      // O que foi salvo vira a base da tela (inclui o histórico de turnos): sem isto ela diria que falta salvar.
+      s.salva = nova; s.rascunho = copiar(nova);
       s.mudouFora = false;
       avisar('Configuração salva. Vale para rascunhos e próximas semanas. As publicadas ficam como estão.');
     } catch (e) { avisar(mensagemDeErro(e)); }

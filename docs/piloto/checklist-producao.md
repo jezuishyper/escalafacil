@@ -26,7 +26,9 @@ O que ele faz (pode rodar de novo, sem duplicar nada):
 - **Alerta de erro:** e-mail quando uma função do servidor registra erro, no máximo 1 a cada 30 minutos.
 - **Alerta de custo:** e-mail em 50%, 90% e 100% do orçamento do mês. Se o projeto já tiver um orçamento (como o prod tem), ele não cria outro, para não chegarem avisos repetidos. Para criar com outro valor num projeto sem orçamento: `ORCAMENTO=...`.
 
-Testado no dev em 17/12/2026: chave, backups, canal de e-mail e alerta de erro criados, e o orçamento que já existia foi reconhecido; rodar de novo não duplicou nada. O alerta de erro foi testado com uma linha de erro de teste no log.
+Testado no dev em 17/12/2026: chave, backups, canal de e-mail e alerta de erro criados, e o orçamento que já existia foi reconhecido; rodar de novo não duplicou nada. O alerta de erro foi testado com uma linha de erro de teste no log, e o e-mail chegou.
+
+**Para testar o alerta de erro no prod:** espere uns 10 minutos depois de criá-lo. No dev, a linha gravada 2 minutos depois da criação não gerou e-mail; a gravada 12 minutos depois gerou, em poucos minutos. O aviso se fecha sozinho em 24 h.
 
 Opcional: recuperação de qualquer momento dos últimos 7 dias (PITR), com custo pequeno a mais:
 `gcloud firestore databases update --database="(default)" --enable-pitr --project escalafacil-prod-83fed`

@@ -36,7 +36,7 @@ export function moldura(tela: Tela): string {
   const nome = estado.membro.nome || estado.usuario.email || '';
 
   // A loja da tela: botão de trocar quando há mais de uma (o seletor do aparelho fica por cima, invisível).
-  const blocoLoja = !loja ? '' : `
+  const blocoLoja = !loja ? `<span class="empresa-nome">${esc(estado.empresa?.nome ?? '')}</span>` : `
     <div class="loja-atual${lojas.length > 1 ? ' troca' : ''}">
       <span class="loja-txt"><small>${esc(loja.cidade)}</small><b>${esc(loja.nome)}</b></span>
       ${lojas.length > 1 ? `${ICONE.abrir}<label class="sr" for="trocarLoja">Trocar de loja</label>

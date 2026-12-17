@@ -36,18 +36,26 @@ export function telaPainel(): Tela {
       : status === 'rascunho' ? '<span class="tag warn">Rascunho</span>' : '<span class="tag warn">Não montada</span>';
     const pedidas = s.coberturas.filter(c => c.status === 'pedida' && (c.lojaDestino === id || c.lojaBase === id)).length;
     const linhas = [
-      r?.bloqueios ? `<li><b>${r.bloqueios} ${r.bloqueios === 1 ? 'problema impede' : 'problemas impedem'} publicar</b></li>` : '',
+      r?.bloqueios ? `<li class="ruim">${r.bloqueios} ${r.bloqueios === 1 ? 'problema impede' : 'problemas impedem'} publicar</li>` : '',
       r?.alertas ? `<li>${r.alertas} ${r.alertas === 1 ? 'ponto' : 'pontos'} de atenção</li>` : '',
       r && r.coberturas ? `<li>${r.coberturas} ${r.coberturas === 1 ? 'cobertura de outra loja' : 'coberturas de outras lojas'}</li>` : '',
       pedidas ? `<li>${pedidas} ${pedidas === 1 ? 'cobertura esperando resposta' : 'coberturas esperando resposta'}</li>` : '',
-      !lojaGravavel(l) ? `<li><b>Assinatura ${l.assinatura.status === 'cancelada' ? 'cancelada' : 'suspensa'}</b>: só consulta</li>` : '',
+      !lojaGravavel(l) ? `<li class="ruim">Assinatura ${l.assinatura.status === 'cancelada' ? 'cancelada' : 'suspensa'}: só consulta</li>` : '',
     ].filter(Boolean);
+    // No celular o cartão vira uma linha: nome, o mais importante numa frase curta, a etiqueta e a seta.
+    const curta = [
+      !carregou ? 'carregando' : status === 'vazia' ? 'ainda não montada'
+        : r?.bloqueios ? `${r.bloqueios} ${r.bloqueios === 1 ? 'problema' : 'problemas'}` : pedidas ? `${pedidas} esperando` : status === 'publicada' ? 'tudo certo' : '',
+      status !== 'vazia' && carregou ? `${pessoas} ${pessoas === 1 ? 'pessoa' : 'pessoas'}` : '',
+    ].filter(Boolean).join(' · ');
     return `
-      <article class="card pad stack" aria-labelledby="p-${esc(id)}" style="gap:10px">
-        <div class="between"><div><h2 id="p-${esc(id)}">${esc(l.nome)}</h2><span class="muted">${esc(l.cidade)}</span></div>${tag}</div>
-        ${status !== 'vazia' ? `<div class="muted">${pessoas} ${pessoas === 1 ? 'pessoa' : 'pessoas'} · ${formatarHoras(minutos)} na semana</div>` : ''}
-        ${linhas.length ? `<ul style="margin:0;padding-left:18px">${linhas.join('')}</ul>` : status === 'publicada' ? `<span class="row" style="gap:6px">${ICONE.ok}Tudo certo</span>` : ''}
+      <article class="card loja-card" aria-labelledby="p-${esc(id)}">
+        <div class="lc-head"><div><h2 id="p-${esc(id)}">${esc(l.nome)}</h2><span class="muted">${esc(l.cidade)}</span></div>${tag}</div>
+        <p class="lc-curta${se(r?.bloqueios, ' ruim')}">${esc(curta)}</p>
+        ${status !== 'vazia' ? `<div class="lc-num"><span><b>${pessoas}</b>${pessoas === 1 ? 'pessoa' : 'pessoas'}</span><span><b>${formatarHoras(minutos)}</b>na semana</span></div>` : ''}
+        ${linhas.length ? `<ul class="lc-info">${linhas.join('')}</ul>` : status === 'publicada' ? `<span class="lc-ok">${ICONE.ok}Tudo certo</span>` : ''}
         <button type="button" class="btn ${se(status !== 'publicada', 'main')}" data-acao="abrir" data-loja="${esc(id)}">${status === 'vazia' ? 'Montar a escala' : status === 'rascunho' ? 'Revisar e publicar' : 'Ver a escala'}</button>
+        <span class="lc-seta" aria-hidden="true">${ICONE.seguir}</span>
       </article>`;
   }
 
@@ -63,6 +71,11 @@ export function telaPainel(): Tela {
       // Lojas com bloqueio primeiro, depois rascunho, vazia e publicada.
       const peso = (id: string) => { const r = s.resumos.get(id); return (r?.bloqueios ?? 0) > 0 ? 0 : r?.status === 'rascunho' ? 1 : !r || r.status === 'vazia' ? 2 : 3; };
       const ordem = [...lojas].sort((a, b) => peso(a.id) - peso(b.id) || a.nome.localeCompare(b.nome, 'pt-BR'));
+      const grupo = (titulo: string, ids: string[]) => !ids.length ? '' : `
+        <section class="grupo-lojas" aria-label="${esc(titulo)}"><h2>${esc(titulo)}</h2>
+          <div class="cartoes">${ids.map(cartao).join('')}</div></section>`;
+      const compartilhada = estado.empresa?.modoEquipe === 'compartilhada';
+      const pct = lojas.length ? Math.round(publicadas / lojas.length * 100) : 0;
       return `
         <div class="between">
           <div class="week">
@@ -72,10 +85,17 @@ export function telaPainel(): Tela {
           </div>
           ${estaSemana ? '' : '<button type="button" class="btn" data-acao="esta-semana">Esta semana</button>'}
         </div>
-        <div class="state ${se(comBloqueio || publicadas < lojas.length, 'bad')}" role="status"><strong>${comBloqueio || publicadas < lojas.length ? ICONE.alerta : ICONE.ok}<span>
-          ${publicadas} de ${lojas.length} ${lojas.length === 1 ? 'loja publicada' : 'lojas publicadas'}${comBloqueio ? ` · ${comBloqueio} com problema que impede publicar` : ''}${pedidas ? ` · ${pedidas} ${pedidas === 1 ? 'cobertura esperando' : 'coberturas esperando'} resposta` : ''}
-        </span></strong>${pedidas ? '<button type="button" class="btn main" data-acao="coberturas">Ver coberturas</button>' : ''}</div>
-        <div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))">${ordem.map(l => cartao(l.id)).join('')}</div>`;
+        <div class="tiles" role="status">
+          <div class="tile"><p><b class="num">${publicadas} de ${lojas.length}</b>${lojas.length === 1 ? 'loja publicada' : 'lojas publicadas'}</p>
+            <span class="meter" aria-hidden="true"><i style="width:${pct}%"></i></span></div>
+          <div class="tile ${se(comBloqueio, 'warn')}">${comBloqueio
+            ? `<p><b class="num">${comBloqueio}</b>${comBloqueio === 1 ? 'loja com problema' : 'lojas com problema'}</p><small>que impede publicar</small>`
+            : '<p><b class="num">0</b>lojas com problema</p><small>nada impede publicar</small>'}</div>
+          ${compartilhada ? `<div class="tile"><p><b class="num">${pedidas}</b>${pedidas === 1 ? 'cobertura esperando resposta' : 'coberturas esperando resposta'}</p>
+            ${pedidas ? '<button type="button" class="link" data-acao="coberturas">Ver coberturas</button>' : ''}</div>` : ''}
+        </div>
+        ${grupo('Precisam de você', ordem.filter(l => peso(l.id) < 3).map(l => l.id))}
+        ${grupo('Publicadas', ordem.filter(l => peso(l.id) === 3).map(l => l.id))}`;
     },
     ligar() {
       ligarResumos();

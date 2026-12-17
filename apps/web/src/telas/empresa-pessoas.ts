@@ -15,6 +15,7 @@ const PAPEIS: { v: Papel; rotulo: string; dica: string }[] = [
   { v: 'leitura', rotulo: 'Só consulta', dica: 'Vê as escalas e baixa os PDFs.' },
 ];
 export const nomeDoPapel = (p: Papel): string => PAPEIS.find(x => x.v === p)?.rotulo ?? p;
+const COR_DO_PAPEL: Record<Papel, string> = { dono: 'escuro', supervisor: 'info', gerente: 'ok', leitura: 'neutro' };
 
 type Form = { uid?: string; nome: string; email: string; papel: Papel; lojas: string[]; erro: string; enviando: boolean };
 
@@ -71,13 +72,13 @@ export function secaoPessoas(membros: () => Membro[] | undefined) {
         ${link ? `<div class="good stack" role="status"><span>Link para <b>${esc(link.email)}</b> criar a senha. Vale uma vez só e expira em 1 hora:</span>
           <input id="p-link" class="in" readonly value="${esc(link.link)}"/><div class="row"><button type="button" class="btn" data-acao="p-copiar">Copiar link</button><button type="button" class="link" data-acao="p-fechar-link">Pronto</button></div></div>` : ''}
         ${form ? formulario(form) : ''}
-        ${lista === undefined ? '<p class="muted">Carregando...</p>' : `<div class="scroll"><table class="people">
-          <thead><tr><th scope="col">Pessoa</th><th scope="col">Papel</th><th scope="col">Lojas</th><th scope="col"><span class="sr">Ações</span></th></tr></thead>
+        ${lista === undefined ? '<p class="muted">Carregando...</p>' : `<div class="scroll"><table class="people acessos">
+          <thead><tr><th scope="col" class="c-nome">Pessoa</th><th scope="col" class="c-papel">Papel</th><th scope="col" class="c-lojas">Lojas</th><th scope="col" class="c-acoes"><span class="sr">Ações</span></th></tr></thead>
           <tbody>${[...lista].sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome, 'pt-BR')).map(m => `<tr>
-            <th scope="row"><span class="who-name">${esc(m.nome)}</span>${m.uid === eu ? ' <span class="tag">Você</span>' : ''}${m.ativo ? '' : ' <span class="tag warn">Desligada</span>'}<div class="muted">${esc(m.email)}</div></th>
-            <td>${esc(nomeDoPapel(m.papel))}</td>
-            <td>${m.papel === 'dono' ? 'Todas' : esc(nomesDasLojas(m.lojas)) || '<span class="muted">Nenhuma</span>'}</td>
-            <td>${m.uid === eu ? '' : `<div class="row" style="justify-content:flex-end">
+            <th scope="row"><span class="nome-linha"><span class="who-name">${esc(m.nome)}</span>${m.uid === eu ? '<span class="tag">Você</span>' : ''}${m.ativo ? '' : '<span class="tag warn">Desligada</span>'}</span><span class="email" title="${esc(m.email)}">${esc(m.email)}</span></th>
+            <td class="c-papel"><span class="tag ${COR_DO_PAPEL[m.papel]}">${esc(nomeDoPapel(m.papel))}</span></td>
+            <td class="c-lojas">${m.papel === 'dono' ? 'Todas' : esc(nomesDasLojas(m.lojas)) || '<span class="muted">Nenhuma</span>'}</td>
+            <td class="c-acoes">${m.uid === eu ? '' : `<div class="row" style="justify-content:flex-end">
               ${m.ativo ? `<button type="button" class="btn" data-acao="p-editar" data-uid="${esc(m.uid)}">Alterar</button>
                 <button type="button" class="btn bare" data-acao="p-desligar" data-uid="${esc(m.uid)}">Desligar</button>`
                 : `<button type="button" class="btn" data-acao="p-religar" data-uid="${esc(m.uid)}">Religar</button>`}</div>`}</td>

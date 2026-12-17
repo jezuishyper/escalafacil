@@ -60,10 +60,10 @@ export function telaEmpresa(): Tela {
       const e = estado.empresa;
       return `
         <div><h1>${esc(e?.nome ?? 'Empresa')}</h1>${e?.cnpjRaiz ? `<p class="muted">CNPJ (raiz) ${esc(e.cnpjRaiz)}</p>` : ''}</div>
-        ${pessoas.desenhar()}
-        ${lojasHtml()}
-        ${modoHtml()}
-        ${grupos.desenhar()}`;
+        <div class="empresa-grade">
+          <div class="stack">${pessoas.desenhar()}${grupos.desenhar()}</div>
+          <aside class="stack">${lojasHtml()}${modoHtml()}</aside>
+        </div>`;
     },
     ligar() {
       if (estado.membro?.papel !== 'dono') return undefined;

@@ -43,6 +43,12 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/orgs/$(org)/lojas/$(loja)).data.assinatura.status in ['teste', 'ativa'];
     }
 
+    // Admin da plataforma que entrou com a verificação em duas etapas (só a senha não basta).
+    function adminVerificado() {
+      return logado() && request.auth.token.admin == true
+        && request.auth.token.firebase.get('sign_in_second_factor', null) != null;
+    }
+
     function texto(v, max) {
       return v is string && v.size() <= max;
     }
@@ -50,17 +56,19 @@ service cloud.firestore {
     // ---------- plataforma (admin com custom claim) ----------
     match /regras/{pacote} {
       allow read: if logado();
-      allow write: if logado() && request.auth.token.admin == true;
+      allow write: if adminVerificado();
     }
     match /feriados/{id} {
       allow read: if logado();
-      allow write: if logado() && request.auth.token.admin == true;
+      allow write: if adminVerificado();
     }
     match /convencoes/{id} {
       allow read: if logado();
-      allow write: if logado() && request.auth.token.admin == true;
+      allow write: if adminVerificado();
     }
-    // webhookEvents: só o servidor (nenhuma regra = negado).
+    // webhookEvents e assinaturas (status, plano e desconto de cada empresa): só o servidor
+    // (nenhuma regra = negado, inclusive para o admin, que vê pelas funções do painel).
+    // O admin também não tem regra nenhuma dentro de orgs/: não lê pessoas, escalas nem documentos.
 
     // ---------- empresas da pessoa ----------
     // No login, o app pergunta "de quais empresas eu sou membro?" numa consulta por todas as

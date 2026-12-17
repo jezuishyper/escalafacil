@@ -1,4 +1,4 @@
-// Acima do limite semanal ou diário a semana não pode ser publicada, mesmo quando o excesso vem
+// Acima do limite semanal ou diário, com intervalo curto ou sem as 11h, a semana não pode ser publicada, mesmo quando o excesso vem
 // do horário cadastrado no turno (antes virava só alerta, e o servidor publicava 44h).
 import type { Colaborador, ConfigLoja, Loja } from '@escalafacil/tipos';
 import { describe, expect, it } from 'vitest';
@@ -52,5 +52,66 @@ describe('limites da lei bloqueiam, venha o excesso de onde vier', () => {
   it('mudar um dia na tela continua possível com turno acima do limite (o conserto é no turno)', () => {
     const e = entrada('2027-01-04', '16:48', cinco);
     expect(simular(e, 'ana', [F, T, T, T, T, T, F]).problemasNovos).toEqual([]);
+  });
+});
+
+describe('intervalo abaixo do mínimo do art. 71 bloqueia', () => {
+  const comPausa = (fim: string, pausaMin: number) => {
+    const e = entrada('2027-01-04', fim, cinco);
+    e.loja.turnos = e.loja.turnos.map(t => ({ ...t, pausaMin }));
+    return e;
+  };
+  it('mais de 6h de trabalho: 59 min bloqueia, 1h passa', () => {
+    expect(bloqueios(comPausa('14:59', 59))).toEqual(['turno-pausa-minima']);
+    expect(validarSemana(comPausa('15:00', 60)).problemas).toEqual([]);
+    expect(validarSemana(comPausa('14:59', 59)).problemas[0]).toMatchObject({ gravidade: 'bloqueia', doTurno: true });
+  });
+  it('de 4h a 6h: 14 min bloqueia, 15 min passa; 6h certas ainda pedem só 15 min', () => {
+    expect(bloqueios(comPausa('12:14', 14))).toEqual(['turno-pausa-minima']);
+    expect(validarSemana(comPausa('12:15', 15)).problemas).toEqual([]);
+    expect(validarSemana(comPausa('13:15', 15)).problemas).toEqual([]);
+    expect(bloqueios(comPausa('13:16', 15))).toEqual(['turno-pausa-minima']); // 6h01
+  });
+  it('até 4h de trabalho: não precisa de intervalo', () => {
+    expect(validarSemana(comPausa('11:00', 0)).problemas).toEqual([]);
+  });
+  it('intervalo acima de 2h continua alerta: pode haver acordo coletivo', () => {
+    expect(validarSemana(comPausa('17:00', 150)).problemas).toMatchObject([{ regra: 'turno-pausa-maxima', gravidade: 'alerta' }]);
+  });
+});
+
+describe('11h entre uma jornada e outra bloqueiam', () => {
+  const tarde: Celula = { tipo: 'TURNO', turnoId: 't' };
+  /** Tarde termina às 20h; a manhã do dia seguinte começa às `cedo`. */
+  const comDois = (cedo: string, dias: Celula[], outras: Record<string, Celula[]> = {}, externas: HorasExternas = {}) => {
+    const config: ConfigLoja = {
+      dias: [0, 1, 2, 3, 4, 5, 6].map(dia => ({ dia, aberto: true, inicio: '05:00', fim: '23:00' })),
+      turnos: [{ id: 'm', nome: 'Manhã', codigo: 'M', inicio: cedo, fim: '14:00', pausaMin: 60 }, { id: 't', nome: 'Tarde', codigo: 'T', inicio: '13:00', fim: '20:00', pausaMin: 60 }],
+      modo: 'turnos', setores: [{ id: 'geral', nome: 'Geral', minimo: 1, modoMinimo: 'dia' }],
+      feriados: [], turnosArquivados: [], pacoteRegras: '2026-12', anteciparFase40h: false, historico: [],
+    };
+    const s = '2027-01-04';
+    const semanas = new Map([[s, { ana: dias }], ...Object.entries(outras).map(([w, l]) => [w, { ana: l }] as const)]);
+    return validarSemana(paraEntrada({ loja, config, colaboradores: { ana }, pacotes }, 'l1', s, s, semanas, externas)).problemas
+      .filter(p => p.regra === 'descanso-entre-jornadas');
+  };
+  it('na mesma semana: 10h59 bloqueia, 11h passa', () => {
+    expect(comDois('06:59', [tarde, T, T, T, T, F, F])).toMatchObject([{ gravidade: 'bloqueia', dia: 1, mensagem: 'Só 10h59 de descanso entre Seg e Ter. O mínimo é 11h.' }]);
+    expect(comDois('07:00', [tarde, T, T, T, T, F, F])).toEqual([]);
+  });
+  it('do domingo da semana anterior para a segunda', () => {
+    const antes = { '2026-12-28': [F, T, T, T, F, T, tarde] };
+    expect(comDois('06:59', [T, T, T, T, F, F, F], antes)).toMatchObject([{ gravidade: 'bloqueia', dia: 0 }]);
+    expect(comDois('07:00', [T, T, T, T, F, F, F], antes)).toEqual([]);
+  });
+  it('do domingo para a segunda da semana seguinte', () => {
+    const depois = { '2027-01-11': [T, F, T, T, T, T, F] };
+    expect(comDois('06:59', [F, F, T, T, T, T, tarde], depois)).toMatchObject([{ gravidade: 'bloqueia' }]);
+    expect(comDois('07:00', [F, F, T, T, T, T, tarde], depois)).toEqual([]);
+  });
+  it('entre duas lojas: sai às 20h de uma e entra às 6h59 na outra', () => {
+    const fora = { ana: [{ data: '2027-01-04', lojaId: 'l2', inicio: '13:00', fim: '20:00', pausaMin: 60 }] };
+    expect(comDois('06:59', [F, T, T, T, T, F, F], {}, fora)).toMatchObject([{ gravidade: 'bloqueia', dia: 1 }]);
+    expect(comDois('07:00', [F, T, T, T, T, F, F], {}, fora)).toEqual([]);
   });
 });

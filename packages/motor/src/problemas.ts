@@ -67,8 +67,8 @@ const FICHAS: Record<string, Ficha> = {
   },
 };
 
-/** Passar das horas da lei sempre impede publicar, mesmo quando o excesso vem do horário do turno. */
-const LIMITES_DA_LEI = new Set(['shift-daily', 'weekly']);
+/** Passar das horas ou encurtar o intervalo da lei sempre impede publicar, mesmo quando vem do horário do turno. */
+const LIMITES_DA_LEI = new Set(['shift-daily', 'weekly', 'shift-break-min']);
 
 export function paraProblema(o: Ocorrencia, colaboradorId: string): Problema {
   const [tipo = '', sufixo] = o.chave.split(':');

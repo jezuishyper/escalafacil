@@ -89,7 +89,7 @@ Os números abaixo não estão escritos no programa: ficam num "pacote de regras
 
 ### 2.7 Limite semanal
 - **Quando:** a soma das horas da semana passa do limite (42h ou 40h).
-- **Gravidade:** bloqueia. Vira **alerta** quando o excesso vem só de um turno cadastrado acima do limite diário; nesse caso o gestor corrige o turno (ver dúvida 5.6).
+- **Gravidade:** bloqueia, mesmo quando o excesso vem só de um turno cadastrado acima do limite diário (ver 5.6).
 - **Mensagem:** `Seriam {horas} na semana. O máximo é {42h|40h}.`
 - **Explicação:** A soma das horas da semana passa do limite. No modo de equipe compartilhada, as horas em outras lojas também contam.
 - **Base legal citada:** EC 141/2026.
@@ -110,22 +110,25 @@ Os números abaixo não estão escritos no programa: ficam num "pacote de regras
 
 ---
 
-## 3. Problemas do turno cadastrado (alerta, não bloqueia)
+## 3. Problemas do turno cadastrado
 
-Estes avisos dizem respeito ao turno que o gestor cadastrou, não à montagem da semana. O sistema avisa, mas não muda o turno sozinho.
+Dizem respeito ao turno que o gestor cadastrou, não à montagem da semana. O sistema não muda o turno sozinho: o gestor ajusta em Loja.
 
 ### 3.1 Turno acima do limite diário
+- **Gravidade:** bloqueia.
 - **Mensagem:** `O turno {nome} tem {horas} de trabalho. O limite é {8h24|8h} por dia.`
 - **Explicação:** O turno cadastrado passa do limite de trabalho por dia. Ajuste o horário do turno.
 - **Base legal citada:** EC 141/2026.
 
 ### 3.2 Pausa menor que a mínima
+- **Gravidade:** bloqueia.
 - **Mensagem (acima de 6h):** `O turno {nome} tem {horas} de trabalho e {n} min de pausa. Acima de 6h, a pausa mínima é de 1h.`
 - **Mensagem (de 4h a 6h):** `O turno {nome} tem {horas} de trabalho e {n} min de pausa. Acima de 4h, a pausa mínima é de 15 min.`
 - **Explicação:** O turno cadastrado tem pausa menor que a mínima para as horas de trabalho dele.
 - **Base legal citada:** CLT, art. 71.
 
 ### 3.3 Pausa maior que 2h
+- **Gravidade:** alerta, porque um acordo coletivo pode permitir.
 - **Mensagem:** `O turno {nome} tem {n} min de pausa. Sem acordo coletivo, o máximo é 2h.`
 - **Explicação:** O turno cadastrado tem pausa maior que 2h, o que só vale com acordo coletivo.
 - **Base legal citada:** CLT, art. 71.
@@ -171,7 +174,7 @@ Na semana com feriado em que a loja abre "contando como feriado" e a pessoa não
 O sistema exige 35h de descanso quando há 1 folga entre duas jornadas e 59h quando há 2 folgas (11h + 24h por folga). Está correto?
 
 ### 5.6 Excesso semanal causado só pelo turno
-Se o turno cadastrado passa do limite diário (ex.: turno de 9h), o excesso semanal que vem só disso é mostrado como **alerta**, e não como bloqueio. A ideia é que o gestor corrija o turno, e não a montagem. Isso é aceitável, ou a semana deveria ser bloqueada?
+**Decidido em 16/12/2026:** a semana é bloqueada, e o gestor corrige o horário do turno. O mesmo vale para o turno com intervalo abaixo do mínimo do art. 71.
 
 ### 5.7 Feriado aberto com adicional de 100%
 O aviso diz "adicional/compensação 100%". Está correto? A base é a Lei 605/1949, art. 9º?

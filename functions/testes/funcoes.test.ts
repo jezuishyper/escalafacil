@@ -214,6 +214,41 @@ describe('publicarSemana e reabrirSemana', () => {
     await turno('16:24');
     expect((await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA })).alertas).toBe(0);
   });
+  it('recusa intervalo abaixo do mínimo da lei, e aceita depois de ajustar', async () => {
+    const config = db.doc(`orgs/${org}/lojas/${loja1}/config/atual`);
+    const turno = (fim: string, pausaMin: number) => config.update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim, pausaMin }] });
+    await rascunho(loja1, SEMANA, { ana: cincoDias });
+    for (const [fim, pausa, minima] of [['15:20', 45, 60], ['12:10', 10, 15]] as const) { // acima de 6h; de 4h a 6h
+      await turno(fim, pausa);
+      const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'corrigir antes de publicar');
+      expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(['turno-pausa-minima']);
+      await turno(fim, minima);
+    }
+    expect((await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA })).alertas).toBe(0);
+  });
+  it('recusa menos de 11h entre jornadas: na semana, na virada da semana e com cobertura em outra loja', async () => {
+    const regras = async () => {
+      const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'corrigir antes de publicar');
+      return (e.details as { problemas: { regra: string; dia: number }[] }).problemas.map(p => `${p.regra}:${p.dia}`);
+    };
+    const tarde = { id: 'tarde', nome: 'Tarde', codigo: 'T', inicio: '13:00', fim: '20:30', pausaMin: 60 };
+    await db.doc(`orgs/${org}/lojas/${loja1}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 }, tarde] });
+    await rascunho(loja1, SEMANA, { ana: [T('tarde'), T(), T(), T(), T(), F, F] }); // 20h30 → 7h = 10h30
+    expect(await regras()).toEqual(['descanso-entre-jornadas:1']);
+    await rascunho(loja1, '2026-12-28', { ana: [F, T(), T(), T(), F, T(), T('tarde')] });
+    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    expect(await regras()).toContain('descanso-entre-jornadas:0');
+    // Cobertura aprovada quando cabia; depois a escala da loja dela mudou e deixou de caber.
+    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/2026-12-28/linhas/ana`).delete();
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+    await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
+    await db.doc(`orgs/${org}/lojas/${loja2}/config/atual`).update({ turnos: [tarde] });
+    await rascunho(loja1, SEMANA, { ana: [F, F, F, F, T(), T(), F] });
+    const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'tarde', dia: SEMANA });
+    await aprovarCobertura(ctx('sup'), { org, id });
+    await rascunho(loja1, SEMANA, { ana: [F, T(), T(), T(), T(), F, F] });
+    expect(await regras()).toEqual(['descanso-entre-jornadas:1']);
+  });
   it('semana publicada fica congelada: mudar o turno em Loja só vale para rascunhos', async () => {
     const L = `orgs/${org}/lojas/${loja1}`;
     const OUTRA = '2027-01-11';
@@ -366,6 +401,15 @@ describe('pedirCobertura e aprovarCobertura', () => {
     expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(expect.arrayContaining(['regime-5x2']));
     expect((await db.doc(`orgs/${org}/coberturas/${id}`).get()).get('status')).toBe('pedida');
     expect((await db.doc(`orgs/${org}/jornadas/ana_${SEMANA}`).get()).exists).toBe(false);
+  });
+
+  it('recusa aprovar cobertura num turno com intervalo abaixo do mínimo', async () => {
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+    await db.doc(`orgs/${org}/lojas/${loja2}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:00', pausaMin: 30 }] });
+    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    const { id } = await pedirCobertura(ctx('g2'), pedido());
+    const e = await falha(aprovarCobertura(ctx('dono'), { org, id }), 'failed-precondition', 'fora da regra');
+    expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(['turno-pausa-minima']);
   });
 
   it('recusa aprovar se o descanso entre jornadas não fechar na loja de destino', async () => {

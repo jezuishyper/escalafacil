@@ -661,7 +661,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     if (bloqueios.length) {
       confirmar({
         titulo: 'Corrija antes de publicar',
-        texto: `A semana tem problemas que a lei não deixa passar.${bloqueios.some(p => p.doTurno) ? ` O horário do turno passa do limite: ${gestor() ? 'ajuste o turno em Loja' : 'peça ao supervisor ou ao dono para ajustar o turno em Loja'}.` : ''}`,
+        texto: `A semana tem problemas que a lei não deixa passar.${bloqueios.some(p => p.doTurno) ? ` O horário do turno está fora da lei: ${gestor() ? 'ajuste o turno em Loja' : 'peça ao supervisor ou ao dono para ajustar o turno em Loja'}.` : ''}`,
         lista: explicarProblemas(bloqueios, Object.fromEntries((s.equipe ?? []).map(x => [x.id, x.nome]))).map(i => i.titulo),
         acoes: [], cancelar: 'Entendi',
       });

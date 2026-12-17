@@ -145,6 +145,12 @@ export type Colaborador = {
   semanaDoHistorico?: DataIso;
 };
 
+/**
+ * orgs/{org}/lojas/{loja}/documentos/{colab} — CPF da pessoa (só números), à parte do cadastro
+ * para só o dono e o gerente da loja verem. Usado para reconhecer a pessoa na importação.
+ */
+export type DocumentoColaborador = { cpf: string };
+
 export type StatusSemana = 'rascunho' | 'publicada';
 
 /** orgs/{org}/lojas/{loja}/semanas/{segunda} — rascunho pelo gerente; publicar só o servidor. */

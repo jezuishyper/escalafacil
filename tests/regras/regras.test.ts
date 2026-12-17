@@ -215,6 +215,30 @@ describe('10. jornada (horas em outras lojas) só o dono lê direto', () => {
   });
 });
 
+describe('11. CPF: só o dono e o gerente da loja veem', () => {
+  it('dono e gerente da loja leem e gravam', async () => {
+    for (const uid of ['dono_a', 'ger1']) {
+      await assertSucceeds(getDoc(doc(db(uid), L('loja1', '/documentos/ana'))));
+      await assertSucceeds(getDocs(collection(db(uid), L('loja1', '/documentos'))));
+      await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf: '11144477735' }));
+    }
+  });
+  it('supervisor, leitura, gerente de outra loja e outra empresa não leem', async () => {
+    for (const uid of ['sup_a', 'leit1', 'ger2', 'dono_b', 'desligado']) {
+      await assertFails(getDoc(doc(db(uid), L('loja1', '/documentos/ana'))));
+      await assertFails(getDocs(collection(db(uid), L('loja1', '/documentos'))));
+    }
+    await assertFails(getDoc(doc(db(null), L('loja1', '/documentos/ana'))));
+  });
+  it('só 11 dígitos e nada além do CPF; loja suspensa não grava', async () => {
+    const g = db('ger1');
+    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { cpf: '111.444.777-35' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { cpf: '11144477735', nome: 'Bia' }));
+    await assertFails(setDoc(doc(db('ger3'), L('loja3', '/documentos/bia')), { cpf: '11144477735' }));
+    await assertFails(setDoc(doc(db('sup_a'), L('loja1', '/documentos/bia')), { cpf: '11144477735' }));
+  });
+});
+
 describe('formato do que o navegador grava', () => {
   it('linha precisa ter 7 dias válidos', async () => {
     const g = db('ger1');

@@ -138,6 +138,18 @@ service cloud.firestore {
           allow delete: if false; // desligar = ativo: false, para manter o histórico
         }
 
+        // CPF fica à parte do cadastro: só o dono e o gerente da loja veem (LGPD; o supervisor
+        // e o papel leitura leem o cadastro, mas não o CPF).
+        match /documentos/{colab} {
+          allow read: if temPapelNaLoja(org, loja, ['dono', 'gerente']);
+          allow create, update: if temPapelNaLoja(org, loja, ['dono', 'gerente'])
+            && lojaAtiva(org, loja)
+            && request.resource.data.keys().hasOnly(['cpf'])
+            && request.resource.data.cpf is string
+            && request.resource.data.cpf.matches('^[0-9]{11}$');
+          allow delete: if temPapelNaLoja(org, loja, ['dono', 'gerente']) && lojaAtiva(org, loja);
+        }
+
         match /semanas/{semana} {
           allow read: if acessaLoja(org, loja);
           // O navegador só cria e mexe em rascunho. Publicar e reabrir: só o servidor.

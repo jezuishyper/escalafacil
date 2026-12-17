@@ -49,6 +49,7 @@ export async function semear(amb: RulesTestEnvironment): Promise<void> {
     for (const [loja, status] of [['loja1', 'ativa'], ['loja2', 'ativa'], ['loja3', 'suspensa']]) {
       await set(`orgs/A/lojas/${loja}`, { nome: loja, assinatura: { status, plano: 'mensal' } });
       await set(`orgs/A/lojas/${loja}/colaboradores/ana`, colaborador);
+      await set(`orgs/A/lojas/${loja}/documentos/ana`, { cpf: '52998224725' });
       await set(`orgs/A/lojas/${loja}/semanas/${SEMANA}`, { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
       await set(`orgs/A/lojas/${loja}/semanas/${SEMANA}/linhas/ana`, linha(1, 'ger1'));
       await set(`orgs/A/lojas/${loja}/semanas/${PUBLICADA}`, { status: 'publicada', versao: 1, pacoteUsado: 'phase1', publicadaPor: 'servidor' });

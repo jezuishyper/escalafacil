@@ -129,6 +129,7 @@ input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .
 .cell.hol { background: #E3F1FD; color: #0B3D60; font-weight: 700; }
 .cell.hol:hover { background: #CEE7FB; }
 .cell.gone { background: var(--warn); color: var(--warnInk); font-weight: 700; padding: 4px; }
+.cell.fora { border: 2px dashed var(--pine2); font-weight: 700; padding: 4px; } /* trabalha em outra loja do grupo */
 .cell.gap { min-height: 44px; padding: 6px 4px; border-radius: 12px; background: var(--warn2); color: var(--warnInk); font-weight: 700; }
 .cell.gap:hover { background: #FFBD88; }
 .cell.sel { border-color: var(--pine); }

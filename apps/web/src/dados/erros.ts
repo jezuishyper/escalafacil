@@ -22,7 +22,8 @@ export function mensagemDeErro(e: unknown): string {
   const x = e as { code?: string; message?: string };
   const codigo = x.code ?? '';
   if (codigo.startsWith('functions/') && !['functions/internal', 'functions/unavailable', 'functions/unauthenticated'].includes(codigo) && x.message) {
-    return x.message;
+    // O SDK acrescenta o código HTTP no fim da mensagem ("... [400]"): não interessa a quem usa.
+    return x.message.replace(/\s*\[\d{3}\]$/, '');
   }
   return MENSAGENS[codigo] ?? MENSAGENS[codigo.replace(/^firestore\//, '')] ?? 'Algo deu errado. Tente de novo.';
 }

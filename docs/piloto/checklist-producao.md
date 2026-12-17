@@ -52,6 +52,12 @@ O script:
 3. publica: regras e **índices** do Firestore (`firestore.indexes.json`), regras do Storage, funções e site;
 4. confere o site no ar (`conferir.sh`).
 
+**Primeira publicação num projeto novo (aconteceu no prod em 17/12/2026):**
+- Antes do deploy, crie a regra que apaga imagens antigas das funções (sem ela, o deploy termina com erro):
+  `firebase functions:artifacts:setpolicy --project <projeto> --location southamerica-east1 --days 1 --force`
+- Na 1ª vez, parte das funções pode falhar (permissão do Eventarc ainda se espalhando, erro 409 do depósito interno, builds sem log). Espere uns 5 minutos e rode o deploy de novo: as que subiram são só atualizadas.
+- Se parar em "Loading and analyzing source code" com "fetch failed", é passageiro no computador: rode de novo.
+
 Depois, no console, em Firestore > Índices, espere todos ficarem "Ativado". Leva alguns minutos.
 
 Testado no dev (`deploy.sh dev`): 352 testes passaram, a publicação deu certo e a conferência também.

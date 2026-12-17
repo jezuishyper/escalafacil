@@ -1,0 +1,26 @@
+// Chamadas às funções do servidor (o que o navegador não pode gravar sozinho).
+import type { Membro, ModoEquipe, Papel } from '@escalafacil/tipos';
+import { httpsCallable } from 'firebase/functions';
+import { fb } from './firebase.js';
+
+const chamar = async <E, S>(nome: string, dados: E): Promise<S> => (await httpsCallable<E, S>(fb().funcoes, nome)(dados)).data;
+
+export type DadosNovaLoja = { nome: string; cidade: string; cidadeId?: string; uf: string; segmento: 'comercio' | 'servicos'; cnpj?: string };
+export type ProblemaDoServidor = { colaboradorId?: string; dia: number; regra: string; mensagem: string };
+
+export const criarEmpresa = (d: { nome: string; cnpjRaiz?: string; loja: DadosNovaLoja; dono: { email: string; nome: string } }) =>
+  chamar<typeof d, { org: string; lojaId: string; donoUid: string; link?: string }>('criarEmpresa', d);
+export const criarLoja = (org: string, loja: DadosNovaLoja) => chamar<object, { lojaId: string }>('criarLoja', { org, loja });
+export const convidarMembro = (org: string, d: { email: string; nome: string; papel: Papel; lojas: string[] }) =>
+  chamar<object, { uid: string; link?: string }>('convidarMembro', { org, ...d });
+export const alterarAcesso = (org: string, uid: string, d: Partial<Pick<Membro, 'papel' | 'lojas' | 'ativo'>>) =>
+  chamar<object, Membro>('alterarAcesso', { org, uid, ...d });
+export const alterarModoEquipe = (org: string, modo: ModoEquipe) => chamar<object, { modo: ModoEquipe }>('alterarModoEquipe', { org, modo });
+export const publicarSemana = (org: string, loja: string, semana: string) =>
+  chamar<object, { publicacaoId: string; hash: string; pacote: string; alertas: number }>('publicarSemana', { org, loja, semana });
+export const reabrirSemana = (org: string, loja: string, semana: string, motivo: string) =>
+  chamar<object, { versao: number }>('reabrirSemana', { org, loja, semana, motivo });
+export const pedirCobertura = (org: string, d: { lojaBase: string; lojaDestino: string; colaboradorId: string; turnoId: string; dia: string }) =>
+  chamar<object, { id: string }>('pedirCobertura', { org, ...d });
+export const responderCobertura = (org: string, id: string, aprovar: boolean, motivo?: string) =>
+  chamar<object, { status: 'aprovada' | 'recusada' }>('aprovarCobertura', { org, id, aprovar, ...(motivo ? { motivo } : {}) });

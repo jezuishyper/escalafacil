@@ -1,12 +1,133 @@
-// Tela provisória da Etapa 0. As telas do legado entram na Etapa 4.
+// Entrada do app: conecta ao Firebase, acompanha a sessão e leva cada rota à sua tela.
 import './estilo.css';
+import type { Unsubscribe } from 'firebase/firestore';
+import { minhasEmpresas, observarEmpresa, observarMeuAcesso } from './dados/empresas.js';
+import { conectar } from './dados/firebase.js';
+import { lojasVisiveis } from './dados/lojas.js';
+import { observarSessao, sair } from './dados/sessao.js';
+import { itensDoMenu, moldura } from './app/moldura.js';
+import { acaoGlobal, definirMoldura, estado, hojeEmSaoPaulo, ir, lerRota, ligarEventos, mostrar, redesenhar, type Tela } from './app/nucleo.js';
+import { avisar } from './ui/avisos.js';
+import { telaAdmin } from './telas/admin.js';
+import { telaCoberturas } from './telas/coberturas.js';
+import { telaEmpresa } from './telas/empresa.js';
+import { telaEntrar } from './telas/entrar.js';
+import { telaEquipe } from './telas/equipe.js';
+import { telaEscala } from './telas/escala.js';
+import { telaHistorico } from './telas/historico.js';
+import { telaCarregando, telaEmpresas, telaErroGeral, telaLojas, telaSemEmpresa } from './telas/inicio.js';
+import { telaLoja } from './telas/loja.js';
+import { telaPainel } from './telas/painel-dono.js';
 
-const raiz = document.querySelector<HTMLDivElement>('#app');
-if (raiz) {
-  raiz.innerHTML = `
-    <main class="provisoria">
-      <h1>EscalaFácil 5x2</h1>
-      <p>Nova versão em construção.</p>
-    </main>
-  `;
+let desligarEmpresa: Unsubscribe[] = [];
+
+function fecharEmpresa(): void {
+  desligarEmpresa.forEach(f => f());
+  desligarEmpresa = [];
+  Object.assign(estado, { org: '', empresa: null, membro: null, lojas: undefined });
 }
+
+async function abrirEmpresa(org: string): Promise<boolean> {
+  fecharEmpresa();
+  const v = estado.vinculos?.find(x => x.org === org);
+  if (!v || !estado.usuario) return false;
+  Object.assign(estado, { org, empresa: v.empresa, membro: v.membro });
+  estado.lojas = await lojasVisiveis(org, v.membro).catch(() => []);
+  const uid = estado.usuario.uid;
+  desligarEmpresa.push(observarMeuAcesso(org, uid, async m => {
+    if (!m?.ativo) {
+      // Desativado pelo dono: perde o acesso na hora.
+      estado.vinculos = estado.vinculos?.filter(x => x.org !== org);
+      fecharEmpresa();
+      avisar('Seu acesso a esta empresa foi desligado.');
+      ir({ tela: '' });
+      void rotear();
+      return;
+    }
+    const lojasMudaram = JSON.stringify(m.lojas) !== JSON.stringify(estado.membro?.lojas) || m.papel !== estado.membro?.papel;
+    estado.membro = m;
+    if (lojasMudaram) estado.lojas = await lojasVisiveis(org, m).catch(() => []);
+    void rotear();
+  }));
+  desligarEmpresa.push(observarEmpresa(org, e => { estado.empresa = e; redesenhar(); }));
+  return true;
+}
+
+/** Tela inicial de cada papel. */
+function inicial(): string {
+  const p = estado.membro?.papel;
+  return p === 'dono' || p === 'supervisor' ? 'painel' : 'escala';
+}
+
+let ultimaChave = '';
+async function rotear(): Promise<void> {
+  estado.hoje = hojeEmSaoPaulo();
+  if (estado.usuario === undefined) { mostrar(telaCarregando()); return; }
+  if (!estado.usuario) { ultimaChave = ''; mostrar(telaEntrar()); return; }
+  const r = lerRota();
+  if (r.tela === 'admin') { if (estado.usuario.admin) { ultimaChave = 'admin'; mostrar(telaAdmin()); return; } ir({ tela: '' }); return; }
+  const vinculos = estado.vinculos ?? [];
+  if (!vinculos.length) { ultimaChave = ''; mostrar(telaSemEmpresa()); return; }
+  if (!r.org) {
+    const unica = vinculos[0];
+    if (vinculos.length === 1 && unica && r.tela !== 'empresas') { ir({ org: unica.org, tela: 'inicio' }); return; }
+    ultimaChave = ''; fecharEmpresa(); mostrar(telaEmpresas()); return;
+  }
+  if (r.org !== estado.org) {
+    mostrar(telaCarregando('Abrindo a empresa...'));
+    if (!await abrirEmpresa(r.org)) { ir({ tela: '' }); return; }
+  }
+  const lojas = estado.lojas ?? [];
+  const permitidas = itensDoMenu();
+  const tela = !r.tela || r.tela === 'inicio' ? inicial() : r.tela;
+  const item = permitidas.find(i => i.tela === tela);
+  if (!item) { ir({ org: r.org, tela: inicial() }); return; }
+  if (item.daLoja && !lojas.some(l => l.id === r.loja)) {
+    const unica = lojas[0];
+    if (lojas.length === 1 && unica) { ir({ org: r.org, loja: unica.id, tela }); return; }
+    ultimaChave = `${r.org}/lojas`; mostrar(telaLojas()); return;
+  }
+  // Mesma tela com os mesmos dados: só redesenha (ex.: o próprio acesso mudou um detalhe).
+  const chave = `${r.org}/${r.loja}/${tela}/${r.semana}`;
+  if (chave === ultimaChave) { redesenhar(); return; }
+  ultimaChave = chave;
+  const fabricas: Record<string, () => Tela> = {
+    painel: telaPainel,
+    escala: () => telaEscala(r.loja, r.semana),
+    equipe: () => telaEquipe(r.loja),
+    loja: () => telaLoja(r.loja),
+    empresa: telaEmpresa,
+    historico: telaHistorico,
+    coberturas: telaCoberturas,
+  };
+  mostrar((fabricas[tela] ?? telaLojas)());
+}
+
+async function iniciar(): Promise<void> {
+  ligarEventos();
+  definirMoldura(moldura);
+  acaoGlobal('sair', async () => { fecharEmpresa(); await sair(); ir({ tela: '' }); });
+  acaoGlobal('recarregar', () => location.reload());
+  acaoGlobal('trocar-loja', el => { const r = lerRota(); ir({ ...r, loja: (el as HTMLSelectElement).value }); });
+  mostrar(telaCarregando());
+  try {
+    await conectar();
+  } catch {
+    mostrar(telaErroGeral('Não foi possível conectar. Confira a internet e tente de novo.'));
+    return;
+  }
+  window.addEventListener('hashchange', () => { void rotear(); });
+  observarSessao(async u => {
+    fecharEmpresa();
+    estado.usuario = u;
+    estado.vinculos = undefined;
+    ultimaChave = '';
+    if (u) {
+      mostrar(telaCarregando('Entrando...'));
+      try { estado.vinculos = await minhasEmpresas(u.uid); } catch { mostrar(telaErroGeral('Não foi possível carregar suas empresas.')); return; }
+    }
+    await rotear();
+  });
+}
+
+void iniciar();

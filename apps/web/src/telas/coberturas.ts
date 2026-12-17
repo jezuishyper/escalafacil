@@ -6,7 +6,7 @@ import { observarCoberturas, type CoberturaComId } from '../dados/coberturas.js'
 import { observarGrupos, type GrupoComId } from '../dados/empresas.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { detalhesDoErro, mensagemDeErro } from '../dados/erros.js';
-import { pedirCobertura, responderCobertura, type ProblemaDoServidor } from '../dados/funcoes.js';
+import { cancelarCobertura, pedirCobertura, responderCobertura, type ProblemaDoServidor } from '../dados/funcoes.js';
 import { lojaGravavel, observarConfig } from '../dados/lojas.js';
 import { avisar, confirmar } from '../ui/avisos.js';
 import { carregando, diaMes, esc, falhou, se, vazio } from '../ui/html.js';
@@ -79,6 +79,34 @@ export function telaCoberturas(): Tela {
     }
   }
 
+  const responde = (c: CoberturaComId) => c.status === 'pedida' && (papel === 'dono' || papel === 'supervisor') && acessa(c.lojaBase) && acessa(c.lojaDestino);
+  /** As mesmas regras do servidor. Quem pode recusar o pedido não precisa também do cancelar. */
+  const cancela = (c: CoberturaComId) => (c.status === 'aprovada' ? (papel === 'dono' || papel === 'supervisor') && acessa(c.lojaBase) && acessa(c.lojaDestino)
+    : c.status === 'pedida' && papel !== 'leitura' && acessa(c.lojaDestino) && !responde(c));
+
+  function cancelar(c: CoberturaComId): void {
+    const aprovada = c.status === 'aprovada';
+    confirmar({
+      titulo: aprovada ? 'Cancelar a cobertura?' : 'Cancelar o pedido?',
+      texto: `${nomePessoa(c)} em ${c.nomeLojaDestino ?? nomeLoja(c.lojaDestino)}, ${diaMes(c.dia)}.${aprovada ? ' O dia sai das horas da pessoa e deixa de contar no mínimo do setor.' : ''} As duas lojas veem o aviso na Escala.`,
+      campo: { rotulo: 'Motivo', dica: 'As duas lojas veem este motivo.', max: 500 },
+      cancelar: 'Voltar',
+      acoes: [{
+        rotulo: aprovada ? 'Cancelar a cobertura' : 'Cancelar o pedido', executar: async motivo => {
+          try {
+            const { publicadas } = await cancelarCobertura(org, c.id, motivo);
+            if (publicadas.length) {
+              confirmar({
+                titulo: 'Cobertura cancelada', texto: 'As duas lojas foram avisadas. Semana publicada não muda sozinha:',
+                lista: publicadas.map(l => `Em ${l}, a semana já está publicada. Se a escala precisar mudar, reabra com um motivo.`), acoes: [], cancelar: 'Entendi',
+              });
+            } else avisar(`${aprovada ? 'Cobertura cancelada' : 'Pedido cancelado'}. As duas lojas foram avisadas.`);
+          } catch (e) { avisar(mensagemDeErro(e)); }
+        },
+      }],
+    });
+  }
+
   function formulario(): string {
     const f = s.form;
     const podem = lojas.filter(l => lojaGravavel(l) && acessa(l.id));
@@ -121,7 +149,6 @@ export function telaCoberturas(): Tela {
       }
       if (s.erro) return falhou(s.erro);
       const lista = s.lista;
-      const aprova = papel === 'dono' || papel === 'supervisor';
       return `
         <h1>Coberturas</h1>
         <p class="muted">Alguém de outra loja do grupo cobre um turno aqui. As horas contam para a pessoa nas duas lojas.</p>
@@ -133,9 +160,9 @@ export function telaCoberturas(): Tela {
             <tbody>${lista.map(c => `<tr>
               <td>${diaMes(c.dia)}</td>
               <th scope="row">${esc(nomePessoa(c))}<div class="muted">${c.funcao ? `${esc(c.funcao)}, ` : ''}de ${esc(c.nomeLojaBase ?? nomeLoja(c.lojaBase))}</div></th>
-              <td>${esc(nomeLoja(c.lojaDestino))}<div class="muted">${esc([nomeSetor(c), nomeTurno(c)].filter(Boolean).join(', '))}</div></td>
+              <td>${esc(c.nomeLojaDestino ?? nomeLoja(c.lojaDestino))}<div class="muted">${esc([nomeSetor(c), nomeTurno(c)].filter(Boolean).join(', '))}</div></td>
               <td>${c.status === 'pedida' ? `<span class="tag warn">${STATUS[c.status]}</span>` : STATUS[c.status]}${c.motivo ? `<div class="muted">${esc(c.motivo)}</div>` : ''}</td>
-              <td>${c.status === 'pedida' && aprova && acessa(c.lojaBase) && acessa(c.lojaDestino) ? `<div class="row" style="justify-content:flex-end">
+              <td>${cancela(c) ? `<div class="row" style="justify-content:flex-end"><button type="button" class="btn bare" data-acao="cancelar" data-id="${esc(c.id)}">${c.status === 'aprovada' ? 'Cancelar' : 'Cancelar o pedido'}</button></div>` : ''}${responde(c) ? `<div class="row" style="justify-content:flex-end">
                 <button type="button" class="btn main" data-acao="aprovar" data-id="${esc(c.id)}">Aprovar</button>
                 <button type="button" class="btn bare" data-acao="recusar" data-id="${esc(c.id)}">Recusar</button></div>` : ''}</td>
             </tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nenhuma cobertura de hoje em diante.</p>'}
@@ -165,6 +192,7 @@ export function telaCoberturas(): Tela {
       },
       pedir: el => { if ((el as HTMLFormElement).reportValidity()) void pedir(); },
       aprovar: el => { const c = s.lista?.find(x => x.id === el.dataset.id); if (c) responder(c, true); },
+      cancelar: el => { const c = s.lista?.find(x => x.id === el.dataset.id); if (c) cancelar(c); },
       recusar: el => { const c = s.lista?.find(x => x.id === el.dataset.id); if (c) responder(c, false); },
     },
   };

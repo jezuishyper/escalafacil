@@ -71,12 +71,16 @@ export type Cobertura = {
   nome?: string;
   funcao?: string;
   nomeLojaBase?: string;
+  nomeLojaDestino?: string;
   turno?: { nome: string; inicio: Horario; fim: Horario; pausaMin: number };
   status: StatusCobertura;
   pedidaPor: string;
   pedidaEm: Carimbo;
   aprovadaPor?: string;
   aprovadaEm?: Carimbo;
+  canceladaPor?: string;
+  canceladaEm?: Carimbo;
+  /** Da recusa ou do cancelamento. */
   motivo?: string;
 };
 

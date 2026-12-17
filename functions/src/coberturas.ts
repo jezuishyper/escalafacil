@@ -4,9 +4,9 @@ import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import {
   minutosLiquidos, segundaDaSemana, semanasParaLer, somarDias, validarSemana, type Celula, type EntradaMotor, type JornadaExterna, type Problema,
 } from '@escalafacil/motor';
-import type { Cobertura, ConfigLoja, Empresa, Ferias, HorasEmOutrasLojas, Jornada } from '@escalafacil/tipos';
+import type { Cobertura, ConfigLoja, Empresa, Ferias, HorasEmOutrasLojas, Jornada, Semana } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
-import { acessaLoja, erro, exigirData, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, lojaGravavel, type Contexto } from './comum.js';
+import { acessaLoja, erro, exigirData, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, horaNoFuso, lojaGravavel, type Contexto } from './comum.js';
 import { lerDadosDaLoja, lerRetratos, montarEntrada, type DadosDaLoja } from './entrada.js';
 
 async function exigirCompartilhada(ctx: Contexto, org: string, tx: Transaction): Promise<void> {
@@ -42,7 +42,7 @@ export async function pedirCobertura(ctx: Contexto, dados: Record<string, unknow
     await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], lojaDestino, tx);
     await exigirCompartilhada(ctx, org, tx);
     // As duas lojas precisam aceitar escrita: suspensa ou cancelada fica só em leitura.
-    const [, dadosDaBase] = await Promise.all([lojaGravavel(ctx, org, lojaDestino, tx), lojaGravavel(ctx, org, lojaBase, tx)]);
+    const [dadosDoDestino, dadosDaBase] = await Promise.all([lojaGravavel(ctx, org, lojaDestino, tx), lojaGravavel(ctx, org, lojaBase, tx)]);
     const grupos = await tx.get(ctx.db.collection(`orgs/${org}/grupos`).where('lojas', 'array-contains', lojaDestino));
     if (!grupos.docs.some(g => (g.get('lojas') as string[]).includes(lojaBase))) {
       throw erro('failed-precondition', 'As duas lojas precisam estar no mesmo grupo para dividir a equipe.');
@@ -62,7 +62,7 @@ export async function pedirCobertura(ctx: Contexto, dados: Record<string, unknow
     const ref = ctx.db.collection(`orgs/${org}/coberturas`).doc();
     const cobertura: Omit<Cobertura, 'pedidaEm'> = {
       colaboradorId, lojaBase, lojaDestino, dia, turnoId, setor, status: 'pedida', pedidaPor: ctx.uid,
-      nome: String(colab.get('nome')), funcao: String(colab.get('funcao') ?? ''), nomeLojaBase: dadosDaBase.nome, turno: turnoVisivel(turno),
+      nome: String(colab.get('nome')), funcao: String(colab.get('funcao') ?? ''), nomeLojaBase: dadosDaBase.nome, nomeLojaDestino: dadosDoDestino.nome, turno: turnoVisivel(turno),
     };
     tx.set(ref, { ...cobertura, pedidaEm: FieldValue.serverTimestamp() });
     registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `pediu cobertura de ${String(colab.get('nome'))} em ${dia}`, lojaId: lojaDestino, detalhes: { lojaBase, colaboradorId } });
@@ -176,6 +176,56 @@ export async function aprovarCobertura(ctx: Contexto, dados: { org?: unknown; id
   });
 }
 
+/**
+ * Cancela uma cobertura pedida ou aprovada, com motivo. Quem pode: o pedido sem resposta, quem gere a
+ * loja que pediu; a aprovada, só quem poderia aprovar (dono, ou supervisor com as duas lojas).
+ * A aprovada sai das horas da pessoa. As duas lojas são avisadas: cada uma tem o seu registro na
+ * Auditoria, e a tela Escala das duas mostra o aviso enquanto o dia não passar.
+ * Devolve as lojas cuja semana já está publicada: elas não mudam sozinhas.
+ */
+export async function cancelarCobertura(ctx: Contexto, dados: { org?: unknown; id?: unknown; motivo?: unknown }): Promise<{ status: 'cancelada'; publicadas: string[] }> {
+  const org = exigirTexto(dados.org, 'a empresa', 60);
+  const id = exigirTexto(dados.id, 'a cobertura', 60);
+  const motivo = exigirTexto(dados.motivo, 'o motivo', 500);
+  return ctx.db.runTransaction(async tx => {
+    const membro = await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], undefined, tx);
+    const ref = ctx.db.doc(`orgs/${org}/coberturas/${id}`);
+    const c = (await tx.get(ref)).data() as Cobertura | undefined;
+    if (!c) throw erro('not-found', 'Cobertura não encontrada.');
+    if (!acessaLoja(membro, c.lojaBase) && !acessaLoja(membro, c.lojaDestino)) throw erro('permission-denied', 'Você não tem acesso a esta cobertura.');
+    if (c.status !== 'pedida' && c.status !== 'aprovada') throw erro('failed-precondition', 'Esta cobertura já foi recusada ou cancelada.');
+    const aprovada = c.status === 'aprovada';
+    if (aprovada && (membro.papel === 'gerente' || !acessaLoja(membro, c.lojaBase) || !acessaLoja(membro, c.lojaDestino))) {
+      throw erro('permission-denied', 'Cobertura aprovada só é cancelada pelo dono ou por um supervisor das duas lojas.');
+    }
+    if (!aprovada && !acessaLoja(membro, c.lojaDestino)) throw erro('permission-denied', 'O pedido só é cancelado pela loja que pediu.');
+    const [base, destino] = await Promise.all([lojaGravavel(ctx, org, c.lojaBase, tx), lojaGravavel(ctx, org, c.lojaDestino, tx)]);
+    const hoje = hojeNoFuso(ctx.agora, destino.fuso);
+    if (aprovada && (c.dia < hoje || (c.dia === hoje && !!c.turno && c.turno.inicio <= horaNoFuso(ctx.agora, destino.fuso)))) {
+      throw erro('failed-precondition', 'O turno desta cobertura já começou ou já passou: as horas trabalhadas ficam registradas.');
+    }
+
+    const semana = segundaDaSemana(c.dia);
+    const jornadaRef = ctx.db.doc(`orgs/${org}/jornadas/${c.colaboradorId}_${semana}`);
+    const [jornadaSnap, ...semanas] = await Promise.all([
+      tx.get(jornadaRef), ...[c.lojaBase, c.lojaDestino].map(l => tx.get(ctx.db.doc(`orgs/${org}/lojas/${l}/semanas/${semana}`))),
+    ]);
+    const jornada = jornadaSnap.data() as Jornada | undefined;
+    const doDia = jornada?.dias.find(x => x.data === c.dia && x.lojaId === c.lojaDestino);
+    if (aprovada && jornada && doDia) {
+      const dias = jornada.dias.filter(x => x !== doDia);
+      const { [c.lojaDestino]: antes = 0, ...outras } = jornada.minutosPorLoja;
+      const restam = antes - minutosLiquidos(doDia);
+      if (dias.length) tx.update(jornadaRef, { dias, minutosPorLoja: { ...outras, ...(restam > 0 ? { [c.lojaDestino]: restam } : {}) }, atualizadoEm: FieldValue.serverTimestamp() });
+      else tx.delete(jornadaRef);
+    }
+    tx.update(ref, { status: 'cancelada', motivo, canceladaPor: ctx.uid, canceladaEm: FieldValue.serverTimestamp() });
+    const oQue = `cancelou ${aprovada ? 'a cobertura' : 'o pedido de cobertura'} de ${c.nome ?? 'pessoa de outra loja'} em ${c.dia}: ${motivo}`;
+    for (const lojaId of [c.lojaBase, c.lojaDestino]) registrar(ctx.db, tx, org, { quem: ctx.uid, oQue, lojaId, detalhes: { cobertura: id } });
+    const publicadas = [base, destino].filter((_, i) => aprovada && (semanas[i]?.data() as Semana | undefined)?.status === 'publicada').map(l => l.nome);
+    return { status: 'cancelada' as const, publicadas };
+  });
+}
 
 /**
  * Para a tela validar a escala igual ao servidor no modo compartilhada: devolve, para as

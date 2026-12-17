@@ -14,8 +14,8 @@ import { detalhesDoErro, mensagemDeErro } from '../dados/erros.js';
 import {
   caderno, ConflitoDeVersao, garantirRascunho, gravarLinha, lerVariasSemanas, lerLinha, observarSemana, type EstadoSemana, type SemanasVizinhas,
 } from '../dados/escala.js';
-import { observarQuemVem, type CoberturaComId } from '../dados/coberturas.js';
-import { quemVemCobrir } from '../escala/coberturas.js';
+import { observarDasLojas, observarQuemVem, type CoberturaComId } from '../dados/coberturas.js';
+import { avisosDeCancelamento, quemVemCobrir } from '../escala/coberturas.js';
 import { gravacoesDaCorrecao, linhaNova, mudancaDaPessoa, type Gravacao } from '../escala/gravacoes.js';
 import { atualizarHorarios, horasEmOutrasLojas, publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
 import { paraHorasExternas } from '../escala/externas.js';
@@ -57,6 +57,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     ferias: undefined as FeriasComId[] | undefined,
     /** Coberturas em que alguém de outra loja vem trabalhar nesta. */
     coberturas: [] as CoberturaComId[],
+    /** Coberturas de hoje em diante em que esta loja recebe ou manda alguém: para avisar dos cancelamentos. */
+    daLoja: [] as CoberturaComId[],
     /** Não deu para buscar as horas em outras lojas (sem internet, por exemplo). */
     semExternas: false,
     erro: '',
@@ -608,6 +610,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       </div>
       ${s.loja && !lojaGravavel(s.loja) ? `<div class="alert" role="status">A assinatura desta loja está ${s.loja.assinatura.status === 'cancelada' ? 'cancelada' : 'suspensa'}: a escala fica só para consulta.</div>` : ''}
       ${publicada() && !antesDaLei() ? '<div class="good" role="status">Semana publicada. Para mudar, reabra com o motivo: a versão publicada fica guardada no histórico.</div>' : ''}
+      ${canceladas()}
       ${mudouDesdeAPublicacao().length ? `<div class="alert between" role="status"><span>Esta semana usa os horários de quando foi publicada. A loja mudou depois.</span>
         ${c && editavel() ? `<button type="button" class="btn clear" data-acao="atualizar-horarios" ${ocupado}>Atualizar para os turnos de hoje</button>` : ''}</div>` : ''}
       ${s.semExternas ? '<div class="alert" role="status">Não deu para buscar as horas desta equipe em outras lojas. A conferência da tela pode deixar passar algo; o servidor confere tudo ao publicar.</div>' : ''}
@@ -739,6 +742,23 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         },
       }],
     });
+  }
+
+  const VISTOS = 'escalafacil:cancelamentos-vistos';
+  const vistos = (): string[] => { try { return JSON.parse(localStorage.getItem(VISTOS) ?? '[]') as string[]; } catch { return []; } };
+  /** Aviso às duas lojas: fica até a pessoa marcar que viu (neste aparelho) ou o dia passar. */
+  function canceladas(): string {
+    return avisosDeCancelamento(s.daLoja, lojaId, estado.usuario?.uid ?? '', estado.hoje, vistos()).map(c => {
+      const recebe = c.lojaDestino === lojaId;
+      const nome = c.nome ?? 'Pessoa de outra loja';
+      const onde = `${diaMes(c.dia)}${c.turno ? `, ${c.turno.nome}` : ''}`;
+      const texto = !c.aprovadaPor ? `O pedido de cobertura de ${nome} em ${onde}, foi cancelado.`
+        : recebe ? `Cobertura cancelada: ${nome} não vem mais em ${onde}. O dia deixou de contar no mínimo do setor.`
+          : `Cobertura cancelada: ${nome} não vai mais para ${c.nomeLojaDestino ?? 'a outra loja'} em ${onde}. Confira a semana desta pessoa aqui.`;
+      return `<div class="alert between" role="status"><span>${esc(texto)}${c.motivo ? `<br>Motivo: ${esc(c.motivo)}` : ''}</span>
+        <span class="row">${segundaDaSemana(c.dia) !== segunda ? `<button type="button" class="btn clear" data-acao="ver-semana-da-cobertura" data-dia="${esc(c.dia)}">Ver a semana</button>` : ''}
+        <button type="button" class="btn clear" data-acao="cancelamento-visto" data-id="${esc(c.id)}">Entendi</button></span></div>`;
+    }).join('');
   }
 
   /** Mostra o antes e o depois; só troca com o ok de quem pediu. */
@@ -878,8 +898,18 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       ];
       if (estado.empresa?.modoEquipe === 'compartilhada') {
         desligar.push(observarQuemVem(org, lojaId, segunda, somarDias(segunda, 6), l => { s.coberturas = l; redesenhar(); }, () => avisar('Não deu para buscar quem vem de outra loja. Veja em Coberturas.')));
-        horasEmOutrasLojas(org, lojaId, segunda).then(r => { s.externas = paraHorasExternas(r.semanas); redesenhar(); },
-          () => { s.externas = {}; s.semExternas = true; redesenhar(); });
+        const lerHoras = () => horasEmOutrasLojas(org, lojaId, segunda).then(r => { s.externas = paraHorasExternas(r.semanas); s.semExternas = false; redesenhar(); },
+          () => { s.externas ??= {}; s.semExternas = true; redesenhar(); });
+        void lerHoras();
+        let aprovadas: string | undefined;
+        desligar.push(observarDasLojas(org, [lojaId], estado.hoje, l => {
+          s.daLoja = l;
+          // Aprovou ou cancelou com a tela aberta: as horas da equipe em outras lojas mudaram.
+          const agora = l.filter(c => c.lojaBase === lojaId && c.status === 'aprovada').map(c => c.id).sort().join();
+          if (aprovadas !== undefined && agora !== aprovadas) void lerHoras();
+          aprovadas = agora;
+          redesenhar();
+        }, () => undefined));
       } else s.externas = {};
       lerVariasSemanas(org, lojaId, semanasParaLer(segunda).filter(x => x !== segunda)).then(m => { s.vizinhas = m; redesenhar(); }, falhar);
       return () => desligar.forEach(f => f());
@@ -929,6 +959,11 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
           if (f) abrirPainel({ tipo: 'cobrir', falta: f });
         }
       },
+      'cancelamento-visto': el => {
+        try { localStorage.setItem(VISTOS, JSON.stringify([...vistos(), el.dataset.id].slice(-200))); } catch { /* sem espaço no aparelho: o aviso volta na próxima vez */ }
+        redesenhar();
+      },
+      'ver-semana-da-cobertura': el => ir({ org, loja: lojaId, tela: 'escala', semana: segundaDaSemana(el.dataset.dia ?? segunda) }),
       refazer: el => refazer(el.dataset.id ?? ''),
       descartar: el => descartar(el.dataset.id ?? ''),
       montar,

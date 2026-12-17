@@ -13,13 +13,19 @@ export function observarQuemVem(org: string, loja: string, de: string, ate: stri
     s => aoMudar(s.docs.map(x => ({ id: x.id, ...x.data() as Cobertura }))), aoFalhar);
 }
 
+const ler = (d: { docs: { id: string; data(): unknown }[] }): CoberturaComId[] => d.docs.map(x => ({ id: x.id, ...x.data() as Cobertura }));
+
 export function observarCoberturas(org: string, membro: Membro, desde: string, aoMudar: (c: CoberturaComId[]) => void, aoFalhar: (e: unknown) => void): Unsubscribe {
   const base = collection(fb().db, C.coberturas(org));
-  const ler = (d: { docs: { id: string; data(): unknown }[] }) => d.docs.map(x => ({ id: x.id, ...x.data() as Cobertura }));
   if (membro.papel === 'dono') {
     return onSnapshot(query(base, where('dia', '>=', desde), orderBy('dia')), s => aoMudar(ler(s)), aoFalhar);
   }
-  const lojas = membro.lojas.slice(0, 30);
+  return observarDasLojas(org, membro.lojas.slice(0, 30), desde, aoMudar, aoFalhar);
+}
+
+/** Coberturas em que as lojas recebem ou mandam alguém. */
+export function observarDasLojas(org: string, lojas: string[], desde: string, aoMudar: (c: CoberturaComId[]) => void, aoFalhar: (e: unknown) => void): Unsubscribe {
+  const base = collection(fb().db, C.coberturas(org));
   if (!lojas.length) { aoMudar([]); return () => undefined; }
   const partes: Record<'destino' | 'base', CoberturaComId[]> = { destino: [], base: [] };
   const juntar = () => aoMudar([...new Map([...partes.destino, ...partes.base].map(c => [c.id, c])).values()].sort((a, b) => a.dia.localeCompare(b.dia)));

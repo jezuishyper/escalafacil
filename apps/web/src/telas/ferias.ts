@@ -18,7 +18,7 @@ function contar(feito: string, r: ResultadoDasFerias): void {
   const pontos = [
     ...(r.reabertas.length ? [`Publique de novo: ${semanas(r.reabertas).join('; ')}. ${r.reabertas.length === 1 ? 'Ela voltou' : 'Elas voltaram'} para rascunho.`] : []),
     ...(r.passadas.length ? [`Sem mudança, porque já ${r.passadas.length === 1 ? 'passou' : 'passaram'}: ${semanas(r.passadas).join('; ')}.`] : []),
-    ...(r.coberturas.length ? [`Atenção: já havia cobertura aprovada em outra loja em ${r.coberturas.map(diaMes).join(', ')}. Combine com a outra loja.`] : []),
+    ...(r.coberturas.length ? [`Atenção: já havia cobertura aprovada em outra loja em ${r.coberturas.map(diaMes).join(', ')}. Combine com a outra loja; se a pessoa não for mais, o dono ou o supervisor cancela em Coberturas.`] : []),
   ];
   if (pontos.length) confirmar({ titulo: feito, lista: pontos, acoes: [], cancelar: 'Entendi' });
   else avisar(`${feito}. A escala de todas as semanas do período já mostra a mudança.`);

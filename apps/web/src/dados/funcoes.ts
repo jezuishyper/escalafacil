@@ -33,5 +33,7 @@ export const horasEmOutrasLojas = (org: string, loja: string, semana: string) =>
   chamar<object, { semanas: HorasEmOutrasLojas }>('horasEmOutrasLojas', { org, loja, semana });
 export const pedirCobertura = (org: string, d: { lojaBase: string; lojaDestino: string; colaboradorId: string; turnoId: string; setor: string; dia: string }) =>
   chamar<object, { id: string }>('pedirCobertura', { org, ...d });
+export const cancelarCobertura = (org: string, id: string, motivo: string) =>
+  chamar<object, { status: 'cancelada'; publicadas: string[] }>('cancelarCobertura', { org, id, motivo });
 export const responderCobertura = (org: string, id: string, aprovar: boolean, motivo?: string) =>
   chamar<object, { status: 'aprovada' | 'recusada' }>('aprovarCobertura', { org, id, aprovar, ...(motivo ? { motivo } : {}) });

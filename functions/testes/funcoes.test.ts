@@ -1,7 +1,7 @@
 // Testes das funções do servidor nos emuladores de Auth e Firestore.
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { aprovarCobertura, horasEmOutrasLojas, pedirCobertura } from '../src/coberturas.js';
+import { aprovarCobertura, cancelarCobertura, horasEmOutrasLojas, pedirCobertura } from '../src/coberturas.js';
 import { alterarModoEquipe, criarEmpresa } from '../src/empresa.js';
 import { cancelarFerias, marcarFerias } from '../src/ferias.js';
 import { criarLoja } from '../src/lojas.js';
@@ -452,6 +452,79 @@ describe('pedirCobertura e aprovarCobertura', () => {
     expect(await aprovarCobertura(ctx('dono'), { org, id: outro.id, aprovar: false, motivo: 'Já resolvido' })).toEqual({ status: 'recusada' });
     expect(await auditoria('recusou a cobertura de Ana Souza')).toHaveLength(1);
 
+  });
+});
+
+describe('cancelarCobertura', () => {
+  const pedido = (dia = '2027-01-09') => ({ org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia });
+  const cancelar = (uid: string, id: string, motivo = 'A equipe da loja voltou') => cancelarCobertura(ctx(uid), { org, id, motivo });
+  const ver = async (id: string) => (await db.doc(`orgs/${org}/coberturas/${id}`).get()).data();
+  const jornada = async () => (await db.doc(`orgs/${org}/jornadas/ana_${SEMANA}`).get()).data();
+  beforeEach(async () => {
+    await montarEmpresa();
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+    await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
+    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), F, F, F, F] });
+  });
+
+  it('pedido sem resposta: quem gere a loja que pediu cancela; a loja da pessoa e a leitura não', async () => {
+    const { id } = await pedirCobertura(ctx('g2'), pedido());
+    await falha(cancelar('g1', id), 'permission-denied', 'loja que pediu');
+    await falha(cancelar('leit', id), 'permission-denied');
+    await falha(cancelar('g2', id, ' '), 'invalid-argument', 'motivo');
+    expect(await cancelar('g2', id)).toEqual({ status: 'cancelada', publicadas: [] });
+    expect(await ver(id)).toMatchObject({ status: 'cancelada', motivo: 'A equipe da loja voltou', canceladaPor: 'g2', nomeLojaDestino: 'Bairro' });
+    await falha(cancelar('g2', id), 'failed-precondition', 'já foi recusada ou cancelada');
+    await falha(aprovarCobertura(ctx('sup'), { org, id }), 'failed-precondition', 'já foi respondida');
+  });
+
+  it('aprovada: só o dono ou o supervisor das duas lojas; tira só aquele dia das horas da pessoa', async () => {
+    const [sexta, sabado] = [await pedirCobertura(ctx('g2'), pedido('2027-01-08')), await pedirCobertura(ctx('g2'), pedido())];
+    for (const x of [sexta, sabado]) await aprovarCobertura(ctx('sup'), { org, id: x.id });
+    expect((await jornada())?.minutosPorLoja).toEqual({ [loja2]: 880 });
+    await falha(cancelar('g2', sexta.id), 'permission-denied', 'supervisor das duas lojas');
+    await db.doc(`orgs/${org}/members/sup`).update({ lojas: [loja2] });
+    await falha(cancelar('sup', sexta.id), 'permission-denied', 'supervisor das duas lojas');
+    await db.doc(`orgs/${org}/members/sup`).update({ lojas: [loja1, loja2] });
+    await cancelar('sup', sexta.id);
+    expect(await jornada()).toMatchObject({ minutosPorLoja: { [loja2]: 440 }, dias: [{ data: '2027-01-09' }] });
+    await cancelar('dono', sabado.id);
+    expect(await jornada()).toBeUndefined();
+    expect((await horasEmOutrasLojas(ctx('g1'), { org, loja: loja1, semana: SEMANA })).semanas).toEqual({});
+  });
+
+  it('as duas lojas são avisadas, e quem cancela fica sabendo quais semanas já estão publicadas', async () => {
+    await rascunho(loja2, SEMANA, { bruno: cincoDias });
+    const { id } = await pedirCobertura(ctx('g2'), pedido());
+    await aprovarCobertura(ctx('sup'), { org, id });
+    await publicarSemana(ctx('g2'), { org, loja: loja2, semana: SEMANA });
+    expect(await cancelar('sup', id)).toEqual({ status: 'cancelada', publicadas: ['Bairro'] });
+    const registros = (await db.collection(`orgs/${org}/auditoria`).get()).docs.map(d => d.data()).filter(r => String(r.oQue).startsWith('cancelou a cobertura de Ana Souza'));
+    expect(registros.map(r => r.lojaId as string).sort()).toEqual([loja1, loja2].sort());
+    await atualizarResumo(db, org, loja2, SEMANA, AGORA);
+    expect((await db.doc(`orgs/${org}/lojas/${loja2}/resumos/${SEMANA}`).get()).get('coberturas')).toBe(0);
+    // Sem cobertura de hoje em diante, dá para voltar ao modo independentes.
+    expect(await alterarModoEquipe(ctx('dono'), { org, modo: 'independentes' })).toEqual({ modo: 'independentes' });
+  });
+
+  it('turno que já começou ou já passou não é cancelado: as horas foram trabalhadas', async () => {
+    const { id } = await pedirCobertura(ctx('g2'), pedido());
+    await aprovarCobertura(ctx('sup'), { org, id });
+    const em = (agora: string) => cancelarCobertura({ ...ctx('sup'), agora: new Date(agora) }, { org, id, motivo: 'x' });
+    await falha(em('2027-01-10T12:00:00Z'), 'failed-precondition', 'já começou ou já passou');
+    await falha(em('2027-01-09T10:00:00Z'), 'failed-precondition', 'já começou ou já passou'); // 7h em São Paulo
+    expect((await em('2027-01-09T09:59:00Z')).status).toBe('cancelada');
+  });
+
+  it('loja suspensa: não cancela, seja qual for das duas', async () => {
+    const { id } = await pedirCobertura(ctx('g2'), pedido());
+    await aprovarCobertura(ctx('sup'), { org, id });
+    for (const loja of [loja1, loja2]) {
+      await db.doc(`orgs/${org}/lojas/${loja}`).update({ 'assinatura.status': 'suspensa' });
+      await falha(cancelar('dono', id), 'failed-precondition', 'só para consulta');
+      await db.doc(`orgs/${org}/lojas/${loja}`).update({ 'assinatura.status': 'ativa' });
+    }
+    expect((await ver(id))?.status).toBe('aprovada');
   });
 });
 

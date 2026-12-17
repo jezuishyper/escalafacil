@@ -14,6 +14,15 @@ export type QuemVem = {
   minutos: number;
 };
 
+/**
+ * Coberturas canceladas que esta loja precisa saber (a que receberia e a da pessoa), de hoje em diante:
+ * fora as que a própria pessoa cancelou e as que ela já marcou como vistas.
+ */
+export function avisosDeCancelamento<C extends Cobertura & { id: string }>(coberturas: C[], loja: string, uid: string, hoje: string, vistos: string[]): C[] {
+  return coberturas.filter(c => c.status === 'cancelada' && (c.lojaDestino === loja || c.lojaBase === loja)
+    && c.dia >= hoje && c.canceladaPor !== uid && !vistos.includes(c.id));
+}
+
 export function quemVemCobrir(coberturas: Cobertura[], segunda: string): QuemVem[] {
   const datas = Array.from({ length: 7 }, (_, d) => somarDias(segunda, d));
   const pessoas = new Map<string, QuemVem>();

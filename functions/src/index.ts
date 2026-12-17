@@ -11,6 +11,7 @@ import { onCall, onRequest, type CallableRequest } from 'firebase-functions/v2/h
 import { segundaDaSemana } from '@escalafacil/motor';
 import type { Cobertura } from '@escalafacil/tipos';
 import type { Contexto } from './comum.js';
+import { noEmulador, projetoAtual } from './google.js';
 import { aprovarCobertura as aprovar, cancelarCobertura as cancelarCob, horasEmOutrasLojas as horasFora, pedirCobertura as pedir } from './coberturas.js';
 import { alterarModoEquipe as alterarModo, criarEmpresa as criarEmp } from './empresa.js';
 import { registrarEnvio as registrarEnv } from './envios.js';
@@ -32,8 +33,15 @@ const balde = (): Balde => getStorage().bucket();
 /** Chave dos links assinados dos PDFs: só no Secret Manager (firebase functions:secrets:set CHAVE_LINKS_PDF). */
 const chaveDosLinks = defineSecret('CHAVE_LINKS_PDF');
 
+/**
+ * Emulador local (projeto demo-*): o emulador de Auth não faz a verificação em duas etapas por
+ * aplicativo, então ela é dispensada lá. No dev e no prod, o token precisa vir com o segundo fator.
+ */
+const emuladorLocal = noEmulador() && projetoAtual().startsWith('demo-');
+
 const contexto = (req: CallableRequest): Contexto => ({
   db, auth, uid: req.auth?.uid ?? '', admin: req.auth?.token.admin === true, agora: new Date(),
+  segundoFator: emuladorLocal || !!(req.auth?.token.firebase as { sign_in_second_factor?: string } | undefined)?.sign_in_second_factor,
 });
 type Dados = Record<string, unknown>;
 const chamavel = <R>(logica: (ctx: Contexto, dados: Dados) => Promise<R>) =>

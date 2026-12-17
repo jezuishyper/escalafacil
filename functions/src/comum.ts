@@ -12,8 +12,18 @@ export type Contexto = {
   uid: string;
   /** Admin da plataforma (custom claim admin: true). Não dá acesso às empresas. */
   admin: boolean;
+  /** Entrou com a verificação em duas etapas nesta sessão (token com firebase.sign_in_second_factor). */
+  segundoFator?: boolean;
   agora: Date;
+  /** Manda e-mails do Firebase Auth (ex.: criar ou trocar a senha). Nos testes, um falso que anota. */
+  correio?: Correio;
+  /** Erros das funções (Cloud Monitoring). Não existe no emulador. */
+  saude?: FonteDeSaude;
 };
+
+export type Correio = { linkDeSenha(email: string): Promise<void> };
+/** Nome da função → quantos erros ela registrou entre `inicio` e `fim`. */
+export type FonteDeSaude = { errosPorFuncao(inicio: Date, fim: Date): Promise<Record<string, number>> };
 
 export const erro = (codigo: ConstructorParameters<typeof HttpsError>[0], mensagem: string, detalhes?: unknown): HttpsError =>
   new HttpsError(codigo, mensagem, detalhes);
@@ -33,9 +43,14 @@ export function horaNoFuso(agora: Date, fuso = 'America/Sao_Paulo'): string {
   return new Intl.DateTimeFormat('en-GB', { timeZone: fuso, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(agora);
 }
 
+/**
+ * Admin da plataforma que entrou com a verificação em duas etapas. Vale para todas as funções do
+ * admin: sem o segundo fator, a senha sozinha não basta.
+ */
 export function exigirAdmin(ctx: Contexto): string {
   const uid = exigirLogin(ctx);
-  if (!ctx.admin) throw erro('permission-denied', 'Por enquanto, só a equipe do EscalaFácil cadastra empresas.');
+  if (!ctx.admin) throw erro('permission-denied', 'Só a equipe do EscalaFácil pode fazer isto.');
+  if (!ctx.segundoFator) throw erro('permission-denied', 'Entre com a verificação em duas etapas para usar a área do admin.');
   return uid;
 }
 

@@ -1,12 +1,12 @@
 // Escala da semana: grade por setor, Escaleto ao lado, montagem automática e publicar.
 // Visual e lógica de tela portados do legado (seção 9). O motor decide o que está certo.
 import {
-  comFerias, diasDaSemana, diasDeFerias, escolherPacote, minutosLiquidos, temPacote, faltasDaSemana, formatarHoras, montarSemana, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraEntrada,
+  comFerias, diasDaSemana, diasDeFerias, escolherPacote, minutosLiquidos, temPacote, faltasDaSemana, formatarHoras, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraEntrada,
   paraMinutos, segundaDaSemana, semanasParaLer, simular, somarDias, sugerirCorrecao, validarSemana,
-  type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type HorasExternas, type PacoteRegras, type Problema, type SaidaValidacao, type Turno,
+  type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type HorasExternas, type Linhas, type PacoteRegras, type Problema, type SaidaValidacao, type Turno,
 } from '@escalafacil/motor';
 import type { ConfigLoja, RetratoDaConfig } from '@escalafacil/tipos';
-import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
+import { estado, ir, redesenhar, redesenharLogo, type Tela } from '../app/nucleo.js';
 import { avisosDaSemana, explicarFaltas, explicarProblemas, textoParaPublicar, type ItemDoEscaleto } from '../escaleto/escaleto.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { observarFerias, type FeriasComId } from '../dados/ferias.js';
@@ -20,6 +20,7 @@ import { gravacoesDaCorrecao, linhaNova, mudancaDaPessoa, type Gravacao } from '
 import { atualizarHorarios, horasEmOutrasLojas, publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
 import { paraHorasExternas } from '../escala/externas.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
+import { montarForaDaTela } from '../escala/montagem.js';
 import { efeitoDaAtualizacao, oQueMudou } from '../escala/atualizacao.js';
 import { abrirCancelarFerias, abrirMarcarFerias, blocoDeFerias } from './ferias.js';
 import { avisar, confirmar } from '../ui/avisos.js';
@@ -40,6 +41,8 @@ type Calculo = {
 const FOLGA: Celula = { tipo: 'FOLGA', turnoId: '' };
 const vazia = (): Celula[] => Array.from({ length: 7 }, () => ({ ...FOLGA }));
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
+/** As linhas sem a versão, que muda a cada gravação confirmada e não aparece na tela. */
+const conteudo = (linhas: EstadoSemana['linhas']) => Object.entries(linhas).map(([id, l]) => [id, l.dias, l.ausencias]);
 const lista = (xs: string[]) => xs.join(', ').replace(/, ([^,]*)$/, ' e $1');
 
 export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
@@ -83,7 +86,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const { loja, equipe, semana, vizinhas, pacotes, externas, ferias } = s;
     const config = configDaSemana();
     if (!loja || !config || !equipe || !semana?.carregada || !vizinhas || !pacotes || !externas || !ferias) return null;
-    const chave = JSON.stringify([config, equipe, semana.linhas, semana.semana, pacotes.length, estado.hoje, externas, ferias, s.coberturas.map(x => [x.status, x.dia, x.turnoId, x.setor])]);
+    const chave = JSON.stringify([config, equipe, conteudo(semana.linhas), semana.semana, pacotes.length, estado.hoje, externas, ferias, s.coberturas.map(x => [x.status, x.dia, x.turnoId, x.setor])]);
     if (cache?.chave === chave && cache.vizinhas === vizinhas) return cache.calc;
     const entrada = entradaCom(semana.semana?.retrato);
     if (!entrada) return null;
@@ -577,6 +580,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   }
 
   function faixa(c: Calculo): string {
+    if (s.ocupado === 'montar') return '<div class="state" role="status"><strong><span>Montando a escala...</span></strong></div>';
     if (!c.pacote) return '<div class="state" role="status"><strong><span>Semana anterior às regras da 5x2: fica só para consulta.</span></strong></div>';
     const importantes = c.itens.filter(i => i.gravidade !== 'aviso');
     const primeiro = importantes[0];
@@ -603,7 +607,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         <div class="row tools">
           ${status}
           ${segunda !== segundaDaSemana(estado.hoje) ? '<button type="button" class="btn" data-acao="esta-semana">Esta semana</button>' : ''}
-          ${c && editavel() && c.pessoas.length ? `<button type="button" class="btn" data-acao="montar" ${ocupado}>${temEscala() ? 'Refazer escala' : 'Montar escala'}</button>` : ''}
+          ${c && editavel() && c.pessoas.length ? `<button type="button" class="btn" data-acao="montar" ${ocupado}>${s.ocupado === 'montar' ? 'Montando...' : temEscala() ? 'Refazer escala' : 'Montar escala'}</button>` : ''}
           ${c && editavel() && temEscala() ? `<button type="button" class="btn ${se(!c.validacao.resumo.bloqueios, 'main')}" data-acao="publicar" ${ocupado}>${s.ocupado === 'publicar' ? 'Publicando...' : 'Publicar'}</button>` : ''}
           ${publicada() && podeMexer() && lojaGravavel(s.loja) && !antesDaLei() ? `<button type="button" class="btn" data-acao="reabrir" ${ocupado}>Reabrir para mudar</button>` : ''}
         </div>
@@ -706,12 +710,26 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     });
   }
 
+  /** Monta com a semana como está agora. Se algo mudar durante o cálculo, refaz: nunca grava em cima do que não viu. */
+  async function montarComOsDadosDeAgora(): Promise<Linhas | null> {
+    for (let vez = 0; vez < 4; vez++) {
+      const c = calcular();
+      if (!c || !editavel()) return null;
+      const nova = await montarForaDaTela(c.entrada, { manterManual: true });
+      if (calcular() === c && editavel()) return nova;
+    }
+    return null;
+  }
+
   function montar(): void {
     const c = calcular();
     if (!c) return;
     const rodar = async () => {
       if (!await prepararSemana()) return;
-      const nova = montarSemana(calcular()?.entrada ?? c.entrada, { manterManual: true });
+      s.ocupado = 'montar'; redesenhar();
+      let nova: Linhas | null;
+      try { nova = await montarComOsDadosDeAgora(); } catch (e) { avisar(mensagemDeErro(e)); return; } finally { s.ocupado = ''; redesenhar(); }
+      if (!nova) { avisar('A semana mudou enquanto a escala era montada, e nada foi gravado. Confira e tente de novo.'); return; }
       let mudou = 0;
       for (const [id, dias] of Object.entries(nova)) {
         const g = linhaNova(segunda, id, dias, s.semana?.linhas[id]);
@@ -883,6 +901,14 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         </div>`;
     },
     ligar() {
+      // Montar grava uma linha por pessoa, e o banco confirma uma a uma: só redesenha se o que aparece mudou.
+      const visto: Record<string, string> = {};
+      const seMudou = (o: string, valor: unknown) => {
+        const agora = JSON.stringify(valor);
+        if (visto[o] === agora) return;
+        visto[o] = agora;
+        redesenharLogo();
+      };
       const desligar = [
         observarLoja(org, lojaId, l => { s.loja = l; redesenhar(); }),
         observarConfig(org, lojaId, cfg => {
@@ -893,8 +919,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         // Das semanas que o motor olha em diante.
         observarFerias(org, lojaId, semanasParaLer(segunda)[0] ?? segunda, f => { s.ferias = f; redesenhar(); }, falhar),
         observarEquipe(org, lojaId, eq => { s.equipe = eq; redesenhar(); }, falhar),
-        observarSemana(org, lojaId, segunda, sem => { s.semana = sem; redesenhar(); }, falhar),
-        caderno.ouvir(redesenhar),
+        observarSemana(org, lojaId, segunda, sem => { s.semana = sem; seMudou('semana', [sem.semana, conteudo(sem.linhas), sem.pendente, sem.carregada]); }, falhar),
+        caderno.ouvir(() => seMudou('guardadas', caderno.naoEntraram(estado.usuario?.uid ?? '', org, lojaId, segunda))),
       ];
       if (estado.empresa?.modoEquipe === 'compartilhada') {
         desligar.push(observarQuemVem(org, lojaId, segunda, somarDias(segunda, 6), l => { s.coberturas = l; redesenhar(); }, () => avisar('Não deu para buscar quem vem de outra loja. Veja em Coberturas.')));

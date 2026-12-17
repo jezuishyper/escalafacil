@@ -74,10 +74,24 @@ export function mostrar(tela: Tela): void {
   desligar = tela.ligar?.();
 }
 
+let agendado: ReturnType<typeof setTimeout> | undefined;
+let livreEm = 0;
+/**
+ * Pede para refazer a tela, juntando os pedidos que chegam juntos num desenho só. Para avisos do banco e
+ * das mudanças guardadas: montar a semana gera centenas deles. Entre dois desenhos, deixa o dobro do
+ * tempo que o último levou, para a tela responder ao toque também num celular lento.
+ */
+export function redesenharLogo(): void {
+  agendado ??= setTimeout(redesenhar, Math.max(0, livreEm - performance.now()));
+}
+
 /** Refaz a tela atual, devolvendo o foco e a rolagem para quem usa teclado ou leitor de tela. */
 export function redesenhar(): void {
+  clearTimeout(agendado);
+  agendado = undefined;
   const raiz = document.getElementById('app');
   if (!raiz || !telaAtual) return;
+  const inicio = performance.now();
   const ativo = document.activeElement as HTMLInputElement | null;
   const id = ativo?.id;
   const cursor = id && typeof ativo.selectionStart === 'number' ? [ativo.selectionStart, ativo.selectionEnd] : null;
@@ -89,6 +103,8 @@ export function redesenhar(): void {
     if (el && cursor) try { el.setSelectionRange(cursor[0] ?? null, cursor[1] ?? null); } catch { /* campo sem cursor */ }
   }
   window.scrollTo(0, rolagem);
+  const fim = performance.now();
+  livreEm = fim + 2 * (fim - inicio);
 }
 
 // ---------- eventos ----------

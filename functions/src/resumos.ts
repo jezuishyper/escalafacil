@@ -1,5 +1,5 @@
 // Caixa Resumos: horas, alertas, coberturas e status de cada semana da loja (para o painel do dono).
-import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, type Firestore, type Timestamp } from 'firebase-admin/firestore';
 import { somarDias, temPacote, validarSemana } from '@escalafacil/motor';
 import type { Loja, Semana } from '@escalafacil/tipos';
 import { hojeNoFuso } from './comum.js';

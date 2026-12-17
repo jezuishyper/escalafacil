@@ -369,21 +369,26 @@ describe('gerarResumo', () => {
   describe('muitas linhas gravadas de uma vez', () => {
     const ref = () => db.doc(`orgs/${org}/lojas/${loja1}/resumos/${SEMANA}`);
     const linha = (id: string) => db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}/linhas/${id}`);
+    const gravadaEm = async (id: string) => {
+      const t = (await linha(id).get()).updateTime;
+      if (!t) throw new Error(`linha ${id} não existe`);
+      return t;
+    };
 
     it('80 gatilhos da mesma gravação: um calcula e os outros não refazem a conta', async () => {
       await rascunho(loja1, SEMANA, { ana: cincoDias, bruno: cincoDias });
-      const gravadaEm = (await linha('bruno').get()).updateTime!;
-      expect(await atualizarResumo(db, org, loja1, SEMANA, AGORA, gravadaEm)).toBe('calculado');
-      const depois = await Promise.all(Array.from({ length: 79 }, () => atualizarResumo(db, org, loja1, SEMANA, AGORA, gravadaEm)));
+      const quando = await gravadaEm('bruno');
+      expect(await atualizarResumo(db, org, loja1, SEMANA, AGORA, quando)).toBe('calculado');
+      const depois = await Promise.all(Array.from({ length: 79 }, () => atualizarResumo(db, org, loja1, SEMANA, AGORA, quando)));
       expect(new Set(depois)).toEqual(new Set(['ja-atualizado']));
       expect((await ref().get()).get('minutosPorColaborador')).toEqual({ ana: 2200, bruno: 2200 });
     });
 
     it('linha gravada depois do último cálculo: calcula de novo e o resumo mostra a mudança', async () => {
       await rascunho(loja1, SEMANA, { ana: cincoDias, bruno: cincoDias });
-      await atualizarResumo(db, org, loja1, SEMANA, AGORA, (await linha('bruno').get()).updateTime!);
+      await atualizarResumo(db, org, loja1, SEMANA, AGORA, await gravadaEm('bruno'));
       await linha('bruno').update({ dias: [T(), T(), T(), T(), T(), T(), F] });
-      expect(await atualizarResumo(db, org, loja1, SEMANA, AGORA, (await linha('bruno').get()).updateTime!)).toBe('calculado');
+      expect(await atualizarResumo(db, org, loja1, SEMANA, AGORA, await gravadaEm('bruno'))).toBe('calculado');
       expect((await ref().get()).get('minutosPorColaborador')).toEqual({ ana: 2200, bruno: 2640 });
     });
 

@@ -321,5 +321,35 @@ export type DocFeriados = {
   lista: { data: DataIso; nome: string; regraPadrao: RegraFeriado }[];
 };
 
+// ---------- Assinatura da empresa (plataforma) ----------
+/**
+ * Situação da empresa com o EscalaFácil. Nenhum status apaga dados. Nas lojas vira:
+ * teste → teste; ativa, atrasada e isenta → ativa; suspensa → suspensa (só consulta); cancelada → cancelada.
+ */
+export type StatusEmpresa = 'teste' | 'ativa' | 'atrasada' | 'suspensa' | 'cancelada' | 'isenta';
+/** Quem mudou: o admin no painel, o Asaas (Etapa 8) ou o próprio sistema (ex.: fim do teste). */
+export type OrigemDoStatus = 'admin' | 'asaas' | 'sistema';
+
+export type MudancaDeStatus = { de: StatusEmpresa | null; para: StatusEmpresa; quando: Carimbo; quem: string; origem: OrigemDoStatus; motivo: string };
+
+/**
+ * assinaturas/{org} — plano, status e condições da empresa. Escreve: servidor. Ninguém lê pelo
+ * navegador: o admin vê pelas funções do painel; as lojas recebem o status em assinatura.status.
+ */
+export type Assinatura = {
+  status: StatusEmpresa;
+  /** Id do plano na tabela de preços (functions/src/precos.json). */
+  plano: string;
+  entrouEm: Carimbo;
+  /** Último dia do teste (status "teste"). */
+  testeAte?: DataIso;
+  /** Desconto em % sobre a mensalidade, até o dia `ate` (inclusive). */
+  desconto?: { percentual: number; ate: DataIso; motivo: string };
+  historico: MudancaDeStatus[];
+  atualizadaEm: Carimbo;
+  /** Etapa 8: ids do cliente e da assinatura no Asaas. */
+  asaas?: { clienteId?: string; assinaturaId?: string };
+};
+
 /** webhookEvents/{id} — escreve: servidor (fase 2). */
 export type EventoPagamento = { tipo: string; recebidoEm: Carimbo; processado: boolean };

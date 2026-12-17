@@ -1,6 +1,7 @@
 // Caixa Loja: criar loja (dono). A assinatura começa em "teste".
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
-import type { DocFeriados, Loja } from '@escalafacil/tipos';
+import type { DocFeriados, Empresa, Loja } from '@escalafacil/tipos';
+import { lerAssinaturaDe, STATUS_DA_LOJA } from './assinaturas.js';
 import { registrar } from './auditoria.js';
 import { erro, exigirPapel, exigirTexto, hojeNoFuso, type Contexto } from './comum.js';
 import { configInicial, feriadosDaLoja } from './padroes.js';
@@ -27,8 +28,11 @@ export function validarLoja(d: unknown): DadosLoja {
   };
 }
 
-/** Grava loja e configuração inicial na transação. Devolve o id da loja. */
-export async function gravarLojaNova(db: Firestore, tx: Transaction, org: string, d: DadosLoja, agora: Date): Promise<string> {
+/**
+ * Grava loja e configuração inicial na transação. Devolve o id da loja. A assinatura da loja segue a
+ * da empresa (loja nova de empresa suspensa já nasce só para consulta).
+ */
+export async function gravarLojaNova(db: Firestore, tx: Transaction, org: string, d: DadosLoja, agora: Date, assinatura: Loja['assinatura'] = { status: 'teste', plano: 'mensal' }): Promise<string> {
   const ano = Number(hojeNoFuso(agora, d.fuso).slice(0, 4));
   // Nacionais, do estado (ex.: pe_2027) e da cidade (ex.: caruaru_2027), deste ano e do próximo. A lista que não existe é pulada.
   const ids = [ano, ano + 1].flatMap(a => [`nacional_${a}`, `${d.uf.toLowerCase()}_${a}`, `${d.cidadeId}_${a}`]);
@@ -36,7 +40,7 @@ export async function gravarLojaNova(db: Firestore, tx: Transaction, org: string
   const ref = db.collection(`orgs/${org}/lojas`).doc();
   const loja: Loja = {
     nome: d.nome, cidade: d.cidade, cidadeId: d.cidadeId, uf: d.uf, segmento: d.segmento,
-    cnpj: d.cnpj ?? '', fuso: d.fuso ?? 'America/Sao_Paulo', assinatura: { status: 'teste', plano: 'mensal' },
+    cnpj: d.cnpj ?? '', fuso: d.fuso ?? 'America/Sao_Paulo', assinatura,
   };
   tx.set(ref, loja);
   tx.set(ref.collection('config').doc('atual'), configInicial(feriadosDaLoja(listas.map(s => s.data() as DocFeriados | undefined))));
@@ -50,7 +54,11 @@ export async function criarLoja(ctx: Contexto, dados: { org?: unknown; loja?: un
     await exigirPapel(ctx, org, ['dono'], undefined, tx);
     const total = await tx.get(ctx.db.collection(`orgs/${org}/lojas`).count());
     if (total.data().count >= LIMITE_LOJAS) throw erro('resource-exhausted', `Limite de ${LIMITE_LOJAS} lojas por empresa.`);
-    const lojaId = await gravarLojaNova(ctx.db, tx, org, d, ctx.agora);
+    const [empresa, ass, lojas] = await Promise.all([
+      tx.get(ctx.db.doc(`orgs/${org}`)), tx.get(ctx.db.doc(`assinaturas/${org}`)), tx.get(ctx.db.collection(`orgs/${org}/lojas`)),
+    ]);
+    const a = lerAssinaturaDe(ass, empresa.data() as Empresa | undefined, lojas.docs.map(l => l.data() as Loja));
+    const lojaId = await gravarLojaNova(ctx.db, tx, org, d, ctx.agora, { status: STATUS_DA_LOJA[a.status], plano: a.plano });
     registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: 'criou a loja', lojaId, detalhes: { nome: d.nome } });
     return { lojaId };
   });

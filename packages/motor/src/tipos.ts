@@ -134,6 +134,8 @@ export type EntradaMotor = {
   /** Semanas depois da seguinte, em ordem (para domingos seguidos). */
   maisSemanasSeguintes?: Linhas[];
   horasExternas: HorasExternas;
+  /** Semanas publicadas (segunda → turnos que valiam ao publicar): o horário delas não muda mais. */
+  turnosCongelados?: Record<string, Turno[]>;
   /** Data de hoje (ISO): dias antes dela não mudam. */
   hoje: string;
 };

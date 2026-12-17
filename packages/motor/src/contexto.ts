@@ -15,6 +15,7 @@ export type Contexto = {
   hoje: string;
   semanas: Map<string, Linhas>;
   externas: HorasExternas;
+  congelados: Record<string, Turno[]>;
 };
 
 // Os dados do motor são JSON puro: a cópia por JSON basta e roda em qualquer ambiente.
@@ -38,6 +39,7 @@ export function criarContexto(e: EntradaMotor): Contexto {
     hoje: e.hoje,
     semanas,
     externas: copiar(e.horasExternas ?? {}),
+    congelados: copiar(e.turnosCongelados ?? {}),
   };
 }
 
@@ -74,6 +76,10 @@ export function turnoPorId(ctx: Contexto, loja: LojaNaData, turnoId: string): Tu
     ?? loja.turnos[0]
     ?? null;
 }
+
+/** Turno de uma semana: se ela está publicada, com o horário que valia ao publicar. */
+export const turnoDaSemana = (ctx: Contexto, loja: LojaNaData, segunda: string, turnoId: string): Turno | null =>
+  ctx.congelados[segunda]?.find(t => t.id === turnoId) ?? turnoPorId(ctx, loja, turnoId);
 
 /** Feriado que vale para a loja na data. Mais de um: vale o mais forte (fechada > aberta contando > aberta normal). */
 export function feriadoNaData(ctx: Contexto, loja: Pick<LojaNaData, 'cidadeId'>, dataIso: string): Feriado | null {

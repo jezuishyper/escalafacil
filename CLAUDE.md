@@ -67,9 +67,9 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 | Configuração | L/config/atual | dias (horários), turnos, modo, setores (mínimos), feriados (regra de cada um), turnosArquivados, pacoteRegras, anteciparFase40h, convencao, historico[] | dono, supervisor | `telas/loja.ts` |
 | Colaboradores | L/colaboradores/{colab} | nome, funcao, setor, turnoPadrao, sexo, telefone, consentimentoWhatsApp, ativo, historicoLojas[], diasSeguidosAntes, domingosSeguidosAntes, semanaDoHistorico | gerente, dono | `telas/equipe.ts` |
 | Documentos | L/documentos/{colab} | cpf (só números) — só dono e gerente da loja leem | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/importacao.ts` |
-| Semanas | L/semanas/{semana} | status (rascunho/publicada), versao, pacoteUsado, publicadaPor | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
+| Semanas | L/semanas/{semana} | status (rascunho/publicada), versao, pacoteUsado, publicadaPor, retrato (só na publicada: turnos, dias, modo, setores e feriados como estavam ao publicar) | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
 | Linhas da semana | L/semanas/{semana}/linhas/{colab} | dias[7], ausencias, versao, atualizadoPor | gerente, só em rascunho | `telas/escala.ts` · `packages/motor` |
-| Publicações | L/publicacoes/{id} | retrato fechado, hash, pacote, pdf | servidor | `functions/src/publicar.ts` |
+| Publicações | L/publicacoes/{id} | retrato fechado (linhas e config), hash, pacote, pdf | servidor | `functions/src/publicar.ts` |
 | Resumos | L/resumos/{semana} | horas, alertas, coberturas, status | servidor | `functions/src/resumos.ts` · `telas/painel-dono.ts` |
 | PDFs | Storage: E/lojas/{loja}/pdf/ | PDF da loja e por colaborador | servidor | `functions/src/pdf.ts` · `functions/src/modelos/` |
 | Regras | regras/{pacote} | parâmetros e vigência | admin | `scripts/sementes/regras.ts` · `packages/motor/src/pacote.ts` |

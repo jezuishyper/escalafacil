@@ -212,7 +212,8 @@ function passosDaCorrecao(ctx: Contexto, c: Colaborador, segunda: string): boole
   const seguinteIso = somarDias(segunda, 7);
   const depois = ctx.semanas.get(seguinteIso);
   const proximaVelha = depois?.[c.id];
-  if (!depois || !proximaVelha) return false;
+  // Semana seguinte publicada não muda (só reabrindo com motivo).
+  if (!depois || !proximaVelha || ctx.congelados[seguinteIso]) return false;
   // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- tira a pessoa da semana seguinte só durante a tentativa
   delete depois[c.id];
   const ok = corrigir(ctx, c, segunda);

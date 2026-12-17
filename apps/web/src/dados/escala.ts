@@ -2,7 +2,7 @@
 // a linha vai com versao = vista + 1 e a regra do banco só aceita se ninguém gravou antes.
 // Funciona sem internet: a gravação fica na fila e sobe quando a conexão volta.
 import type { Linhas } from '@escalafacil/motor';
-import type { LinhaDaSemana, Publicacao, Resumo, Semana } from '@escalafacil/tipos';
+import type { LinhaDaSemana, Publicacao, Resumo, RetratoDaConfig, Semana } from '@escalafacil/tipos';
 import {
   collection, doc, getDoc, getDocFromServer, getDocs, limit, onSnapshot, orderBy, query, runTransaction, setDoc,
   waitForPendingWrites, type Unsubscribe,
@@ -45,11 +45,23 @@ export function observarSemana(org: string, loja: string, s: string, aoMudar: (e
   return () => { a(); b(); };
 }
 
-/** Linhas de várias semanas (contexto do motor: semanas antes e depois). */
-export async function lerVariasSemanas(org: string, loja: string, semanas: string[]): Promise<Map<string, Linhas>> {
+export type SemanasVizinhas = { linhas: Map<string, Linhas>; /** Configuração guardada nas publicadas. */ retratos: Map<string, RetratoDaConfig> };
+
+/** Várias semanas (contexto do motor: semanas antes e depois), com o retrato das publicadas. */
+export async function lerVariasSemanas(org: string, loja: string, semanas: string[]): Promise<SemanasVizinhas> {
   const { db } = fb();
-  const snaps = await Promise.all(semanas.map(s => getDocs(collection(db, C.linhas(org, loja, s)))));
-  return new Map(semanas.map((s, i) => [s, Object.fromEntries((snaps[i]?.docs ?? []).map(d => [d.id, (d.data() as LinhaDaSemana).dias]))]));
+  const [snaps, docs] = await Promise.all([
+    Promise.all(semanas.map(s => getDocs(collection(db, C.linhas(org, loja, s))))),
+    // Sem internet, a semana que nunca foi aberta neste aparelho não está guardada: segue sem retrato.
+    Promise.all(semanas.map(s => getDoc(doc(db, C.semana(org, loja, s))).catch(() => null))),
+  ]);
+  return {
+    linhas: new Map(semanas.map((s, i) => [s, Object.fromEntries((snaps[i]?.docs ?? []).map(d => [d.id, (d.data() as LinhaDaSemana).dias]))])),
+    retratos: new Map(semanas.flatMap((s, i) => {
+      const dados = docs[i]?.data() as Semana | undefined;
+      return dados?.status === 'publicada' && dados.retrato ? [[s, dados.retrato] as const] : [];
+    })),
+  };
 }
 
 /** Cria a semana em rascunho se ainda não existir. Precisa de conexão (é a única transação da escala). */

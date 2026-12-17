@@ -189,7 +189,7 @@ describe('publicarSemana e reabrirSemana', () => {
     const r = await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA });
     expect(r).toMatchObject({ publicacaoId: `${SEMANA}_v1`, pacote: '2026-12-42h' });
     const pub = (await db.doc(`orgs/${org}/lojas/${loja1}/publicacoes/${SEMANA}_v1`).get()).data();
-    expect(pub?.hash).toBe(hashDaPublicacao(SEMANA, pub?.linhas, '2026-12-42h'));
+    expect(pub?.hash).toBe(hashDaPublicacao(SEMANA, pub?.linhas, '2026-12-42h', pub?.config));
     expect(pub?.linhas.ana).toEqual(cincoDias);
     expect((await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}`).get()).data()).toMatchObject({ status: 'publicada', pacoteUsado: '2026-12-42h', publicadaPor: 'g1' });
     expect(await auditoria('publicou a semana')).toHaveLength(1);
@@ -212,6 +212,33 @@ describe('publicarSemana e reabrirSemana', () => {
     expect((await db.collection(`orgs/${org}/lojas/${loja1}/publicacoes`).get()).size).toBe(0);
     await turno('16:24');
     expect((await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA })).alertas).toBe(0);
+  });
+  it('semana publicada fica congelada: mudar o turno em Loja só vale para rascunhos', async () => {
+    const L = `orgs/${org}/lojas/${loja1}`;
+    const OUTRA = '2027-01-11';
+    await rascunho(loja1, SEMANA, { ana: cincoDias });
+    await rascunho(loja1, OUTRA, { ana: cincoDias });
+    await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA });
+    const publicada = (await db.doc(`${L}/semanas/${SEMANA}`).get()).data();
+    const retrato = (await db.doc(`${L}/publicacoes/${SEMANA}_v1`).get()).data();
+    expect(publicada?.retrato.turnos).toEqual([{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 }]);
+    expect(retrato?.config).toEqual(publicada?.retrato);
+    const minutos = async (semana: string) => {
+      await atualizarResumo(db, org, loja1, semana, AGORA);
+      return (await db.doc(`${L}/resumos/${semana}`).get()).get('minutosPorColaborador').ana as number;
+    };
+    expect(await minutos(SEMANA)).toBe(5 * 440);
+
+    await db.doc(`${L}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Cedo', codigo: 'C', inicio: '06:00', fim: '12:00', pausaMin: 15 }] });
+    expect((await db.doc(`${L}/semanas/${SEMANA}`).get()).data()).toEqual(publicada);
+    expect(await minutos(SEMANA)).toBe(5 * 440); // publicada: igual
+    expect(await minutos(OUTRA)).toBe(5 * 345); // rascunho: turno novo
+
+    // Reabrir volta para os turnos de hoje; a versão publicada fica guardada com os dela.
+    await reabrirSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA, motivo: 'Novo horário da loja' });
+    expect((await db.doc(`${L}/semanas/${SEMANA}`).get()).get('retrato')).toBeUndefined();
+    expect(await minutos(SEMANA)).toBe(5 * 345);
+    expect((await db.doc(`${L}/publicacoes/${SEMANA}_v1`).get()).data()).toEqual(retrato);
   });
   it('depois de 15/12/2027 o limite é 40h e 8h: o turno de 8h24 é recusado', async () => {
     await db.doc(`orgs/${org}/lojas/${loja1}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '16:24', pausaMin: 60 }] });

@@ -64,12 +64,13 @@ function entradaNoDestino(destino: DadosDaLoja, lojaDestino: string, base: Entra
   const semana = base.segunda;
   const pessoa = base.colaboradores.find(c => c.id === colaboradorId);
   if (!pessoa) throw erro('not-found', 'Pessoa não encontrada na loja dela.');
-  const turnoBase = (id: string) => base.loja.turnos.find(t => t.id === id);
+  // Semana publicada da loja base: vale o horário que ela tinha ao publicar.
+  const turnoBase = (s: string, id: string) => [...(base.turnosCongelados?.[s] ?? []), ...base.loja.turnos, ...(base.loja.turnosArquivados ?? [])].find(t => t.id === id);
   // Turnos na loja base viram horas externas, semana a semana, para o motor da loja de destino.
   const externas: JornadaExterna[] = [...(base.horasExternas[colaboradorId] ?? []).filter(j => j.lojaId !== lojaDestino)];
   const linhas = [base.semanaAnterior, base.semana, base.semanaSeguinte];
   linhas.forEach((l, i) => (l[colaboradorId] ?? []).forEach((c, d) => {
-    const t = c.tipo === 'TURNO' ? turnoBase(c.turnoId) : undefined;
+    const t = c.tipo === 'TURNO' ? turnoBase(somarDias(semana, 7 * (i - 1)), c.turnoId) : undefined;
     if (t) externas.push({ data: somarDias(semana, 7 * (i - 1) + d), inicio: t.inicio, fim: t.fim, pausaMin: t.pausaMin, lojaId: base.loja.id });
   }));
   const diaIdx = Math.round((Date.parse(dia) - Date.parse(semana)) / 86400000);

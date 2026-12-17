@@ -108,5 +108,5 @@ export function ajustarTurno(turno: Turno, pacotes: PacoteRegras[], hoje: string
   return ajustarTurnoNoContexto(ctx, turno);
 }
 
-export { paraEntrada, paraPacote, semanasParaLer, SEMANAS_ANTES, SEMANAS_DEPOIS, type DadosDaLoja } from './banco.js';
+export { paraEntrada, paraPacote, retratoDaConfig, semanasParaLer, SEMANAS_ANTES, SEMANAS_DEPOIS, type DadosDaLoja } from './banco.js';
 export { diasDaSemana, faltasDaSemana, type DiaDaLoja, type Falta } from './visao.js';

@@ -7,7 +7,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type DocumentReference } from 'firebase-admin/firestore';
 import {
-  montarSemana, paraEntrada, paraPacote, segundaDaSemana, semanasParaLer, somarDias, validarSemana,
+  montarSemana, paraEntrada, paraPacote, retratoDaConfig, segundaDaSemana, semanasParaLer, somarDias, validarSemana,
   type Celula, type HorasExternas, type Linhas, type PacoteRegras,
 } from '@escalafacil/motor';
 import type { Colaborador, ConfigLoja, LinhaDaSemana } from '../../../packages/tipos/src/index.ts';
@@ -143,14 +143,15 @@ for (const l of lojas) {
     const ref = db.doc(`${L(l.id)}/semanas/${semana}`);
     const antes = semana < SEMANA_ATUAL;
     const domingo = new Date(`${somarDias(semana, -3)}T18:00:00Z`);
+    const retrato = retratoDaConfig({ ...l.configAntes, historico: [] }, semana, linhas);
     gravar(ref, antes
-      ? { status: 'publicada', versao: 1, pacoteUsado: pacoteAntes.id, publicadaPor: `gerente-${l.id}`, publicadaEm: domingo }
+      ? { status: 'publicada', retrato, versao: 1, pacoteUsado: pacoteAntes.id, publicadaPor: `gerente-${l.id}`, publicadaEm: domingo }
       : { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
     Object.entries(linhas).forEach(([id, dias]) => gravar(ref.collection('linhas').doc(id),
       { dias, ausencias: ausenciasDe(l, semana, id, dias), versao: 1, atualizadoPor: `gerente-${l.id}` }));
     if (antes) {
       gravar(db.doc(`${L(l.id)}/publicacoes/${semana}_v1`), {
-        semana, versao: 1, linhas, hash: hashDaPublicacao(semana, linhas, pacoteAntes.id), pacote: pacoteAntes.id,
+        semana, versao: 1, linhas, config: retrato, hash: hashDaPublicacao(semana, linhas, pacoteAntes.id, retrato), pacote: pacoteAntes.id,
         publicadaPor: `gerente-${l.id}`, publicadaEm: domingo,
       });
       const colaboradores = Object.fromEntries(l.pessoas.map(p => [p.id, p.dados]));

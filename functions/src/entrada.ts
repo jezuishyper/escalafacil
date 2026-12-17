@@ -1,7 +1,7 @@
 // Lê do banco tudo que o motor precisa para uma loja e uma semana (EntradaMotor).
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { paraEntrada, paraPacote, semanasParaLer, type DadosDaLoja, type HorasExternas, type Linhas } from '@escalafacil/motor';
-import type { Colaborador, ConfigLoja, DocRegras, Empresa, Jornada, LinhaDaSemana, Loja } from '@escalafacil/tipos';
+import type { Colaborador, ConfigLoja, DocRegras, Empresa, Jornada, LinhaDaSemana, Loja, RetratoDaConfig, Semana } from '@escalafacil/tipos';
 import { erro } from './comum.js';
 
 type Fonte = Firestore | Transaction;
@@ -35,6 +35,15 @@ export async function lerLinhas(db: Firestore, fonte: Fonte, org: string, lojaId
   return Object.fromEntries(snap.docs.map(d => [d.id, (d.data() as LinhaDaSemana).dias]));
 }
 
+/** Configuração guardada em cada semana publicada (as publicadas antes de existir o retrato usam a atual). */
+export async function lerRetratos(db: Firestore, fonte: Fonte, org: string, lojaId: string, semanas: string[]): Promise<Map<string, RetratoDaConfig>> {
+  const docs = await Promise.all(semanas.map(s => lerDoc(db, fonte, `orgs/${org}/lojas/${lojaId}/semanas/${s}`)));
+  return new Map(docs.flatMap((d, i) => {
+    const s = d.data() as Semana | undefined;
+    return s?.status === 'publicada' && s.retrato ? [[semanas[i] ?? '', s.retrato] as const] : [];
+  }));
+}
+
 /** Jornadas em outras lojas (modo compartilhada) das pessoas desta loja, nas semanas lidas. */
 export async function lerHorasExternas(db: Firestore, fonte: Fonte, org: string, lojaId: string, semanas: string[]): Promise<HorasExternas> {
   const empresa = (await lerDoc(db, fonte, `orgs/${org}`)).data() as Empresa | undefined;
@@ -52,8 +61,8 @@ export async function lerHorasExternas(db: Firestore, fonte: Fonte, org: string,
 export async function montarEntrada(db: Firestore, fonte: Fonte, org: string, lojaId: string, semana: string, hoje: string) {
   const dados = await lerDadosDaLoja(db, fonte, org, lojaId);
   const datas = semanasParaLer(semana);
-  const linhas = await Promise.all(datas.map(w => lerLinhas(db, fonte, org, lojaId, w)));
+  const [retratos, ...linhas] = await Promise.all([lerRetratos(db, fonte, org, lojaId, datas), ...datas.map(w => lerLinhas(db, fonte, org, lojaId, w))]);
   const semanas = new Map(datas.map((w, i) => [w, linhas[i] ?? {}]));
   const externas = await lerHorasExternas(db, fonte, org, lojaId, datas);
-  return { dados, entrada: paraEntrada(dados, lojaId, semana, hoje, semanas, externas) };
+  return { dados, entrada: paraEntrada(dados, lojaId, semana, hoje, semanas, externas, retratos) };
 }

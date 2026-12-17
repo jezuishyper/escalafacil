@@ -151,6 +151,13 @@ export type Colaborador = {
  */
 export type DocumentoColaborador = { cpf: string };
 
+/**
+ * Configuração da loja como estava ao publicar. Fica dentro da semana e da publicação: mudar
+ * turno, horário, mínimo ou feriado em Loja depois não mexe no que já foi publicado.
+ * turnosArquivados: só os que a semana usa. historico: só as versões que tocam a semana.
+ */
+export type RetratoDaConfig = Pick<ConfigLoja, 'dias' | 'turnos' | 'modo' | 'setores' | 'feriados' | 'turnosArquivados' | 'anteciparFase40h' | 'historico'>;
+
 export type StatusSemana = 'rascunho' | 'publicada';
 
 /** orgs/{org}/lojas/{loja}/semanas/{segunda} — rascunho pelo gerente; publicar só o servidor. */
@@ -161,6 +168,8 @@ export type Semana = {
   publicadaPor: string;
   publicadaEm?: Carimbo;
   motivoReabertura?: string;
+  /** Só na semana publicada (escreve: servidor). Reabrir apaga, e o rascunho volta a usar a configuração atual. */
+  retrato?: RetratoDaConfig;
 };
 
 export type Celula = { tipo: 'TURNO' | 'FOLGA' | 'AUSENCIA'; turnoId: string; manual?: boolean };
@@ -179,6 +188,8 @@ export type Publicacao = {
   semana: DataIso;
   versao: number;
   linhas: Record<string, Celula[]>;
+  /** Turnos, horários e feriados que valiam ao publicar. Entra no hash. */
+  config?: RetratoDaConfig;
   hash: string;
   pacote: string;
   pdf?: string;

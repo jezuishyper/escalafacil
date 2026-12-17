@@ -2,7 +2,7 @@
 // Cada função recebe o contexto da execução; nada aqui lê relógio, banco ou tela.
 import {
   abreNo, contaComoFeriado, diaFechado, externasNoDia, feriadoNaData, intervalosExternos, linhaDe,
-  minutosExternos, pacoteDaSemana, pacoteDeHoje, temExterna, trabalhou, turnoPorId, type Contexto, type LojaNaData,
+  minutosExternos, pacoteDaSemana, pacoteDeHoje, temExterna, trabalhou, turnoDaSemana, type Contexto, type LojaNaData,
 } from './contexto.js';
 import { diaMesBr, somarDias } from './datas.js';
 import type { PacoteRegras } from './pacote.js';
@@ -224,7 +224,7 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
       } else if (feriado?.regra === 'OPEN_COMP') {
         avisos.push(`${nomeDia}: Feriado "${feriado.nome}" (adicional/compensação 100%).`);
       }
-      const turno = turnoPorId(ctx, loja, cel.turnoId);
+      const turno = turnoDaSemana(ctx, loja, segunda, cel.turnoId);
       const liquido = minutosLiquidos(turno);
       minutos += liquido;
       limitados += Math.min(liquido, p.limiteDiarioMin);
@@ -293,7 +293,7 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
   // Descanso entre jornadas (11h / 35h / 59h), com o último turno da semana anterior e o primeiro da seguinte.
   type Faixa = { dia: number; inicio: number; fim: number };
   const faixaDoTurno = (turnoId: string, d: number): Faixa | null => {
-    const t = turnoPorId(ctx, loja, turnoId);
+    const t = turnoDaSemana(ctx, loja, somarDias(segunda, 7 * Math.floor(d / 7)), turnoId);
     if (!t) return null;
     const [a, b] = intervalo(t.inicio, t.fim);
     return { dia: d, inicio: d * 1440 + a, fim: d * 1440 + b };

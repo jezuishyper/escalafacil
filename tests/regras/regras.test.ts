@@ -107,6 +107,13 @@ describe('4. semana publicada não aceita escrita pelo navegador', () => {
     await assertFails(updateDoc(doc(d, L('loja1', `/semanas/${SEMANA}`)), { status: 'publicada' }));
     await assertFails(setDoc(doc(d, L('loja1', '/semanas/2026-12-21')), { status: 'publicada', versao: 1, pacoteUsado: '', publicadaPor: 'dono_a' }));
   });
+  it('o retrato da configuração (turnos congelados) só o servidor grava', async () => {
+    const d = db('dono_a');
+    const retrato = { turnos: [] };
+    await assertFails(updateDoc(doc(d, L('loja1', `/semanas/${PUBLICADA}`)), { retrato }));
+    await assertFails(updateDoc(doc(d, L('loja1', `/semanas/${SEMANA}`)), { retrato }));
+    await assertFails(setDoc(doc(d, L('loja1', '/semanas/2026-12-21')), { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '', retrato }));
+  });
   it('a semana em rascunho aceita a linha', async () => {
     await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), linha(2, 'ger1')));
   });

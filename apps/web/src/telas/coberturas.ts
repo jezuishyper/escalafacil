@@ -8,6 +8,7 @@ import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { detalhesDoErro, mensagemDeErro } from '../dados/erros.js';
 import { cancelarCobertura, pedirCobertura, responderCobertura, type ProblemaDoServidor } from '../dados/funcoes.js';
 import { lojaGravavel, observarConfig } from '../dados/lojas.js';
+import { enviarAvisoDeCobertura } from '../envio/fluxo.js';
 import { avisar, confirmar } from '../ui/avisos.js';
 import { carregando, diaMes, esc, falhou, se, vazio } from '../ui/html.js';
 
@@ -64,7 +65,7 @@ export function telaCoberturas(): Tela {
     const rodar = async (motivo: string) => {
       try {
         const r = await responderCobertura(org, c.id, aprovar, motivo || undefined);
-        avisar(r.status === 'aprovada' ? 'Cobertura aprovada. As horas já contam nas duas lojas.' : 'Cobertura recusada.');
+        avisar(r.status === 'aprovada' ? 'Cobertura aprovada. As horas já contam nas duas lojas. Para avisar pelo WhatsApp, use "Enviar a aprovação".' : 'Cobertura recusada.');
       } catch (e) {
         const det = detalhesDoErro<{ problemas?: ProblemaDoServidor[] }>(e);
         if (det?.problemas?.length) confirmar({ titulo: 'A cobertura deixaria a pessoa fora da regra', texto: mensagemDeErro(e), lista: det.problemas.map(p => p.mensagem), acoes: [], cancelar: 'Entendi' });
@@ -106,6 +107,10 @@ export function telaCoberturas(): Tela {
       }],
     });
   }
+
+  /** Aviso pelo WhatsApp: quem gere uma das duas lojas envia; o registro fica na loja dele. */
+  const lojaDoEnvio = (c: CoberturaComId) => (papel === 'leitura' ? undefined : acessa(c.lojaDestino) ? c.lojaDestino : acessa(c.lojaBase) ? c.lojaBase : undefined);
+  const ROTULO_DO_AVISO = { pedida: 'Enviar o pedido', aprovada: 'Enviar a aprovação', recusada: 'Enviar a recusa', cancelada: 'Enviar o cancelamento' } as const;
 
   function formulario(): string {
     const f = s.form;
@@ -162,7 +167,7 @@ export function telaCoberturas(): Tela {
               <th scope="row">${esc(nomePessoa(c))}<div class="muted">${c.funcao ? `${esc(c.funcao)}, ` : ''}de ${esc(c.nomeLojaBase ?? nomeLoja(c.lojaBase))}</div></th>
               <td>${esc(c.nomeLojaDestino ?? nomeLoja(c.lojaDestino))}<div class="muted">${esc([nomeSetor(c), nomeTurno(c)].filter(Boolean).join(', '))}</div></td>
               <td>${c.status === 'pedida' ? `<span class="tag warn">${STATUS[c.status]}</span>` : STATUS[c.status]}${c.motivo ? `<div class="muted">${esc(c.motivo)}</div>` : ''}</td>
-              <td>${cancela(c) ? `<div class="row" style="justify-content:flex-end"><button type="button" class="btn bare" data-acao="cancelar" data-id="${esc(c.id)}">${c.status === 'aprovada' ? 'Cancelar' : 'Cancelar o pedido'}</button></div>` : ''}${responde(c) ? `<div class="row" style="justify-content:flex-end">
+              <td>${lojaDoEnvio(c) ? `<div class="row" style="justify-content:flex-end"><button type="button" class="btn clear" data-acao="enviar-aviso" data-id="${esc(c.id)}">${ROTULO_DO_AVISO[c.status]} pelo WhatsApp</button></div>` : ''}${cancela(c) ? `<div class="row" style="justify-content:flex-end"><button type="button" class="btn bare" data-acao="cancelar" data-id="${esc(c.id)}">${c.status === 'aprovada' ? 'Cancelar' : 'Cancelar o pedido'}</button></div>` : ''}${responde(c) ? `<div class="row" style="justify-content:flex-end">
                 <button type="button" class="btn main" data-acao="aprovar" data-id="${esc(c.id)}">Aprovar</button>
                 <button type="button" class="btn bare" data-acao="recusar" data-id="${esc(c.id)}">Recusar</button></div>` : ''}</td>
             </tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nenhuma cobertura de hoje em diante.</p>'}
@@ -193,6 +198,7 @@ export function telaCoberturas(): Tela {
       pedir: el => { if ((el as HTMLFormElement).reportValidity()) void pedir(); },
       aprovar: el => { const c = s.lista?.find(x => x.id === el.dataset.id); if (c) responder(c, true); },
       cancelar: el => { const c = s.lista?.find(x => x.id === el.dataset.id); if (c) cancelar(c); },
+      'enviar-aviso': el => { const c = s.lista?.find(x => x.id === el.dataset.id); const l = c && lojaDoEnvio(c); if (c && l) enviarAvisoDeCobertura(org, l, c); },
       recusar: el => { const c = s.lista?.find(x => x.id === el.dataset.id); if (c) responder(c, false); },
     },
   };

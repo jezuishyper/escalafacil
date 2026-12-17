@@ -66,7 +66,8 @@ service cloud.firestore {
       allow read: if logado();
       allow write: if adminVerificado();
     }
-    // webhookEvents e assinaturas (status, plano e desconto de cada empresa): só o servidor
+    // webhookEvents, assinaturas (status, plano e desconto de cada empresa) e admins (hash dos códigos
+    // de recuperação das duas etapas): só o servidor
     // (nenhuma regra = negado, inclusive para o admin, que vê pelas funções do painel).
     // O admin também não tem regra nenhuma dentro de orgs/: não lê pessoas, escalas nem documentos.
 

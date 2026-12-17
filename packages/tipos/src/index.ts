@@ -407,5 +407,21 @@ export type SaudeDasFuncoes = {
   ultimos7dias: Record<string, number>;
 };
 
+/** O que aconteceu com a verificação em duas etapas de um admin. */
+export type EventoDaRecuperacao = 'gerou-codigos' | 'usou-codigo' | 'script';
+/**
+ * admins/{uid} — recuperação da verificação em duas etapas do admin da plataforma. Escreve: servidor
+ * (e o script admin-recuperar.ts). Ninguém lê pelo navegador. Guarda só o hash dos códigos, nunca o código.
+ */
+export type RecuperacaoDoAdmin = {
+  codigos: { hash: string; usadoEm?: Carimbo }[];
+  geradosEm?: Carimbo;
+  /** Códigos errados seguidos: com 5 em menos de 1 hora, novas tentativas esperam. */
+  tentativas?: { falhas: number; desde: Carimbo };
+  historico: { quando: Carimbo; evento: EventoDaRecuperacao; motivo?: string }[];
+};
+/** Resposta de adminCodigos. `codigos` só vem logo depois de gerar: eles não aparecem de novo. */
+export type CodigosDeRecuperacao = { restantes: number; total: number; geradosEm?: string; codigos?: string[] };
+
 /** webhookEvents/{id} — escreve: servidor (fase 2). */
 export type EventoPagamento = { tipo: string; recebidoEm: Carimbo; processado: boolean };

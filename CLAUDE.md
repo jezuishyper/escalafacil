@@ -78,6 +78,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 | Convenções | convencoes/{id} | ajustes revisados de convenção coletiva | admin | `telas/admin.ts` |
 | Feriados | feriados/{cidade_ano} | feriados nacionais, estaduais, municipais | admin | `scripts/sementes/feriados.ts` |
 | Assinaturas | assinaturas/{org} | status da empresa (teste, ativa, atrasada, suspensa, cancelada, isenta), plano, entrouEm, testeAte, desconto (percentual, ate, motivo), historico[] de status (de, para, quando, quem, origem admin/asaas/sistema, motivo), asaas{} (Etapa 8). O status vai para `assinatura.status` de cada loja (atrasada e isenta = ativa). Ninguém lê pelo navegador | servidor | `functions/src/assinaturas.ts` · `functions/src/precos.json` · `functions/src/admin.ts` |
+| Recuperação do admin | admins/{uid} | hash dos 10 códigos de recuperação das duas etapas (e quando cada um foi usado; nunca o código), geradosEm, tentativas (falhas e desde: 5 erradas seguram por 1 h), historico[] (gerou-codigos, usou-codigo, script com motivo). Ninguém lê pelo navegador | servidor (e o script) | `functions/src/recuperacao.ts` · `scripts/admin-recuperar.ts` · `apps/web/src/telas/admin-seguranca.ts` |
 | Eventos de pagamento | webhookEvents/{id} | eventos do Asaas processados | servidor | `functions/src/asaas.ts` (fase 2) |
 
 `{semana}` = data da segunda-feira em ISO (`2026-12-14`). Os tipos de cada caixa ficam em `packages/tipos/src/index.ts`. Se criar ou mudar uma caixa, **atualize esta tabela e os tipos no mesmo commit**.

@@ -22,6 +22,7 @@ import { criarLoja as criarLj } from './lojas.js';
 import { aoPublicar, gerarPdfDaSemana, type Balde } from './pdf.js';
 import { alterarAcesso as alterarAc, convidarMembro as convidar } from './membros.js';
 import { atualizarHorarios as atualizarHor, publicarSemana as publicar, reabrirSemana as reabrir } from './publicar.js';
+import { codigosDoAdmin, recuperarDuasEtapas as recuperar } from './recuperacao.js';
 import { atualizarResumo } from './resumos.js';
 
 // São Paulo: mais perto dos clientes. Teto de instâncias para conter custo.
@@ -40,6 +41,7 @@ const FUNCOES = [
   'atualizarHorarios', 'marcarFerias', 'cancelarFerias', 'pedirCobertura', 'aprovarCobertura', 'cancelarCobertura',
   'horasEmOutrasLojas', 'registrarEnvio', 'linkDoPdf', 'baixarPdf', 'gerarPdf', 'gerarPdfs', 'gerarResumoDaCobertura',
   'gerarResumoDasFerias', 'gerarResumo', 'gerarResumoDaLinha', 'adminVisaoGeral', 'adminEmpresas', 'adminFicha', 'adminAcao', 'adminSaude',
+  'adminCodigos', 'recuperarDuasEtapas',
 ];
 const correio = correioDoFirebase();
 /**
@@ -79,6 +81,9 @@ export const adminEmpresas = chamavel(listarEmp);
 export const adminFicha = chamavel(fichaEmp);
 export const adminAcao = chamavel(acaoAdm);
 export const adminSaude = chamavel(saudeFn);
+export const adminCodigos = chamavel(codigosDoAdmin);
+/** Sem login: quem perdeu o celular do aplicativo usa um código de recuperação. */
+export const recuperarDuasEtapas = chamavel(recuperar);
 export const linkDoPdf = onCall({ secrets: [chaveDosLinks] }, req => linkPdf(contexto(req), (req.data ?? {}) as Dados, chaveDosLinks.value(), balde()));
 
 /** /pdf/<token>: entrega o PDF se o link estiver assinado e dentro da validade. */

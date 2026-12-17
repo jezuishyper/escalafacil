@@ -372,4 +372,11 @@ describe('10. admin da plataforma: não vê dados de funcionários nem de empres
       await assertFails(getDocs(collection(quem, 'assinaturas')));
     }
   });
+  it('admins (códigos de recuperação): ninguém lê nem grava pelo navegador, nem o próprio admin', async () => {
+    for (const quem of [db('admin', ADMIN), db('admin'), db('dono_a', DUAS_ETAPAS), db(null)]) {
+      await assertFails(getDoc(doc(quem, 'admins/admin')));
+      await assertFails(setDoc(doc(quem, 'admins/admin'), { codigos: [] }));
+      await assertFails(getDocs(collection(quem, 'admins')));
+    }
+  });
 });

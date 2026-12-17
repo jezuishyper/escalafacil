@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   cpfValido, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, planejar, type Existente, type GravacaoDePessoa,
 } from './importacao.js';
+import { EXEMPLO, TITULOS, planilhaModelo } from './modelo-planilha.js';
+import { readFileSync } from 'node:fs';
 
 const config: Pick<ConfigLoja, 'setores' | 'turnos'> = {
   setores: [{ id: 'cx', nome: 'Caixa', minimo: 2, modoMinimo: 'dia' }, { id: 'ac', nome: 'Açougue', minimo: 1, modoMinimo: 'dia' }],
@@ -57,6 +59,40 @@ describe('planilha com várias abas', () => {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Leia antes'], ['texto']]), 'Leia');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Nome', 'Cargo'], ['Bruno Lima', 'Açougueiro']]), 'Planilha2');
     expect((await lerXlsx(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer))[1]?.[0]).toBe('Bruno Lima');
+  });
+});
+
+describe('planilha modelo (docs/piloto/modelo-importacao.xlsx)', () => {
+  const configDoExemplo: Pick<ConfigLoja, 'setores' | 'turnos'> = {
+    setores: ['Frente de caixa', 'Açougue', 'Reposição'].map((nome, i) => ({ id: `s${i}`, nome, minimo: 1, modoMinimo: 'dia' as const })),
+    turnos: [{ id: 'a', nome: 'Abertura', codigo: 'A', inicio: '07:00', fim: '16:24', pausaMin: 60 }, { id: 'f', nome: 'Fechamento', codigo: 'F', inicio: '11:36', fim: '21:00', pausaMin: 60 }],
+  };
+  const ler = (wb: XLSX.WorkBook) => lerXlsx(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
+
+  it('instruções na primeira aba; a importação lê a aba Equipe, que vem só com os títulos', async () => {
+    const wb = planilhaModelo(XLSX);
+    expect(wb.SheetNames).toEqual(['Instruções', 'Equipe']);
+    const tabela = await ler(wb);
+    expect(tabela).toEqual([[...TITULOS]]);
+    expect(interpretar(tabela, configDoExemplo)).toEqual({ linhas: [], erros: [] });
+  });
+
+  it('as linhas do exemplo, copiadas para a aba Equipe, entram sem erro (com o celular e o CPF)', async () => {
+    const wb = planilhaModelo(XLSX);
+    XLSX.utils.sheet_add_aoa(wb.Sheets.Equipe as XLSX.WorkSheet, EXEMPLO, { origin: 'A2' });
+    const { linhas, erros } = interpretar(await ler(wb), configDoExemplo);
+    expect(erros).toEqual([]);
+    expect(linhas.map(l => [l.nome, l.setor, l.turnoPadrao, l.telefone, l.cpf])).toEqual([
+      ['Ana Souza Lima', 's0', 'a', '81900000001', '52998224725'], ['Bruno Ferreira Alves', 's1', 'f', undefined, ''], ['Carla Dias', 's2', 'a', undefined, ''],
+    ]);
+  });
+
+  it('o arquivo em docs/piloto é o modelo atual', async () => {
+    const arquivo = readFileSync(new URL('../../../../docs/piloto/modelo-importacao.xlsx', import.meta.url));
+    const wb = XLSX.read(arquivo, { type: 'buffer' });
+    expect(wb.SheetNames).toEqual(['Instruções', 'Equipe']);
+    expect(XLSX.utils.sheet_to_json(wb.Sheets['Instruções'] as XLSX.WorkSheet, { header: 1 })).toEqual(XLSX.utils.sheet_to_json(planilhaModelo(XLSX).Sheets['Instruções'] as XLSX.WorkSheet, { header: 1 }));
+    expect(await lerXlsx(arquivo.buffer.slice(arquivo.byteOffset, arquivo.byteOffset + arquivo.byteLength) as ArrayBuffer)).toEqual([[...TITULOS]]);
   });
 });
 

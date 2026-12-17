@@ -32,7 +32,7 @@ export const telaEmpresas = (): Tela => ({
           <span><b>${esc(v.empresa.nome)}</b><br><span class="muted">Seu papel: ${esc(v.membro.papel)}</span></span>
           <span aria-hidden="true">›</span>
         </a>`).join('')}
-      ${estado.usuario?.admin ? '<a class="btn" href="#/admin">Cadastrar uma empresa</a>' : ''}
+      ${estado.usuario?.admin ? '<a class="btn" href="#/admin">Painel do admin</a>' : ''}
       <button type="button" class="link" data-acao="sair">Sair</button>
     </div>`),
 });

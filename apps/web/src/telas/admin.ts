@@ -1,24 +1,25 @@
 // Admin da plataforma: cadastrar empresa (com a primeira loja e o dono). Fica até entrar o Asaas.
+// A empresa nasce em teste, pelos dias de teste da tabela de preços.
 import { mensagemDeErro } from '../dados/erros.js';
 import { criarEmpresa } from '../dados/funcoes.js';
 import { redesenhar, type Tela } from '../app/nucleo.js';
 import { avisar } from '../ui/avisos.js';
-import { LOGO, esc } from '../ui/html.js';
+import { esc } from '../ui/html.js';
 
 export function telaAdmin(): Tela {
   const f = { empresa: '', cnpj: '', loja: '', cidade: '', uf: '', segmento: 'comercio', dono: '', email: '' };
   let aguarde = false;
   let erro = '';
-  let feito: { nome: string; email: string; link?: string } | undefined;
+  let feito: { org: string; nome: string; email: string; link?: string } | undefined;
   const campo = (id: keyof typeof f, rotulo: string, extra = '') =>
     `<label class="field">${rotulo}<input id="a-${id}" class="in" value="${esc(f[id])}" data-mudar="campo" data-campo="${id}" ${extra} /></label>`;
   return {
     desenhar: () => `
-      <div class="wrap narrow">
-        <div class="between"><div class="logo" style="color:var(--pine)">${LOGO}EscalaFácil</div><a class="link" href="#/">Voltar</a></div>
+      <div class="stack">
         <h1>Cadastrar empresa</h1>
         ${feito ? `<div class="good stack" role="status">
-            <span>Empresa <b>${esc(feito.nome)}</b> criada. O dono é ${esc(feito.email)}.</span>
+            <span>Empresa <b>${esc(feito.nome)}</b> criada, em teste. O dono é ${esc(feito.email)}.</span>
+            <a class="link" href="#/admin/empresa/${encodeURIComponent(feito.org)}">Abrir a ficha da empresa</a>
             ${feito.link ? `<span>Mande este link para o dono criar a senha. Ele vale uma vez só e expira em 1 hora:</span>
               <input class="in" readonly value="${esc(feito.link)}" id="linkConvite" />
               <button type="button" class="btn" data-acao="copiar">Copiar link</button>`
@@ -50,7 +51,7 @@ export function telaAdmin(): Tela {
             loja: { nome: f.loja, cidade: f.cidade, cidadeId: f.cidade.trim().toLowerCase(), uf: f.uf.toUpperCase(), segmento: f.segmento as 'comercio' | 'servicos' },
             dono: { nome: f.dono, email: f.email },
           });
-          feito = { nome: f.empresa, email: f.email, ...(r.link ? { link: r.link } : {}) };
+          feito = { org: r.org, nome: f.empresa, email: f.email, ...(r.link ? { link: r.link } : {}) };
           Object.keys(f).forEach(k => { f[k as keyof typeof f] = k === 'segmento' ? 'comercio' : ''; });
         } catch (e) { erro = mensagemDeErro(e); }
         aguarde = false; redesenhar();

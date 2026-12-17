@@ -2,6 +2,7 @@
 // Computador: uma linha só (marca, loja, menu e conta). Celular: marca, loja e conta em cima; menu embaixo,
 // com até 5 botões (quem tem mais vê os 4 primeiros e "Mais").
 import { estado, lerRota, caminho, type Tela } from './nucleo.js';
+import { fb } from '../dados/firebase.js';
 import { LOGO, ICONE, esc, iniciais } from '../ui/html.js';
 
 type Item = { tela: string; rotulo: string; icone: string; daLoja: boolean };
@@ -22,7 +23,52 @@ export function itensDoMenu(): Item[] {
 /** No celular cabem 5 botões embaixo: com mais itens, os 4 primeiros ficam e o resto vai para "Mais". */
 const CABEM = 5;
 
+/**
+ * Área do admin: pede a verificação em duas etapas nesta sessão. No emulador local ela é dispensada,
+ * porque o emulador de Auth não faz a verificação por aplicativo (o servidor também dispensa lá).
+ */
+export const precisaDuasEtapas = (): boolean => !!estado.usuario?.admin && !estado.usuario.duasEtapas && !fb().emulador;
+
+/** Partes da rota do admin: #/admin/{parte}/{id}. */
+export function rotaDoAdmin(hash = location.hash): { parte: string; id: string } {
+  const p = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  return { parte: p[1] ?? '', id: p[2] ?? '' };
+}
+
+const ITENS_ADMIN = [
+  { parte: '', rotulo: 'Visão geral', icone: ICONE.ok },
+  { parte: 'empresas', rotulo: 'Empresas', icone: ICONE.predio },
+  { parte: 'saude', rotulo: 'Saúde', icone: ICONE.alerta },
+  { parte: 'cadastrar', rotulo: 'Cadastrar', icone: '<svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8.5"/><path d="M10 6v8M6 10h8"/></svg>' },
+];
+
+/** Barra de cima da área do admin: mesma cara do app, com o menu do admin. */
+function molduraAdmin(tela: Tela): string {
+  const { parte } = rotaDoAdmin();
+  const atual = parte === 'empresa' ? 'empresas' : parte;
+  const nome = estado.usuario?.nome || estado.usuario?.email || '';
+  const menu = !precisaDuasEtapas();
+  return `
+    <header class="top admin-top"><div>
+      <div class="logo">${LOGO}<span>EscalaFácil</span></div>
+      <span class="empresa-nome">Admin da plataforma</span>
+      ${menu ? `<nav class="nav" aria-label="Admin">
+        ${ITENS_ADMIN.map(i => `<a class="navlink" href="#/admin${i.parte ? `/${i.parte}` : ''}" ${i.parte === atual ? 'aria-current="page"' : ''}>${i.icone}${esc(i.rotulo)}</a>`).join('')}
+      </nav>` : ''}
+      <details class="conta">
+        <summary aria-label="Sua conta"><span aria-hidden="true">${esc(iniciais(nome))}</span></summary>
+        <div class="folha">
+          <p><b>${esc(nome)}</b><small>Admin da plataforma</small></p>
+          ${(estado.vinculos?.length ?? 0) ? '<a href="#/">Ir para as empresas</a>' : ''}
+          <button type="button" data-acao="sair">Sair</button>
+        </div>
+      </details>
+    </div></header>
+    <main class="wrap ${tela.larga ? '' : 'narrow'}">${tela.desenhar()}</main>`;
+}
+
 export function moldura(tela: Tela): string {
+  if (estado.usuario?.admin && lerRota().tela === 'admin') return molduraAdmin(tela);
   if (!estado.usuario || !estado.org || !estado.membro) return tela.desenhar();
   const r = lerRota();
   const lojas = estado.lojas ?? [];

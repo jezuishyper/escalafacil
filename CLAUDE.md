@@ -70,9 +70,9 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 | Férias | L/ferias/{id} | colaboradorId, inicio, fim, criadaPor | servidor | `functions/src/ferias.ts` · `packages/motor/src/ferias.ts` · `apps/web/src/telas/ferias.ts` |
 | Semanas | L/semanas/{semana} | status (rascunho/publicada), versao, pacoteUsado, publicadaPor, retrato (turnos, dias, modo, setores, feriados e férias como estavam ao publicar; reabrir mantém, sem as férias, e `atualizarHorarios` apaga) | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
 | Linhas da semana | L/semanas/{semana}/linhas/{colab} | dias[7], ausencias, versao, atualizadoPor | gerente, só em rascunho | `telas/escala.ts` · `packages/motor` |
-| Publicações | L/publicacoes/{id} | retrato fechado (linhas e config), hash, pacote, pdf | servidor | `functions/src/publicar.ts` |
+| Publicações | L/publicacoes/{id} | retrato fechado (linhas e config), folha (nomes, ausências, quem vem cobrir, regra e quem publicou, como estavam ao publicar; sem CPF nem telefone), hash, pacote, pdf (status, caminhos, substituidaPor) | servidor | `functions/src/publicar.ts` · `functions/src/folha.ts` · `functions/src/pdf.ts` |
 | Resumos | L/resumos/{semana} | horas, alertas, coberturas, status | servidor | `functions/src/resumos.ts` · `telas/painel-dono.ts` |
-| PDFs | Storage: E/lojas/{loja}/pdf/ | PDF da loja e por colaborador | servidor | `functions/src/pdf.ts` · `functions/src/modelos/` |
+| PDFs | Storage: E/lojas/{loja}/pdf/{semana}/v{versao}/ (loja.pdf e pessoas/{colab}.pdf) | PDF da loja e por colaborador, gerados da publicação; versão antiga marcada "substituída"; loja suspensa não gera | servidor | `functions/src/pdf.ts` · `functions/src/modelos/` |
 | Regras | regras/{pacote} | parâmetros e vigência | admin | `scripts/sementes/regras.ts` · `packages/motor/src/pacote.ts` |
 | Convenções | convencoes/{id} | ajustes revisados de convenção coletiva | admin | `telas/admin.ts` |
 | Feriados | feriados/{cidade_ano} | feriados nacionais, estaduais, municipais | admin | `scripts/sementes/feriados.ts` |

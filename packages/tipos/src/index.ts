@@ -203,6 +203,38 @@ export type LinhaDaSemana = {
   atualizadoPor: string;
 };
 
+/**
+ * O que o PDF mostra além das linhas e da configuração, como estava ao publicar: o PDF nunca lê
+ * o rascunho, a equipe nem a configuração de agora. Sem CPF e sem telefone.
+ */
+export type FolhaDaPublicacao = {
+  loja: { nome: string; cidade: string; uf: string; fuso: string };
+  /** Regra do pacote usado: 42h e 8h24 até 15/12/2027, 40h e 8h depois. */
+  regra: { limiteSemanalMin: number; limiteDiarioMin: number; inicio: DataIso; fim?: DataIso };
+  publicadaPorNome: string;
+  /** Quem está nas linhas: nome, função e setor da loja. */
+  pessoas: Record<string, { nome: string; funcao: string; setor: string }>;
+  /** Motivo de cada ausência (dia 0 a 6). */
+  ausencias: Record<string, { dia: number; motivo: string }[]>;
+  /** Dias (0 a 6) em que a pessoa cobre outra loja do grupo. */
+  emOutraLoja: Record<string, number[]>;
+  /** Quem vem de outra loja cobrir (aprovadas). */
+  quemVem: { nome: string; funcao: string; nomeLojaBase: string; dia: number; setor: string; turno: { nome: string; inicio: Horario; fim: Horario; pausaMin: number } }[];
+};
+
+/** PDFs de uma publicação, no Storage em orgs/{org}/lojas/{loja}/pdf/{semana}/v{versao}/. Escreve: servidor. */
+export type PdfDaPublicacao = {
+  status: 'pronto' | 'erro' | 'bloqueado';
+  /** Caminho no Storage do PDF da loja e de cada pessoa (colaboradorId → caminho). */
+  loja?: string;
+  pessoas?: Record<string, string>;
+  geradoEm: Carimbo;
+  /** Por que não gerou (erro ou loja suspensa/cancelada). */
+  mensagem?: string;
+  /** Versão que substituiu esta: o PDF passa a dizer "substituída". */
+  substituidaPor?: number;
+};
+
 /** orgs/{org}/lojas/{loja}/publicacoes/{id} — retrato fechado da semana. Escreve: servidor. */
 export type Publicacao = {
   semana: DataIso;
@@ -210,12 +242,37 @@ export type Publicacao = {
   linhas: Record<string, Celula[]>;
   /** Turnos, horários e feriados que valiam ao publicar. Entra no hash. */
   config?: RetratoDaConfig;
+  /** Nomes, ausências, coberturas e regra para o PDF. Publicações de antes da Etapa 5 não têm. */
+  folha?: FolhaDaPublicacao;
   hash: string;
   pacote: string;
-  pdf?: string;
+  pdf?: PdfDaPublicacao;
   publicadaPor: string;
   publicadaEm: Carimbo;
   motivo?: string;
+};
+
+export type TipoDeEnvio = 'loja' | 'individual' | 'cobertura';
+export type CanalDeEnvio = 'compartilhar' | 'whatsapp-web';
+
+/**
+ * orgs/{org}/lojas/{loja}/envios/{id} — registro de que alguém enviou pelo app. Não prova que a
+ * mensagem chegou: só que o app abriu o envio. Escreve: servidor.
+ */
+export type Envio = {
+  quem: string;
+  quemNome: string;
+  quando: Carimbo;
+  tipo: TipoDeEnvio;
+  canal: CanalDeEnvio;
+  semana?: DataIso;
+  versao?: number;
+  publicacaoId?: string;
+  /** No individual: de quem é a semana. */
+  colaboradorId?: string;
+  coberturaId?: string;
+  /** Na cobertura: pedido, aprovação ou cancelamento. */
+  assunto?: string;
 };
 
 /** orgs/{org}/lojas/{loja}/resumos/{semana} — escreve: servidor. */

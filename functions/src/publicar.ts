@@ -6,6 +6,7 @@ import type { RetratoDaConfig, Semana } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
 import { erro, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, lojaGravavel, type Contexto } from './comum.js';
 import { lerDadosDaLoja, montarEntrada } from './entrada.js';
+import { lerFolha } from './folha.js';
 
 /** JSON com as chaves em ordem: o mesmo conteúdo sempre dá o mesmo hash. */
 export function jsonEstavel(x: unknown): string {
@@ -26,7 +27,8 @@ type Pedido = { org?: unknown; loja?: unknown; semana?: unknown };
  * Se passar, grava a publicação imutável (com hash e pacote) e marca a semana como publicada.
  * Os turnos, horários e feriados ficam guardados na semana: mudar em Loja depois não mexe nela.
  * Semana reaberta já tem os dela guardados, e são eles que valem.
- * O resumo é atualizado pelo gatilho gerarResumo; o PDF entra na Etapa 5.
+ * A publicação leva a folha (nomes, ausências, quem vem cobrir, regra): é dela que sai o PDF.
+ * O resumo é atualizado pelo gatilho gerarResumo; os PDFs, pelo gatilho gerarPdfs.
  */
 export async function publicarSemana(ctx: Contexto, dados: Pedido) {
   const org = exigirTexto(dados.org, 'a empresa', 60);
@@ -48,12 +50,14 @@ export async function publicarSemana(ctx: Contexto, dados: Pedido) {
       throw erro('failed-precondition', `A semana tem ${bloqueios.length} ${bloqueios.length === 1 ? 'problema' : 'problemas'} a corrigir antes de publicar.`,
         { problemas: bloqueios.map(p => ({ colaboradorId: p.colaboradorId, dia: p.dia, regra: p.regra, mensagem: p.mensagem })) });
     }
-    const pacote = escolherPacote(entrada.pacotes, semana, { antecipar: !!entrada.loja.anteciparFase40h }).id;
+    const pacoteUsado = escolherPacote(entrada.pacotes, semana, { antecipar: !!entrada.loja.anteciparFase40h });
+    const pacote = pacoteUsado.id;
     const retrato = retratoDaConfig({ ...daLoja.config, ...atual.retrato }, semana, entrada.semana);
     const hash = hashDaPublicacao(semana, entrada.semana, pacote, retrato);
+    const folha = await lerFolha(ctx.db, tx, org, loja, semana, ctx.uid, lojaDoc, daLoja, entrada, pacoteUsado);
     const publicacaoId = `${semana}_v${atual.versao}`;
     tx.create(ctx.db.doc(`orgs/${org}/lojas/${loja}/publicacoes/${publicacaoId}`), {
-      semana, versao: atual.versao, linhas: entrada.semana, config: retrato, hash, pacote,
+      semana, versao: atual.versao, linhas: entrada.semana, config: retrato, folha, hash, pacote,
       publicadaPor: ctx.uid, publicadaEm: FieldValue.serverTimestamp(),
       ...(atual.motivoReabertura ? { motivo: atual.motivoReabertura } : {}),
     });

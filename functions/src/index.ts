@@ -3,8 +3,9 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 import { setGlobalOptions } from 'firebase-functions/v2';
-import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { segundaDaSemana } from '@escalafacil/motor';
 import type { Cobertura } from '@escalafacil/tipos';
@@ -13,6 +14,7 @@ import { aprovarCobertura as aprovar, cancelarCobertura as cancelarCob, horasEmO
 import { alterarModoEquipe as alterarModo, criarEmpresa as criarEmp } from './empresa.js';
 import { cancelarFerias as cancelarFer, marcarFerias as marcarFer, semanasDoPeriodo } from './ferias.js';
 import { criarLoja as criarLj } from './lojas.js';
+import { aoPublicar, gerarPdfDaSemana, type Balde } from './pdf.js';
 import { alterarAcesso as alterarAc, convidarMembro as convidar } from './membros.js';
 import { atualizarHorarios as atualizarHor, publicarSemana as publicar, reabrirSemana as reabrir } from './publicar.js';
 import { atualizarResumo } from './resumos.js';
@@ -23,6 +25,7 @@ setGlobalOptions({ region: 'southamerica-east1', maxInstances: 10 });
 initializeApp();
 const db = getFirestore();
 const auth = getAuth();
+const balde = (): Balde => getStorage().bucket();
 
 const contexto = (req: CallableRequest): Contexto => ({
   db, auth, uid: req.auth?.uid ?? '', admin: req.auth?.token.admin === true, agora: new Date(),
@@ -45,6 +48,11 @@ export const pedirCobertura = chamavel(pedir);
 export const aprovarCobertura = chamavel(aprovar);
 export const cancelarCobertura = chamavel(cancelarCob);
 export const horasEmOutrasLojas = chamavel(horasFora);
+export const gerarPdf = onCall({ memory: '512MiB', timeoutSeconds: 120 }, req => gerarPdfDaSemana(contexto(req), (req.data ?? {}) as Dados, balde()));
+
+/** Publicação nova: gera o PDF da loja e o de cada pessoa, e marca a versão anterior como substituída. */
+export const gerarPdfs = onDocumentCreated({ document: 'orgs/{org}/lojas/{loja}/publicacoes/{id}', memory: '512MiB', timeoutSeconds: 300 }, ev =>
+  aoPublicar(db, balde(), ev.params.org, ev.params.loja, ev.params.id));
 
 /** Cobertura aprovada ou cancelada: refaz o resumo da semana nas duas lojas. */
 export const gerarResumoDaCobertura = onDocumentWritten('orgs/{org}/coberturas/{id}', async ev => {

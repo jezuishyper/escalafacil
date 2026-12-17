@@ -26,7 +26,7 @@ import { montarForaDaTela } from '../escala/montagem.js';
 import { efeitoDaAtualizacao, oQueMudou } from '../escala/atualizacao.js';
 import { abrirCancelarFerias, abrirMarcarFerias, blocoDeFerias } from './ferias.js';
 import { avisar, confirmar } from '../ui/avisos.js';
-import { ICONE, carregando, diaMes, esc, falhou, noDia, nomeDaSemana, se } from '../ui/html.js';
+import { ESPERA, ICONE, diaMes, esc, esqueleto, falhou, noDia, nomeDaSemana, se } from '../ui/html.js';
 
 type Painel =
   | { tipo: 'dia'; colab: string; dia: number }
@@ -69,6 +69,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     erro: '',
     painel: null as Painel | null,
     ocupado: '',
+    /** Semana vazia: a pessoa preferiu preencher à mão em vez de montar. */
+    aMao: false,
     diaCelular: Math.max(0, Math.min(6, Math.round((Date.parse(estado.hoje) - Date.parse(segunda)) / 86400000))),
   };
   let cache: { chave: string; vizinhas: SemanasVizinhas; calc: Calculo } | undefined;
@@ -299,7 +301,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       if (x.tipo === 'TURNO') {
         return `<button type="button" class="cell gap" ${acao} aria-label="${esc(`${p.nome} está escalado ${noDia(d)}, com a loja fechada. Mudar`)}">Escalado<small>${rotulo}</small></button>`;
       }
-      return `<span class="shut">${rotulo}</span>`;
+      return `<span class="shut">${rotulo}</span>`; // na coluna estreita o CSS esconde e o topo diz o feriado
     }
     if (!s.semana?.linhas[p.id] && !x.ferias) {
       return `<button type="button" class="cell" ${acao} aria-label="${esc(`${p.nome}, ${NOMES_DIAS_COMPLETOS[d] ?? ''}: sem escala. Mudar`)}">—</button>`;
@@ -356,14 +358,17 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const turnosDaSemana = [...new Map(c.dias.flatMap(d => d.turnos).map(t => [t.id, t])).values()];
     const legendaNoTopo = turnosDaSemana.length < 3;
     const cheia = c.pacote?.limiteSemanalMin;
+    // Dia fechado sem ninguém escalado e sem falta: coluna estreita, só para marcar o dia.
+    const estreito = c.dias.map((dia, d) => !!dia.fechado && !c.faltas.some(f => f.dia === d) && !c.pessoas.some(p => linhaDe(p.id)[d]?.tipo === 'TURNO'));
     return `
       <div class="card scroll">
-        <table class="board">
+        <table class="board ${se(estreito.some(Boolean), 'com-fechado')}">
           <thead><tr>
             <th scope="col">${legendaNoTopo ? `<span class="key">${turnosDaSemana.map(t => `<span><strong>${esc(t.nome)}</strong> ${t.inicio} às ${t.fim}</span>`).join('')}</span>` : '<span class="sr">Nome</span>'}</th>
             ${c.dias.map((d, i) => {
               const tag = d.feriado && !d.fechado ? (d.feriadoQueConta ? '<small>Feriado</small>' : '<small class="muted">Feriado (normal)</small>') : '';
-              return `<th scope="col" class="${se(d.data === estado.hoje, 'today')}"><span>${NOMES_DIAS[i] ?? ''}<b>${Number(d.data.slice(8))}</b></span>${tag}</th>`;
+              const fechado = estreito[i] ? ` title="${esc(`${d.feriado?.nome ?? NOMES_DIAS_COMPLETOS[i] ?? ''}: loja fechada`)}"` : '';
+              return `<th scope="col" class="${se(d.data === estado.hoje, 'today')} ${se(estreito[i], 'fechado')}"${fechado}><span>${NOMES_DIAS[i] ?? ''}<b>${Number(d.data.slice(8))}</b></span>${tag}${estreito[i] ? `<small class="sr">${esc(d.feriado?.nome ?? '')} loja fechada</small>` : ''}</th>`;
             }).join('')}
             <th scope="col">Horas</th>
           </tr></thead>
@@ -380,7 +385,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
                         aria-label="Falta ${f.falta}${turno ? ` no turno ${turno}` : ''} ${noDia(d)}, ${esc(setor.nome)}. Ver quem pode cobrir">Falta ${f.falta}${turno ? `<small>${turno}</small>` : ''}</button>`;
                     }).join('')}</div></td>`;
                   }
-                  if (dia.fechado) return '<td></td>';
+                  if (dia.fechado) return `<td class="${se(estreito[d], 'fechado')}"></td>`;
                   const n = equipe.filter(p => s.semana?.linhas[p.id] && linhaDe(p.id)[d]?.tipo === 'TURNO').length;
                   const deFora = c.entrada.quemVem?.filter(v => v.setorId === setor.id && v.dia === d).length ?? 0;
                   return `<td>${n + deFora} ${n + deFora === 1 ? 'pessoa' : 'pessoas'}${deFora ? `<small class="fora-conta">${deFora} de outra loja</small>` : ''}</td>`;
@@ -393,7 +398,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
                 const min = r?.minutosTrabalhados ?? 0;
                 return `<tr>
                   <th scope="row"><button type="button" class="name ${se(s.painel?.tipo === 'pessoa' && s.painel.colab === p.id, 'sel')}" title="Ver a semana" data-acao="pessoa" data-colab="${esc(p.id)}">${esc(p.nome)}</button>${fora ? '<span class="tag warn">Fora da regra</span>' : ''}</th>
-                  ${c.dias.map((_, d) => `<td>${celula(c, p, d)}</td>`).join('')}
+                  ${c.dias.map((_, d) => `<td class="${se(estreito[d], 'fechado')}">${celula(c, p, d)}</td>`).join('')}
                   <td class="hours ${fora ? 'illegal' : r && cheia !== undefined && min !== cheia ? 'odd' : ''}">${r ? formatarHoras(min) : '—'}</td>
                 </tr>`;
               }).join('')}
@@ -575,7 +580,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const pode = editavel();
     return `
       <aside class="card panel escaleto" aria-labelledby="escaletoTitulo">
-        <div class="panel-head"><div><h2 id="escaletoTitulo">Escaleto</h2><div class="muted">${c.itens.length ? 'O que olhar nesta semana' : 'Tudo certo por aqui'}</div></div></div>
+        <div class="panel-head"><div><h2 id="escaletoTitulo">Escaleto</h2><div class="muted">${c.itens.length ? 'O que olhar nesta semana' : temEscala() ? 'Tudo certo por aqui' : 'Nada para conferir ainda'}</div></div></div>
         ${c.itens.length ? c.itens.map(i => `
           <div class="option ${i.gravidade === 'bloqueia' ? 'ruim' : i.gravidade === 'alerta' ? 'atencao' : ''}">
             <div><strong>${esc(i.titulo)}</strong><span class="text">${esc(i.texto)}</span>
@@ -597,12 +602,13 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   }
 
   function faixa(c: Calculo): string {
-    if (s.ocupado === 'montar') return '<div class="state" role="status"><strong><span>Montando a escala...</span></strong></div>';
+    if (s.ocupado === 'montar') return `<div class="state" role="status"><strong>${ESPERA}<span>Montando a escala...</span></strong></div>`;
     if (!c.pacote) return '<div class="state" role="status"><strong><span>Semana anterior às regras da 5x2: fica só para consulta.</span></strong></div>';
     const importantes = c.itens.filter(i => i.gravidade !== 'aviso');
     const primeiro = importantes[0];
     if (!primeiro) {
-      return `<div class="state" role="status"><strong>${ICONE.ok}<span>${temEscala() ? 'Semana pronta. Todos os dias cobertos e dentro da regra.' : 'Semana ainda não montada.'}</span></strong></div>`;
+      return temEscala() ? `<div class="state" role="status"><strong>${ICONE.ok}<span>Semana pronta. Todos os dias cobertos e dentro da regra.</span></strong></div>`
+        : `<div class="state neutro" role="status"><strong>${ICONE.escala}<span>Semana ainda não montada.</span></strong></div>`;
     }
     const mais = importantes.length - 1;
     return `<div class="state bad" role="status"><strong>${ICONE.alerta}<span>${esc(mais ? primeiro.titulo.replace(/\.$/, '') : primeiro.titulo)}${mais ? `, e mais ${mais}` : ''}</span></strong>
@@ -644,7 +650,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       ${mudouDesdeAPublicacao().length ? `<div class="alert between" role="status"><span>Esta semana usa os horários de quando foi publicada. A loja mudou depois.</span>
         ${c && editavel() ? `<button type="button" class="btn clear" data-acao="atualizar-horarios" ${ocupado}>Atualizar para os turnos de hoje</button>` : ''}</div>` : ''}
       ${s.semExternas ? '<div class="alert" role="status">Não deu para buscar as horas desta equipe em outras lojas. A conferência da tela pode deixar passar algo; o servidor confere tudo ao publicar.</div>' : ''}
-      ${estado.empresa?.modoEquipe === 'compartilhada' && !s.semExternas ? '<p class="muted" style="margin:0">Equipe compartilhada: as horas e os dias em outras lojas já entram na conta. O descanso entre jornadas em lojas diferentes é conferido pelo servidor ao publicar.</p>' : ''}
+      ${estado.empresa?.modoEquipe === 'compartilhada' && !s.semExternas ? '<details class="nota"><summary>Equipe compartilhada: como as horas contam</summary><p class="muted">As horas e os dias em outras lojas já entram na conta. O descanso entre jornadas em lojas diferentes é conferido pelo servidor ao publicar.</p></details>' : ''}
       ${!s.semana?.pendente ? '' : navigator.onLine
     ? '<p class="muted" role="status">Salvando suas mudanças. Elas já estão guardadas neste aparelho.</p>'
     : '<div class="alert" role="status">Sem conexão com o servidor: suas mudanças estão guardadas neste aparelho e sobem quando a internet voltar.</div>'}`;
@@ -906,7 +912,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
           ${['dono', 'supervisor'].includes(estado.membro?.papel ?? '') ? '<button type="button" class="btn main" data-acao="ir-loja">Configurar a loja</button>' : ''}</div>`;
       }
       const c = calcular();
-      if (!c) return cabecalho(null) + carregando('Carregando a escala...');
+      if (!c) return cabecalho(null) + esqueleto('Carregando a escala...');
       if (!c.pessoas.length) {
         const podeEquipe = ['dono', 'gerente'].includes(estado.membro?.papel ?? '');
         return `${cabecalho(c)}<div class="card blank"><span class="strip" aria-hidden="true">${[0, 0, 0, 0, 0, 1, 1].map(x => `<i class="${se(x, 'off')}"></i>`).join('')}</span>
@@ -916,6 +922,22 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       if (!temEscala() && somarDias(segunda, 6) < estado.hoje) {
         return `${cabecalho(c)}<div class="card blank"><h2>Sem escala registrada</h2><p class="text">Nenhuma escala foi salva para esta semana, e o sistema não inventa uma que já passou.</p>
           <button type="button" class="btn main big" data-acao="esta-semana">Ver esta semana</button></div>`;
+      }
+      if (!temEscala() && !s.aMao && s.ocupado !== 'montar') {
+        const setores = new Set(c.pessoas.map(p => p.setor)).size;
+        return `${cabecalho(c)}
+          ${faixa(c)}
+          <div class="split">
+            <div class="card blank">
+              <span class="strip" aria-hidden="true">${[0, 0, 1, 0, 0, 0, 1].map(x => `<i class="${se(x, 'off')}"></i>`).join('')}</span>
+              <h2>Esta semana ainda não tem escala</h2>
+              <p class="text">${editavel() ? 'O sistema monta os dias de cada pessoa seguindo as regras da loja. Depois você confere e publica.' : 'A escala desta semana ainda não foi montada.'}</p>
+              ${editavel() ? `<button type="button" class="btn main big" data-acao="montar">Montar escala</button>
+                <button type="button" class="link" data-acao="a-mao">Preencher à mão</button>` : ''}
+              <span class="muted">${c.pessoas.length} ${c.pessoas.length === 1 ? 'pessoa' : 'pessoas'} em ${setores} ${setores === 1 ? 'setor' : 'setores'}</span>
+            </div>
+            ${painel(c)}
+          </div>`;
       }
       return `${cabecalho(c)}
         ${faixa(c)}
@@ -973,6 +995,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       'ir-equipe': () => ir({ org, loja: lojaId, tela: 'equipe' }),
       'ir-loja': () => ir({ org, loja: lojaId, tela: 'loja' }),
       'dia-celular': el => { s.diaCelular = Number(el.dataset.dia); redesenhar(); },
+      'a-mao': () => { s.aMao = true; redesenhar(); },
       'fechar-painel': () => { s.painel = null; redesenhar(); },
       dia: el => abrirPainel({ tipo: 'dia', colab: el.dataset.colab ?? '', dia: Number(el.dataset.dia) }),
       pessoa: el => abrirPainel({ tipo: 'pessoa', colab: el.dataset.colab ?? '' }),

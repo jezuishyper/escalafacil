@@ -60,6 +60,14 @@ export function quando(c: unknown): string {
   return d ? d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'agora';
 }
 
+/** Círculo de espera, para quando o sistema está trabalhando. */
+export const ESPERA = '<svg class="espera" width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="8.5" stroke="currentColor" stroke-opacity=".25" stroke-width="2.4"/><path d="M11 2.5a8.5 8.5 0 0 1 8.5 8.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+
+/** Carregando com o desenho da grade: linhas cinzas no lugar das pessoas e dos dias. */
+export const esqueleto = (texto = 'Carregando...', linhas = 6): string =>
+  `<div class="card esqueleto" role="status" aria-live="polite"><p class="muted">${esc(texto)}</p>${
+    Array.from({ length: linhas }, () => `<div aria-hidden="true">${'<i></i>'.repeat(8)}</div>`).join('')}</div>`;
+
 /** Estados de tela padrão: carregando, vazio e erro (regra 8 do CLAUDE.md). */
 export const carregando = (texto = 'Carregando...'): string =>
   `<div class="card pad" role="status" aria-live="polite"><p class="muted">${esc(texto)}</p></div>`;

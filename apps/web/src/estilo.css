@@ -159,7 +159,6 @@ input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .
 .blank .strip i { height: 34px; border-radius: 9px; }
 .blank p { max-width: 420px; }
 .split:has(.panel) .cell { padding-inline: 6px; }
-.board .key > span { white-space: nowrap; }
 @media (max-width: 1399px) { .split:has(.panel) .key strong { display: block; } }
 
 /* Painel lateral; em telas menores vira uma folha na parte de baixo */
@@ -569,3 +568,26 @@ details > summary::-webkit-details-marker { display: none; }
 }
 .top .empresa-nome { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 600; color: #B9CEC4; white-space: nowrap; text-overflow: ellipsis; }
 @media (max-width: 1023px) { .top .empresa-nome { flex: 1 1 auto; font-size: 15px; color: #fff; } }
+
+/* Escala: legenda que quebra em vez de cortar, nome numa linha, dia fechado estreito e semana vazia em cinza. */
+.board .key { font-size: 12px; }
+.board th:first-child .name { overflow-wrap: normal; }
+.board.com-fechado thead th:first-child { width: 24%; }
+.board thead th.fechado { width: 5%; padding-inline: 2px; }
+.board .fechado { background: #F2F6F3; }
+.board td.fechado .shut { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.board thead th.fechado b { font-size: 16px; }
+.state.neutro { background: var(--soft); color: var(--ink2); }
+details.nota > summary { min-height: 36px; width: max-content; max-width: 100%; padding: 0 14px; border-radius: 999px; background: var(--soft); font-size: 14px; color: var(--ink2); text-decoration: none; }
+details.nota > summary:hover { background: #DFE7E2; }
+details.nota[open] > summary { margin-bottom: 8px; }
+.espera { animation: gira .9s linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+.esqueleto { display: grid; gap: 10px; padding: 18px 22px 22px; }
+.esqueleto > div { display: grid; grid-template-columns: 18% repeat(7, minmax(0, 1fr)); align-items: center; gap: 8px; }
+.esqueleto i { height: 44px; border-radius: 12px; background: var(--soft); animation: pulsa 1.4s ease-in-out infinite; }
+.esqueleto i:first-child { width: 70%; height: 12px; }
+@keyframes pulsa { 50% { opacity: .5; } }
+.split > .blank { flex: 1 1 0; padding: 64px 28px; }
+.blank .link { margin-top: -8px; }
+@media (max-width: 767px) { .esqueleto > div { grid-template-columns: repeat(7, minmax(0, 1fr)); } .esqueleto i:first-child { display: none; } .split > .blank { padding: 40px 20px; } }

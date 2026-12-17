@@ -12,7 +12,7 @@ Medido no Chrome, com a semente do piloto (7 lojas, 300 pessoas), chamando o mot
 | Corrigir uma pessoa quando nenhuma combinação fecha | 141 ms | não medido |
 | Montar as 7 lojas em sequência (300 pessoas; não existe essa ação no app) | 1,1 s | 6,4 s |
 
-No computador, o motor fica abaixo de 1 segundo em todas as lojas. No aparelho lento, só montar passa de 1 segundo, em 3 das 7 lojas (50 pessoas ou mais).
+No computador, o motor fica abaixo de 1 segundo em todas as lojas. No aparelho lento, só montar passa de 1 segundo, em 3 das 7 lojas (50 pessoas ou mais). Quase todo o tempo de montar (0,19 de 0,22 s no computador) vai em testar as regras de cada pessoa, dia por dia (`novasOcorrencias`, chamada por `tentar`, em `packages/motor/src/montagem.ts`).
 
 O cenário de testes `correcao-sorteada-30`, que leva cerca de 5 s, roda centenas de operações seguidas. Não corresponde a um toque na tela.
 

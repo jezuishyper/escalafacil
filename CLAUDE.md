@@ -26,14 +26,25 @@ Primeiro cliente (piloto): 5 supermercados e 2 delicatessens em 2 cidades, ~300 
 
 ## Idioma e jeito de trabalhar
 - Escreva tudo em **português**: textos da tela, mensagens de erro, nomes de campos do banco, comentários e commits.
-- Trabalhe **em etapas**. Ao fim de cada etapa: pare, mostre o que mudou, os testes que rodou e o que falta. Só siga com o ok do Jezuis.
+- Trabalhe **em etapas**. Ao fim de cada etapa: pare, entregue o relatório de "Ao terminar qualquer alteração" e só siga com o ok do Jezuis.
 - **Vá direto na caixa certa.** Para uma alteração, use o mapa abaixo para achar a caixa, a tela, a função e os testes dela. Leia e mude **só esses arquivos**. Não releia nem reescreva o sistema inteiro. Os detalhes da parte (o que cada caixa guarda, regras da lei, do banco, do app, do servidor e dos scripts) chegam sozinhos pelos módulos de `.claude/rules/` quando você abre um arquivo dela.
-- Rode **só os testes da parte alterada** (ex.: `npm test -w packages/motor -- domingo`). A bateria completa roda só antes de publicar.
+- Enquanto trabalha, rode **só os testes da parte alterada** (ex.: `npm test -w packages/motor -- domingo`). A bateria completa roda ao terminar (seção abaixo).
 - Commits pequenos, um assunto por commit. Nunca reescreva o histórico do git.
 - **GitHub** (`jezuishyper/escalafacil`, privado). A `main` **só muda por pull request que o Jezuis junta no GitHub**: trabalhe numa branch, envie a branch e abra o PR; nunca envie para a `main` e nunca junte o PR. **Nunca** faça force push. **Nunca** pule os hooks (`--no-verify`, `commit -n`, `core.hooksPath`). **Nunca** mova nem apague tags (tag nova, como `etapa-7.1`, só quando o Jezuis mandar). O GitHub gratuito não aplica regra de branch em repositório privado, então a proteção é local: `.githooks/pre-push` recusa qualquer envio para a `main`, force push, apagar branch ou tag e mover tag (instalar uma vez por cópia: `npm run hooks:instalar`), e `.claude/settings.json` bloqueia force push, `--delete`, `git tag -d/-f`, `--no-verify`, `commit -n`, troca de `core.hooksPath` e qualquer comando com `ESCALAFACIL_ENVIAR_MAIN`.
 - **Nunca** publique sem o Jezuis pedir, nem no teste (`escalafacil-dev`). Em produção (`escalafacil-prod`), só com pedido explícito.
 - **Nunca** coloque chave, token ou senha no código ou no git. Segredos ficam no Secret Manager (`defineSecret`).
 - A pasta `legado/` é só leitura: é o sistema antigo, usado como referência.
+
+## Ao terminar qualquer alteração
+1. Rode a bateria completa, a mesma do CI (`.github/workflows/testes.yml`): `npm run build -w packages/motor`, `npm run typecheck`, `npm run lint` e `npm test` (sobe os emuladores sozinho). Informe os totais de cada parte.
+2. Correção de bug: prove que o teste novo falha com o erro de volta (desfaça a correção, rode, veja falhar) e depois restaure.
+3. Confira `git diff --stat`: só o que era do escopo.
+4. Rode `/salvar-contexto`.
+5. Commit na branch, envie a branch, abra o PR e confira o CI.
+6. Relatório: o que mudou (`arquivo:linha`), totais dos testes, o que ficou **não testado**, decisões tomadas sem perguntar, efeitos colaterais e pendências.
+7. Juntar PR, criar tag e publicar continuam só com o pedido do Jezuis (regras acima).
+
+Mudou tela: depois da publicação autorizada no dev, teste no app e guarde prints. Mexeu em dados: simule primeiro e só aplique com a autorização do Jezuis.
 
 ## Estrutura do repositório
 ```

@@ -1,0 +1,166 @@
+/*
+ * Direção B — "Quadro de turno" (proposta, ainda não ligada ao app).
+ * Só cores, tipografia, bordas, sombras e movimento por cima de estilo.css: nenhuma tela, botão ou texto muda de lugar.
+ * Ideia: o quadro de avisos da loja. Fundo mais fundo, cartões brancos com sombra dura de papel,
+ * setores em faixas de Pinho (como na folha impressa), números grandes, Lima nas folgas, no dia de hoje,
+ * no item ativo e no Publicar; estados com cor cheia e barra lateral grossa.
+ */
+:root {
+  --bg: #E9EFEB;            /* Névoa mais funda: o branco dos cartões salta */
+  --pine: #063729;
+  --pine2: #0E4636;
+  --lime: #8EEB5B;
+  --off: #E4F9D6;           /* Broto */
+  --warn: #FFE3CC;
+  --warn2: #FFCFA8;         /* Alerta */
+  --warnInk: #5E2503;
+  --hol: #9CCBF0;           /* Feriado */
+  --holInk: #082F4D;
+  --ink2: #34403B;
+  --ink3: #4E5A55;          /* 6,8:1 sobre branco, 5,9:1 sobre o fundo */
+  --line: #CFDAD3;
+  --line2: #B7C6BE;
+  --soft: #EEF3F0;
+  --edge: #CBD7D0;
+  --hair: #E3EAE6;
+  --papel: 0 3px 0 #C3D0C8;
+  --lift: var(--papel);
+  --float: 0 4px 0 #B7C6BE, 0 24px 50px rgba(6, 55, 41, .22);
+}
+
+/* Tipografia: contraste forte de tamanho. Títulos e números em Urbanist ExtraBold, apertados; texto em grafite. */
+body { color: #13211B; }
+h1 { font-size: clamp(30px, 7.6vw, 48px); line-height: 1.02; letter-spacing: -.03em; color: var(--pine); }
+h2 { font-size: 22px; letter-spacing: -.015em; color: var(--pine); }
+.grupo-lojas > h2 { font-size: 26px; }
+.muted { color: var(--ink3); }
+
+/* Cartões de papel: borda firme e sombra dura curta. */
+.card, .tile { border: 1.5px solid var(--edge); box-shadow: var(--papel); }
+.card { border-radius: 20px; }
+.escolha:hover { box-shadow: 0 5px 0 #B7C6BE; transform: translateY(-2px); }
+
+/* Botões: principal em Pinho com degrau embaixo; Publicar, quando pode, em Lima; toque afunda o botão. */
+.btn { border: 1.5px solid var(--line2); box-shadow: 0 2px 0 var(--line2); }
+.btn:hover { box-shadow: 0 3px 0 var(--line2); }
+.btn.bare, .btn.bare:hover { box-shadow: none; }
+.btn.main { border-color: var(--pine); box-shadow: 0 3px 0 #021A13; }
+.btn.main[data-acao=publicar], .btn.go, .btn.lima { border-color: #5DBA2E; background: var(--lime); color: var(--pine); font-weight: 800; box-shadow: 0 3px 0 #4E9E26; }
+.btn.main[data-acao=publicar]:hover, .btn.go:hover, .btn.lima:hover { background: #A3F276; }
+.btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--line2); transition-duration: .06s; }
+.btn.main:active:not(:disabled) { box-shadow: 0 1px 0 #021A13; }
+.chip:active, .nav .navlink:active, .days button:active, .cell:active { transform: scale(.96); transition-duration: .06s; }
+
+/* Topo: item ativo com fundo branco e texto Pinho; bolinha da conta em Lima. */
+.nav .navlink { color: #E3EEE8; }
+.nav .navlink[aria-current] { background: #fff; color: var(--pine); font-weight: 800; box-shadow: inset 0 -3px 0 var(--lime); }
+.loja-atual.troca { background: #0C4535; border-color: #2B6A56; }
+
+/* Etiquetas cheias. */
+.tag { background: var(--lime); color: var(--pine); font-weight: 800; }
+.tag.ok { background: var(--lime); color: var(--pine); }
+.tag.neutro { background: #DCE4DF; color: var(--ink2); }
+.tag.warn { background: var(--warn2); color: var(--warnInk); font-weight: 800; }
+.tag.ferias, .tag.info { background: var(--hol); color: var(--holInk); }
+
+/* Faixas de estado: pronta em Lima; bloqueio em Alerta com barra grossa à esquerda (cor nunca sozinha: tem ícone e texto). */
+.state { background: var(--lime); color: var(--pine); border: 1.5px solid #5DBA2E; box-shadow: 0 3px 0 #4E9E26; }
+.state.neutro, .state:not(:has(svg)), .state:has(.espera) { background: #fff; color: var(--ink2); border-color: var(--edge); box-shadow: var(--papel); }
+.state.bad { background: var(--warn2); color: var(--warnInk); border: 0; border-left: 10px solid #B4400C; box-shadow: 0 3px 0 #E0A57A; }
+.alert { background: var(--warn); color: var(--warnInk); border-left: 6px solid #E08A4A; }
+.good { background: var(--off); color: #1B4D10; border-left: 6px solid #5DBA2E; }
+
+/* Painel: números de manchete. */
+.tile .num { font-size: 56px; letter-spacing: -.03em; }
+.tile.warn { background: var(--warn2); border: 0; border-left: 10px solid #B4400C; box-shadow: 0 3px 0 #E0A57A; }
+.lc-num b { font-size: 30px; letter-spacing: -.02em; }
+.loja-card:has(.lc-info .ruim) { border-top: 6px solid #E0A57A; }
+.meter { height: 14px; background: #DCE4DF; }
+.meter i { background: var(--lime); box-shadow: inset 0 -3px 0 #5DBA2E; }
+
+/* Escala: setores em faixa de Pinho como na folha impressa; trabalho em bloco claro, folga em Lima, hoje em Lima. */
+.board thead th { background: #fff; color: var(--ink3); }
+.board thead b { font-size: 22px; }
+.board thead .today span { background: var(--lime); color: var(--pine); }
+.board thead .today b { color: var(--pine); }
+.board .sector > * { background: var(--pine); color: #CFE0D7; border-top-color: var(--pine); }
+.board .sector h2 { color: #fff; font-size: 19px; }
+.board .hours { color: var(--ink2); font-weight: 600; }
+.board .hours.illegal { color: #9A2E06; }
+.cell { background: var(--soft); }
+.cell:hover { background: #E1EAE5; }
+.cell.off { background: var(--lime); color: var(--pine); font-weight: 800; box-shadow: inset 0 -3px 0 #6FD13A; }
+.cell.off:hover { background: #A3F276; }
+.cell.hol { background: var(--hol); color: var(--holInk); }
+.cell.gone { background: var(--warn); color: var(--warnInk); }
+.cell.gap { background: var(--warn2); box-shadow: inset 0 0 0 2px #B4400C; }
+.bar { height: 8px; border-radius: 4px; background: #CFDAD3; }
+.bar i { border-radius: 4px; }
+.strip .hol { background: var(--hol); }
+.days button { border: 1.5px solid var(--edge); box-shadow: 0 2px 0 var(--edge); }
+.days [aria-pressed=true] { background: var(--pine); border-color: var(--pine); box-shadow: 0 3px 0 var(--lime); }
+.turn-head h2 { font-size: 21px; }
+.turn.off { background: var(--lime); }
+.turn.hol { background: var(--hol); color: var(--holInk); }
+.turn.gone { background: var(--warn2); }
+.mine .off, .swap > .off { background: var(--lime); }
+.mine .hol { background: var(--hol); color: var(--holInk); }
+
+/* Escaleto: cabeçalho com faixa de Pinho em cima; bloqueio em Alerta com barra grossa. */
+.panel.escaleto { border-top: 8px solid var(--pine); }
+.panel.escaleto .option { border: 1.5px solid var(--edge); background: #fff; }
+.panel.escaleto .option.ruim { border-left: 10px solid #B4400C; background: #FFF1E5; }
+.panel.escaleto .option.atencao { border-left: 10px solid var(--warn2); }
+.panel.escaleto .option strong { font-size: 18px; line-height: 1.28; }
+.panel h2, .panel-head h2 { font-size: 26px; }
+
+/* Equipe e Loja. */
+.people .group th { background: var(--pine); color: #CFE0D7; border-top-color: var(--pine); }
+.people .group h2 { color: #fff; font-size: 19px; }
+.people tr.sel > * { background: var(--soft); }
+.people tbody tr:not(.group):hover > * { background: #F6F9F7; }
+.sec { border: 1.5px solid var(--edge); box-shadow: var(--papel); }
+.sec h2 { font-size: 24px; }
+.seg { background: #DCE4DF; }
+.seg label:has(input:checked) { background: var(--pine); box-shadow: 0 3px 0 var(--lime); }
+.in { border: 1.5px solid #B7C6BE; background-color: #fff; }
+
+/* Entrar. */
+.enter main { background: var(--bg); }
+.enter form { padding: 32px; border: 1.5px solid var(--edge); border-radius: 22px; background: #fff; box-shadow: var(--papel); }
+.enter h1 { font-size: 44px; }
+
+/* Celular e tablet: menu de baixo em Pinho, item ativo em Lima. */
+@media (max-width: 1023px) {
+  .nav { background: var(--pine); border-top: 0; box-shadow: 0 -4px 18px rgba(6, 55, 41, .18); }
+  .nav .navlink, .nav .navlink:hover { color: #D5E4DC; }
+  .nav .navlink[aria-current], .nav .navlink[aria-current]:hover { background: var(--lime); color: var(--pine); box-shadow: none; }
+  .nav .mais > summary { color: #D5E4DC; }
+  .nav :focus-visible { outline-color: var(--lime); }
+}
+@media (max-width: 900px) { .enter form { padding: 24px 20px; } }
+@media (max-width: 767px) { .tile .num { font-size: 36px; } h1 { letter-spacing: -.02em; } }
+
+/*
+ * Ao abrir a escala: os dias acendem um a um e as folgas por último (até ~400 ms, só opacity e transform).
+ * Fica ligado à classe "acende" no quadro, que o app ainda não põe: a tela é redesenhada a cada mudança e,
+ * sem essa marca, a animação voltaria a cada toque. Ligar = uma linha em telas/escala.ts (como o "play" do Entrar).
+ */
+@keyframes acende { from { opacity: 0; transform: translateY(6px); } }
+@keyframes folga-acende { from { opacity: 0; transform: scale(.8); } }
+.board.acende td:nth-child(2) .cell { animation: acende .24s ease-out backwards; animation-delay: 0ms; }
+.board.acende td:nth-child(3) .cell { animation: acende .24s ease-out backwards; animation-delay: 25ms; }
+.board.acende td:nth-child(4) .cell { animation: acende .24s ease-out backwards; animation-delay: 50ms; }
+.board.acende td:nth-child(5) .cell { animation: acende .24s ease-out backwards; animation-delay: 75ms; }
+.board.acende td:nth-child(6) .cell { animation: acende .24s ease-out backwards; animation-delay: 100ms; }
+.board.acende td:nth-child(7) .cell { animation: acende .24s ease-out backwards; animation-delay: 125ms; }
+.board.acende td:nth-child(8) .cell { animation: acende .24s ease-out backwards; animation-delay: 150ms; }
+.board.acende .cell.off { animation: folga-acende .2s cubic-bezier(.2, .9, .3, 1.2) backwards; animation-delay: 200ms; }
+@media (prefers-reduced-motion: reduce) { .btn:active, .cell:active, .days button:active, .chip:active, .nav .navlink:active { transform: none; } }
+
+/* Celular: a linha do setor na Equipe fica toda em Pinho (sem caixa dentro de caixa). */
+@media (max-width: 760px) { .people tbody tr.group { background: var(--pine); border-color: var(--pine); } }
+
+/* Alvos de toque de pelo menos 44 px (o menu do topo tinha 40 e as notas, 36). */
+.nav .navlink { min-height: 44px; }
+details.nota > summary { min-height: 44px; }

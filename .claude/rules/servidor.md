@@ -29,6 +29,7 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 - Na loja suspensa, `gerarPdfDaSemana` recusa antes de gerar, e o gerador não troca um PDF pronto por "bloqueado" (3.2, PR #21).
 - PDF da loja e individual gerados no servidor só da publicação (que guarda a "folha"); versão antiga marcada "substituída"; loja suspensa não gera. Download só por link assinado (15 min no app, 24 h no WhatsApp).
 - Links assinados com HMAC e a chave `CHAVE_LINKS_PDF` do Secret Manager (`functions/src/links.ts`); a função `baixarPdf` entrega em `/pdf/<token>`.
+- Link novo é opaco (`p.<id>.<assinatura>`, 1.4, PR #23): o que ele abre e quem pediu ficam em `linksPdf/{id}`; ao abrir, o servidor confere se quem pediu ainda é membro ativo com acesso à loja (senão, 403 "Link sem acesso"). O link antigo (conteúdo em base64) continua abrindo até vencer. Loja suspensa não trava o link: ela fica só para consulta (3.2). Os registros vencidos ficam no banco até haver uma política de TTL em `expiraEm` (configuração do Jezuis).
 - Antes do prod: criar o segredo `CHAVE_LINKS_PDF` lá e mover `telefone` de colaboradores para documentos, se houver.
 
 ## Admin da plataforma e assinaturas

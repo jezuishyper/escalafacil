@@ -46,9 +46,9 @@ describe('camada 1: problemas do motor', () => {
 });
 
 describe('janela de publicar', () => {
-  it('só diz "dentro da regra" quando o motor não aponta nada', () => {
-    expect(textoParaPublicar({ alertas: 0, semExternas: false })).toContain('dentro da regra');
-    for (const o of [{ alertas: 1, semExternas: false }, { alertas: 3, semExternas: true }, { alertas: 0, semExternas: true }]) {
+  it('nunca diz "dentro da regra": sem nada a apontar, diz o que conferiu e lembra férias e feriados', () => {
+    expect(textoParaPublicar({ alertas: 0, semExternas: false })).toContain('Não achei nada fora das regras que o EscalaFácil confere');
+    for (const o of [{ alertas: 0, semExternas: false }, { alertas: 1, semExternas: false }, { alertas: 3, semExternas: true }, { alertas: 0, semExternas: true }]) {
       expect(textoParaPublicar(o)).not.toMatch(/dentro da (lei|regra)/);
     }
   });

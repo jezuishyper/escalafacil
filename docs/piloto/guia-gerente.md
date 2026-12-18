@@ -36,7 +36,7 @@ O EscalaFácil monta a escala da semana e confere a lei por você. Você revisa,
 </tr></table>
 
 ## 4. Publicar
-- Com tudo certo, toque em **Publicar** e confirme.
+- Quando o Escaleto não apontar mais nada (ou você já tiver conferido os pontos de atenção), toque em **Publicar** e confirme.
 - Semana publicada não muda mais. Se precisar mudar, toque em **Reabrir para mudar** e escreva o motivo. A versão antiga fica guardada, e a nova vira "versão 2".
 
 ## 5. Enviar no WhatsApp

@@ -1,7 +1,7 @@
 // Auditoria antes do prod, frente 4: o Escaleto (docs/auditoria-pre-prod/frente-4.md).
 // Os blocos ACHADO passam hoje porque mostram o que não devia acontecer: quando a correção entrar,
 // eles têm de ser invertidos. Os blocos OK conferem o que já funciona e que nenhum teste antigo cobria.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import {
   diasDaSemana, sugerirCorrecao, validarSemana,
   type Celula, type Colaborador, type EntradaMotor, type HorasExternas, type PacoteRegras, type Turno,
@@ -189,10 +189,10 @@ describe('ACHADO 4.1: no modo compartilhada, o Escaleto diz que está tudo certo
     const e = entrada(semana, { externas: doApp });
     expect(validarSemana(e).problemas).toEqual([]);
     expect(itensDe(e)).toEqual([]);
-    // Com a lista vazia, a tela escreve "Semana pronta. Todos os dias cobertos e dentro da regra."
-    // (apps/web/src/telas/escala.ts:610) e "Semana dentro da regra..." (escala.ts:590), e a janela de
-    // publicar diz que a semana está dentro da regra, porque a tela passa semExternas = false.
-    expect(textoParaPublicar({ alertas: 0, semExternas: false })).toContain('A semana está dentro da regra');
+    // Com a lista vazia, a faixa fica verde ("Semana pronta...") e a janela de publicar diz que não achou nada,
+    // porque a tela passa semExternas = false. Depois do 4.3 o texto não afirma mais "dentro da regra", mas
+    // continua sem avisar que a conferência do aparelho não viu o horário da outra loja.
+    expect(textoParaPublicar({ alertas: 0, semExternas: false })).toContain('Não achei nada fora das regras');
   });
   it('sem internet para buscar as horas de fora (semExternas), a lista também fica vazia', () => {
     // A Ana tem 5 dias aqui e o sábado na loja2: só 1 folga. A tela usa {} quando a busca falha (escala.ts:977).
@@ -221,12 +221,26 @@ describe('ACHADO 4.2: "Corrigir" promete deixar a semana dentro da regra e ela c
   });
 });
 
-describe('ACHADO 4.3: textos do Escaleto que afirmam mais do que o sistema confere', () => {
-  it('a janela de publicar diz que a semana "está dentro da regra" e que "o servidor confere tudo"', () => {
-    expect(textoParaPublicar({ alertas: 0, semExternas: false })).toBe('A semana está dentro da regra e com os mínimos cobertos. Depois de publicada, só muda reabrindo com um motivo.');
-    expect(textoParaPublicar({ alertas: 0, semExternas: true })).toContain('O servidor confere tudo e recusa se algo passar do limite.');
-    // O servidor não confere tudo: férias pelo art. 134 da CLT e feriados estaduais e municipais ainda não entram
-    // (docs/estado-atual.md, pendência 8), e os achados 2.1 e 2.2 da frente 2 publicam semanas fora da 5x2.
+describe('CORRIGIDO 4.3: os textos dizem o que foi conferido, sem afirmar que a semana está na lei', () => {
+  // Antes: "A semana está dentro da regra..." e "O servidor confere tudo...". O servidor não confere tudo: férias
+  // pelo art. 134 da CLT e feriados estaduais e municipais ainda não entram (docs/estado-atual.md, pendência 8).
+  const PROMESSA = /dentro da (lei|regra)|confere tudo|tudo certo/i;
+  it('a janela de publicar diz o que conferiu, lembra férias e feriados e que o servidor confere de novo', () => {
+    expect(textoParaPublicar({ alertas: 0, semExternas: false })).toBe('Não achei nada fora das regras que o EscalaFácil confere, e os mínimos estão cobertos. Confira férias e feriados da sua cidade. Depois de publicada, só muda reabrindo com um motivo.');
+    expect(textoParaPublicar({ alertas: 0, semExternas: true })).toContain('O servidor confere de novo ao publicar.');
+    for (const alertas of [0, 2]) for (const semExternas of [false, true]) expect(textoParaPublicar({ alertas, semExternas })).not.toMatch(PROMESSA);
+  });
+  it('nenhuma tela da tabela do achado nem os guias do piloto afirmam "dentro da lei", "dentro da regra", "confere tudo" ou "tudo certo"', () => {
+    const telas = ['../escaleto/escaleto.ts', '../telas/escala.ts', '../telas/entrar.ts', '../telas/painel-dono.ts']
+      .map(c => [c, readFileSync(new URL(c, import.meta.url), 'utf8')] as const);
+    const piloto = new URL('../../../../docs/piloto/', import.meta.url);
+    const guias = readdirSync(piloto).filter(n => n.endsWith('.md')).map(n => [n, readFileSync(new URL(n, piloto), 'utf8')] as const);
+    expect(guias.map(([n]) => n)).toEqual(expect.arrayContaining(['guia-dono.md', 'guia-gerente.md', 'plano-piloto.md', 'roteiro-videos.md']));
+    const achados = [...telas, ...guias].flatMap(([n, t]) => t.split('\n').filter(l => PROMESSA.test(l)).map(l => `${n}: ${l.trim()}`));
+    expect(achados).toEqual([]);
+  });
+  it('o painel do Escaleto lembra que quem decide é a empresa', () => {
+    expect(corpo('function painelEscaleto(')).toContain('Eu aviso o que achei. Quem decide é a empresa.');
   });
 });
 

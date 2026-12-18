@@ -1,0 +1,42 @@
+---
+paths:
+  - "packages/motor/**"
+  - "functions/src/publicar.ts"
+  - "functions/src/coberturas.ts"
+  - "functions/src/ferias.ts"
+  - "functions/src/resumos.ts"
+  - "functions/src/entrada.ts"
+  - "functions/src/padroes.ts"
+  - "scripts/sementes/regras.ts"
+  - "scripts/sementes/feriados.ts"
+---
+# Módulo: lei e motor
+
+Carrega ao abrir o motor (`packages/motor/`), as functions que validam a escala ou as sementes de regras e feriados.
+
+## Regras de trabalho (validadas por advogado trabalhista em 16/12/2026)
+| Parâmetro | 16/12/2026 a 15/12/2027 | A partir de 16/12/2027 |
+|---|---|---|
+| Limite semanal | 42h | 40h |
+| Limite diário em 5x2 | até 8h24 | 8h |
+| Divisor do salário-hora | 210 | 200 |
+| Folgas por semana | 2 | 2 |
+| Dias seguidos (máx.) | 6, contando a semana anterior | 6 |
+| Descanso entre jornadas | 11h / 35h (1 folga) / 59h (2 folgas) | igual |
+| Domingo no comércio | folga em 1 a cada 3 semanas | igual |
+| Domingo para mulheres | quinzenal (sexo não informado = regra mais protetora) | igual |
+| Pausas (CLT art. 71) | 15 min acima de 4h; 1h a 2h acima de 6h | igual |
+
+Esses valores vivem na caixa **Regras** (pacotes com vigência), nunca fixos no código. Cada semana publicada guarda a versão do pacote usada.
+
+## Motor
+- O motor é **função pura**: mesmas entradas, mesma saída; recebe dados de **uma loja** por vez. Não acessa banco, tela nem relógio (a data de hoje entra como parâmetro). O ESLint recusa `fetch`, `window`, `document`, `localStorage`, `new Date()` sem argumento, `Date.now` e `Math.random` em `packages/motor/src/`.
+- **Toda mudança no motor exige teste.** Rode só os da parte: `npm test -w packages/motor -- domingo`.
+- Modo `compartilhada`: o motor recebe as horas de outras lojas em `horasExternas` (vazio no modo independente). É o mesmo motor nos dois modos.
+- O servidor roda o mesmo motor para recusar publicar fora da lei (limite semanal e diário, intervalo, 11h entre jornadas) e para aprovar cobertura nas duas lojas.
+- O motor tem de ser compilado antes do typecheck dos outros pacotes (`npm run build -w packages/motor`): eles importam o `dist/`.
+- O validador único de CPF também mora aqui (`packages/motor/src/cpf.ts`); as regras do banco repetem a mesma conta (ver o módulo das regras do banco).
+
+## Pendências da lei
+- **Férias, art. 134 da CLT:** aguardando o advogado (dúvidas 5.8, 5.9 e 5.10 em `docs/revisao-advogado.md`). Hoje o sistema não confere o início perto de feriado ou descanso (§ 3º) nem a quantidade e o tamanho dos períodos (§ 1º), e conta os dias de férias da semana da volta como dias de trabalho.
+- **Feriados de PE e das 2 cidades do piloto (Caruaru e Gravatá):** as sementes só têm os nacionais de 2026 e 2027. Faltam os estaduais e os municipais em `scripts/sementes/feriados.ts`.

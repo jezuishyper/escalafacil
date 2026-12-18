@@ -1,0 +1,33 @@
+---
+paths:
+  - "apps/web/**"
+---
+# Módulo: app web (`apps/web/`)
+
+Carrega ao abrir qualquer arquivo do app. Vite + TypeScript, sem framework; telas portadas do legado.
+
+## Visual e telas
+Manter a identidade do legado: cores `--pine #063729`, `--pine2 #0E4636`, `--lime #8EEB5B`, `--off #DDF8CB`, `--bg #F6F8F6`, `--line #DDE5E0`, `--warn #FFE6D1`, `--warnInk #5E2503`; fontes Plus Jakarta Sans (texto) e Urbanist 800 (títulos); logo de barras do legado.
+- Mobile first. Toda tela com estados vazio, carregando, erro e sucesso. Textos simples, sem jargão.
+- O Escaleto **explica**; quem decide se algo está certo é o motor. A IA (fase 2) nunca grava sozinha.
+- App web com todas as telas: Escala (grade por setor, Escaleto, montar, corrigir com antes e depois, publicar, reabrir), Equipe (cadastro, CPF à parte, importação CSV/XLSX), Loja (horários, turnos, setores e mínimos, feriados), Empresa (pessoas e acessos por convite, lojas, modo de equipe, grupos), Coberturas, Férias, Histórico e Painel do dono. Mobile first.
+- Semana publicada guarda o retrato da configuração e não muda mais. Reabrir mantém os horários guardados; atualizar para os de hoje é um botão à parte, com prévia.
+
+## Gravações do app
+- O app só grava o que as regras deixam o navegador gravar (ver o mapa no `CLAUDE.md`); o resto vai por função do servidor (`src/dados/funcoes.ts`).
+- **Nunca espalhar o documento lido numa gravação** (`...doc`): montar o objeto campo por campo, com a lista que as regras aceitam. As funções `observar*` devolvem o documento com o `id` junto, e o banco recusa o `id`. Cadastro: `src/equipe/cadastro.ts` (`cadastroParaGravar`, Editar e Desligar). Configuração da loja: `src/loja/salvar-config.ts`.
+- Caminho de edição novo = teste novo em `tests/regras/app-edicoes.test.ts` (função da tela + documento lido do banco + regras de verdade). `testes/emulador.ts` dá a conexão do app com o emulador para esses testes.
+- Linhas da semana gravam por pessoa com `versao` = vista + 1 (`src/dados/escala.ts`).
+- Mudanças recusadas por conflito ou sem internet ficam guardadas no aparelho e aparecem ao lado da versão do banco.
+
+## Escala e desempenho
+- Firestore com cache offline (`persistentLocalCache`): a escala abre sem internet e as mudanças sobem quando a conexão volta.
+- Montar e refazer rodam o motor num Web Worker (`apps/web/src/escala/montagem.ts`), com "Montando a escala...", e a tela junta as gravações num desenho só. Medições em `docs/etapa-4/desempenho.md`.
+- No aparelho lento simulado, "Refazer" na maior loja leva 3,9 s até a tela ficar pronta, mas sem congelar (maior travamento: 0,17 s).
+
+## Envio
+- Enviar: no celular, compartilhamento do aparelho com o arquivo; no computador, WhatsApp Web com o link. Tudo atrás de `Enviador` (`apps/web/src/envio/`). Cada envio fica na caixa Envios (feito pelo app, não "entregue").
+
+## Conexão e testes
+- `src/dados/firebase.ts`: nenhuma chave no código. No ar, a configuração vem de `/__/firebase/init.json` (Hosting); na máquina (`npm run dev`), o app usa os emuladores com o projeto `demo-escalafacil`.
+- Testes do app: `npm test -w apps/web` (vitest, só funções puras, sem emulador).

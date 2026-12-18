@@ -1,0 +1,48 @@
+---
+paths:
+  - "firestore.rules"
+  - "storage.rules"
+  - "firestore.indexes.json"
+  - "packages/tipos/**"
+  - "functions/src/**"
+  - "apps/web/src/dados/**"
+  - "apps/web/src/telas/**"
+  - "apps/web/src/equipe/**"
+  - "apps/web/src/loja/**"
+  - "scripts/**"
+  - "tests/regras/**"
+---
+# Módulo: caixas do banco (mapa completo)
+
+Carrega ao abrir as regras do banco, os tipos, as functions, a camada de dados e as telas do app, os scripts ou os testes das regras. O mapa compacto (caixa, caminho, quem escreve e arquivos) está no `CLAUDE.md`; aqui está também o que cada caixa guarda.
+
+Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
+
+| Caixa | Caminho | Guarda | Escreve | Arquivos |
+|---|---|---|---|---|
+| Empresa | E | nome, cnpjRaiz, modoEquipe | servidor | `functions/src/empresa.ts` · `apps/web/src/telas/empresa.ts` |
+| Pessoas e acessos | E/members/{uid} | uid, nome, email, papel, lojas[], ativo | servidor | `functions/src/membros.ts` · `telas/empresa-pessoas.ts` |
+| Grupos de lojas | E/grupos/{grupo} | nome, lojas[] | dono | `telas/empresa-grupos.ts` |
+| Jornadas | E/jornadas/{colab_semana} | horas e dias da pessoa em todas as lojas (só o dono lê direto; o app recebe só os totais por `horasEmOutrasLojas`) | servidor | `functions/src/coberturas.ts` |
+| Coberturas | E/coberturas/{id} | pedido, aprovação, dia, turno (nome e horário), setor (em que conta no mínimo da loja de destino), nome e função de quem vem, lojaBase, nomeLojaBase, lojaDestino, nomeLojaDestino, status, motivo, cancelamento | servidor | `functions/src/coberturas.ts` · `telas/coberturas.ts` |
+| Disponibilidade | E/disponibilidade/{loja_semana} | nome, função, horas livres | servidor | `functions/src/coberturas.ts` |
+| Auditoria | E/auditoria/{id} | quem, o quê, quando, loja | servidor | `functions/src/auditoria.ts` · `telas/historico.ts` |
+| Loja | L | nome, cidade, cidadeId, uf, segmento, cnpj, fuso, assinatura{status,plano} | servidor | `functions/src/lojas.ts` · `telas/loja.ts` |
+| Configuração | L/config/atual | dias (horários), turnos, modo, setores (mínimos), feriados (regra de cada um), turnosArquivados, pacoteRegras, anteciparFase40h, convencao, historico[] | dono, supervisor | `telas/loja.ts` · `apps/web/src/loja/salvar-config.ts` |
+| Colaboradores | L/colaboradores/{colab} | nome, funcao, setor, turnoPadrao, sexo, consentimentoWhatsApp, ativo, historicoLojas[], diasSeguidosAntes, domingosSeguidosAntes, semanaDoHistorico | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/cadastro.ts` (o que a tela grava: lista explícita, a mesma das regras) |
+| Documentos | L/documentos/{colab} | cpf e telefone (só números, os dois opcionais) — só dono e gerente da loja leem. CPF, se vier, válido: validador único em `packages/motor/src/cpf.ts` (tela e importação) e a mesma conta nas regras do banco | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/importacao.ts` · `packages/motor/src/cpf.ts` · `firestore.rules` |
+| Férias | L/ferias/{id} | colaboradorId, inicio, fim, criadaPor | servidor | `functions/src/ferias.ts` · `packages/motor/src/ferias.ts` · `apps/web/src/telas/ferias.ts` |
+| Semanas | L/semanas/{semana} | status (rascunho/publicada), versao, pacoteUsado, publicadaPor, criadaEm e criadaPor (hora do servidor, ao criar o rascunho), retrato (turnos, dias, modo, setores, feriados e férias como estavam ao publicar; reabrir mantém, sem as férias, e `atualizarHorarios` apaga) | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
+| Linhas da semana | L/semanas/{semana}/linhas/{colab} | dias[7], ausencias, versao, atualizadoPor | gerente, só em rascunho | `telas/escala.ts` · `packages/motor` |
+| Publicações | L/publicacoes/{id} | retrato fechado (linhas e config), folha (nomes, ausências, quem vem cobrir, regra e quem publicou, como estavam ao publicar; sem CPF nem telefone), hash, pacote, pdf (status, caminhos, substituidaPor) | servidor | `functions/src/publicar.ts` · `functions/src/folha.ts` · `functions/src/pdf.ts` |
+| Resumos | L/resumos/{semana} | horas, alertas, coberturas, status, lidoEm (hora do banco em que o cálculo leu a loja: gatilho de mudança anterior não recalcula, e um cálculo mais velho não troca um mais novo) | servidor | `functions/src/resumos.ts` · `telas/painel-dono.ts` |
+| PDFs | Storage: E/lojas/{loja}/pdf/{semana}/v{versao}/ (loja.pdf e pessoas/{colab}.pdf) | PDF da loja e por colaborador, gerados da publicação; versão antiga marcada "substituída"; loja suspensa não gera. Ninguém lê direto do Storage: download só por link assinado (`/pdf/<token>`, HMAC com a chave `CHAVE_LINKS_PDF` do Secret Manager; vale 15 min no app e 24 h no WhatsApp) | servidor | `functions/src/pdf.ts` · `functions/src/modelos/` · `functions/src/links.ts` · `storage.rules` |
+| Envios | L/envios/{id} | quem enviou (uid e nome), quando, tipo (loja, individual, cobertura), canal (compartilhar, whatsapp-web), semana, versão, publicacaoId, colaboradorId, coberturaId, assunto. Registra que o envio foi feito pelo app, não que a mensagem chegou | servidor | `functions/src/envios.ts` · `apps/web/src/envio/` |
+| Regras | regras/{pacote} | parâmetros e vigência | admin | `scripts/sementes/regras.ts` · `packages/motor/src/pacote.ts` |
+| Convenções | convencoes/{id} | ajustes revisados de convenção coletiva | admin | `telas/admin.ts` |
+| Feriados | feriados/{cidade_ano} | feriados nacionais, estaduais, municipais | admin | `scripts/sementes/feriados.ts` |
+| Assinaturas | assinaturas/{org} | status da empresa (teste, ativa, atrasada, suspensa, cancelada, isenta), plano, entrouEm, testeAte, desconto (percentual, ate, motivo), historico[] de status (de, para, quando, quem, origem admin/asaas/sistema, motivo), asaas{} (Etapa 8). O status vai para `assinatura.status` de cada loja (atrasada e isenta = ativa). Ninguém lê pelo navegador | servidor | `functions/src/assinaturas.ts` · `functions/src/precos.json` · `functions/src/admin.ts` |
+| Recuperação do admin | admins/{uid} | hash dos 10 códigos de recuperação das duas etapas (e quando cada um foi usado; nunca o código), geradosEm, tentativas (falhas e desde: 5 erradas seguram por 1 h), historico[] (gerou-codigos, usou-codigo, script com motivo). Ninguém lê pelo navegador | servidor (e o script) | `functions/src/recuperacao.ts` · `scripts/admin-recuperar.ts` · `apps/web/src/telas/admin-seguranca.ts` |
+| Eventos de pagamento | webhookEvents/{id} | eventos do Asaas processados | servidor | `functions/src/asaas.ts` (fase 2) |
+
+`{semana}` = data da segunda-feira em ISO (`2026-12-14`). Os tipos de cada caixa ficam em `packages/tipos/src/index.ts`. Se criar ou mudar uma caixa, **atualize esta tabela, o mapa compacto do `CLAUDE.md` e os tipos no mesmo commit**.

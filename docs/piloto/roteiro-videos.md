@@ -1,6 +1,6 @@
 # Roteiro dos vídeos de treinamento
 
-7 vídeos curtos, um por tarefa do [guia do gerente](guia-gerente.md). Cada um tem até 90 segundos.
+8 vídeos curtos: 7 com as tarefas do [guia do gerente](guia-gerente.md) e 1 com os cuidados do dia a dia (atualização e computador compartilhado). Cada um tem até 90 segundos.
 
 **Como gravar**
 - Grave a tela do celular em pé, no gravador do próprio aparelho, com a narração por cima.
@@ -11,15 +11,17 @@
 
 ---
 
-## 1. Entrar no EscalaFácil (60 s)
+## 1. Entrar no EscalaFácil (85 s)
 
 | Tempo | Na tela | Narração |
 |---|---|---|
-| 0–10 s | Mensagem do convite no WhatsApp ou e-mail | "Você recebeu um convite para o EscalaFácil. Abra o link logo: ele vale 1 hora." |
-| 10–25 s | Tela para criar a senha; digitar e confirmar | "Crie sua senha e guarde: ela é só sua." |
-| 25–40 s | Tela de entrar; e-mail e senha; tocar em Entrar | "Para entrar, use seu e-mail e a senha que você criou." |
-| 40–55 s | Menu do navegador > Adicionar à tela inicial; o ícone aparece | "Dica: adicione à tela inicial. O EscalaFácil vira um ícone no seu celular." |
-| 55–60 s | Tela da Escala aberta | "Pronto. Você já está na escala da sua loja." |
+| 0–10 s | Aviso do convite no WhatsApp; caixa de entrada do e-mail | "Você recebeu um convite para o EscalaFácil por e-mail. Abra o link logo: ele vale 1 hora." |
+| 10–25 s | Caixa de entrada sem o e-mail; abrir a pasta Spam; o e-mail do EscalaFácil lá | "Não achou? Olhe a pasta Spam ou Lixo eletrônico. O convite às vezes cai lá." |
+| 25–35 s | E-mail aberto; tocar em Não é spam | "Abra e toque em Não é spam. Assim os próximos chegam na caixa de entrada. O texto fala em redefinir a senha: é o seu convite mesmo." |
+| 35–50 s | Tela para criar a senha; digitar e confirmar | "Crie sua senha, com pelo menos 10 letras ou números, e guarde: ela é só sua." |
+| 50–65 s | Tela de entrar; e-mail e senha; tocar em Entrar; Aceitar o convite | "Para entrar, use seu e-mail e a senha que você criou. Na primeira vez, toque em Aceitar." |
+| 65–80 s | Menu do navegador > Adicionar à tela inicial; o ícone aparece | "Dica: adicione à tela inicial. O EscalaFácil vira um ícone no seu celular." |
+| 80–85 s | Tela da Escala aberta | "Pronto. Você já está na escala da sua loja." |
 
 ## 2. Montar a semana (75 s)
 
@@ -77,3 +79,12 @@
 | 10–35 s | Formulário: loja, dia, turno, setor; Pedir cobertura | "Escolha o dia, o turno e o setor que precisa e toque em Pedir cobertura." |
 | 35–55 s | Lista com "Esperando resposta"; o supervisor aprova | "O supervisor ou o dono escolhe quem vem e aprova. O sistema confere a lei nas duas lojas." |
 | 55–75 s | Botão Enviar a aprovação pelo WhatsApp | "Pedido, aprovação e cancelamento têm o botão para avisar pelo WhatsApp." |
+
+## 8. Atualização e computador compartilhado (60 s)
+
+| Tempo | Na tela | Narração |
+|---|---|---|
+| 0–10 s | Mensagem de atualização no grupo do piloto | "Toda quinta-feira o EscalaFácil recebe correções e novidades. O aviso chega no grupo." |
+| 10–25 s | Lista de apps abertos no celular; arrastar o EscalaFácil para fechar; abrir de novo pelo ícone | "Quando chegar o aviso, feche o EscalaFácil de vez e abra de novo. Se algo parecer estranho depois, faça isso primeiro." |
+| 25–45 s | Computador; Chrome; Ctrl + Shift + N; janela anônima escura; entrar | "No computador da loja, usado por mais gente, abra uma janela anônima: Control, Shift e N. Entre por ela e não salve a senha." |
+| 45–60 s | Fechar a janela anônima | "Terminou? Feche a janela anônima. A sua sessão sai junto, e ninguém entra no seu lugar." |

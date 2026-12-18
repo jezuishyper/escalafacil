@@ -38,7 +38,10 @@ export type Membro = {
 /** orgs/{org}/grupos/{grupo} — escreve: dono. */
 export type Grupo = { nome: string; lojas: string[] };
 
-/** orgs/{org}/jornadas/{colab_semana} — horas da pessoa em todas as lojas. Escreve: servidor. */
+/**
+ * orgs/{org}/jornadas/{lojaBase}_{colab}_{semana} — horas da pessoa em outras lojas. Escreve: servidor.
+ * A loja base entra na chave: o id do colaborador só é único dentro da loja (`idDaJornada` em functions/src/entrada.ts).
+ */
 export type Jornada = {
   colaboradorId: string;
   lojaBase: string;

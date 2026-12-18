@@ -13,6 +13,7 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 - Uma loja com assinatura suspensa fica só em leitura; as outras seguem normais.
 - O servidor recusa publicar acima do limite semanal ou diário, com intervalo abaixo do mínimo da lei ou sem as 11h entre jornadas.
 - Coberturas: pedir, aprovar, recusar e cancelar com motivo. Quem vem cobrir conta no mínimo do setor da loja de destino.
+- Jornada na chave `{lojaBase}_{colaborador}_{semana}` (`idDaJornada` em `entrada.ts`): o id do colaborador só é único dentro da loja. A aprovação recusa jornada lida com outra `lojaBase` (achado 1.2, PR #12).
 - Loja nova recebe os feriados `nacional_`, `{uf}_` e `{cidadeId}_` do ano e do seguinte, quando existem.
 - Segredos só no Secret Manager (`defineSecret`), nunca no código.
 

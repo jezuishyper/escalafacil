@@ -17,6 +17,7 @@ Carrega ao abrir os scripts, a configuração do Firebase ou o workflow do CI.
 ## Sementes e manutenção
 - Semente do piloto (7 lojas, 300 pessoas, 15 logins): `npm run semente:piloto -w scripts` no emulador (senha `emulador123`) e `npm run semente:piloto:dev -w scripts` no escalafacil-dev, que regrava só a empresa `piloto` e sorteia uma senha por conta, mostrada só na tela.
 - **Não rode a semente do piloto de novo no dev**: ela apaga a empresa `piloto` inteira (escalas, histórico, envios) e troca a senha dos 15 logins. Para consertar dado, escreva um script de manutenção em `scripts/manutencao/`: simulação por padrão, grava só com `--aplicar`, recusa outro projeto, nunca mostra CPF, com teste no emulador (modelo: `remover-cpf-invalido.ts`).
+- `scripts/manutencao/migrar-jornadas.ts` (`npm run jornadas:migrar:dev -w scripts`): leva as jornadas da chave antiga `{colab}_{semana}` para `{lojaBase}_{colab}_{semana}` (achado 1.2). Rodar no dev, com o ok do Jezuis, antes de publicar lá as functions com a chave nova. Ainda não rodado. O prod não tem jornada.
 - Emulador: `npm run semente:admin -w scripts` cria `admin@piloto.test` e 6 empresas de exemplo. No emulador as duas etapas são dispensadas (ele não faz TOTP).
 - Admin da plataforma: `npm run admin:dev -w scripts -- --email ...` dá o `admin: true`; sem os códigos de recuperação, `npm run admin:recuperar -w scripts`.
 
@@ -26,5 +27,5 @@ Carrega ao abrir os scripts, a configuração do Firebase ou o workflow do CI.
 - Acompanhamento semanal (só leitura): `npm run acompanhamento -w scripts -- --destino dev|prod --org X`.
 
 ## Testes e CI
-- `npm test -w scripts` sobe o emulador do Firestore (não aceita nome de arquivo).
+- `npm test -w scripts` sobe o emulador do Firestore (não aceita nome de arquivo) e roda um arquivo por vez (`--no-file-parallelism`): os testes de manutenção limpam o emulador.
 - CI (`.github/workflows/testes.yml`): tipos, lint e a bateria completa em todo PR para a `main`, com os emuladores no `demo-escalafacil`, sem chave nem acesso ao dev ou ao prod. Leva cerca de 3 a 4 minutos.

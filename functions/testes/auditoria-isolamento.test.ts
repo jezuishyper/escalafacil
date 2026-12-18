@@ -4,7 +4,7 @@
 // Os testes "ACHADO" reproduzem um problema: passam HOJE, mostrando o comportamento que não deveria
 // existir. Quando a correção entrar, eles devem ser invertidos.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { aprovarCobertura, horasEmOutrasLojas, pedirCobertura } from '../src/coberturas.js';
+import { aprovarCobertura, cancelarCobertura, horasEmOutrasLojas, pedirCobertura } from '../src/coberturas.js';
 import { criarEmpresa } from '../src/empresa.js';
 import { linkDoPdf, responderLink, tokenDoCaminho } from '../src/links.js';
 import { criarLoja } from '../src/lojas.js';
@@ -73,35 +73,57 @@ describe('ACHADO 1.1: pedirCobertura não confere se quem pede acessa a loja da 
   });
 });
 
-describe('ACHADO 1.2: jornada guardada por {colaborador}_{semana} mistura pessoas de lojas diferentes com o mesmo id', () => {
+describe('CORRIGIDO 1.2: a jornada tem a loja base na chave ({lojaBase}_{colaborador}_{semana})', () => {
   beforeEach(montarEmpresa);
+  const jornada = async (loja: string) => (await db.doc(`orgs/${org}/jornadas/${loja}_ana_${SEMANA}`).get()).data();
 
-  it('a segunda cobertura aprovada leva as horas da Ana da loja1 para a Ana da loja2, e a loja1 publica a 6ª jornada', async () => {
+  it('duas pessoas de lojas diferentes com o mesmo id ficam em jornadas separadas, e a loja1 continua recusando a 6ª jornada', async () => {
     // Ana da loja1: segunda a quinta na loja1 e, aprovado, o sábado cobrindo a loja2 (5 dias na semana).
     await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
     const a = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
     await aprovarCobertura(ctx('sup'), { org, id: a.id });
     expect((await horasEmOutrasLojas(ctx('g1'), { org, loja: loja1, semana: SEMANA })).semanas[SEMANA]?.ana?.minutos).toBe(440);
 
-    // Antes da mistura, o servidor recusa a 5ª jornada na loja1 (seriam 6 dias com o sábado na loja2).
-    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}/linhas/ana`).update({ dias: [T(), T(), T(), T(), T(), F, F] });
-    await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'problema');
-    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}/linhas/ana`).update({ dias: [T(), T(), T(), T(), F, F, F] });
-
     // Ana da loja2 (outra pessoa, mesmo id): segunda a quinta na loja2 e, aprovado, a sexta cobrindo a loja1.
     await rascunho(loja2, { ana: [T(), T(), T(), T(), F, F, F] });
     const b = await pedirCobertura(ctx('g1'), { org, lojaBase: loja2, lojaDestino: loja1, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-08' });
     await aprovarCobertura(ctx('sup'), { org, id: b.id });
 
-    const jornada = (await db.doc(`orgs/${org}/jornadas/ana_${SEMANA}`).get()).data();
-    // Um documento só, agora "da loja2", com o sábado da Ana da loja1 dentro.
-    expect(jornada).toMatchObject({ lojaBase: loja2, minutosPorLoja: { [loja1]: 440, [loja2]: 440 } });
-    expect((jornada?.dias as { data: string }[]).map(d => d.data)).toEqual(['2027-01-09', '2027-01-08']);
-    // A loja1 deixa de ver o sábado que a Ana dela trabalha na loja2...
-    expect((await horasEmOutrasLojas(ctx('g1'), { org, loja: loja1, semana: SEMANA })).semanas).toEqual({});
-    // ...e o servidor publica a mesma escala que recusou acima: 6 dias na semana.
+    // Um documento para cada pessoa, cada um com a loja base dela e só os dias dela.
+    expect(await jornada(loja1)).toMatchObject({ colaboradorId: 'ana', lojaBase: loja1, minutosPorLoja: { [loja2]: 440 } });
+    expect((await jornada(loja1))?.dias.map((d: { data: string }) => d.data)).toEqual(['2027-01-09']);
+    expect(await jornada(loja2)).toMatchObject({ colaboradorId: 'ana', lojaBase: loja2, minutosPorLoja: { [loja1]: 440 } });
+    expect((await jornada(loja2))?.dias.map((d: { data: string }) => d.data)).toEqual(['2027-01-08']);
+    expect((await db.doc(`orgs/${org}/jornadas/ana_${SEMANA}`).get()).exists).toBe(false);
+    // Cada loja vê só as horas da pessoa dela em outras lojas.
+    expect((await horasEmOutrasLojas(ctx('g1'), { org, loja: loja1, semana: SEMANA })).semanas[SEMANA]?.ana?.minutos).toBe(440);
+    expect((await horasEmOutrasLojas(ctx('g2'), { org, loja: loja2, semana: SEMANA })).semanas[SEMANA]?.ana?.minutos).toBe(440);
+    // E o servidor continua recusando a 5ª jornada na loja1 (seriam 6 dias com o sábado na loja2).
     await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}/linhas/ana`).update({ dias: [T(), T(), T(), T(), T(), F, F], versao: 2 });
-    expect(await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA })).toMatchObject({ publicacaoId: `${SEMANA}_v1` });
+    await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'problema');
+  });
+
+  it('cancelar a cobertura de uma Ana não mexe na jornada da outra', async () => {
+    await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja2, { ana: [T(), T(), T(), T(), F, F, F] });
+    const a = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
+    const b = await pedirCobertura(ctx('g1'), { org, lojaBase: loja2, lojaDestino: loja1, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-08' });
+    await aprovarCobertura(ctx('sup'), { org, id: a.id });
+    await aprovarCobertura(ctx('sup'), { org, id: b.id });
+    await cancelarCobertura(ctx('sup'), { org, id: b.id, motivo: 'A loja1 não precisa mais' });
+    expect(await jornada(loja2)).toBeUndefined();
+    expect((await jornada(loja1))?.dias.map((d: { data: string }) => d.data)).toEqual(['2027-01-09']);
+  });
+
+  it('jornada torta (na chave da loja1, mas gravada como de outra loja): a aprovação recusa em vez de juntar as horas', async () => {
+    await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
+    await db.doc(`orgs/${org}/jornadas/${loja1}_ana_${SEMANA}`).set({
+      colaboradorId: 'ana', lojaBase: loja2, semana: SEMANA, minutosPorLoja: { [loja1]: 440 },
+      dias: [{ data: '2027-01-08', lojaId: loja1, inicio: '07:00', fim: '15:20', pausaMin: 60 }], atualizadoEm: AGORA,
+    });
+    const a = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
+    await falha(aprovarCobertura(ctx('sup'), { org, id: a.id }), 'failed-precondition', 'não confere');
+    expect((await db.doc(`orgs/${org}/coberturas/${a.id}`).get()).get('status')).toBe('pedida');
   });
 });
 

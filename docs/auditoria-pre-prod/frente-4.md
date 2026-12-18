@@ -38,11 +38,12 @@ Resultado em 18/12/2026: 33 de 33 passando. Os tipos do app (`npx tsc -p apps/we
 - **Teste:** `auditoria-escaleto.test.ts`, bloco "ACHADO 4.2".
 - **Correção sugerida:** a tela roda `validarSemana` com a semana corrigida antes de abrir a janela. O texto e a lista "O que fica resolvido" saem dessa conferência: se ainda sobrar bloqueio, a janela diz "Isto resolve as folgas desta semana. Ainda falta ajustar o turno em Loja." e mostra o que sobra.
 
-#### 4.3 · Baixo · Textos que afirmam mais do que o sistema confere ("dentro da regra", "dentro da lei", "o servidor confere tudo")
+#### 4.3 · Baixo · Textos que afirmam mais do que o sistema confere ("dentro da regra", "dentro da lei", "o servidor confere tudo") · **Corrigido no PR #16**
 - **Onde e o quê:** ver a tabela "Textos de promessa" abaixo. Os do Escaleto estão em `apps/web/src/escaleto/escaleto.ts:64-65` e `apps/web/src/telas/escala.ts:583`, `:590`, `:610`, `:652`, `:678` e `:687`.
 - **O que acontece:** quando o motor do aparelho não acha nada, o Escaleto diz que a semana "está dentro da regra". Quando não conseguiu ler as horas de outras lojas, diz que "o servidor confere tudo e recusa se algo passar do limite". O servidor não confere tudo: férias pelo art. 134 da CLT e feriados estaduais e municipais (PE, Caruaru e Gravatá) ainda não entram (`docs/estado-atual.md`, pendência 8), e os achados 2.1 e 2.2 da frente 2 mostram o servidor publicando semana fora da 5x2. Fora do Escaleto, a tela de entrada diz "A escala da semana pronta, dentro da lei." e o guia do dono diz que "Tudo certo" é "publicada e dentro da lei".
 - **Por que é baixo:** nenhum texto usa "garante" nem "certifica" (procurei no app, nas functions, nos modelos de PDF e nos documentos do piloto). Mas "dentro da lei", "dentro da regra" e "confere tudo" afirmam um resultado, e a promessa decidida é que o sistema auxilia e avisa, e quem decide é a empresa. O risco é de expectativa e de discussão com o cliente numa fiscalização, não de dado.
-- **Teste:** `auditoria-escaleto.test.ts`, bloco "ACHADO 4.3" (prova os dois textos de `textoParaPublicar`). Os textos da tela, do guia e do roteiro estão listados pela busca, com linha, na tabela abaixo.
+- **Corrigido no PR #16:** os 13 textos da tabela trocados pelo que o sistema conferiu ("Não achei nada fora das regras que o EscalaFácil confere... Confira férias e feriados da sua cidade.", "O servidor confere de novo ao publicar.", "Nada a apontar"), a linha fixa "Eu aviso o que achei. Quem decide é a empresa." no painel do Escaleto, e os guias do piloto no mesmo sentido. O bloco virou "CORRIGIDO 4.3": confere o texto novo e procura as frases nas 4 telas e nos guias de `docs/piloto/`.
+- **Teste (antes):** `auditoria-escaleto.test.ts`, bloco "ACHADO 4.3" (prova os dois textos de `textoParaPublicar`). Os textos da tela, do guia e do roteiro estão listados pela busca, com linha, na tabela abaixo.
 - **Correção sugerida:** trocar a afirmação pelo que de fato foi feito, em todos os lugares da tabela. Por exemplo: "Não achei nada fora das regras que eu confiro." (painel e faixa), "Nenhum problema encontrado nas regras que o EscalaFácil confere. Confira férias e feriados da sua cidade." (janela de publicar), "O servidor confere de novo ao publicar." (no lugar de "confere tudo"), "A escala da semana montada com as regras da 5x2." (entrada). Pôr uma linha fixa no painel do Escaleto: "Eu aviso o que achei. Quem decide é a empresa." E rever o guia do dono, o roteiro dos vídeos e o plano do piloto no mesmo sentido.
 
 #### 4.4 · Baixo · A explicação de quatro regras tem números escritos no texto, que não acompanham o pacote de regras
@@ -68,7 +69,7 @@ Hoje o Escaleto não tem IA e não faz chamada para fora. Quando a IA entrar, va
 - **Escapar a saída:** a resposta da IA aparece pela mesma `esc` do resto da tela, nunca como HTML.
 
 ### Textos de promessa
-Nenhum texto diz "garante" ou "certifica". Estes afirmam um resultado (achado 4.3):
+Nenhum texto diz "garante" ou "certifica". Estes afirmavam um resultado (achado 4.3, todos trocados no PR #16):
 
 | Onde | Texto | Quando aparece |
 |---|---|---|

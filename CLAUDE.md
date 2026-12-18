@@ -27,7 +27,8 @@ escalafacil/
   packages/tipos/         tipos de todas as caixas, compartilhados por app e Functions (só `import type`)
   functions/              Cloud Functions v2 (TypeScript), importa @escalafacil/motor
   apps/web/               app (Vite + TypeScript, sem framework, telas portadas do legado)
-  tests/regras/           testes das regras de acesso no emulador (@firebase/rules-unit-testing)
+  tests/regras/           testes das regras de acesso no emulador (@firebase/rules-unit-testing) e das edições do app
+                          contra as regras (app-edicoes.test.ts: a função da tela com o documento lido do banco)
   scripts/                sementes, importação de planilha, utilitários
   .githooks/              pre-push que protege a main e as tags (npm run hooks:instalar)
   .claude/settings.json   comandos de git bloqueados para o Claude (force push, apagar, mover tag)
@@ -67,8 +68,8 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 | Disponibilidade | E/disponibilidade/{loja_semana} | nome, função, horas livres | servidor | `functions/src/coberturas.ts` |
 | Auditoria | E/auditoria/{id} | quem, o quê, quando, loja | servidor | `functions/src/auditoria.ts` · `telas/historico.ts` |
 | Loja | L | nome, cidade, cidadeId, uf, segmento, cnpj, fuso, assinatura{status,plano} | servidor | `functions/src/lojas.ts` · `telas/loja.ts` |
-| Configuração | L/config/atual | dias (horários), turnos, modo, setores (mínimos), feriados (regra de cada um), turnosArquivados, pacoteRegras, anteciparFase40h, convencao, historico[] | dono, supervisor | `telas/loja.ts` |
-| Colaboradores | L/colaboradores/{colab} | nome, funcao, setor, turnoPadrao, sexo, consentimentoWhatsApp, ativo, historicoLojas[], diasSeguidosAntes, domingosSeguidosAntes, semanaDoHistorico | gerente, dono | `telas/equipe.ts` |
+| Configuração | L/config/atual | dias (horários), turnos, modo, setores (mínimos), feriados (regra de cada um), turnosArquivados, pacoteRegras, anteciparFase40h, convencao, historico[] | dono, supervisor | `telas/loja.ts` · `apps/web/src/loja/salvar-config.ts` |
+| Colaboradores | L/colaboradores/{colab} | nome, funcao, setor, turnoPadrao, sexo, consentimentoWhatsApp, ativo, historicoLojas[], diasSeguidosAntes, domingosSeguidosAntes, semanaDoHistorico | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/cadastro.ts` (o que a tela grava: lista explícita, a mesma das regras) |
 | Documentos | L/documentos/{colab} | cpf e telefone (só números, os dois opcionais) — só dono e gerente da loja leem. CPF, se vier, válido: validador único em `packages/motor/src/cpf.ts` (tela e importação) e a mesma conta nas regras do banco | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/importacao.ts` · `packages/motor/src/cpf.ts` · `firestore.rules` |
 | Férias | L/ferias/{id} | colaboradorId, inicio, fim, criadaPor | servidor | `functions/src/ferias.ts` · `packages/motor/src/ferias.ts` · `apps/web/src/telas/ferias.ts` |
 | Semanas | L/semanas/{semana} | status (rascunho/publicada), versao, pacoteUsado, publicadaPor, criadaEm e criadaPor (hora do servidor, ao criar o rascunho), retrato (turnos, dias, modo, setores, feriados e férias como estavam ao publicar; reabrir mantém, sem as férias, e `atualizarHorarios` apaga) | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
@@ -107,6 +108,7 @@ Esses valores vivem na caixa **Regras** (pacotes com vigência), nunca fixos no 
 3. Semana publicada é imutável. Mudar depois = nova versão com motivo, feita pelo servidor.
 4. O motor é **função pura**: mesmas entradas, mesma saída; recebe dados de **uma loja** por vez. Não acessa banco, tela nem relógio (a data de hoje entra como parâmetro).
 5. Toda mudança no motor exige teste. Toda mudança nas regras do banco exige teste no emulador.
+   O app nunca grava o documento que leu espalhado (`...doc`): monta o objeto com a lista de campos que as regras aceitam (o que vem da leitura traz o `id`, e `keys().hasOnly` recusa).
 6. Uma loja com assinatura suspensa fica só em leitura; as outras seguem normais.
 7. LGPD: o cliente é controlador e o EscalaFácil é operador. Guardar só o necessário. WhatsApp só para quem autorizou, com registro.
 8. Mobile first. Toda tela com estados vazio, carregando, erro e sucesso. Textos simples, sem jargão.

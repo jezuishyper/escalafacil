@@ -6,6 +6,7 @@ import { estado, redesenhar, type Tela } from '../app/nucleo.js';
 import { mensagemDeErro } from '../dados/erros.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, salvarConfig, type LojaComId } from '../dados/lojas.js';
+import { configParaSalvar } from '../loja/salvar-config.js';
 import { avisar, confirmar } from '../ui/avisos.js';
 import { ICONE, carregando, diaMes, esc, falhou, se } from '../ui/html.js';
 
@@ -60,14 +61,8 @@ export function telaLoja(lojaId: string): Tela {
     if (!c || !antes || !pode()) return;
     s.problemas = validar(c);
     if (s.problemas.length) { redesenhar(); return; }
-    const nova = copiar(c);
-    // Horário, turnos ou modo mudaram: a versão anterior vale até ontem (as semanas que já passaram não mudam).
-    if (JSON.stringify([antes.dias, antes.turnos, antes.modo]) !== JSON.stringify([nova.dias, nova.turnos, nova.modo])) {
-      nova.historico = [...antes.historico.filter(v => v.ate < estado.hoje), { ate: estado.hoje, dias: antes.dias, turnos: antes.turnos, modo: antes.modo }].slice(-20);
-    }
-    // Turno tirado vai para os arquivados: as escalas antigas continuam com o nome e o horário dele.
-    const tirados = antes.turnos.filter(t => !nova.turnos.some(x => x.id === t.id));
-    nova.turnosArquivados = [...nova.turnosArquivados.filter(t => !nova.turnos.some(x => x.id === t.id) && !tirados.some(x => x.id === t.id)), ...tirados].slice(-30);
+    // Histórico de horários e turnos arquivados: ver loja/salvar-config.ts.
+    const nova = configParaSalvar(antes, c, estado.hoje);
     s.salvando = true; redesenhar();
     try {
       await salvarConfig(org, lojaId, nova);

@@ -1,0 +1,182 @@
+// Auditoria antes do prod, frente 1 (isolamento): testes das funções nos emuladores.
+// Relatório: docs/auditoria-pre-prod/relatorio.md, seção "Frente 1 – Isolamento".
+//
+// Os testes "ACHADO" reproduzem um problema: passam HOJE, mostrando o comportamento que não deveria
+// existir. Quando a correção entrar, eles devem ser invertidos.
+import { beforeEach, describe, expect, it } from 'vitest';
+import { aprovarCobertura, horasEmOutrasLojas, pedirCobertura } from '../src/coberturas.js';
+import { criarEmpresa } from '../src/empresa.js';
+import { linkDoPdf, responderLink, tokenDoCaminho } from '../src/links.js';
+import { criarLoja } from '../src/lojas.js';
+import { alterarAcesso, convidarMembro } from '../src/membros.js';
+import { aoPublicar } from '../src/pdf.js';
+import { publicarSemana } from '../src/publicar.js';
+import { AGORA, F, T, balde, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
+
+const SEMANA = '2027-01-04'; // segunda; sem feriado
+const lojaDados = (nome: string) => ({ nome, cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio' });
+const CHAVE = 'chave-de-teste-dos-links';
+
+let org = '';
+let loja1 = '';
+let loja2 = '';
+
+/** Empresa no modo compartilhada, loja1 e loja2 no mesmo grupo. Uma pessoa "ana" em cada loja: são pessoas diferentes com o mesmo id. */
+async function montarEmpresa(): Promise<void> {
+  await limpar();
+  await usuario('dono');
+  ({ org, lojaId: loja1 } = await criarEmpresa(ctxAdmin(), {
+    nome: 'Mercado Bom', cnpjRaiz: '12345678', loja: lojaDados('Centro'), dono: { email: 'dono@teste.com', nome: 'dono' },
+  }));
+  ({ lojaId: loja2 } = await criarLoja(ctx('dono'), { org, loja: lojaDados('Bairro') }));
+  const membros = { sup: ['supervisor', [loja1, loja2]], g1: ['gerente', [loja1]], g2: ['gerente', [loja2]] } as const;
+  for (const [uid, [papel, lojas]] of Object.entries(membros)) {
+    await db.doc(`orgs/${org}/members/${uid}`).set({ uid, nome: uid, email: `${uid}@teste.com`, papel, lojas: [...lojas], ativo: true });
+  }
+  for (const [loja, nome] of [[loja1, 'Ana Souza'], [loja2, 'Ana Pereira']] as const) {
+    await db.doc(`orgs/${org}/lojas/${loja}/config/atual`).update({
+      turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 }], modo: 'unico',
+    });
+    await db.doc(`orgs/${org}/lojas/${loja}/colaboradores/ana`).set({
+      nome, funcao: loja === loja1 ? 'Caixa' : 'Repositora', setor: 'geral', turnoPadrao: 'manha', sexo: 'F', consentimentoWhatsApp: false, ativo: true, historicoLojas: [],
+    });
+  }
+  await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
+  await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
+}
+
+async function rascunho(loja: string, linhas: Record<string, unknown[]>): Promise<void> {
+  await db.doc(`orgs/${org}/lojas/${loja}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
+  for (const [id, dias] of Object.entries(linhas)) {
+    await db.doc(`orgs/${org}/lojas/${loja}/semanas/${SEMANA}/linhas/${id}`).set({ dias, ausencias: [], versao: 1, atualizadoPor: 'g1' });
+  }
+}
+
+describe('ACHADO 1.1: pedirCobertura não confere se quem pede acessa a loja da pessoa chamada', () => {
+  beforeEach(montarEmpresa);
+  const pedido = (colaboradorId: string, dia = '2027-01-09') =>
+    ({ org, lojaBase: loja1, lojaDestino: loja2, colaboradorId, turnoId: 'manha', setor: 'geral', dia });
+
+  it('gerente só da loja2 chama uma pessoa da loja1 pelo id e recebe nome e função dela na cobertura', async () => {
+    // g2 não tem a loja1 na lista: pelas regras não lê a equipe dela. A tela também não oferece ninguém da loja1
+    // para ele (apps/web/src/telas/coberturas.ts:45-46, só lojas que a pessoa vê). O servidor aceita.
+    const { id } = await pedirCobertura(ctx('g2'), pedido('ana'));
+    const c = (await db.doc(`orgs/${org}/coberturas/${id}`).get()).data();
+    // E g2 lê esta cobertura pelas regras (lojaDestino está na lista dele): tests/regras/regras.test.ts, bloco 9b.
+    expect(c).toMatchObject({ lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', nome: 'Ana Souza', funcao: 'Caixa', pedidaPor: 'g2' });
+  });
+
+  it('as respostas dizem se o id existe na loja1 e se a pessoa está de férias (dá para varrer ids em sequência)', async () => {
+    await falha(pedirCobertura(ctx('g2'), pedido('p001')), 'not-found', 'Pessoa não encontrada na loja dela');
+    await db.doc(`orgs/${org}/lojas/${loja1}/ferias/f1`).set({ colaboradorId: 'ana', inicio: '2027-01-05', fim: '2027-01-15', criadaPor: 'g1' });
+    await falha(pedirCobertura(ctx('g2'), pedido('ana')), 'failed-precondition', 'de férias');
+  });
+});
+
+describe('ACHADO 1.2: jornada guardada por {colaborador}_{semana} mistura pessoas de lojas diferentes com o mesmo id', () => {
+  beforeEach(montarEmpresa);
+
+  it('a segunda cobertura aprovada leva as horas da Ana da loja1 para a Ana da loja2, e a loja1 publica a 6ª jornada', async () => {
+    // Ana da loja1: segunda a quinta na loja1 e, aprovado, o sábado cobrindo a loja2 (5 dias na semana).
+    await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
+    const a = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
+    await aprovarCobertura(ctx('sup'), { org, id: a.id });
+    expect((await horasEmOutrasLojas(ctx('g1'), { org, loja: loja1, semana: SEMANA })).semanas[SEMANA]?.ana?.minutos).toBe(440);
+
+    // Antes da mistura, o servidor recusa a 5ª jornada na loja1 (seriam 6 dias com o sábado na loja2).
+    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}/linhas/ana`).update({ dias: [T(), T(), T(), T(), T(), F, F] });
+    await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'problema');
+    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}/linhas/ana`).update({ dias: [T(), T(), T(), T(), F, F, F] });
+
+    // Ana da loja2 (outra pessoa, mesmo id): segunda a quinta na loja2 e, aprovado, a sexta cobrindo a loja1.
+    await rascunho(loja2, { ana: [T(), T(), T(), T(), F, F, F] });
+    const b = await pedirCobertura(ctx('g1'), { org, lojaBase: loja2, lojaDestino: loja1, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-08' });
+    await aprovarCobertura(ctx('sup'), { org, id: b.id });
+
+    const jornada = (await db.doc(`orgs/${org}/jornadas/ana_${SEMANA}`).get()).data();
+    // Um documento só, agora "da loja2", com o sábado da Ana da loja1 dentro.
+    expect(jornada).toMatchObject({ lojaBase: loja2, minutosPorLoja: { [loja1]: 440, [loja2]: 440 } });
+    expect((jornada?.dias as { data: string }[]).map(d => d.data)).toEqual(['2027-01-09', '2027-01-08']);
+    // A loja1 deixa de ver o sábado que a Ana dela trabalha na loja2...
+    expect((await horasEmOutrasLojas(ctx('g1'), { org, loja: loja1, semana: SEMANA })).semanas).toEqual({});
+    // ...e o servidor publica a mesma escala que recusou acima: 6 dias na semana.
+    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}/linhas/ana`).update({ dias: [T(), T(), T(), T(), T(), F, F], versao: 2 });
+    expect(await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA })).toMatchObject({ publicacaoId: `${SEMANA}_v1` });
+  });
+});
+
+describe('ACHADO 1.4: link do PDF continua abrindo depois que o acesso da pessoa é cortado', () => {
+  beforeEach(async () => {
+    await montarEmpresa();
+    await rascunho(loja1, { ana: [T(), T(), T(), T(), T(), F, F] });
+    const { publicacaoId } = await publicarSemana(ctx('dono'), { org, loja: loja1, semana: SEMANA });
+    await aoPublicar(db, balde, org, loja1, publicacaoId);
+  });
+
+  it('gerente desligado não pede link novo, mas o de 24 h que já pediu entrega o PDF da loja inteira', async () => {
+    const { link } = await linkDoPdf(ctx('g1'), { org, loja: loja1, semana: SEMANA, para: 'whatsapp' }, CHAVE);
+    await alterarAcesso(ctx('dono'), { org, uid: 'g1', ativo: false });
+    await falha(linkDoPdf(ctx('g1'), { org, loja: loja1, semana: SEMANA }, CHAVE), 'permission-denied');
+    const depois = new Date(AGORA.getTime() + 20 * 60 * 60_000);
+    const r = await responderLink(CHAVE, balde, tokenDoCaminho(link), depois);
+    expect(r.status).toBe(200);
+    expect(r.cabecalhos['Content-Type']).toBe('application/pdf');
+  });
+
+  it('o link não é cifrado: quem o recebe lê empresa, loja, semana e o nome do arquivo', async () => {
+    const { link } = await linkDoPdf(ctx('g1'), { org, loja: loja1, semana: SEMANA, colaboradorId: 'ana' }, CHAVE);
+    const corpo = JSON.parse(Buffer.from(tokenDoCaminho(link).split('.')[0] ?? '', 'base64url').toString()) as Record<string, unknown>;
+    expect(corpo).toMatchObject({ o: org, l: loja1, s: SEMANA, c: 'ana', n: 'Escala Ana Souza 04-01-2027 v1.pdf' });
+  });
+});
+
+describe('ACHADO 1.5: convidar pelo e-mail revela se a pessoa já tem conta na plataforma (de outra empresa)', () => {
+  beforeEach(montarEmpresa);
+
+  it('o dono da empresa A convida o e-mail do dono de outra empresa: sem link (já existe); e-mail novo: com link', async () => {
+    await criarEmpresa(ctxAdmin(), { nome: 'Concorrente', loja: lojaDados('Outra'), dono: { email: 'dono.b@teste.com', nome: 'Dono B' } });
+    const existente = await convidarMembro(ctx('dono'), { org, email: 'dono.b@teste.com', nome: 'Quem?', papel: 'leitura', lojas: [] });
+    const novo = await convidarMembro(ctx('dono'), { org, email: 'ninguem@teste.com', nome: 'Novo', papel: 'leitura', lojas: [] });
+    expect(existente.link).toBeUndefined();
+    expect(novo.link).toBeTruthy();
+    // E a conta da outra empresa passa a ser membro ativo da A sem ter aceitado nada.
+    expect((await db.doc(`orgs/${org}/members/${existente.uid}`).get()).get('ativo')).toBe(true);
+  });
+});
+
+describe('OK: as funções conferem empresa e loja de quem chama (não confiam no que vem do app)', () => {
+  let orgB = '';
+  let lojaB = '';
+  beforeEach(async () => {
+    await montarEmpresa();
+    await usuario('donoB');
+    ({ org: orgB, lojaId: lojaB } = await criarEmpresa(ctxAdmin(), { nome: 'Outra', loja: lojaDados('B1'), dono: { email: 'donoB@teste.com', nome: 'donoB' } }));
+    await db.doc(`orgs/${orgB}/lojas/${lojaB}/colaboradores/ze`).set({
+      nome: 'Zé', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: 'M', consentimentoWhatsApp: false, ativo: true, historicoLojas: [],
+    });
+  });
+
+  it('dono da A não chama nada na empresa B, nem passando a org e a loja da B', async () => {
+    const d = ctx('dono');
+    await falha(publicarSemana(d, { org: orgB, loja: lojaB, semana: SEMANA }), 'permission-denied');
+    await falha(linkDoPdf(d, { org: orgB, loja: lojaB, semana: SEMANA }, CHAVE), 'permission-denied');
+    await falha(horasEmOutrasLojas(d, { org: orgB, loja: lojaB, semana: SEMANA }), 'permission-denied');
+    await falha(convidarMembro(d, { org: orgB, email: 'x@teste.com', nome: 'x', papel: 'dono', lojas: [] }), 'permission-denied');
+    await falha(alterarAcesso(d, { org: orgB, uid: 'donoB', ativo: false }), 'permission-denied');
+    await falha(criarLoja(d, { org: orgB, loja: lojaDados('Invasora') }), 'permission-denied');
+  });
+
+  it('dono da A não põe loja da B na lista de alguém da A nem pede cobertura de gente da B', async () => {
+    await falha(alterarAcesso(ctx('dono'), { org, uid: 'g1', lojas: [loja1, lojaB] }), 'invalid-argument', 'Loja não encontrada');
+    await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Misturado', lojas: [loja1, loja2, lojaB] });
+    await falha(pedirCobertura(ctx('dono'), { org, lojaBase: lojaB, lojaDestino: loja1, colaboradorId: 'ze', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' }), 'not-found');
+  });
+
+  it('gerente da loja1 não usa as funções da loja2', async () => {
+    const g = ctx('g1');
+    await rascunho(loja2, { ana: [T(), T(), T(), T(), T(), F, F] });
+    await falha(publicarSemana(g, { org, loja: loja2, semana: SEMANA }), 'permission-denied');
+    await falha(linkDoPdf(g, { org, loja: loja2, semana: SEMANA }, CHAVE), 'permission-denied');
+    await falha(horasEmOutrasLojas(g, { org, loja: loja2, semana: SEMANA }), 'permission-denied');
+  });
+});

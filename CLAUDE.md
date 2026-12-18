@@ -113,10 +113,10 @@ Esses valores vivem na caixa **Regras** (pacotes com vigência), nunca fixos no 
 Manter a identidade do legado: cores `--pine #063729`, `--pine2 #0E4636`, `--lime #8EEB5B`, `--off #DDF8CB`, `--bg #F6F8F6`, `--line #DDE5E0`, `--warn #FFE6D1`, `--warnInk #5E2503`; fontes Plus Jakarta Sans (texto) e Urbanist 800 (títulos); logo de barras do legado.
 
 ## Andamento
-**Etapa 7 — painel do admin da plataforma (branch `etapa-7`, publicada só no escalafacil-dev em 17/12/2026).** Relatório em `docs/etapa-7/relatorio.md`.
+**Etapa 7 — painel do admin da plataforma (fechada em 17/12/2026, tag `etapa-7`; publicada só no escalafacil-dev).** Relatório em `docs/etapa-7/relatorio.md`.
 - Painel em `#/admin`: visão geral, empresas (busca e filtro), ficha (lojas e faixas, dono, uso em 8 semanas, linha do tempo) com ações (sempre com motivo e auditoria) e saúde (erros das funções em 24 h e 7 dias, pelo Cloud Monitoring). Só números: o admin não vê nome, CPF nem escala de funcionário.
 - Situação da empresa em `assinaturas/{org}`, espelhada nas lojas. Preços em `functions/src/precos.json` (valores de exemplo). `functions/src/asaas.ts` é o lugar da Etapa 8.
-- Duas etapas obrigatórias para o admin (aplicativo autenticador, TOTP). O dev já está no Firebase Authentication com Identity Platform e TOTP ligado. **Antes do prod:** fazer o mesmo lá (não tem volta).
+- Duas etapas obrigatórias para o admin (aplicativo autenticador, TOTP), com 10 códigos de recuperação (página Segurança e "Perdi o celular" no login; sem códigos, `npm run admin:recuperar -w scripts`). O dev já está no Firebase Authentication com Identity Platform e TOTP ligado. **Antes do prod:** fazer o mesmo lá (não tem volta) e, depois de entrar, gerar os códigos.
 - Emulador: `npm run semente:admin -w scripts` cria `admin@piloto.test` e 6 empresas de exemplo. No emulador as duas etapas são dispensadas (ele não faz TOTP).
 
 **Etapa 6 — preparar o piloto nas 7 lojas (fechada em 17/12/2026, tag `etapa-6`; publicada no escalafacil-prod em 17/12/2026, sem sementes nem empresas; admin: o Jezuis).** Documentos em `docs/piloto/`.

@@ -1,6 +1,6 @@
 # Etapa 7 — painel do admin da plataforma
 
-Branch `etapa-7`. Tudo testado no emulador. Publicação: só no escalafacil-dev (veja "Publicação" no fim). Nada foi feito no prod.
+Fechada em 17/12/2026, tag `etapa-7` (na main). Tudo testado no emulador. Publicação: só no escalafacil-dev (veja "Publicação" no fim). Nada foi feito no prod.
 
 ## O que entrou
 
@@ -38,6 +38,12 @@ Branch `etapa-7`. Tudo testado no emulador. Publicação: só no escalafacil-dev
 - Dono que nunca entrou: o admin recebe o link de criar senha, para mandar.
 - Dono que já entrou: o sistema manda o e-mail de trocar senha direto para o dono. O admin não recebe o link.
 
+### Códigos de recuperação das duas etapas (caixa nova `admins/{uid}`)
+- Página **Segurança** do painel (prints 12, 13 e 14): o admin gera 10 códigos de uso único. Eles aparecem uma vez só; o banco guarda só o hash. Gerar de novo invalida os antigos. Sem códigos, o painel mostra um aviso.
+- **"Perdi o celular"** no login: com e-mail, senha e um código certo, o servidor tira o aplicativo da conta e encerra as sessões. A senha continua sendo pedida. A resposta é a mesma para e-mail desconhecido, conta que não é admin e código errado; 5 erros seguram as tentativas por 1 hora.
+- Sem códigos: `npm run admin:recuperar -w scripts` tira as duas etapas de um admin, com motivo no histórico (prod só com `--confirmo-producao`).
+- Ninguém lê essa caixa pelo navegador: só o servidor e o script.
+
 ## Testes
 | O quê | Resultado |
 |---|---|
@@ -60,7 +66,8 @@ Emulador com a semente do piloto e as empresas de exemplo (`npm run semente:admi
 | ![](prints/05-computador-acao-com-motivo.jpg) | ![](prints/06-computador-depois-do-desconto.jpg) |
 | ![](prints/07-computador-historico-da-situacao.jpg) | ![](prints/11-celular-historico-do-dono.jpg) |
 | ![](prints/08-celular-visao-geral.jpg) | ![](prints/09-celular-empresas.jpg) |
-| ![](prints/10-celular-ficha.jpg) | |
+| ![](prints/10-celular-ficha.jpg) | ![](prints/12-computador-aviso-sem-codigos.jpg) |
+| ![](prints/13-computador-codigos-gerados.jpg) | ![](prints/14-computador-codigos-guardados.png) |
 
 ## Publicação (escalafacil-dev, 17/12/2026)
 - Com o ok do Jezuis, o escalafacil-dev passou para o **Firebase Authentication com Identity Platform**, e a verificação em duas etapas por aplicativo (TOTP) foi ligada. Não tem volta. Continua grátis até 50 mil usuários ativos por mês.
@@ -87,8 +94,11 @@ As telas de ativar e de digitar o código não têm print: no emulador elas não
 ### A Saúde já achou um problema (de antes desta etapa)
 `gerarResumoDaLinha` estourou a memória (256 MiB) 676 vezes no dev, a última às 04:21 de 17/12/2026, quando a semente do piloto gravou as 300 pessoas de uma vez. Não é da Etapa 7. **Corrigido no mesmo dia**, sem aumentar a memória: veja `docs/etapa-7/memoria-resumo/relatorio.md`.
 
+## Fechamento (17/12/2026)
+Bateria completa depois dos códigos de recuperação e da correção da memória: typecheck e lint sem erro e **389 testes, todos passaram** (motor 133, functions 119, web 60, scripts 17, regras 60). Branch juntada na main com a tag `etapa-7` e publicada de novo no escalafacil-dev.
+
 ## O que falta
-- **Prod:** antes de publicar a Etapa 7 lá, ligar no escalafacil-prod o Firebase Authentication com Identity Platform e a verificação em duas etapas por aplicativo (TOTP). Sem isso o admin não consegue entrar no painel.
+- **Prod:** antes de publicar a Etapa 7 lá, ligar no escalafacil-prod o Firebase Authentication com Identity Platform e a verificação em duas etapas por aplicativo (TOTP). Sem isso o admin não consegue entrar no painel. Depois de entrar, gerar e guardar os códigos de recuperação.
 - **Preços de verdade** em `functions/src/precos.json`.
 - **Etapa 8:** webhook do Asaas usando `aplicarEventoDoAsaas`.
 - **GitHub:** o repositório local ainda não tem remoto `origin`, então nada foi enviado. Falta o endereço do repositório.

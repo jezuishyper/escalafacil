@@ -12,6 +12,7 @@ export * from './tipos.js';
 export type { PacoteRegras } from './pacote.js';
 export { escolherPacote, temPacote } from './pacote.js';
 export { segundaDaSemana, somarDias } from './datas.js';
+export { cpfValido, digitosVerificadoresCpf, MENSAGEM_CPF_INVALIDO, normalizarCpf } from './cpf.js';
 export { formatarHoras, minutosLiquidos, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraHorario, paraMinutos } from './tempo.js';
 
 function colaborador(entrada: EntradaMotor, id: string) {

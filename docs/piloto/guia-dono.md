@@ -29,7 +29,7 @@ Fica em **Empresa > Pessoas e acessos**. São as pessoas que **entram no sistema
 | Gerente | A loja dele (normalmente 1) | Equipe, montar, publicar, pedir cobertura |
 | Só consulta | As lojas que você escolher | Ver escalas e baixar PDFs |
 
-- **Convidar pessoa:** nome, e-mail, papel e lojas. O sistema mostra um link para a pessoa criar a senha. **O link vale 1 hora**: mande na hora.
+- **Convidar pessoa:** nome, e-mail, papel e lojas. A pessoa recebe no e-mail dela o link para criar a senha (**vale 1 hora**; vencido, ela usa "Esqueci a senha" na tela de entrar). Ao entrar, ela aceita o convite, e só então o acesso começa. Até lá, aparece "Convite pendente" na lista.
 - **Alterar:** muda o papel ou as lojas.
 - **Desligar:** a pessoa não entra mais. O que ela fez continua no histórico.
 

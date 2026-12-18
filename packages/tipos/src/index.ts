@@ -33,7 +33,14 @@ export type Membro = {
   /** Lojas que a pessoa vê (o dono vê todas, a lista não importa). */
   lojas: string[];
   ativo: boolean;
+  /**
+   * Convite ainda não aceito: a pessoa não tem acesso (ativo: false) até aceitar ao entrar, com a conta
+   * dela (aceitarConvite). Guarda o nome da empresa porque, antes de aceitar, ela não lê a empresa.
+   */
+  convitePendente?: ConvitePendente;
 };
+
+export type ConvitePendente = { nomeEmpresa: string; convidadoPor: string; em: string };
 
 /** orgs/{org}/grupos/{grupo} — escreve: dono. */
 export type Grupo = { nome: string; lojas: string[] };

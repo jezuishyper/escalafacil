@@ -9,10 +9,13 @@ export type DadosNovaLoja = { nome: string; cidade: string; cidadeId?: string; u
 export type ProblemaDoServidor = { colaboradorId?: string; dia: number; regra: string; mensagem: string };
 
 export const criarEmpresa = (d: { nome: string; cnpjRaiz?: string; loja: DadosNovaLoja; dono: { email: string; nome: string } }) =>
-  chamar<typeof d, { org: string; lojaId: string; donoUid: string; link?: string }>('criarEmpresa', d);
+  chamar<typeof d, { org: string; lojaId: string; donoUid: string; enviadoPara: string }>('criarEmpresa', d);
 export const criarLoja = (org: string, loja: DadosNovaLoja) => chamar<object, { lojaId: string }>('criarLoja', { org, loja });
 export const convidarMembro = (org: string, d: { email: string; nome: string; papel: Papel; lojas: string[] }) =>
-  chamar<object, { uid: string; link?: string }>('convidarMembro', { org, ...d });
+  chamar<object, { uid: string; enviadoPara: string }>('convidarMembro', { org, ...d });
+/** A própria pessoa aceita ou recusa o convite de uma empresa, com a conta dela. */
+export const aceitarConvite = (org: string) => chamar<object, Membro>('aceitarConvite', { org });
+export const recusarConvite = (org: string) => chamar<object, { recusado: true }>('recusarConvite', { org });
 export const alterarAcesso = (org: string, uid: string, d: Partial<Pick<Membro, 'papel' | 'lojas' | 'ativo'>>) =>
   chamar<object, Membro>('alterarAcesso', { org, uid, ...d });
 export const alterarModoEquipe = (org: string, modo: ModoEquipe) => chamar<object, { modo: ModoEquipe }>('alterarModoEquipe', { org, modo });

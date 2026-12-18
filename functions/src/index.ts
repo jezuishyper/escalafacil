@@ -20,7 +20,7 @@ import { cancelarFerias as cancelarFer, marcarFerias as marcarFer, semanasDoPeri
 import { linkDoPdf as linkPdf, responderLink, tokenDoCaminho } from './links.js';
 import { criarLoja as criarLj } from './lojas.js';
 import { aoPublicar, gerarPdfDaSemana, type Balde } from './pdf.js';
-import { alterarAcesso as alterarAc, convidarMembro as convidar } from './membros.js';
+import { aceitarConvite as aceitar, alterarAcesso as alterarAc, convidarMembro as convidar, recusarConvite as recusar } from './membros.js';
 import { atualizarHorarios as atualizarHor, publicarSemana as publicar, reabrirSemana as reabrir } from './publicar.js';
 import { codigosDoAdmin, recuperarDuasEtapas as recuperar } from './recuperacao.js';
 import { atualizarResumo } from './resumos.js';
@@ -37,7 +37,7 @@ const chaveDosLinks = defineSecret('CHAVE_LINKS_PDF');
 
 /** Nomes das funções (para a tela de saúde do admin). Mantenha junto com os exports abaixo. */
 const FUNCOES = [
-  'criarEmpresa', 'criarLoja', 'convidarMembro', 'alterarAcesso', 'alterarModoEquipe', 'publicarSemana', 'reabrirSemana',
+  'criarEmpresa', 'criarLoja', 'convidarMembro', 'aceitarConvite', 'recusarConvite', 'alterarAcesso', 'alterarModoEquipe', 'publicarSemana', 'reabrirSemana',
   'atualizarHorarios', 'marcarFerias', 'cancelarFerias', 'pedirCobertura', 'aprovarCobertura', 'cancelarCobertura',
   'horasEmOutrasLojas', 'registrarEnvio', 'linkDoPdf', 'baixarPdf', 'gerarPdf', 'gerarPdfs', 'gerarResumoDaCobertura',
   'gerarResumoDasFerias', 'gerarResumo', 'gerarResumoDaLinha', 'adminVisaoGeral', 'adminEmpresas', 'adminFicha', 'adminAcao', 'adminSaude',
@@ -63,6 +63,8 @@ const chamavel = <R>(logica: (ctx: Contexto, dados: Dados) => Promise<R>) =>
 export const criarEmpresa = chamavel(criarEmp);
 export const criarLoja = chamavel(criarLj);
 export const convidarMembro = chamavel(convidar);
+export const aceitarConvite = chamavel(aceitar);
+export const recusarConvite = chamavel(recusar);
 export const alterarAcesso = chamavel(alterarAc);
 export const alterarModoEquipe = chamavel(alterarModo);
 export const publicarSemana = chamavel(publicar);

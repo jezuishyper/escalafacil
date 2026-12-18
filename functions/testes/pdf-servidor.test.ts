@@ -6,7 +6,7 @@ import { digitosVerificadoresCpf } from '@escalafacil/motor';
 import { criarEmpresa } from '../src/empresa.js';
 import { aoPublicar, gerarPdfDaSemana, gerarPdfsDaPublicacao } from '../src/pdf.js';
 import { publicarSemana, reabrirSemana } from '../src/publicar.js';
-import { F, T, balde, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
+import { F, T, aceitar, balde, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
 
 /** CPF válido só para teste: dígitos calculados na hora (nenhum CPF válido escrito no código). */
 const CPF = `100200300${digitosVerificadoresCpf('100200300')}`;
@@ -22,6 +22,7 @@ beforeEach(async () => {
     nome: 'Mercado Bom', cnpjRaiz: '12.345.678', loja: { nome: 'Centro', cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio' },
     dono: { email: 'dono@teste.com', nome: 'Dona Maria' },
   }));
+  await aceitar('dono', org);
   await db.doc(`orgs/${org}/members/g1`).set({ uid: 'g1', nome: 'Gerente Um', email: 'g1@teste.com', papel: 'gerente', lojas: [loja], ativo: true });
   await db.doc(`orgs/${org}/lojas/${loja}/config/atual`).update({
     turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 }], modo: 'unico',

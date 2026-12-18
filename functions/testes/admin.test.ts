@@ -9,7 +9,7 @@ import { lojaGravavel, type Contexto } from '../src/comum.js';
 import { criarEmpresa } from '../src/empresa.js';
 import { criarLoja } from '../src/lojas.js';
 import { faixaDe, valorDaEmpresa, valorDaLoja } from '../src/precos.js';
-import { AGORA, auth, ctx, ctxAdmin, ctxAdminSemDuasEtapas, db, falha, limpar } from './ambiente.js';
+import { AGORA, aceitar, auth, ctx, ctxAdmin, ctxAdminSemDuasEtapas, db, falha, limpar } from './ambiente.js';
 
 /** CPF válido só para teste: dígitos calculados na hora (nenhum CPF válido escrito no código). */
 const CPF = `100200300${digitosVerificadoresCpf('100200300')}`;
@@ -36,6 +36,7 @@ async function montar(): Promise<void> {
     nome: 'Supermercado Piloto', cnpjRaiz: '12345678', loja: lojaDados('Centro'), dono: { email: 'dono@teste.com', nome: 'Dona Maria' },
   }));
   const dono = (await auth.getUserByEmail('dono@teste.com')).uid;
+  await aceitar(dono, org);
   ({ lojaId: loja2 } = await criarLoja(ctx(dono), { org, loja: lojaDados('Gravatá', 'Gravata') }));
   await db.doc(`orgs/${org}/members/ger`).set({ uid: 'ger', nome: 'Gerente Privado', email: 'gerente.privado@teste.com', papel: 'gerente', lojas: [loja1], ativo: true });
   const lote = db.batch();
@@ -206,11 +207,13 @@ describe('ações do admin', () => {
     await falha(acao({ acao: 'trocarPlano', plano: 'anual' }), 'failed-precondition', 'já está');
   });
 
-  it('reenviar convite: dono que nunca entrou recebe link novo; quem já entrou recebe o e-mail do Firebase', async () => {
+  it('reenviar convite: o e-mail de criar a senha vai para a caixa do dono; o admin nunca recebe o link (achado 3.1)', async () => {
+    // O cadastro já mandou o primeiro e-mail ao dono (conta nova).
+    expect(enviados).toEqual(['dono@teste.com']);
     const primeiro = await acao({ acao: 'reenviarConvite' });
-    expect(primeiro.link).toContain('oobCode=');
-    expect(enviados).toEqual([]);
-    // O dono define a senha e entra.
+    expect(primeiro).toMatchObject({ enviadoPara: 'dono@teste.com' });
+    expect(JSON.stringify(primeiro)).not.toContain('oobCode');
+    // O dono define a senha e entra: reenviar continua indo só para a caixa dele.
     const uid = (await auth.getUserByEmail('dono@teste.com')).uid;
     await auth.updateUser(uid, { password: 'senha-forte-1' });
     const host = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '';
@@ -218,9 +221,9 @@ describe('ações do admin', () => {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'dono@teste.com', password: 'senha-forte-1', returnSecureToken: true }),
     });
     const segundo = await acao({ acao: 'reenviarConvite' });
-    expect(segundo.link).toBeUndefined();
-    expect(segundo.enviadoPara).toBe('dono@teste.com');
-    expect(enviados).toEqual(['dono@teste.com']);
+    expect(segundo).toMatchObject({ enviadoPara: 'dono@teste.com' });
+    expect(segundo).not.toHaveProperty('link');
+    expect(enviados).toEqual(['dono@teste.com', 'dono@teste.com', 'dono@teste.com']);
     expect((await auditoria()).filter(r => r.detalhes?.plataforma && r.detalhes?.motivo)).toHaveLength(2);
   });
 

@@ -2,7 +2,7 @@
 // O CSP proíbe scripts inline: em vez de onclick, cada elemento leva data-acao="nome"
 // (clique e envio de formulário) ou data-mudar="nome" (digitação e escolha).
 import type { Empresa, Membro } from '@escalafacil/tipos';
-import type { Vinculo } from '../dados/empresas.js';
+import type { Convite, Vinculo } from '../dados/empresas.js';
 import type { LojaComId } from '../dados/lojas.js';
 import type { Usuario } from '../dados/sessao.js';
 import { acaoDaJanela } from '../ui/avisos.js';
@@ -21,6 +21,10 @@ export type Estado = {
   /** undefined = ainda carregando. */
   usuario: Usuario | null | undefined;
   vinculos: Vinculo[] | undefined;
+  /** Convites que a pessoa ainda não aceitou nem recusou. */
+  convites?: Convite[];
+  /** A pessoa escolheu responder os convites depois (nesta sessão). */
+  convitesDepois?: boolean;
   org: string;
   empresa: Empresa | null;
   membro: Membro | null;

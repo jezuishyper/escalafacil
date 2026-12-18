@@ -35,6 +35,7 @@ Esses valores vivem na caixa **Regras** (pacotes com vigência), nunca fixos no 
 - Modo `compartilhada`: o motor recebe as horas de outras lojas em `horasExternas` (vazio no modo independente). É o mesmo motor nos dois modos.
 - O servidor roda o mesmo motor para recusar publicar fora da lei (limite semanal e diário, intervalo, 11h entre jornadas) e para aprovar cobertura nas duas lojas.
 - O motor tem de ser compilado antes do typecheck dos outros pacotes (`npm run build -w packages/motor`): eles importam o `dist/`.
+- Férias só da caixa Férias (ou do retrato da semana publicada): `comFerias` tira a marca `ferias` que vier na linha gravada antes de marcar os dias (achado 2.1 da auditoria).
 - O validador único de CPF também mora aqui (`packages/motor/src/cpf.ts`); as regras do banco repetem a mesma conta (ver o módulo das regras do banco).
 
 ## Pendências da lei

@@ -27,4 +27,5 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 - Duas etapas obrigatórias para o admin (aplicativo autenticador, TOTP), com 10 códigos de recuperação (página Segurança e "Perdi o celular" no login; sem códigos, `npm run admin:recuperar -w scripts`). O dev já está no Firebase Authentication com Identity Platform e TOTP ligado. **Antes do prod:** fazer o mesmo lá (não tem volta) e, depois de entrar, gerar os códigos.
 
 ## Testes
-- `npm test -w functions` sobe os emuladores de Auth, Firestore e Storage e roda tudo (não aceita nome de arquivo: o `emulators:exec` recusa argumento a mais). Ambiente em `functions/testes/ambiente.ts` (relógio fixo em 16/12/2026).
+- `npm test -w functions` sobe os emuladores de Auth, Firestore e Storage e roda tudo (não aceita nome de arquivo: o `emulators:exec` recusa argumento a mais). Ambiente em `functions/testes/ambiente.ts` (relógio fixo em 16/12/2026). Para um arquivo só: `cd functions && npx firebase emulators:exec --only auth,firestore,storage --project demo-escalafacil "npx vitest run <nome>"`.
+- `functions/testes/auditoria-isolamento.test.ts`: achados da auditoria antes do prod (frente 1: coberturas, jornadas, links e convite). Os blocos "ACHADO" passam hoje; ao corrigir, inverta-os. Relatório em `docs/auditoria-pre-prod/relatorio.md`.

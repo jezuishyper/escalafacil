@@ -31,4 +31,5 @@ Carrega ao abrir `firestore.rules`, `storage.rules`, os índices ou os testes em
 - **Toda mudança nas regras do banco exige teste no emulador**: `npm test -w tests/regras` (sobe o emulador do Firestore e do Storage).
 - `regras.test.ts` e `conflito.test.ts`: acesso por papel e loja, com `@firebase/rules-unit-testing` (`ambiente.ts` semeia duas empresas).
 - `app-edicoes.test.ts`: os caminhos de edição do app (editar e desligar pessoa, escala, cobertura, loja) com a função real da tela, o documento lido do banco e as regras de verdade; as chamadas ao servidor rodam o código real das functions. Caminho de edição novo no app = teste novo aqui.
+- `auditoria-isolamento.test.ts`: achados da auditoria antes do prod (frente 1). Os blocos "ACHADO" passam hoje porque mostram o acesso errado; ao corrigir, inverta-os. Relatório em `docs/auditoria-pre-prod/relatorio.md`.
 - Nos testes, nenhum CPF válido escrito no código: calcule com `digitosVerificadoresCpf` (`cpfDeTeste` em `ambiente.ts`).

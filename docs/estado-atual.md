@@ -1,11 +1,11 @@
-Última atualização: 0b22ea5
+Última atualização: b7f11ce
 
 # Estado atual do EscalaFácil
 
 Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` manda). Atualize com `/salvar-contexto` ao fim de uma tarefa relevante e antes de `/clear`. O que cada parte do sistema faz está nos módulos de `.claude/rules/`; aqui fica só o que muda: ambientes, PRs, pendências e decisões.
 
 ## Ambientes (18/12/2026)
-- **`main`** em `b58695f` (PRs #7 e #8 juntados). Branch aberta: `gravacao-explicita` (PR aberto em 18/12/2026, esperando o Jezuis): importação pela planilha e configuração da loja gravam campo por campo.
+- **`main`** em `8b1ac2d` (PR #9 juntado). Branch aberta: `auditoria-pre-prod` (auditoria antes do prod, 5 frentes; sem PR até as 5 entrarem). Frente 1, isolamento, feita: `docs/auditoria-pre-prod/relatorio.md`.
 - **escalafacil-dev:** publicado em 18/12/2026 a partir da `main` em `b58695f` (`etapa-7-34-gb58695f`, PRs #1 a #8). Testado no app com o gerente de Caruaru Centro: criar, editar, desligar e salvar uma das 300 antigas funcionam. Quem estava com o app aberto antes da publicação precisa recarregar a página (a aba antiga seguia com o código velho e dava "Você não tem permissão para isso."). Prints: `docs/correcao-editar-equipe/prints-dev/`.
 - **escalafacil-prod:** Etapa 6 (tag `etapa-6`, `e81144e`), publicada em 17/12/2026, sem empresas nem sementes; admin: o Jezuis. Tem o mesmo erro de Editar e Desligar, sem efeito enquanto não houver empresa.
 - **Legado** (`escalafacil-5x2.web.app` e `.firebaseapp.com`): no ar, só leitura, sem domínio próprio.
@@ -20,21 +20,24 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 | [#5](https://github.com/jezuishyper/escalafacil/pull/5) | `script-remover-cpf` | `scripts/manutencao/remover-cpf-invalido.ts` (simulação por padrão, `--aplicar` para gravar, só o dev). |
 | [#7](https://github.com/jezuishyper/escalafacil/pull/7) | `correcao-editar-equipe` | Editar e Desligar gravam com a lista explícita de campos (`apps/web/src/equipe/cadastro.ts`); testes das edições do app contra as regras (`tests/regras/app-edicoes.test.ts`). |
 | [#8](https://github.com/jezuishyper/escalafacil/pull/8) | `contexto-modular` | Contexto modular: núcleo no `CLAUDE.md`, módulos em `.claude/rules/`, este arquivo e o `/salvar-contexto`. |
+| [#9](https://github.com/jezuishyper/escalafacil/pull/9) | `gravacao-explicita` | Importação pela planilha e configuração da loja gravam campo por campo (`TodosOsCampos<T>`); ainda não publicado no dev. |
 
 ## Pendências, em ordem
-1. **Juntar o PR da `gravacao-explicita`** (o Jezuis) e, quando ele pedir, publicar no dev.
-2. **Duas etapas no prod:** ligar Identity Platform e TOTP no escalafacil-prod antes de publicar a Etapa 7 lá (não tem volta).
-3. **Códigos de recuperação** do admin no prod, depois de entrar com as duas etapas (página Segurança).
-4. **Preços reais** em `functions/src/precos.json` (hoje, valores de exemplo).
-5. **Tag `etapa-7.1`**, só depois do item 2 e quando o Jezuis mandar.
-6. **Restringir a chave do Google do legado** no Google Cloud Console para `https://escalafacil-5x2.web.app/*` e `https://escalafacil-5x2.firebaseapp.com/*`.
-7. Produto:
+1. **Auditoria antes do prod** (`auditoria-pre-prod`): frentes 2 a 5 nesta mesma branch; o PR só depois da última. Só leitura: corrigir nada até o Jezuis decidir.
+   - Frente 1 (isolamento), achados sem correção: 1.1 médio, `pedirCobertura` não confere a loja da pessoa chamada (o Jezuis decide se o gerente pode chamar gente de loja que não vê); 1.2 médio, jornada `{colaborador}_{semana}` mistura pessoas de lojas diferentes com o mesmo id; 1.3 baixo, Disponibilidade lida por gerente de qualquer loja; 1.4 baixo, link de PDF abre depois do acesso cortado; 1.5 baixo, convite revela se o e-mail tem conta. Suspeita a confirmar: cache offline fica no aparelho depois de sair.
+2. **Publicar o PR #9 no dev**, quando o Jezuis pedir (o dev está em `b58695f`).
+3. **Duas etapas no prod:** ligar Identity Platform e TOTP no escalafacil-prod antes de publicar a Etapa 7 lá (não tem volta).
+4. **Códigos de recuperação** do admin no prod, depois de entrar com as duas etapas (página Segurança).
+5. **Preços reais** em `functions/src/precos.json` (hoje, valores de exemplo).
+6. **Tag `etapa-7.1`**, só depois do item 3 e quando o Jezuis mandar.
+7. **Restringir a chave do Google do legado** no Google Cloud Console para `https://escalafacil-5x2.web.app/*` e `https://escalafacil-5x2.firebaseapp.com/*`.
+8. Produto:
    - **férias pelo art. 134 da CLT** (aguardando o advogado);
    - **feriados de PE, Caruaru e Gravatá**;
    - **avisos de cobertura**: desde a Etapa 5 há o botão de enviar pelo WhatsApp do próprio aparelho, mas o envio automático (API oficial ou e-mail) ainda não existe, porque o provedor de WhatsApp está em decisão.
 
    Detalhes de férias e feriados em `.claude/rules/lei-e-motor.md`.
-8. Etapa 8 (pagamento pelo Asaas): lugar reservado em `functions/src/asaas.ts`.
+9. Etapa 8 (pagamento pelo Asaas): lugar reservado em `functions/src/asaas.ts`.
 
 ## Etapas fechadas
 - **Etapa 7, painel do admin da plataforma** (17/12/2026, tag `etapa-7`, `b631c7d`; só no dev). Relatório: `docs/etapa-7/relatorio.md`. Detalhes em `.claude/rules/servidor.md`.
@@ -59,3 +62,4 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 | 18/12/2026 | O app grava com a lista explícita de campos, nunca o documento lido espalhado | O documento lido traz o `id`, e `keys().hasOnly` recusa a gravação | PR #7 |
 | 18/12/2026 | Toda gravação do app monta o objeto com `TodosOsCampos<T>` (cada campo do tipo escrito, opcionais também) e a lista das regras; um campo a mais no banco sai em vez de travar a gravação | Campo novo no tipo deixa de compilar até entrar na montagem; documento antigo com campo sobrando não trava a tela | `d18c434`, `0570e45` |
 | 18/12/2026 | Contexto modular: núcleo no `CLAUDE.md`, módulos com `paths` em `.claude/rules/`, estado só aqui | Gastar menos contexto por sessão | PR #8 |
+| 18/12/2026 | Auditoria antes do prod: só entra como achado o que tem teste no emulador que reproduz; o teste "ACHADO" passa hoje e é invertido quando a correção entrar; o resto vai para "suspeitas não confirmadas" | Achado provado, e o mesmo teste vira a prova da correção | Pedido do Jezuis, `b7f11ce`, `docs/auditoria-pre-prod/relatorio.md` |

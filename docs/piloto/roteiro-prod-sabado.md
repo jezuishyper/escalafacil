@@ -110,7 +110,7 @@ Pode ser no console (🔑 Jezuis) ou pela API (🤖 Claude, com o seu ok). Os tr
 
 **Conferir** (🤖 Claude, só leitura, o mesmo `curl` do 3a sem o `grep`): `client.permissions.disabledUserSignup: true`, `authorizedDomains` com 2 domínios, `passwordPolicyConfig` com `minPasswordLength: 10`.
 
-**Cuidado com a senha mínima:** ela nunca foi testada no dev. A página do Firebase que cria a senha (link do convite) passa a recusar senha com menos de 10. Por isso, no domingo, **o primeiro convite (o do dono) é o teste**: se a página não aceitar ou der um erro estranho, volte a política para "desligada" e avise o Claude. Diga aos gerentes: "senha com pelo menos 10 letras ou números".
+**Senha mínima testada no dev (18/12/2026):** com a mesma política, o link do convite recusou uma senha de 9 caracteres ("Requisitos de senha em falta: A senha precisa ter pelo menos 10 caracteres") e aceitou uma de 10 ("Senha alterada"); a conta ficou com o e-mail confirmado. Prints em `docs/teste-dev-18-12/prints/senha-*.png`. Mesmo assim, no domingo, confira o primeiro convite (o do dono). Diga aos gerentes: "senha com pelo menos 10 letras ou números".
 
 ## 5. Nome público, remetente e e-mail de suporte · 🔑 Jezuis · Volta: ✅
 
@@ -216,4 +216,4 @@ Feita pelo Claude, sem mudar nada no prod.
 2. **Idioma padrão do Auth é inglês** nos dois projetos. Não atrapalha: o servidor manda o convite com `pt-BR` e o app pede `pt` no "Esqueci a senha". Só um e-mail mandado pelo console sairia em inglês.
 3. **As contas do Auth da empresa de teste são apagadas junto** no passo 2 (dono e gerente). Se forem os e-mails reais do piloto, eles recebem convite novo no domingo.
 4. **O backup semanal ainda não existe**; no sábado só há os diários, que vencem em 7 dias: o de 19/12 some em 26/12. Se depois do passo 2 aparecer algo que precise dele, é até essa data.
-5. **A senha mínima de 10 nunca foi testada** com o link do convite (nem no dev). Ver o cuidado do passo 4.
+5. ~~A senha mínima de 10 nunca foi testada~~ **Testada no dev em 18/12/2026:** 9 caracteres recusados e 10 aceitos na página do convite (ver o passo 4).

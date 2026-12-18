@@ -15,8 +15,12 @@ Manter a identidade do legado: cores `--pine #063729`, `--pine2 #0E4636`, `--lim
 
 ## Gravações do app
 - O app só grava o que as regras deixam o navegador gravar (ver o mapa no `CLAUDE.md`); o resto vai por função do servidor (`src/dados/funcoes.ts`).
-- **Nunca espalhar o documento lido numa gravação** (`...doc`): montar o objeto campo por campo, com a lista que as regras aceitam. As funções `observar*` devolvem o documento com o `id` junto, e o banco recusa o `id`. Cadastro: `src/equipe/cadastro.ts` (`cadastroParaGravar`, Editar e Desligar). Configuração da loja: `src/loja/salvar-config.ts`.
-- Caminho de edição novo = teste novo em `tests/regras/app-edicoes.test.ts` (função da tela + documento lido do banco + regras de verdade). `testes/emulador.ts` dá a conexão do app com o emulador para esses testes.
+- **Nunca espalhar o documento lido numa gravação** (`...doc`): montar o objeto campo por campo, com a lista que as regras aceitam. As funções `observar*` devolvem o documento com o `id` junto (e o banco pode ter campos antigos), e o banco recusa qualquer campo fora da lista. Onde:
+  - Cadastro, Editar e Desligar: `src/equipe/cadastro.ts` (`cadastroParaGravar`, lista `CAMPOS_DO_CADASTRO`).
+  - Atualizar pela planilha: `src/equipe/importacao.ts` (`cadastroAtualizado`).
+  - Configuração da loja: `src/loja/salvar-config.ts` (`configParaGravar`, lista `CAMPOS_DA_CONFIG`); `salvarConfig` (`src/dados/lojas.ts`) sempre passa por ela.
+  - Trava de compilação: a lista com `Exclude` (como no cadastro) e, ao montar, `TodosOsCampos<T>` + `semVazios` (`src/dados/campos.ts`), que obriga a escrever cada campo do tipo. Campo novo no tipo = não compila até entrar na montagem, na lista e nas regras. Os testes conferem as listas com `firestore.rules`.
+- Caminho de edição novo = teste novo em `tests/regras/app-edicoes.test.ts` (função da tela + documento lido do banco + regras de verdade; com um campo a mais no banco, tem de gravar sem erro). Ao ler pela conexão do teste, espere a leitura que já traz o que o teste gravou: a primeira pode vir do cache do teste anterior. `testes/emulador.ts` dá a conexão do app com o emulador para esses testes.
 - Linhas da semana gravam por pessoa com `versao` = vista + 1 (`src/dados/escala.ts`).
 - Mudanças recusadas por conflito ou sem internet ficam guardadas no aparelho e aparecem ao lado da versão do banco.
 

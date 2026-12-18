@@ -2,6 +2,7 @@
 import { paraPacote, type PacoteRegras } from '@escalafacil/motor';
 import type { ConfigLoja, DocRegras, Loja, Membro } from '@escalafacil/tipos';
 import { collection, doc, getDoc, getDocs, onSnapshot, query, setDoc, where, type Unsubscribe } from 'firebase/firestore';
+import { configParaGravar } from '../loja/salvar-config.js';
 import { C } from './caminhos.js';
 import { fb } from './firebase.js';
 
@@ -25,8 +26,9 @@ export function observarConfig(org: string, loja: string, aoMudar: (c: ConfigLoj
   return onSnapshot(doc(fb().db, C.config(org, loja)), s => aoMudar(s.exists() ? s.data() as ConfigLoja : null), aoFalhar);
 }
 
+/** Grava a configuração campo por campo (configParaGravar): um campo fora da lista das regras fica de fora. */
 export const salvarConfig = (org: string, loja: string, config: ConfigLoja): Promise<void> =>
-  setDoc(doc(fb().db, C.config(org, loja)), config);
+  setDoc(doc(fb().db, C.config(org, loja)), configParaGravar(config));
 
 /** Loja com assinatura em dia (suspensa ou cancelada fica só para consulta). */
 export const lojaGravavel = (l: Loja | null | undefined): boolean => !!l && ['teste', 'ativa'].includes(l.assinatura.status);

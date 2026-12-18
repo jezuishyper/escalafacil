@@ -131,4 +131,4 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 10. Ao ler a configuração do Auth ou de qualquer serviço (dev ou prod), peça **só os campos necessários**: `fields=` na leitura (ex.: `.../config?fields=mfa,authorizedDomains,client.permissions`) e `updateMask=` na gravação. **Nunca mostre** `hashConfig`, `signerKey`, `saltSeparator`, chave de API, token, senha ou qualquer segredo, nem na saída de um comando: filtre antes de imprimir.
 
 ## Andamento
-Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`; publicada só no escalafacil-dev). Histórico das etapas, ambientes, PRs, pendências e decisões: `docs/estado-atual.md`.
+Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). No prod desde 18/12/2026 como **`etapa-7.1`** (a Etapa 7 com a auditoria antes do prod, os feriados de PE e Gravatá e o e-mail de suporte). Histórico das etapas, ambientes, PRs, pendências e decisões: `docs/estado-atual.md`.

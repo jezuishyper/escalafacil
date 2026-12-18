@@ -1,12 +1,12 @@
-Última atualização: 4d59876
+Última atualização: 0b22ea5
 
 # Estado atual do EscalaFácil
 
 Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` manda). Atualize com `/salvar-contexto` ao fim de uma tarefa relevante e antes de `/clear`. O que cada parte do sistema faz está nos módulos de `.claude/rules/`; aqui fica só o que muda: ambientes, PRs, pendências e decisões.
 
 ## Ambientes (18/12/2026)
-- **`main`** em `bf9476f` (PR #7 juntado). Branch aberta: `contexto-modular` (PR #8, só contexto e documentação).
-- **escalafacil-dev:** publicado em 18/12/2026 a partir de `314e9e6` (PRs #1 a #5: CPF conferido nas regras do banco). **Ainda sem o PR #7**: lá, Editar e Desligar na Equipe continuam recusados ("Você não tem permissão para isso.").
+- **`main`** em `b58695f` (PRs #7 e #8 juntados). Branch aberta: `gravacao-explicita` (PR aberto em 18/12/2026, esperando o Jezuis): importação pela planilha e configuração da loja gravam campo por campo.
+- **escalafacil-dev:** publicado em 18/12/2026 a partir da `main` em `b58695f` (`etapa-7-34-gb58695f`, PRs #1 a #8). Testado no app com o gerente de Caruaru Centro: criar, editar, desligar e salvar uma das 300 antigas funcionam. Quem estava com o app aberto antes da publicação precisa recarregar a página (a aba antiga seguia com o código velho e dava "Você não tem permissão para isso."). Prints: `docs/correcao-editar-equipe/prints-dev/`.
 - **escalafacil-prod:** Etapa 6 (tag `etapa-6`, `e81144e`), publicada em 17/12/2026, sem empresas nem sementes; admin: o Jezuis. Tem o mesmo erro de Editar e Desligar, sem efeito enquanto não houver empresa.
 - **Legado** (`escalafacil-5x2.web.app` e `.firebaseapp.com`): no ar, só leitura, sem domínio próprio.
 
@@ -19,9 +19,10 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 | [#4](https://github.com/jezuishyper/escalafacil/pull/4), [#6](https://github.com/jezuishyper/escalafacil/pull/6) | `docs-estado-atual`, `estado-dev-cpf` | Este arquivo; prints do teste no dev em `docs/correcao-cpf/prints-dev/`. |
 | [#5](https://github.com/jezuishyper/escalafacil/pull/5) | `script-remover-cpf` | `scripts/manutencao/remover-cpf-invalido.ts` (simulação por padrão, `--aplicar` para gravar, só o dev). |
 | [#7](https://github.com/jezuishyper/escalafacil/pull/7) | `correcao-editar-equipe` | Editar e Desligar gravam com a lista explícita de campos (`apps/web/src/equipe/cadastro.ts`); testes das edições do app contra as regras (`tests/regras/app-edicoes.test.ts`). |
+| [#8](https://github.com/jezuishyper/escalafacil/pull/8) | `contexto-modular` | Contexto modular: núcleo no `CLAUDE.md`, módulos em `.claude/rules/`, este arquivo e o `/salvar-contexto`. |
 
 ## Pendências, em ordem
-1. **Publicar o PR #7 no dev e testar no app** com `gerente.caruaru-centro@piloto.test` (senha nova, só o Jezuis sabe): editar e desligar uma das 300 pessoas antigas. Só quando o Jezuis pedir.
+1. **Juntar o PR da `gravacao-explicita`** (o Jezuis) e, quando ele pedir, publicar no dev.
 2. **Duas etapas no prod:** ligar Identity Platform e TOTP no escalafacil-prod antes de publicar a Etapa 7 lá (não tem volta).
 3. **Códigos de recuperação** do admin no prod, depois de entrar com as duas etapas (página Segurança).
 4. **Preços reais** em `functions/src/precos.json` (hoje, valores de exemplo).
@@ -33,8 +34,7 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
    - **avisos de cobertura**: desde a Etapa 5 há o botão de enviar pelo WhatsApp do próprio aparelho, mas o envio automático (API oficial ou e-mail) ainda não existe, porque o provedor de WhatsApp está em decisão.
 
    Detalhes de férias e feriados em `.claude/rules/lei-e-motor.md`.
-8. Não quebram hoje, mas gravam o documento lido inteiro: atualizar pessoa pela planilha (`apps/web/src/equipe/importacao.ts`) e salvar a configuração da loja (`apps/web/src/loja/salvar-config.ts`). Passar para lista explícita quando mexer nelas.
-9. Etapa 8 (pagamento pelo Asaas): lugar reservado em `functions/src/asaas.ts`.
+8. Etapa 8 (pagamento pelo Asaas): lugar reservado em `functions/src/asaas.ts`.
 
 ## Etapas fechadas
 - **Etapa 7, painel do admin da plataforma** (17/12/2026, tag `etapa-7`, `b631c7d`; só no dev). Relatório: `docs/etapa-7/relatorio.md`. Detalhes em `.claude/rules/servidor.md`.
@@ -45,6 +45,7 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 ## Dados no escalafacil-dev (empresa `piloto`)
 - 7 lojas, 300 colaboradores, 15 logins (`@piloto.test`). Não rodar a semente de novo (ver `.claude/rules/scripts-e-ambientes.md`).
 - 18/12/2026, CPFs: o `remover-cpf-invalido` apagou os 300 CPFs com dígito errado da semente antiga. Dos 300 documentos, 225 ficaram com o telefone e 75 vazios; as telas leem os vazios sem quebrar (teste em `app-edicoes.test.ts`).
+- 18/12/2026, teste do PR #7: uma pessoa de teste foi criada, editada e desligada pelo app em Caruaru Centro e depois apagada pelo servidor (só esse cadastro; não tinha documento, escala nem férias). Adriana Almeida Cabral (`p001`) foi salva pelo app sem mudança e segue com os mesmos campos.
 - Logins já usados: `dono@piloto.test` (17/12/2026) e `gerente.caruaru-centro@piloto.test` (17/12 e 18/12/2026, com a senha trocada pelo Jezuis em 18/12). Nenhum tem duas etapas.
 
 ## Decisões
@@ -56,4 +57,5 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 | 18/12/2026 | Semente do piloto sem CPF; nenhum CPF válido escrito no código | Nenhum número inventado pode coincidir com o CPF de alguém | PR #3 |
 | 18/12/2026 | CPFs inválidos do dev saem por script, não pela semente | A semente apagaria a empresa inteira e as senhas dos logins | PR #5 |
 | 18/12/2026 | O app grava com a lista explícita de campos, nunca o documento lido espalhado | O documento lido traz o `id`, e `keys().hasOnly` recusa a gravação | PR #7 |
+| 18/12/2026 | Toda gravação do app monta o objeto com `TodosOsCampos<T>` (cada campo do tipo escrito, opcionais também) e a lista das regras; um campo a mais no banco sai em vez de travar a gravação | Campo novo no tipo deixa de compilar até entrar na montagem; documento antigo com campo sobrando não trava a tela | `d18c434`, `0570e45` |
 | 18/12/2026 | Contexto modular: núcleo no `CLAUDE.md`, módulos com `paths` em `.claude/rules/`, estado só aqui | Gastar menos contexto por sessão | PR #8 |

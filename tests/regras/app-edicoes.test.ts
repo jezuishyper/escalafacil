@@ -22,6 +22,7 @@ import { FERIADOS } from '../../scripts/sementes/feriados.js';
 import { REGRAS } from '../../scripts/sementes/regras.js';
 import { conectarNoEmulador, PROJETO_DE_TESTE, type ConexaoDeTeste } from '../../apps/web/testes/emulador.js';
 import type { EstadoSemana } from '../../apps/web/src/dados/escala.js';
+import type { Existente, LinhaLida } from '../../apps/web/src/equipe/importacao.js';
 
 // O app lê a conexão em fb() e guarda mudanças no localStorage do aparelho: aqui, as do teste.
 const app = vi.hoisted(() => {
@@ -39,14 +40,15 @@ vi.mock('../../apps/web/src/dados/firebase.js', () => ({
   fb: () => { if (!app.conexao) throw new Error('Ninguém entrou.'); return app.conexao; },
 }));
 
-const { observarDocumentos, observarEquipe, salvarColaborador, lerDocumento } = await import('../../apps/web/src/dados/equipe.js');
+const { importarColaboradores, observarDocumentos, observarEquipe, salvarColaborador, lerDocumento } = await import('../../apps/web/src/dados/equipe.js');
 const { gravarLinha, observarSemana } = await import('../../apps/web/src/dados/escala.js');
 const funcoesDoApp = await import('../../apps/web/src/dados/funcoes.js');
 const { observarCoberturas } = await import('../../apps/web/src/dados/coberturas.js');
 const { observarConfig, salvarConfig } = await import('../../apps/web/src/dados/lojas.js');
 const { CAMPOS_DO_CADASTRO, cadastroParaGravar } = await import('../../apps/web/src/equipe/cadastro.js');
 const { linhaNova } = await import('../../apps/web/src/escala/gravacoes.js');
-const { configParaSalvar } = await import('../../apps/web/src/loja/salvar-config.js');
+const { CAMPOS_DA_CONFIG, configParaSalvar } = await import('../../apps/web/src/loja/salvar-config.js');
+const { gravacoesDaImportacao, planejar } = await import('../../apps/web/src/equipe/importacao.js');
 
 const HOST_DB = process.env.FIRESTORE_EMULATOR_HOST ?? '';
 const AGORA = new Date('2026-12-16T15:00:00Z'); // quarta, meio-dia em São Paulo
@@ -228,6 +230,49 @@ describe('Equipe: editar e desligar', () => {
   });
 });
 
+describe('Equipe: atualizar pela planilha', () => {
+  /**
+   * O que a tela Equipe monta para a importação (telas/equipe.ts, existentes): a pessoa lida, sem o id.
+   * Espera a leitura que já traz o campo a mais (a primeira pode vir do cache da conexão do teste anterior).
+   */
+  async function existentesLidos(): Promise<Existente[]> {
+    const equipe = await primeira<(Colaborador & { id: string })[]>(
+      (ok, erro) => observarEquipe(ORG, L1, ok, erro), l => l.some(c => c.id === 'bruno' && 'apelido' in c));
+    const docs = await primeira<Record<string, { cpf?: string; telefone?: string }>>((ok, erro) => observarDocumentos(ORG, L1, ok, erro));
+    return equipe.map(({ id, ...dados }) => ({
+      id, dados, ...(docs[id]?.cpf ? { cpf: docs[id]?.cpf } : {}), ...(docs[id]?.telefone ? { telefone: docs[id]?.telefone } : {}),
+    }));
+  }
+  // Bruno na planilha com o celular novo: a importação reconhece por nome + função e atualiza.
+  const linha: LinhaLida = { linha: 2, nome: 'Bruno Lima', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: undefined, telefone: '81990000009', cpf: '' };
+
+  it('pessoa com um campo a mais no banco: grava sem erro, o campo sai e o resto fica', async () => {
+    await db.doc(`orgs/${ORG}/lojas/${L1}/colaboradores/bruno`).update({ apelido: 'Bruninho' });
+    await entrar('g1');
+    const existentes = await existentesLidos();
+    expect(existentes.find(e => e.id === 'bruno')?.dados).toHaveProperty('apelido', 'Bruninho');
+    const plano = planejar([linha], existentes);
+    expect(plano[0]).toMatchObject({ tipo: 'atualizar', id: 'bruno', mudancas: ['telefone'] });
+    const { gravacoes } = gravacoesDaImportacao(plano, existentes, {});
+    expect(await importarColaboradores(ORG, L1, gravacoes)).toBe(1);
+    expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/bruno`)).toEqual({
+      nome: 'Bruno Lima', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: 'M', consentimentoWhatsApp: true, ativo: true,
+      historicoLojas: [{ ate: '2026-11-30', lojaId: 'antiga' }], diasSeguidosAntes: 2, domingosSeguidosAntes: 1, semanaDoHistorico: '2026-12-28',
+    });
+    expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/documentos/bruno`)).toEqual({ telefone: '81990000009' });
+  });
+
+  it('o jeito antigo (espalhar a pessoa lida, com o campo a mais) é recusado pelo banco: este teste pegaria o erro', async () => {
+    await db.doc(`orgs/${ORG}/lojas/${L1}/colaboradores/bruno`).update({ apelido: 'Bruninho' });
+    await entrar('g1');
+    const bruno = (await existentesLidos()).find(e => e.id === 'bruno');
+    if (!bruno) throw new Error('sem bruno');
+    await expect(importarColaboradores(ORG, L1, [{ id: bruno.id, dados: { ...bruno.dados, ativo: true }, telefone: '81990000009' }]))
+      .rejects.toMatchObject({ code: 'permission-denied' });
+    expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/bruno`)).toHaveProperty('apelido', 'Bruninho');
+  });
+});
+
 describe('Escala: editar e republicar', () => {
   it('publica, reabre, muda a linha lida do banco e publica a versão 2', async () => {
     await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
@@ -264,6 +309,30 @@ describe('Coberturas: aprovar', () => {
 });
 
 describe('Loja: editar a configuração', () => {
+  it('a lista de campos da configuração é a mesma que as regras aceitam (config/atual)', () => {
+    const regras = readFileSync(fileURLToPath(new URL('../../firestore.rules', import.meta.url)), 'utf8');
+    const trecho = /match \/config\/\{doc\}[\s\S]*?keys\(\)\.hasOnly\(\[([^\]]*)\]/.exec(regras)?.[1] ?? '';
+    const nasRegras = [...trecho.matchAll(/'([^']+)'/g)].map(m => m[1]).sort();
+    expect(nasRegras.length).toBeGreaterThan(0);
+    expect([...CAMPOS_DA_CONFIG].sort()).toEqual(nasRegras);
+  });
+
+  it('configuração com um campo a mais no banco: salva sem erro e o campo sai', async () => {
+    await db.doc(`orgs/${ORG}/lojas/${L1}/config/atual`).update({ campoAntigo: true });
+    await entrar('sup');
+    const antes = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro), c => !!c && 'campoAntigo' in c);
+    if (!antes) throw new Error('sem configuração');
+    expect(antes).toHaveProperty('campoAntigo', true);
+    const rascunho: ConfigLoja = JSON.parse(JSON.stringify(antes)) as ConfigLoja;
+    const [setor] = rascunho.setores;
+    if (!setor) throw new Error('configuração sem setor');
+    setor.minimo = 3;
+    await salvarConfig(ORG, L1, configParaSalvar(antes, rascunho, HOJE));
+    const salva = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`);
+    expect(salva).not.toHaveProperty('campoAntigo');
+    expect((salva as ConfigLoja).setores[0]?.minimo).toBe(3);
+  });
+
   it('o supervisor lê a configuração do banco, muda turno e mínimo e salva com o histórico', async () => {
     await entrar('sup');
     const antes = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro));

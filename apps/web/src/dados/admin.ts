@@ -14,6 +14,6 @@ export const lerCodigos = () => chamar<CodigosDeRecuperacao>('adminCodigos');
 /** Troca todos os códigos por 10 novos; os códigos só vêm nesta resposta. */
 export const gerarCodigos = () => chamar<CodigosDeRecuperacao>('adminCodigos', { gerar: true });
 
-export type ResultadoDaAcao = { ficha: FichaDaEmpresa; link?: string; enviadoPara?: string };
+export type ResultadoDaAcao = { ficha: FichaDaEmpresa; enviadoPara?: string };
 export const executarAcao = (org: string, acao: AcaoDoAdmin, motivo: string, extra: { percentual?: number; ate?: string; plano?: string } = {}) =>
   chamar<ResultadoDaAcao>('adminAcao', { org, acao, motivo, ...extra });

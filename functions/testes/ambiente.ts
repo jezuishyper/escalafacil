@@ -8,6 +8,7 @@ import { expect } from 'vitest';
 import { REGRAS } from '../../scripts/sementes/regras.ts';
 import { FERIADOS } from '../../scripts/sementes/feriados.ts';
 import type { Contexto } from '../src/comum.js';
+import { aceitarConvite } from '../src/membros.js';
 
 export const PROJETO = 'demo-escalafacil';
 if (!getApps().length) initializeApp({ projectId: PROJETO, storageBucket: `${PROJETO}.appspot.com` });
@@ -18,7 +19,10 @@ export const balde = getStorage().bucket();
 
 /** Quarta, 16/12/2026, meio-dia em São Paulo. */
 export const AGORA = new Date('2026-12-16T15:00:00Z');
-export const ctx = (uid: string, agora = AGORA, admin = false): Contexto => ({ db, auth, uid, admin, agora });
+/** E-mails de criar a senha que as funções mandaram (o correio falso dos testes anota em vez de enviar). */
+export const emailsEnviados: string[] = [];
+const correioDeTeste = { linkDeSenha: async (email: string) => { emailsEnviados.push(email); } };
+export const ctx = (uid: string, agora = AGORA, admin = false): Contexto => ({ db, auth, uid, admin, agora, correio: correioDeTeste });
 /** Admin da plataforma (claim admin: true) que entrou com a verificação em duas etapas. */
 export const ctxAdmin = (extra: Partial<Contexto> = {}): Contexto => ({ ...ctx('admin', AGORA, true), segundoFator: true, ...extra });
 /** Admin que entrou só com a senha (sem o segundo fator). */
@@ -30,14 +34,25 @@ export async function limpar(): Promise<void> {
   if (!host || !hostAuth) throw new Error('Rode com os emuladores: npm test -w functions');
   await fetch(`http://${host}/emulator/v1/projects/${PROJETO}/databases/(default)/documents`, { method: 'DELETE' });
   await fetch(`http://${hostAuth}/emulator/v1/projects/${PROJETO}/accounts`, { method: 'DELETE' });
+  emailsEnviados.length = 0;
   const lote = db.batch();
   REGRAS.forEach(r => lote.set(db.doc(`regras/${r.id}`), r));
   Object.entries(FERIADOS).forEach(([id, f]) => lote.set(db.doc(`feriados/${id}`), f));
   await lote.commit();
 }
 
+/**
+ * A pessoa aceita o convite da empresa, como faria ao entrar (convites e cadastro nascem pendentes). Antes, o
+ * e-mail fica confirmado, como fica quando ela cria a senha pelo link do convite (achado 6.1).
+ */
+export async function aceitar(uid: string, org: string) {
+  await auth.updateUser(uid, { emailVerified: true });
+  return aceitarConvite(ctx(uid), { org });
+}
+
+/** Conta de uma pessoa que já usa o sistema: o e-mail dela está confirmado. */
 export async function usuario(uid: string, email = `${uid}@teste.com`): Promise<string> {
-  await auth.createUser({ uid, email, displayName: uid });
+  await auth.createUser({ uid, email, displayName: uid, emailVerified: true });
   return uid;
 }
 

@@ -12,7 +12,7 @@ import { criarEmpresa } from '../src/empresa.js';
 import { criarLoja } from '../src/lojas.js';
 import { modeloDaEscala } from '../src/modelos/modelo.js';
 import { publicarSemana } from '../src/publicar.js';
-import { F, T, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
+import { F, T, aceitar, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
 
 const SEMANA = '2027-01-04'; // segunda; sem feriado
 const lojaDados = (nome: string) => ({ nome, cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio' });
@@ -32,6 +32,7 @@ async function montarEmpresa(): Promise<void> {
   ({ org, lojaId: loja1 } = await criarEmpresa(ctxAdmin(), {
     nome: 'Mercado Bom', cnpjRaiz: '12345678', loja: lojaDados('Centro'), dono: { email: 'dono@teste.com', nome: 'dono' },
   }));
+  await aceitar('dono', org);
   ({ lojaId: loja2 } = await criarLoja(ctx('dono'), { org, loja: lojaDados('Bairro') }));
   const membros = { sup: ['supervisor', [loja1, loja2]], g1: ['gerente', [loja1]], g2: ['gerente', [loja2]] } as const;
   for (const [uid, [papel, lojas]] of Object.entries(membros)) {
@@ -60,52 +61,88 @@ const lerPublicacao = async (loja: string, id: string) => (await db.doc(`orgs/${
 const linhaDoPdf = (p: Publicacao, id: string) => modeloDaEscala(p).grupos.flatMap(g => g.linhas).find(l => l.id === id);
 const SEIS_DIAS = [T(), T(), T(), T(), T(), T(), F];
 
-describe('ACHADO 2.1: o servidor acredita na marca de férias que vem na linha da semana', () => {
+describe('CORRIGIDO 2.1: o servidor não acredita na marca de férias que vem na linha da semana', () => {
   beforeEach(montarEmpresa);
 
-  it('6 dias de turno com o sábado marcado "ferias: true" passam; o PDF mostra Férias no sábado e 30 h na semana', async () => {
-    // Sem a marca, o servidor recusa: 6 dias de trabalho, 1 folga.
-    await rascunho(loja1, { ana: SEIS_DIAS });
+  it('6 dias de turno com o sábado marcado "ferias: true" continuam recusados: a marca sai e a folga falta', async () => {
+    // As regras já recusam a marca (tests/regras/auditoria-gravacoes.test.ts, CORRIGIDO 2.1); aqui a linha
+    // entra como uma linha antiga gravada antes da correção, pelo Admin SDK.
+    await rascunho(loja1, { ana: [T(), T(), T(), T(), T(), { ...T(), ferias: true }, F] });
+    expect((await db.collection(`orgs/${org}/lojas/${loja1}/ferias`).get()).empty).toBe(true);
     const recusa = await falha(publicar(loja1), 'failed-precondition', 'problema');
     expect(JSON.stringify(recusa.details)).toContain('folga');
-
-    // A mesma semana com a marca num dia de turno. Nenhuma férias existe na caixa Férias.
-    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}/linhas/ana`).set({
-      dias: [T(), T(), T(), T(), T(), { ...T(), ferias: true }, F], ausencias: [], versao: 2, atualizadoPor: 'g1',
-    });
-    expect((await db.collection(`orgs/${org}/lojas/${loja1}/ferias`).get()).empty).toBe(true);
-    const { publicacaoId } = await publicar(loja1);
-
-    const p = await lerPublicacao(loja1, publicacaoId);
-    expect(p.linhas.ana?.[5]).toMatchObject({ tipo: 'TURNO', turnoId: 'manha', ferias: true });
-    // A semana guarda o sábado como férias oficiais (retrato.ferias) e o PDF mostra "Férias" e só 5 turnos.
     const s = (await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}`).get()).data() as Semana;
-    expect(s.retrato?.ferias).toEqual({ ana: [5] });
-    const l = linhaDoPdf(p, 'ana');
-    expect(l?.celulas[5]?.principal).toBe('Férias');
-    expect(l?.total).toBe('30h');
+    expect(s.status).toBe('rascunho');
+    expect(s.retrato).toBeUndefined();
+  });
+
+  it('a ausência marcada como férias, sem férias na caixa, sai na publicação e no PDF como ausência, não como "Férias"', async () => {
+    // Ausência conta como dia escalado (não é folga): 4 turnos + a ausência + 2 folgas fecham a 5x2.
+    await rascunho(loja1, { ana: [T(), T(), T(), T(), { tipo: 'AUSENCIA', turnoId: '', ferias: true }, F, F] });
+    const { publicacaoId } = await publicar(loja1);
+    const p = await lerPublicacao(loja1, publicacaoId);
+    expect(p.linhas.ana?.[4]).toEqual({ tipo: 'AUSENCIA', turnoId: '' });
+    expect(p.config?.ferias).toEqual({});
+    expect(linhaDoPdf(p, 'ana')?.celulas[4]?.principal).not.toBe('Férias');
+  });
+
+  it('(OK: férias de verdade, marcadas pela caixa Férias, continuam saindo como "Férias" no PDF)', async () => {
+    await rascunho(loja1, { ana: SEIS_DIAS });
+    await db.collection(`orgs/${org}/lojas/${loja1}/ferias`).add({ colaboradorId: 'ana', inicio: '2027-01-09', fim: '2027-01-09', criadaPor: 'g1' });
+    const { publicacaoId } = await publicar(loja1);
+    const p = await lerPublicacao(loja1, publicacaoId);
+    expect(p.linhas.ana?.[5]).toMatchObject({ tipo: 'AUSENCIA', ferias: true });
+    expect(p.config?.ferias).toEqual({ ana: [5] });
+    expect(linhaDoPdf(p, 'ana')?.celulas[5]?.principal).toBe('Férias');
+    expect(linhaDoPdf(p, 'ana')?.total).toBe('30h');
   });
 });
 
-describe('ACHADO 2.2: linha de pessoa desligada (ou sem cadastro) entra na publicação sem o motor conferir', () => {
+describe('CORRIGIDO 2.2: a publicação leva só as linhas que o motor conferiu', () => {
   beforeEach(montarEmpresa);
+  const CINCO_DIAS = [T(), T(), T(), T(), T(), F, F];
+  const semanaGravada = async () => (await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}`).get()).data() as Semana;
 
-  it('desligar, publicar e pôr de volta na equipe: a semana de 6 dias que o servidor recusava sai publicada', async () => {
-    await rascunho(loja1, { ana: SEIS_DIAS, fantasma: [T(), T(), T(), T(), T(), T(), T()] });
+  it('desligar e publicar: a linha de 6 dias de quem foi desligado recusa a publicação, com o nome da pessoa', async () => {
+    await rascunho(loja1, { ana: SEIS_DIAS });
     await falha(publicar(loja1), 'failed-precondition', 'problema');
 
     // Botão Desligar da Equipe (ativo: false; tests/regras/app-edicoes.test.ts mostra que o app grava assim).
     await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/ana`).update({ ativo: false });
-    const { publicacaoId } = await publicar(loja1);
-    // Botão "Voltar para a equipe" (apps/web/src/telas/equipe.ts:131 e :322).
-    await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/ana`).update({ ativo: true });
+    const recusa = await falha(publicar(loja1), 'failed-precondition', 'Não dá para publicar: Ana Souza não está na equipe');
+    expect(recusa.details).toEqual({ foraDaEquipe: [{ colaboradorId: 'ana', nome: 'Ana Souza' }] });
+    expect((await semanaGravada()).status).toBe('rascunho');
+    expect((await db.collection(`orgs/${org}/lojas/${loja1}/publicacoes`).get()).empty).toBe(true);
+  });
 
+  it('a linha de um id sem cadastro recusa a publicação, com o id na mensagem', async () => {
+    await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/bia`).set(pessoa('Bia Lima'));
+    await rascunho(loja1, { bia: CINCO_DIAS, fantasma: [T(), T(), T(), T(), T(), T(), T()] });
+    await falha(publicar(loja1), 'failed-precondition', 'a linha "fantasma" (sem cadastro) não está na equipe');
+    expect((await semanaGravada()).status).toBe('rascunho');
+  });
+
+  it('várias pessoas fora: a mensagem diz todas', async () => {
+    await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/bia`).set({ ...pessoa('Bia Lima'), ativo: false });
+    await rascunho(loja1, { ana: CINCO_DIAS, bia: CINCO_DIAS, fantasma: CINCO_DIAS });
+    await falha(publicar(loja1), 'failed-precondition', 'Bia Lima e a linha "fantasma" (sem cadastro) não estão na equipe e ainda têm dias');
+  });
+
+  it('a linha só de folgas de quem foi desligado não recusa e fica fora da publicação, da folha e do PDF', async () => {
+    await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/bia`).set({ ...pessoa('Bia Lima'), ativo: false });
+    await rascunho(loja1, { ana: CINCO_DIAS, bia: [F, F, F, F, F, F, F] });
+    const { publicacaoId } = await publicar(loja1);
     const p = await lerPublicacao(loja1, publicacaoId);
-    expect(p.linhas.ana?.filter(c => c.tipo === 'TURNO')).toHaveLength(6);
-    expect(p.folha?.pessoas.ana?.nome).toBe('Ana Souza');
-    expect(linhaDoPdf(p, 'ana')?.total).toBe('36h');
-    // A linha de um id sem cadastro também sai, com 7 dias, como "Sem nome" no PDF da loja.
-    expect(linhaDoPdf(p, 'fantasma')).toMatchObject({ nome: 'Sem nome', total: '42h' });
+    expect(Object.keys(p.linhas)).toEqual(['ana']);
+    expect(Object.keys(p.folha?.pessoas ?? {})).toEqual(['ana']);
+    expect(linhaDoPdf(p, 'bia')).toBeUndefined();
+    expect(linhaDoPdf(p, 'ana')?.total).toBe('30h');
+  });
+
+  it('só linhas de quem foi desligado, todas de folga: a semana conta como vazia', async () => {
+    await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/ana`).update({ ativo: false });
+    await rascunho(loja1, { ana: [F, F, F, F, F, F, F] });
+    await falha(publicar(loja1), 'failed-precondition', 'A semana está vazia');
   });
 });
 
@@ -134,7 +171,7 @@ describe('ACHADO 2.4: desligar não fecha a cobertura aprovada da pessoa', () =>
     expect(p.folha?.quemVem).toEqual([expect.objectContaining({ nome: 'Ana Souza', nomeLojaBase: 'Centro', dia: 5 })]);
     expect(modeloDaEscala(p).quemVem.map(q => q.nome)).toEqual(['Ana Souza']);
     expect((await db.doc(`orgs/${org}/coberturas/${id}`).get()).get('status')).toBe('aprovada');
-    expect((await db.doc(`orgs/${org}/jornadas/ana_${SEMANA}`).get()).exists).toBe(true);
+    expect((await db.doc(`orgs/${org}/jornadas/${loja1}_ana_${SEMANA}`).get()).exists).toBe(true);
   });
 
   it('(OK: o pedido ainda não aprovado de quem foi desligado não é aprovado)', async () => {
@@ -153,7 +190,7 @@ describe('ACHADO 2.5: apagar o grupo não desfaz o pedido de cobertura em aberto
     const pedido = { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' };
     const { id } = await pedirCobertura(ctx('g2'), pedido);
     await db.doc(`orgs/${org}/grupos/g`).delete(); // o dono apaga pelo app (apps/web/src/dados/empresas.ts:47)
-    await falha(pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-08' }), 'failed-precondition', 'mesmo grupo');
+    await falha(pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-08' }), 'failed-precondition', 'não está disponível');
     expect(await aprovarCobertura(ctx('sup'), { org, id })).toEqual({ status: 'aprovada' });
   });
 });

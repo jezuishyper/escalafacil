@@ -4,10 +4,10 @@ import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import {
   minutosLiquidos, segundaDaSemana, semanasParaLer, somarDias, validarSemana, type Celula, type EntradaMotor, type JornadaExterna, type Problema,
 } from '@escalafacil/motor';
-import type { Cobertura, ConfigLoja, Empresa, Ferias, HorasEmOutrasLojas, Jornada, Semana } from '@escalafacil/tipos';
+import type { Cobertura, ConfigLoja, Empresa, Ferias, HorasEmOutrasLojas, Jornada, Loja, LojaParaCobrir, Semana } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
 import { acessaLoja, erro, exigirData, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, horaNoFuso, lojaGravavel, type Contexto } from './comum.js';
-import { lerDadosDaLoja, lerRetratos, montarEntrada, type DadosDaLoja } from './entrada.js';
+import { idDaJornada, lerDadosDaLoja, lerLinhas, lerRetratos, montarEntrada, type DadosDaLoja } from './entrada.js';
 
 async function exigirCompartilhada(ctx: Contexto, org: string, tx: Transaction): Promise<void> {
   const empresa = (await tx.get(ctx.db.doc(`orgs/${org}`))).data() as Empresa | undefined;
@@ -17,6 +17,12 @@ async function exigirCompartilhada(ctx: Contexto, org: string, tx: Transaction):
 }
 
 const DE_FERIAS = 'Esta pessoa está de férias neste dia. Escolha outra.';
+/**
+ * Resposta de pedirCobertura para id que não existe, pessoa desligada, de férias ou de loja fora do grupo: a mesma
+ * mensagem e o mesmo código, para que o pedido não diga quem existe nem quem está de férias na outra loja (achado 1.1).
+ */
+const INDISPONIVEL = 'Esta pessoa não está disponível para cobrir neste dia. Escolha alguém da lista de quem pode vir.';
+const indisponivel = () => erro('failed-precondition', INDISPONIVEL);
 
 /** Configuração da loja naquela semana: se ela está publicada, a que foi guardada ao publicar. */
 async function configNaSemana(ctx: Contexto, tx: Transaction, org: string, loja: string, semana: string, config: ConfigLoja): Promise<ConfigLoja> {
@@ -41,19 +47,18 @@ export async function pedirCobertura(ctx: Contexto, dados: Record<string, unknow
   return ctx.db.runTransaction(async tx => {
     await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], lojaDestino, tx);
     await exigirCompartilhada(ctx, org, tx);
+    // O grupo vem antes de ler a loja base: loja de fora do grupo (ou que não existe) tem a mesma resposta de quem não está disponível.
+    const grupos = await tx.get(ctx.db.collection(`orgs/${org}/grupos`).where('lojas', 'array-contains', lojaDestino));
+    if (!grupos.docs.some(g => (g.get('lojas') as string[]).includes(lojaBase))) throw indisponivel();
     // As duas lojas precisam aceitar escrita: suspensa ou cancelada fica só em leitura.
     const [dadosDoDestino, dadosDaBase] = await Promise.all([lojaGravavel(ctx, org, lojaDestino, tx), lojaGravavel(ctx, org, lojaBase, tx)]);
-    const grupos = await tx.get(ctx.db.collection(`orgs/${org}/grupos`).where('lojas', 'array-contains', lojaDestino));
-    if (!grupos.docs.some(g => (g.get('lojas') as string[]).includes(lojaBase))) {
-      throw erro('failed-precondition', 'As duas lojas precisam estar no mesmo grupo para dividir a equipe.');
-    }
     const [colab, config] = await Promise.all([
       tx.get(ctx.db.doc(`orgs/${org}/lojas/${lojaBase}/colaboradores/${colaboradorId}`)),
       tx.get(ctx.db.doc(`orgs/${org}/lojas/${lojaDestino}/config/atual`)),
     ]);
-    if (!colab.exists || colab.get('ativo') !== true) throw erro('not-found', 'Pessoa não encontrada na loja dela.');
+    if (!colab.exists || colab.get('ativo') !== true) throw indisponivel();
     const ferias = (await tx.get(ctx.db.collection(`orgs/${org}/lojas/${lojaBase}/ferias`).where('colaboradorId', '==', colaboradorId))).docs.map(d => d.data() as Ferias);
-    if (ferias.some(f => f.inicio <= dia && dia <= f.fim)) throw erro('failed-precondition', DE_FERIAS);
+    if (ferias.some(f => f.inicio <= dia && dia <= f.fim)) throw indisponivel();
     const daLoja = config.data() as ConfigLoja | undefined;
     const naSemana = daLoja && await configNaSemana(ctx, tx, org, lojaDestino, segundaDaSemana(dia), daLoja);
     const turno = naSemana?.turnos.find(t => t.id === turnoId);
@@ -68,6 +73,52 @@ export async function pedirCobertura(ctx: Contexto, dados: Record<string, unknow
     registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `pediu cobertura de ${String(colab.get('nome'))} em ${dia}`, lojaId: lojaDestino, detalhes: { lojaBase, colaboradorId } });
     return { id: ref.id };
   });
+}
+
+/**
+ * Quem das outras lojas do grupo pode ser chamado para cobrir um dia na loja de destino (achado 1.1). Só nome, função
+ * e como a pessoa está no dia na loja dela; quem está desligado, de férias ou ausente no dia não aparece. Lojas
+ * suspensas ou canceladas também não, porque o pedido seria recusado. Nada de cadastro, documentos ou semana inteira.
+ */
+export async function disponiveisParaCobrir(ctx: Contexto, dados: { org?: unknown; lojaDestino?: unknown; dia?: unknown }): Promise<{ lojas: LojaParaCobrir[] }> {
+  const org = exigirTexto(dados.org, 'a empresa', 60);
+  const lojaDestino = exigirTexto(dados.lojaDestino, 'a loja que precisa de cobertura', 60);
+  const dia = exigirData(dados.dia, 'O dia');
+  if (dia < hojeNoFuso(ctx.agora)) throw erro('invalid-argument', 'Não dá para pedir cobertura para um dia que já passou.');
+  await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], lojaDestino);
+  const empresa = (await ctx.db.doc(`orgs/${org}`).get()).data() as Empresa | undefined;
+  if (empresa?.modoEquipe !== 'compartilhada') return { lojas: [] };
+  const grupos = await ctx.db.collection(`orgs/${org}/grupos`).where('lojas', 'array-contains', lojaDestino).get();
+  const vizinhas = [...new Set(grupos.docs.flatMap(g => g.get('lojas') as string[]))].filter(id => id !== lojaDestino).sort();
+  const segunda = segundaDaSemana(dia);
+  const d = Math.round((Date.parse(dia) - Date.parse(segunda)) / 86400000);
+  const lojas = await Promise.all(vizinhas.map(async (id): Promise<LojaParaCobrir | undefined> => {
+    const caminho = `orgs/${org}/lojas/${id}`;
+    const [loja, config, colabs, ferias, linhas, retratos] = await Promise.all([
+      ctx.db.doc(caminho).get(),
+      ctx.db.doc(`${caminho}/config/atual`).get(),
+      ctx.db.collection(`${caminho}/colaboradores`).where('ativo', '==', true).get(),
+      ctx.db.collection(`${caminho}/ferias`).where('fim', '>=', dia).get(),
+      lerLinhas(ctx.db, ctx.db, org, id, segunda),
+      lerRetratos(ctx.db, ctx.db, org, id, [segunda]),
+    ]);
+    const daLoja = loja.data() as Loja | undefined;
+    if (!daLoja || !['teste', 'ativa'].includes(daLoja.assinatura.status)) return undefined;
+    const cfg = config.data() as ConfigLoja | undefined;
+    const retrato = retratos.get(segunda);
+    const turnos = [...(retrato?.turnos ?? []), ...(retrato?.turnosArquivados ?? []), ...(cfg?.turnos ?? []), ...(cfg?.turnosArquivados ?? [])];
+    const deFerias = new Set(ferias.docs.map(f => f.data() as Ferias).filter(f => f.inicio <= dia).map(f => f.colaboradorId));
+    const pessoas = colabs.docs.filter(c => !deFerias.has(c.id)).flatMap(c => {
+      const cel = linhas[c.id]?.[d];
+      if (cel?.tipo === 'AUSENCIA') return [];
+      const t = cel?.tipo === 'TURNO' ? turnos.find(x => x.id === cel.turnoId) : undefined;
+      const noDia = !cel ? 'Sem escala neste dia' : cel.tipo === 'FOLGA' ? 'De folga neste dia'
+        : t ? `Trabalha das ${t.inicio} às ${t.fim} na loja dela` : 'Trabalha neste dia na loja dela';
+      return [{ colaboradorId: c.id, nome: String(c.get('nome') ?? ''), funcao: String(c.get('funcao') ?? ''), noDia }];
+    }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    return { id, nome: daLoja.nome, pessoas };
+  }));
+  return { lojas: lojas.filter((l): l is LojaParaCobrir => !!l) };
 }
 
 /** Problemas que bloqueiam e que só aparecem com a cobertura (os que já existiam não contam). */
@@ -137,7 +188,7 @@ export async function aprovarCobertura(ctx: Contexto, dados: { org?: unknown; id
     const [lojaBase] = await Promise.all([lojaGravavel(ctx, org, c.lojaBase, tx), lojaGravavel(ctx, org, c.lojaDestino, tx)]);
     const semana = segundaDaSemana(c.dia);
     const hoje = hojeNoFuso(ctx.agora, lojaBase.fuso);
-    const jornadaRef = ctx.db.doc(`orgs/${org}/jornadas/${c.colaboradorId}_${semana}`);
+    const jornadaRef = ctx.db.doc(`orgs/${org}/jornadas/${idDaJornada(c.lojaBase, c.colaboradorId, semana)}`);
     const [{ entrada: base }, destino, jornadaSnap] = await Promise.all([
       montarEntrada(ctx.db, tx, org, c.lojaBase, semana, hoje),
       lerDadosDaLoja(ctx.db, tx, org, c.lojaDestino),
@@ -164,6 +215,11 @@ export async function aprovarCobertura(ctx: Contexto, dados: { org?: unknown; id
     }
 
     const atual = jornadaSnap.data() as Jornada | undefined;
+    // Com a loja na chave, a jornada lida é sempre da mesma pessoa. Se não for, o documento está torto:
+    // recusar em vez de juntar as horas de duas pessoas (achado 1.2).
+    if (atual && (atual.lojaBase !== c.lojaBase || atual.colaboradorId !== c.colaboradorId)) {
+      throw erro('failed-precondition', 'As horas desta pessoa em outras lojas estão guardadas de um jeito que não confere. Peça ajuda ao suporte antes de aprovar.');
+    }
     const minutos = { ...(atual?.minutosPorLoja ?? {}) };
     minutos[c.lojaDestino] = (minutos[c.lojaDestino] ?? 0) + minutosLiquidos(nova);
     tx.set(jornadaRef, {
@@ -206,15 +262,16 @@ export async function cancelarCobertura(ctx: Contexto, dados: { org?: unknown; i
     }
 
     const semana = segundaDaSemana(c.dia);
-    const jornadaRef = ctx.db.doc(`orgs/${org}/jornadas/${c.colaboradorId}_${semana}`);
+    const jornadaRef = ctx.db.doc(`orgs/${org}/jornadas/${idDaJornada(c.lojaBase, c.colaboradorId, semana)}`);
     const [jornadaSnap, ...semanas] = await Promise.all([
       tx.get(jornadaRef), ...[c.lojaBase, c.lojaDestino].map(l => tx.get(ctx.db.doc(`orgs/${org}/lojas/${l}/semanas/${semana}`))),
     ]);
     const jornada = jornadaSnap.data() as Jornada | undefined;
-    const doDia = jornada?.dias.find(x => x.data === c.dia && x.lojaId === c.lojaDestino);
-    if (aprovada && jornada && doDia) {
-      const dias = jornada.dias.filter(x => x !== doDia);
-      const { [c.lojaDestino]: antes = 0, ...outras } = jornada.minutosPorLoja;
+    const daPessoa = jornada?.lojaBase === c.lojaBase && jornada.colaboradorId === c.colaboradorId ? jornada : undefined;
+    const doDia = daPessoa?.dias.find(x => x.data === c.dia && x.lojaId === c.lojaDestino);
+    if (aprovada && daPessoa && doDia) {
+      const dias = daPessoa.dias.filter(x => x !== doDia);
+      const { [c.lojaDestino]: antes = 0, ...outras } = daPessoa.minutosPorLoja;
       const restam = antes - minutosLiquidos(doDia);
       if (dias.length) tx.update(jornadaRef, { dias, minutosPorLoja: { ...outras, ...(restam > 0 ? { [c.lojaDestino]: restam } : {}) }, atualizadoEm: FieldValue.serverTimestamp() });
       else tx.delete(jornadaRef);

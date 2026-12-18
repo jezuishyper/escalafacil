@@ -45,7 +45,16 @@ export async function lerRetratos(db: Firestore, fonte: Fonte, org: string, loja
   }));
 }
 
-/** Jornadas em outras lojas (modo compartilhada) das pessoas desta loja, nas semanas lidas. */
+/**
+ * Id da jornada na caixa Jornadas: a loja base entra na chave. O id do colaborador só é único dentro da
+ * loja, então duas pessoas de lojas diferentes com o mesmo id nunca dividem o documento (achado 1.2).
+ */
+export const idDaJornada = (lojaBase: string, colaboradorId: string, semana: string): string => `${lojaBase}_${colaboradorId}_${semana}`;
+
+/**
+ * Jornadas em outras lojas (modo compartilhada) das pessoas desta loja, nas semanas lidas. Lê pelo campo
+ * `lojaBase`, que vale para a chave nova e para a antiga (`{colaborador}_{semana}`, até a migração rodar).
+ */
 export async function lerHorasExternas(db: Firestore, fonte: Fonte, org: string, lojaId: string, semanas: string[]): Promise<HorasExternas> {
   const empresa = (await lerDoc(db, fonte, `orgs/${org}`)).data() as Empresa | undefined;
   if (empresa?.modoEquipe !== 'compartilhada') return {};

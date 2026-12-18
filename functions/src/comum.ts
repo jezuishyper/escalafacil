@@ -61,20 +61,32 @@ export function exigirEmail(valor: unknown): string {
 }
 
 /**
- * Conta da pessoa pelo e-mail. Se não existir, cria e devolve o link para ela definir a senha.
- * Conta que já existia nunca recebe link por aqui: o link troca a senha, e quem convida não pode
- * ter esse poder sobre a conta de outra pessoa. Ela entra com a senha dela (ou "esqueci a senha").
- * O link é do Firebase: vale uma vez só e expira em 1 hora.
+ * Conta da pessoa pelo e-mail, para um convite. Se não existir, cria, e o Firebase manda para a caixa
+ * dessa pessoa o e-mail de criar a senha. O link **nunca** volta para quem convida: com ele, quem
+ * convida escolheria a senha da conta de outra pessoa (achado 3.1). Conta que já existia com o e-mail
+ * confirmado não recebe nada: ela entra com a senha dela. Conta que existe **sem** o e-mail confirmado
+ * pode ter sido criada por outra pessoa, pelo cadastro aberto do Auth, antes do convite (achado 6.1):
+ * ela também recebe o link, e só quem abre o e-mail define a senha e confirma a conta. Em todos os
+ * casos quem convida recebe a mesma resposta (achado 1.5), e a pessoa só ganha acesso quando aceitar
+ * o convite com o e-mail confirmado (aceitarConvite).
  */
-export async function contaPorEmail(ctx: Contexto, email: string, nome: string): Promise<{ uid: string; link?: string }> {
+export async function contaPorEmail(ctx: Contexto, email: string, nome: string): Promise<{ uid: string }> {
+  let conta: Awaited<ReturnType<Contexto['auth']['getUserByEmail']>> | undefined;
   try {
-    return { uid: (await ctx.auth.getUserByEmail(email)).uid };
+    conta = await ctx.auth.getUserByEmail(email);
   } catch (e) {
     if ((e as { code?: string }).code !== 'auth/user-not-found') throw e;
   }
-  const { uid } = await ctx.auth.createUser({ email, displayName: nome });
-  return { uid, link: await ctx.auth.generatePasswordResetLink(email) };
+  if (conta?.emailVerified) return { uid: conta.uid };
+  if (!ctx.correio) throw erro('unavailable', 'O envio de e-mail não está disponível agora. Tente de novo em instantes.');
+  const uid = conta?.uid ?? (await ctx.auth.createUser({ email, displayName: nome })).uid;
+  await ctx.correio.linkDeSenha(email);
+  return { uid };
 }
+
+/** O convite como fica guardado no membro até a pessoa aceitar. */
+export const convitePendente = (nomeEmpresa: string, convidadoPor: string, agora: Date) =>
+  ({ nomeEmpresa, convidadoPor, em: agora.toISOString() });
 
 export const DATA_ISO =/^\d{4}-\d{2}-\d{2}$/;
 

@@ -97,11 +97,11 @@ Os links de PDF usam o endereço em que a pessoa está, então funcionam no dom�
 
 | | Passo | Quem |
 |---|---|---|
-| ☐ | Tela **Admin** > Cadastrar empresa (nome, CNPJ raiz, primeira loja, dono): mostra o link de senha do dono | Você |
+| ☐ | Tela **Admin** > Cadastrar empresa (nome, CNPJ raiz, primeira loja, dono): o dono recebe por e-mail o link de criar a senha e, ao entrar, aceita o convite | Você e o dono |
 | ☐ | Empresa > Lojas: cadastrar as outras lojas | Você ou o dono |
 | ☐ | Em cada loja, tela **Loja**: horários, turnos, setores, mínimos e feriados | Você com o supervisor |
 | ☐ | Empresa > Modo de equipe (sugestão: independentes) | Dono |
-| ☐ | Empresa > Pessoas e acessos: convidar supervisores e gerentes (cada link vale 1 hora) | Você ou o dono |
+| ☐ | Empresa > Pessoas e acessos: convidar supervisores e gerentes (o link de senha vai para o e-mail de cada um e vale 1 hora; cada um aceita o convite ao entrar) | O dono |
 | ☐ | Equipe > Importar planilha, em cada loja | Gerente |
 
 ## Se der errado

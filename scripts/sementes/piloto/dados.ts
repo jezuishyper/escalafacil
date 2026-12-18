@@ -1,6 +1,7 @@
 // Semente do piloto, para o emulador e o escalafacil-dev: dados inventados de uma empresa do tamanho do piloto.
 // Aqui ficam só os dados (função pura, sempre o mesmo resultado); quem grava é carregar.ts.
-// Nomes fictícios e CPFs inválidos de propósito (dígito verificador errado): nada aqui é de gente real.
+// Nomes fictícios e sem CPF (o CPF é opcional): nada aqui é de gente real, e nenhum número inventado
+// pode coincidir com o CPF de alguém.
 import type { Colaborador, ConfigLoja, DiaFuncionamento, FeriadoDaLoja, Grupo, Loja, Papel, Setor, Turno } from '../../../packages/tipos/src/index.ts';
 
 export const ORG = 'piloto';
@@ -81,22 +82,8 @@ const FEMININOS = ['Adriana', 'Alice', 'Amanda', 'Beatriz', 'Bruna', 'Camila', '
 const MASCULINOS = ['Adriano', 'Alexandre', 'André', 'Bruno', 'Caio', 'Carlos', 'Cícero', 'Daniel', 'Diego', 'Eduardo', 'Emerson', 'Fábio', 'Felipe', 'Gilberto', 'Gustavo', 'Heitor', 'Igor', 'Jonas', 'Leandro', 'Lucas', 'Marcelo', 'Mateus', 'Nelson', 'Otávio', 'Paulo', 'Rafael', 'Ricardo', 'Samuel', 'Tiago', 'Vítor'];
 const SOBRENOMES = ['Almeida', 'Araújo', 'Barbosa', 'Barros', 'Batista', 'Cabral', 'Campos', 'Cavalcanti', 'Correia', 'Duarte', 'Farias', 'Ferraz', 'Gomes', 'Leal', 'Lins', 'Macedo', 'Melo', 'Monteiro', 'Moura', 'Nogueira', 'Pacheco', 'Queiroz', 'Ramos', 'Siqueira', 'Tavares', 'Teixeira', 'Torres', 'Valença', 'Vasconcelos', 'Xavier', 'Ypiranga'];
 
-const digito = (cpf: string, n: number): number => {
-  let soma = 0;
-  for (let i = 0; i < n; i++) soma += Number(cpf[i]) * (n + 1 - i);
-  const r = (soma * 10) % 11;
-  return r === 10 ? 0 : r;
-};
-/** 11 números com o último dígito verificador errado: nunca é o CPF de alguém. */
-export function cpfInvalido(n: number): string {
-  const base = String(900_000_000 + n * 7919).slice(0, 9);
-  const d1 = digito(base, 9);
-  const d2 = digito(`${base}${d1}`, 10);
-  return `${base}${d1}${(d2 + 1) % 10}`;
-}
-
-/** cpf e telefone vão para a caixa Documentos (só dono e gerente leem). */
-export type PessoaDoPiloto = { id: string; dados: Colaborador; cpf: string; telefone: string };
+/** O telefone vai para a caixa Documentos (só dono e gerente leem). Sem CPF: o campo é opcional. */
+export type PessoaDoPiloto = { id: string; dados: Colaborador; telefone: string };
 export type LojaDoPiloto = { id: string; def: DefLoja; loja: Loja; config: ConfigLoja; configAntes: ConfigLoja; pessoas: PessoaDoPiloto[] };
 
 /** Loja, configuração e equipe de cada uma das 7 lojas. `feriados` são os nacionais da semente de feriados. */
@@ -127,7 +114,6 @@ export function gerarLojas(feriados: FeriadoDaLoja[]): LojaDoPiloto[] {
       const comTelefone = n % 4 !== 0;
       return {
         id: `p${String(n + 1).padStart(3, '0')}`,
-        cpf: cpfInvalido(n + 1),
         // Número que não existe (0000): nenhuma mensagem chega a ninguém.
         telefone: comTelefone ? `8190000${String(n + 1).padStart(4, '0')}` : '',
         dados: {

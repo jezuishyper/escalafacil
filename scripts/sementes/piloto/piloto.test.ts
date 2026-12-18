@@ -1,7 +1,6 @@
 // A semente do piloto precisa ter o tamanho pedido e nunca apontar para um projeto de verdade.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cpfValido } from '../../../apps/web/src/equipe/importacao.ts';
 import { GRUPO, LOGINS, LOJAS, MARCACOES, gerarLojas } from './dados.ts';
 
 const lojas = gerarLojas([]);
@@ -16,11 +15,11 @@ describe('semente do piloto (emulador e dev)', () => {
     expect(pessoas).toHaveLength(300);
     lojas.forEach(l => expect(l.pessoas).toHaveLength(l.def.pessoas));
   });
-  it('nomes e ids sem repetir; todo CPF tem 11 números e é inválido', () => {
+  it('nomes e ids sem repetir; ninguém tem CPF (é opcional) e o carregador não grava CPF', () => {
     expect(new Set(pessoas.map(p => p.id)).size).toBe(300);
     expect(new Set(pessoas.map(p => p.dados.nome)).size).toBe(300);
-    expect(new Set(pessoas.map(p => p.cpf)).size).toBe(300);
-    pessoas.forEach(p => { expect(p.cpf).toMatch(/^\d{11}$/); expect(cpfValido(p.cpf)).toBe(false); });
+    pessoas.forEach(p => expect(p).not.toHaveProperty('cpf'));
+    expect(readFileSync(new URL('./carregar.ts', import.meta.url), 'utf8')).not.toMatch(/\bcpf\b/);
   });
   it('1 dono, e gerente e supervisor em cada loja', () => {
     expect(LOGINS.filter(l => l.papel === 'dono')).toHaveLength(1);

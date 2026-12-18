@@ -42,7 +42,7 @@ Firebase Auth, Firestore (cache offline com `persistentLocalCache`), Cloud Stora
 | `supervisor` | Lojas da lista dele | Montar, publicar, aprovar coberturas, relatórios dessas lojas |
 | `gerente` | Lojas da lista dele (normalmente 1) | Equipe, montar, publicar, pedir cobertura |
 | `leitura` | Lojas da lista dele | Ver escalas e baixar PDFs |
-| admin da plataforma | Nada por padrão | Regras, feriados, convenções e cadastrar empresas (`criarEmpresa`, até entrar o Asaas). Custom claim `admin: true`, dado com `npm run admin:dev -w scripts -- --email ...` |
+| admin da plataforma | Nada dentro das empresas. No painel `/admin`, só números agregados (quantidades, status, valores), nunca nomes, CPFs ou escalas de funcionários | Regras, feriados, convenções, cadastrar empresas e as ações da ficha (suspender, reativar, cancelar, isentar, desconto, estender teste, trocar plano, reenviar convite), sempre com motivo e auditoria. Custom claim `admin: true`, dado com `npm run admin:dev -w scripts -- --email ...`. Só entra com a verificação em duas etapas (aplicativo autenticador) |
 
 Papéis e listas de lojas **só o servidor grava**.
 
@@ -71,12 +71,14 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 | Semanas | L/semanas/{semana} | status (rascunho/publicada), versao, pacoteUsado, publicadaPor, criadaEm e criadaPor (hora do servidor, ao criar o rascunho), retrato (turnos, dias, modo, setores, feriados e férias como estavam ao publicar; reabrir mantém, sem as férias, e `atualizarHorarios` apaga) | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
 | Linhas da semana | L/semanas/{semana}/linhas/{colab} | dias[7], ausencias, versao, atualizadoPor | gerente, só em rascunho | `telas/escala.ts` · `packages/motor` |
 | Publicações | L/publicacoes/{id} | retrato fechado (linhas e config), folha (nomes, ausências, quem vem cobrir, regra e quem publicou, como estavam ao publicar; sem CPF nem telefone), hash, pacote, pdf (status, caminhos, substituidaPor) | servidor | `functions/src/publicar.ts` · `functions/src/folha.ts` · `functions/src/pdf.ts` |
-| Resumos | L/resumos/{semana} | horas, alertas, coberturas, status | servidor | `functions/src/resumos.ts` · `telas/painel-dono.ts` |
+| Resumos | L/resumos/{semana} | horas, alertas, coberturas, status, lidoEm (hora do banco em que o cálculo leu a loja: gatilho de mudança anterior não recalcula, e um cálculo mais velho não troca um mais novo) | servidor | `functions/src/resumos.ts` · `telas/painel-dono.ts` |
 | PDFs | Storage: E/lojas/{loja}/pdf/{semana}/v{versao}/ (loja.pdf e pessoas/{colab}.pdf) | PDF da loja e por colaborador, gerados da publicação; versão antiga marcada "substituída"; loja suspensa não gera. Ninguém lê direto do Storage: download só por link assinado (`/pdf/<token>`, HMAC com a chave `CHAVE_LINKS_PDF` do Secret Manager; vale 15 min no app e 24 h no WhatsApp) | servidor | `functions/src/pdf.ts` · `functions/src/modelos/` · `functions/src/links.ts` · `storage.rules` |
 | Envios | L/envios/{id} | quem enviou (uid e nome), quando, tipo (loja, individual, cobertura), canal (compartilhar, whatsapp-web), semana, versão, publicacaoId, colaboradorId, coberturaId, assunto. Registra que o envio foi feito pelo app, não que a mensagem chegou | servidor | `functions/src/envios.ts` · `apps/web/src/envio/` |
 | Regras | regras/{pacote} | parâmetros e vigência | admin | `scripts/sementes/regras.ts` · `packages/motor/src/pacote.ts` |
 | Convenções | convencoes/{id} | ajustes revisados de convenção coletiva | admin | `telas/admin.ts` |
 | Feriados | feriados/{cidade_ano} | feriados nacionais, estaduais, municipais | admin | `scripts/sementes/feriados.ts` |
+| Assinaturas | assinaturas/{org} | status da empresa (teste, ativa, atrasada, suspensa, cancelada, isenta), plano, entrouEm, testeAte, desconto (percentual, ate, motivo), historico[] de status (de, para, quando, quem, origem admin/asaas/sistema, motivo), asaas{} (Etapa 8). O status vai para `assinatura.status` de cada loja (atrasada e isenta = ativa). Ninguém lê pelo navegador | servidor | `functions/src/assinaturas.ts` · `functions/src/precos.json` · `functions/src/admin.ts` |
+| Recuperação do admin | admins/{uid} | hash dos 10 códigos de recuperação das duas etapas (e quando cada um foi usado; nunca o código), geradosEm, tentativas (falhas e desde: 5 erradas seguram por 1 h), historico[] (gerou-codigos, usou-codigo, script com motivo). Ninguém lê pelo navegador | servidor (e o script) | `functions/src/recuperacao.ts` · `scripts/admin-recuperar.ts` · `apps/web/src/telas/admin-seguranca.ts` |
 | Eventos de pagamento | webhookEvents/{id} | eventos do Asaas processados | servidor | `functions/src/asaas.ts` (fase 2) |
 
 `{semana}` = data da segunda-feira em ISO (`2026-12-14`). Os tipos de cada caixa ficam em `packages/tipos/src/index.ts`. Se criar ou mudar uma caixa, **atualize esta tabela e os tipos no mesmo commit**.
@@ -111,6 +113,12 @@ Esses valores vivem na caixa **Regras** (pacotes com vigência), nunca fixos no 
 Manter a identidade do legado: cores `--pine #063729`, `--pine2 #0E4636`, `--lime #8EEB5B`, `--off #DDF8CB`, `--bg #F6F8F6`, `--line #DDE5E0`, `--warn #FFE6D1`, `--warnInk #5E2503`; fontes Plus Jakarta Sans (texto) e Urbanist 800 (títulos); logo de barras do legado.
 
 ## Andamento
+**Etapa 7 — painel do admin da plataforma (fechada em 17/12/2026, tag `etapa-7`; publicada só no escalafacil-dev).** Relatório em `docs/etapa-7/relatorio.md`.
+- Painel em `#/admin`: visão geral, empresas (busca e filtro), ficha (lojas e faixas, dono, uso em 8 semanas, linha do tempo) com ações (sempre com motivo e auditoria) e saúde (erros das funções em 24 h e 7 dias, pelo Cloud Monitoring). Só números: o admin não vê nome, CPF nem escala de funcionário.
+- Situação da empresa em `assinaturas/{org}`, espelhada nas lojas. Preços em `functions/src/precos.json` (valores de exemplo). `functions/src/asaas.ts` é o lugar da Etapa 8.
+- Duas etapas obrigatórias para o admin (aplicativo autenticador, TOTP), com 10 códigos de recuperação (página Segurança e "Perdi o celular" no login; sem códigos, `npm run admin:recuperar -w scripts`). O dev já está no Firebase Authentication com Identity Platform e TOTP ligado. **Antes do prod:** fazer o mesmo lá (não tem volta) e, depois de entrar, gerar os códigos.
+- Emulador: `npm run semente:admin -w scripts` cria `admin@piloto.test` e 6 empresas de exemplo. No emulador as duas etapas são dispensadas (ele não faz TOTP).
+
 **Etapa 6 — preparar o piloto nas 7 lojas (fechada em 17/12/2026, tag `etapa-6`; publicada no escalafacil-prod em 17/12/2026, sem sementes nem empresas; admin: o Jezuis).** Documentos em `docs/piloto/`.
 - Plano, checklists, guias com prints, roteiro dos vídeos, feedback e a planilha modelo (`npm run modelo:importacao -w apps/web`).
 - Acompanhamento semanal (só leitura): `npm run acompanhamento -w scripts -- --destino dev|prod --org X`.

@@ -287,6 +287,8 @@ export type Resumo = {
   alertas: number;
   bloqueios: number;
   coberturas: number;
+  /** Hora do banco em que a leitura do cálculo começou: gatilho de mudança anterior a ela não recalcula. */
+  lidoEm: Carimbo;
   atualizadoEm: Carimbo;
 };
 
@@ -320,6 +322,106 @@ export type DocFeriados = {
   cidadeId?: string;
   lista: { data: DataIso; nome: string; regraPadrao: RegraFeriado }[];
 };
+
+// ---------- Assinatura da empresa (plataforma) ----------
+/**
+ * Situação da empresa com o EscalaFácil. Nenhum status apaga dados. Nas lojas vira:
+ * teste → teste; ativa, atrasada e isenta → ativa; suspensa → suspensa (só consulta); cancelada → cancelada.
+ */
+export type StatusEmpresa = 'teste' | 'ativa' | 'atrasada' | 'suspensa' | 'cancelada' | 'isenta';
+/** Quem mudou: o admin no painel, o Asaas (Etapa 8) ou o próprio sistema (ex.: fim do teste). */
+export type OrigemDoStatus = 'admin' | 'asaas' | 'sistema';
+
+export type MudancaDeStatus = { de: StatusEmpresa | null; para: StatusEmpresa; quando: Carimbo; quem: string; origem: OrigemDoStatus; motivo: string };
+
+/**
+ * assinaturas/{org} — plano, status e condições da empresa. Escreve: servidor. Ninguém lê pelo
+ * navegador: o admin vê pelas funções do painel; as lojas recebem o status em assinatura.status.
+ */
+export type Assinatura = {
+  status: StatusEmpresa;
+  /** Id do plano na tabela de preços (functions/src/precos.json). */
+  plano: string;
+  entrouEm: Carimbo;
+  /** Último dia do teste (status "teste"). */
+  testeAte?: DataIso;
+  /** Desconto em % sobre a mensalidade, até o dia `ate` (inclusive). */
+  desconto?: { percentual: number; ate: DataIso; motivo: string };
+  historico: MudancaDeStatus[];
+  atualizadaEm: Carimbo;
+  /** Etapa 8: ids do cliente e da assinatura no Asaas. */
+  asaas?: { clienteId?: string; assinaturaId?: string };
+};
+
+// ---------- Painel do admin da plataforma (respostas das funções, não são caixas) ----------
+// Só números agregados, status e dados da empresa e do dono: nunca nome, CPF, telefone ou escala
+// de funcionário. Datas como texto ISO (o painel não lê o banco direto).
+
+export type VisaoGeralDaPlataforma = {
+  empresas: number;
+  lojas: number;
+  /** Colaboradores com ativo = true, somando todas as lojas. */
+  pessoasAtivas: number;
+  porStatus: Record<StatusEmpresa, number>;
+  /** Soma das mensalidades de quem paga (ativas e atrasadas), com descontos em vigor. Em reais. */
+  receitaPrevista: number;
+  /** Quanto as empresas em teste pagariam, se virassem clientes hoje. */
+  receitaEmTeste: number;
+};
+
+export type EmpresaNaLista = {
+  org: string;
+  nome: string;
+  status: StatusEmpresa;
+  plano: string;
+  nomePlano: string;
+  lojas: number;
+  /** Mensalidade de agora (com desconto em vigor), em reais. */
+  valor: number;
+  /** ISO. */
+  entrouEm: string;
+  /** Último acesso do dono (ISO), se já entrou alguma vez. */
+  ultimoAcessoDono?: string;
+};
+
+export type FichaDaEmpresa = EmpresaNaLista & {
+  cnpjRaiz: string;
+  modoEquipe: ModoEquipe;
+  testeAte?: DataIso;
+  desconto?: { percentual: number; ate: DataIso; motivo: string; emVigor: boolean };
+  dono?: { nome: string; email: string; jaEntrou: boolean };
+  lojasDetalhe: { id: string; nome: string; cidade: string; uf: string; status: StatusAssinatura; faixa: string; valor: number }[];
+  historico: { de: StatusEmpresa | null; para: StatusEmpresa; quando: string; origem: OrigemDoStatus; motivo: string }[];
+  /** Últimas 8 semanas, da mais antiga para a mais nova (segunda-feira em ISO). */
+  uso: { semana: DataIso; publicadas: number; bloqueios: number; pdfsEnviados: number }[];
+};
+
+export type AcaoDoAdmin = 'suspender' | 'reativar' | 'cancelar' | 'isentar' | 'desconto' | 'estenderTeste' | 'trocarPlano' | 'reenviarConvite';
+
+export type SaudeDasFuncoes = {
+  /** false no emulador ou se o Monitoring não respondeu. */
+  disponivel: boolean;
+  mensagem?: string;
+  /** Nome da função → erros registrados. */
+  ultimas24h: Record<string, number>;
+  ultimos7dias: Record<string, number>;
+};
+
+/** O que aconteceu com a verificação em duas etapas de um admin. */
+export type EventoDaRecuperacao = 'gerou-codigos' | 'usou-codigo' | 'script';
+/**
+ * admins/{uid} — recuperação da verificação em duas etapas do admin da plataforma. Escreve: servidor
+ * (e o script admin-recuperar.ts). Ninguém lê pelo navegador. Guarda só o hash dos códigos, nunca o código.
+ */
+export type RecuperacaoDoAdmin = {
+  codigos: { hash: string; usadoEm?: Carimbo }[];
+  geradosEm?: Carimbo;
+  /** Códigos errados seguidos: com 5 em menos de 1 hora, novas tentativas esperam. */
+  tentativas?: { falhas: number; desde: Carimbo };
+  historico: { quando: Carimbo; evento: EventoDaRecuperacao; motivo?: string }[];
+};
+/** Resposta de adminCodigos. `codigos` só vem logo depois de gerar: eles não aparecem de novo. */
+export type CodigosDeRecuperacao = { restantes: number; total: number; geradosEm?: string; codigos?: string[] };
 
 /** webhookEvents/{id} — escreve: servidor (fase 2). */
 export type EventoPagamento = { tipo: string; recebidoEm: Carimbo; processado: boolean };

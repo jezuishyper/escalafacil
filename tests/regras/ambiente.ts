@@ -68,6 +68,8 @@ export async function semear(amb: RulesTestEnvironment): Promise<void> {
     await set('orgs/B/lojas/loja1/colaboradores/ze', { ...colaborador, nome: 'Zé' });
     await set('regras/2026-12-42h', { conjunto: '2026-12' });
     await set('feriados/nacional_2026', { ano: 2026 });
+    await set('assinaturas/A', { status: 'ativa', plano: 'mensal', historico: [] });
+    await set('admins/admin', { codigos: [{ hash: 'abc' }], historico: [] });
 
     const st = ctx.storage();
     await uploadString(ref(st, 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf'), 'pdf');

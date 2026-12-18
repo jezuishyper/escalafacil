@@ -1,9 +1,12 @@
 // Caixa Empresa: criar empresa (admin da plataforma) e trocar o modo de equipe.
 import type { Empresa, Membro, ModoEquipe } from '@escalafacil/tipos';
 import { FieldValue } from 'firebase-admin/firestore';
+import { assinaturaNova } from './assinaturas.js';
 import { registrar } from './auditoria.js';
 import { contaPorEmail, erro, exigirAdmin, exigirEmail, exigirPapel, exigirTexto, hojeNoFuso, type Contexto } from './comum.js';
 import { gravarLojaNova, validarLoja } from './lojas.js';
+import { PRECOS } from './precos.js';
+import { somarDias } from '@escalafacil/motor';
 
 /**
  * Cria a empresa, a primeira loja e o dono. Só o admin da plataforma chama (o cadastro aberto
@@ -26,6 +29,8 @@ export async function criarEmpresa(ctx: Contexto, dados: { nome?: unknown; cnpjR
     tx.set(orgRef, { ...empresa, criadaEm: FieldValue.serverTimestamp() });
     const dono: Membro = { uid: conta.uid, nome: nomeDono, email, papel: 'dono', lojas: [], ativo: true };
     tx.set(orgRef.collection('members').doc(conta.uid), dono);
+    // Começa em teste, no plano mensal, pelos dias de teste da tabela de preços.
+    tx.set(ctx.db.doc(`assinaturas/${orgRef.id}`), assinaturaNova('mensal', somarDias(hojeNoFuso(ctx.agora), PRECOS.diasDeTeste), ctx.agora, admin));
     registrar(ctx.db, tx, orgRef.id, { quem: admin, oQue: 'criou a empresa', lojaId, detalhes: { nome, dono: email } });
     return lojaId;
   });

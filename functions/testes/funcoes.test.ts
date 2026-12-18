@@ -1,6 +1,7 @@
 // Testes das funções do servidor nos emuladores de Auth e Firestore.
 
 import { beforeEach, describe, expect, it } from 'vitest';
+import { Timestamp } from 'firebase-admin/firestore';
 import { aprovarCobertura, cancelarCobertura, horasEmOutrasLojas, pedirCobertura } from '../src/coberturas.js';
 import { alterarModoEquipe, criarEmpresa } from '../src/empresa.js';
 import { cancelarFerias, marcarFerias } from '../src/ferias.js';
@@ -363,6 +364,41 @@ describe('gerarResumo', () => {
   it('semana sem escala fica "vazia"', async () => {
     await atualizarResumo(db, org, loja1, '2027-01-11', AGORA);
     expect((await db.doc(`orgs/${org}/lojas/${loja1}/resumos/2027-01-11`).get()).get('status')).toBe('vazia');
+  });
+
+  describe('muitas linhas gravadas de uma vez', () => {
+    const ref = () => db.doc(`orgs/${org}/lojas/${loja1}/resumos/${SEMANA}`);
+    const linha = (id: string) => db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}/linhas/${id}`);
+    const gravadaEm = async (id: string) => {
+      const t = (await linha(id).get()).updateTime;
+      if (!t) throw new Error(`linha ${id} não existe`);
+      return t;
+    };
+
+    it('80 gatilhos da mesma gravação: um calcula e os outros não refazem a conta', async () => {
+      await rascunho(loja1, SEMANA, { ana: cincoDias, bruno: cincoDias });
+      const quando = await gravadaEm('bruno');
+      expect(await atualizarResumo(db, org, loja1, SEMANA, AGORA, quando)).toBe('calculado');
+      const depois = await Promise.all(Array.from({ length: 79 }, () => atualizarResumo(db, org, loja1, SEMANA, AGORA, quando)));
+      expect(new Set(depois)).toEqual(new Set(['ja-atualizado']));
+      expect((await ref().get()).get('minutosPorColaborador')).toEqual({ ana: 2200, bruno: 2200 });
+    });
+
+    it('linha gravada depois do último cálculo: calcula de novo e o resumo mostra a mudança', async () => {
+      await rascunho(loja1, SEMANA, { ana: cincoDias, bruno: cincoDias });
+      await atualizarResumo(db, org, loja1, SEMANA, AGORA, await gravadaEm('bruno'));
+      await linha('bruno').update({ dias: [T(), T(), T(), T(), T(), T(), F] });
+      expect(await atualizarResumo(db, org, loja1, SEMANA, AGORA, await gravadaEm('bruno'))).toBe('calculado');
+      expect((await ref().get()).get('minutosPorColaborador')).toEqual({ ana: 2200, bruno: 2640 });
+    });
+
+    it('um cálculo mais velho que termina depois não apaga o mais novo', async () => {
+      await rascunho(loja1, SEMANA, { ana: cincoDias });
+      const futuro = Timestamp.fromMillis(Date.now() + 3_600_000);
+      await ref().set({ semana: SEMANA, lidoEm: futuro, minutosPorColaborador: { ana: 1 } });
+      expect(await atualizarResumo(db, org, loja1, SEMANA, AGORA)).toBe('outro-mais-novo');
+      expect((await ref().get()).get('minutosPorColaborador')).toEqual({ ana: 1 });
+    });
   });
 });
 

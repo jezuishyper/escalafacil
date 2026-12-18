@@ -6,15 +6,18 @@ import { conferirGuardadas } from './dados/escala.js';
 import { conectar } from './dados/firebase.js';
 import { lojasVisiveis } from './dados/lojas.js';
 import { observarSessao, sair } from './dados/sessao.js';
-import { itensDoMenu, moldura } from './app/moldura.js';
+import { itensDoMenu, moldura, precisaDuasEtapas, rotaDoAdmin } from './app/moldura.js';
 import { acaoGlobal, definirMoldura, estado, hojeEmSaoPaulo, ir, lerRota, ligarEventos, mostrar, redesenhar, type Tela } from './app/nucleo.js';
 import { avisar, fecharJanela, janelaAberta } from './ui/avisos.js';
 import { telaAdmin } from './telas/admin.js';
+import { telaDuasEtapas } from './telas/admin-duas-etapas.js';
+import { telaEmpresasAdmin, telaFichaAdmin, telaSaude, telaVisaoGeral } from './telas/admin-painel.js';
 import { telaCoberturas } from './telas/coberturas.js';
 import { telaEmpresa } from './telas/empresa.js';
 import { telaEntrar } from './telas/entrar.js';
 import { telaEquipe } from './telas/equipe.js';
 import { telaEscala } from './telas/escala.js';
+import { telaSeguranca } from './telas/admin-seguranca.js';
 import { telaHistorico } from './telas/historico.js';
 import { telaCarregando, telaEmpresas, telaErroGeral, telaLojas, telaSemEmpresa } from './telas/inicio.js';
 import { telaLoja } from './telas/loja.js';
@@ -66,9 +69,10 @@ async function rotear(): Promise<void> {
   if (estado.usuario === undefined) { mostrar(telaCarregando()); return; }
   if (!estado.usuario) { ultimaChave = ''; mostrar(telaEntrar()); return; }
   const r = lerRota();
-  if (r.tela === 'admin') { if (estado.usuario.admin) { ultimaChave = 'admin'; mostrar(telaAdmin()); return; } ir({ tela: '' }); return; }
+  if (r.tela === 'admin') { rotearAdmin(); return; }
   const vinculos = estado.vinculos ?? [];
-  if (!vinculos.length) { ultimaChave = ''; mostrar(telaSemEmpresa()); return; }
+  // O admin da plataforma normalmente não é membro de empresa nenhuma: vai direto para o painel dele.
+  if (!vinculos.length) { if (estado.usuario.admin) { ir({ tela: 'admin' }); return; } ultimaChave = ''; mostrar(telaSemEmpresa()); return; }
   if (!r.org) {
     const unica = vinculos[0];
     if (vinculos.length === 1 && unica && r.tela !== 'empresas') { ir({ org: unica.org, tela: 'inicio' }); return; }
@@ -103,6 +107,26 @@ async function rotear(): Promise<void> {
     coberturas: telaCoberturas,
   };
   mostrar((fabricas[tela] ?? telaLojas)());
+}
+
+/** Área do admin da plataforma (#/admin/...): só com a verificação em duas etapas. */
+function rotearAdmin(): void {
+  if (!estado.usuario?.admin) { ir({ tela: '' }); return; }
+  const { parte, id } = rotaDoAdmin();
+  const chave = `admin/${parte}/${id}/${precisaDuasEtapas()}`;
+  if (chave === ultimaChave) { redesenhar(); return; }
+  ultimaChave = chave;
+  fecharEmpresa();
+  if (precisaDuasEtapas()) { mostrar(telaDuasEtapas()); return; }
+  const telas: Record<string, () => Tela> = {
+    '': telaVisaoGeral,
+    empresas: telaEmpresasAdmin,
+    empresa: () => telaFichaAdmin(id),
+    saude: telaSaude,
+    cadastrar: telaAdmin,
+    seguranca: telaSeguranca,
+  };
+  mostrar((telas[parte] ?? telaVisaoGeral)());
 }
 
 async function iniciar(): Promise<void> {

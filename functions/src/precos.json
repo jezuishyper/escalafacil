@@ -1,0 +1,14 @@
+{
+  "_comoUsar": "Tabela de preços do EscalaFácil. Valores em reais, por loja, por mês. Cada número de 'porLoja' vale para a faixa de mesma posição em 'faixas' (pessoas ativas na loja). Mude os números, rode os testes (npm test -w functions -- precos) e publique as funções. Os valores abaixo são de exemplo.",
+  "diasDeTeste": 30,
+  "faixas": [
+    { "ate": 20, "rotulo": "até 20 pessoas" },
+    { "ate": 50, "rotulo": "21 a 50 pessoas" },
+    { "ate": 100, "rotulo": "51 a 100 pessoas" },
+    { "ate": null, "rotulo": "mais de 100 pessoas" }
+  ],
+  "planos": {
+    "mensal": { "nome": "Mensal", "porLoja": [149, 199, 249, 299] },
+    "anual": { "nome": "Anual (valor por mês)", "porLoja": [119, 159, 199, 239] }
+  }
+}

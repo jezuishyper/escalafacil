@@ -14,6 +14,9 @@ afterAll(async () => { await amb.cleanup(); });
 const db = (uid: string | null, claims: Record<string, unknown> = {}) =>
   (uid ? amb.authenticatedContext(uid, claims) : amb.unauthenticatedContext()).firestore();
 const L = (loja: string, resto = '') => `orgs/A/lojas/${loja}${resto}`;
+/** Token de quem entrou com o segundo fator (aplicativo autenticador). */
+const DUAS_ETAPAS = { firebase: { sign_in_provider: 'password', sign_in_second_factor: 'totp' } };
+const ADMIN = { admin: true, ...DUAS_ETAPAS };
 
 describe('1. gerente da loja 1 não lê nem escreve na loja 2', () => {
   it('lê e escreve na própria loja', async () => {
@@ -332,9 +335,48 @@ describe('formato do que o navegador grava', () => {
     await assertFails(setDoc(doc(db('ger1'), L('loja1', '/config/atual')), config));
     await assertFails(setDoc(doc(db('sup_a'), L('loja1', '/config/outra')), config));
   });
-  it('regras e feriados: só o admin da plataforma grava', async () => {
+  it('regras e feriados: só o admin da plataforma grava, e só com as duas etapas', async () => {
     await assertFails(setDoc(doc(db('dono_a'), 'regras/x'), { conjunto: 'x' }));
-    await assertSucceeds(setDoc(doc(db('admin', { admin: true }), 'regras/x'), { conjunto: 'x' }));
+    await assertFails(setDoc(doc(db('admin', { admin: true }), 'regras/x'), { conjunto: 'x' }));
+    await assertFails(setDoc(doc(db('admin', { admin: true }), 'feriados/x'), { ano: 2027 }));
+    await assertFails(setDoc(doc(db('dono_a', DUAS_ETAPAS), 'regras/x'), { conjunto: 'x' })); // segundo fator sem ser admin
+    await assertSucceeds(setDoc(doc(db('admin', ADMIN), 'regras/x'), { conjunto: 'x' }));
+    await assertSucceeds(setDoc(doc(db('admin', ADMIN), 'convencoes/x'), { nome: 'x' }));
     await assertSucceeds(getDoc(doc(db('ger1'), 'feriados/nacional_2026')));
+  });
+});
+
+describe('10. admin da plataforma: não vê dados de funcionários nem de empresas', () => {
+  it('mesmo com as duas etapas, não lê empresa, pessoas, documentos, escalas, publicações nem auditoria', async () => {
+    const a = db('admin', ADMIN);
+    for (const caminho of ['orgs/A', 'orgs/A/members/ger1', L('loja1'), L('loja1', '/colaboradores/ana'), L('loja1', '/documentos/ana'),
+      L('loja1', `/semanas/${SEMANA}`), L('loja1', `/semanas/${SEMANA}/linhas/ana`), L('loja1', '/publicacoes/p1'), L('loja1', '/resumos/' + SEMANA),
+      L('loja1', '/envios/e1'), L('loja1', '/ferias/f1'), 'orgs/A/auditoria/a1', 'orgs/A/jornadas/ana_2026-12-14', 'orgs/A/coberturas/c1']) {
+      await assertFails(getDoc(doc(a, caminho)));
+    }
+    await assertFails(getDocs(collection(a, L('loja1', '/colaboradores'))));
+    await assertFails(getDocs(collectionGroup(a, 'colaboradores')));
+    await assertFails(getDocs(collectionGroup(a, 'documentos')));
+    await assertFails(getDocs(collection(a, 'orgs')));
+  });
+  it('não grava nas empresas', async () => {
+    const a = db('admin', ADMIN);
+    await assertFails(setDoc(doc(a, L('loja1', '/colaboradores/x')), colaborador));
+    await assertFails(updateDoc(doc(a, L('loja1')), { 'assinatura.status': 'ativa' }));
+    await assertFails(setDoc(doc(a, 'orgs/A/members/admin'), { uid: 'admin', nome: 'a', email: 'a@x', papel: 'dono', lojas: [], ativo: true }));
+  });
+  it('assinaturas: ninguém lê nem grava pelo navegador (só o servidor)', async () => {
+    for (const quem of [db('admin', ADMIN), db('dono_a'), db('dono_a', DUAS_ETAPAS), db(null)]) {
+      await assertFails(getDoc(doc(quem, 'assinaturas/A')));
+      await assertFails(setDoc(doc(quem, 'assinaturas/A'), { status: 'isenta' }));
+      await assertFails(getDocs(collection(quem, 'assinaturas')));
+    }
+  });
+  it('admins (códigos de recuperação): ninguém lê nem grava pelo navegador, nem o próprio admin', async () => {
+    for (const quem of [db('admin', ADMIN), db('admin'), db('dono_a', DUAS_ETAPAS), db(null)]) {
+      await assertFails(getDoc(doc(quem, 'admins/admin')));
+      await assertFails(setDoc(doc(quem, 'admins/admin'), { codigos: [] }));
+      await assertFails(getDocs(collection(quem, 'admins')));
+    }
   });
 });

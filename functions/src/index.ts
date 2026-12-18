@@ -13,7 +13,7 @@ import type { Cobertura } from '@escalafacil/tipos';
 import type { Contexto } from './comum.js';
 import { acaoDoAdmin as acaoAdm, fichaDaEmpresa as fichaEmp, listarEmpresas as listarEmp, saudeDasFuncoes as saudeFn, visaoGeral as visaoGer } from './admin.js';
 import { correioDoFirebase, noEmulador, projetoAtual, saudePeloMonitoring } from './google.js';
-import { aprovarCobertura as aprovar, cancelarCobertura as cancelarCob, horasEmOutrasLojas as horasFora, pedirCobertura as pedir } from './coberturas.js';
+import { aprovarCobertura as aprovar, cancelarCobertura as cancelarCob, disponiveisParaCobrir as disponiveis, horasEmOutrasLojas as horasFora, pedirCobertura as pedir } from './coberturas.js';
 import { alterarModoEquipe as alterarModo, criarEmpresa as criarEmp } from './empresa.js';
 import { registrarEnvio as registrarEnv } from './envios.js';
 import { cancelarFerias as cancelarFer, marcarFerias as marcarFer, semanasDoPeriodo } from './ferias.js';
@@ -38,7 +38,7 @@ const chaveDosLinks = defineSecret('CHAVE_LINKS_PDF');
 /** Nomes das funções (para a tela de saúde do admin). Mantenha junto com os exports abaixo. */
 const FUNCOES = [
   'criarEmpresa', 'criarLoja', 'convidarMembro', 'aceitarConvite', 'recusarConvite', 'alterarAcesso', 'alterarModoEquipe', 'publicarSemana', 'reabrirSemana',
-  'atualizarHorarios', 'marcarFerias', 'cancelarFerias', 'pedirCobertura', 'aprovarCobertura', 'cancelarCobertura',
+  'atualizarHorarios', 'marcarFerias', 'cancelarFerias', 'pedirCobertura', 'disponiveisParaCobrir', 'aprovarCobertura', 'cancelarCobertura',
   'horasEmOutrasLojas', 'registrarEnvio', 'linkDoPdf', 'baixarPdf', 'gerarPdf', 'gerarPdfs', 'gerarResumoDaCobertura',
   'gerarResumoDasFerias', 'gerarResumo', 'gerarResumoDaLinha', 'adminVisaoGeral', 'adminEmpresas', 'adminFicha', 'adminAcao', 'adminSaude',
   'adminCodigos', 'recuperarDuasEtapas',
@@ -73,6 +73,7 @@ export const atualizarHorarios = chamavel(atualizarHor);
 export const marcarFerias = chamavel(marcarFer);
 export const cancelarFerias = chamavel(cancelarFer);
 export const pedirCobertura = chamavel(pedir);
+export const disponiveisParaCobrir = chamavel(disponiveis);
 export const aprovarCobertura = chamavel(aprovar);
 export const cancelarCobertura = chamavel(cancelarCob);
 export const horasEmOutrasLojas = chamavel(horasFora);

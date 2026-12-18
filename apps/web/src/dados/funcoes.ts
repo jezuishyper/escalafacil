@@ -1,5 +1,5 @@
 // Chamadas às funções do servidor (o que o navegador não pode gravar sozinho).
-import type { CanalDeEnvio, HorasEmOutrasLojas, Membro, ModoEquipe, Papel, TipoDeEnvio } from '@escalafacil/tipos';
+import type { CanalDeEnvio, HorasEmOutrasLojas, LojaParaCobrir, Membro, ModoEquipe, Papel, TipoDeEnvio } from '@escalafacil/tipos';
 import { httpsCallable } from 'firebase/functions';
 import { fb } from './firebase.js';
 
@@ -34,6 +34,9 @@ export const cancelarFerias = (org: string, loja: string, id: string, reabrir: b
 /** Modo compartilhada: só os totais de minutos e dias de cada pessoa em outras lojas. */
 export const horasEmOutrasLojas = (org: string, loja: string, semana: string) =>
   chamar<object, { semanas: HorasEmOutrasLojas }>('horasEmOutrasLojas', { org, loja, semana });
+/** Modo compartilhada: quem das outras lojas do grupo pode vir cobrir o dia, só com nome, função e como está no dia. */
+export const disponiveisParaCobrir = (org: string, lojaDestino: string, dia: string) =>
+  chamar<object, { lojas: LojaParaCobrir[] }>('disponiveisParaCobrir', { org, lojaDestino, dia });
 export const pedirCobertura = (org: string, d: { lojaBase: string; lojaDestino: string; colaboradorId: string; turnoId: string; setor: string; dia: string }) =>
   chamar<object, { id: string }>('pedirCobertura', { org, ...d });
 export const cancelarCobertura = (org: string, id: string, motivo: string) =>

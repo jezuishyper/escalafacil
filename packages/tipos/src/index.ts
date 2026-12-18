@@ -66,6 +66,12 @@ export type Jornada = {
  */
 export type HorasEmOutrasLojas = Record<DataIso, Record<string, { minutos: number; dias: { data: DataIso; minutos: number }[] }>>;
 
+/**
+ * Resposta de disponiveisParaCobrir: por loja do mesmo grupo, quem pode ser chamado para cobrir um dia. Só nome,
+ * função e como a pessoa está no dia na loja dela (achado 1.1): nada de cadastro, documentos ou férias.
+ */
+export type LojaParaCobrir = { id: string; nome: string; pessoas: { colaboradorId: string; nome: string; funcao: string; noDia: string }[] };
+
 export type StatusCobertura = 'pedida' | 'aprovada' | 'recusada' | 'cancelada';
 
 /** orgs/{org}/coberturas/{id} — escreve: servidor. */

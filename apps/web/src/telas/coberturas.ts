@@ -1,12 +1,12 @@
 // Coberturas (só no modo de equipe compartilhada): pedir que alguém de outra loja do grupo cubra
 // um turno, e aprovar ou recusar. Quem aprova é o servidor, rodando o motor nas duas lojas.
-import type { ConfigLoja } from '@escalafacil/tipos';
+import type { ConfigLoja, LojaParaCobrir } from '@escalafacil/tipos';
 import { estado, redesenhar, type Tela } from '../app/nucleo.js';
 import { observarCoberturas, type CoberturaComId } from '../dados/coberturas.js';
 import { observarGrupos, type GrupoComId } from '../dados/empresas.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { detalhesDoErro, mensagemDeErro } from '../dados/erros.js';
-import { cancelarCobertura, pedirCobertura, responderCobertura, type ProblemaDoServidor } from '../dados/funcoes.js';
+import { cancelarCobertura, disponiveisParaCobrir, pedirCobertura, responderCobertura, type ProblemaDoServidor } from '../dados/funcoes.js';
 import { lojaGravavel, observarConfig } from '../dados/lojas.js';
 import { enviarAvisoDeCobertura } from '../envio/fluxo.js';
 import { avisar, confirmar } from '../ui/avisos.js';
@@ -30,6 +30,8 @@ export function telaCoberturas(): Tela {
     erro: '',
     form: { lojaDestino: lojas.find(l => lojaGravavel(l))?.id ?? '', dia: '', turnoId: '', setor: '', pessoa: '' },
     pedindo: false,
+    /** Quem pode vir, pela loja e pelo dia do formulário: vem do servidor, sem ler a equipe da outra loja (achado 1.1). */
+    disponiveis: { chave: '', lojas: undefined as LojaParaCobrir[] | undefined, erro: '' },
   };
   const desligar: (() => void)[] = [];
   const nomeLoja = (id: string) => lojas.find(l => l.id === id)?.nome ?? 'Outra loja do grupo';
@@ -41,9 +43,24 @@ export function telaCoberturas(): Tela {
   };
   const nomeSetor = (c: CoberturaComId) => s.configs.get(c.lojaDestino)?.setores.find(x => x.id === c.setor)?.nome ?? '';
   const acessa = (loja: string) => papel === 'dono' || (estado.membro?.lojas ?? []).includes(loja);
-  /** Lojas do mesmo grupo que a loja de destino, que a pessoa consegue ver (para escolher quem chamar). */
-  const vizinhas = (destino: string) => [...new Set(s.grupos.filter(g => g.lojas.includes(destino)).flatMap(g => g.lojas))]
-    .filter(id => id !== destino && lojas.some(l => l.id === id));
+  const noGrupo = (destino: string) => s.grupos.some(g => g.lojas.includes(destino) && g.lojas.some(id => id !== destino));
+
+  /** Busca no servidor quem das outras lojas do grupo pode vir no dia escolhido (só nome, função e o dia). */
+  async function buscarDisponiveis(): Promise<void> {
+    const { lojaDestino, dia } = s.form;
+    const chave = lojaDestino && dia >= estado.hoje ? `${lojaDestino}|${dia}` : '';
+    if (chave === s.disponiveis.chave) return;
+    s.disponiveis = { chave, lojas: undefined, erro: '' };
+    redesenhar();
+    if (!chave) return;
+    try {
+      const r = await disponiveisParaCobrir(org, lojaDestino, dia);
+      if (s.disponiveis.chave === chave) s.disponiveis = { chave, lojas: r.lojas, erro: '' };
+    } catch (e) {
+      if (s.disponiveis.chave === chave) s.disponiveis = { chave, lojas: undefined, erro: mensagemDeErro(e) };
+    }
+    redesenhar();
+  }
 
   function acompanharLoja(id: string): void {
     if (s.equipes.has(id) || !acessa(id)) return;
@@ -122,7 +139,14 @@ export function telaCoberturas(): Tela {
     if (!podem.length || papel === 'leitura') return '';
     const turnos = s.configs.get(f.lojaDestino)?.turnos ?? [];
     const setores = s.configs.get(f.lojaDestino)?.setores ?? [];
-    const outras = vizinhas(f.lojaDestino);
+    const d = s.disponiveis;
+    const outras = (d.lojas ?? []).filter(l => l.pessoas.length);
+    const dica = !noGrupo(f.lojaDestino) ? 'Esta loja ainda não está num grupo. O dono monta os grupos em Empresa.'
+      : !d.chave ? 'Escolha o dia para ver quem das outras lojas do grupo pode vir.'
+      : d.erro ? d.erro
+      : !d.lojas ? 'Buscando quem pode vir...'
+      : outras.length ? 'Aparecem só o nome, a função e como a pessoa está neste dia na loja dela.'
+      : 'Ninguém das outras lojas do grupo pode vir neste dia.';
     return `
       <form class="card pad stack" data-acao="pedir" aria-labelledby="cPedir">
         <h2 id="cPedir">Pedir cobertura</h2>
@@ -137,11 +161,9 @@ export function telaCoberturas(): Tela {
             <small>Aprovada, a pessoa conta no mínimo deste setor.</small></label>
           <label class="field quem">Quem vem cobrir<select id="c-pessoa" class="in" required data-mudar="campo" data-campo="pessoa" ${se(!outras.length, 'disabled')}>
             <option value="">Escolha</option>
-            ${outras.map(id => `<optgroup label="${esc(nomeLoja(id))}">${(s.equipes.get(id) ?? []).map(c => `<option value="${esc(`${id}|${c.id}`)}" ${se(f.pessoa === `${id}|${c.id}`, 'selected')}>${esc(c.nome)} · ${esc(c.funcao)}</option>`).join('')}</optgroup>`).join('')}
+            ${outras.map(l => `<optgroup label="${esc(l.nome)}">${l.pessoas.map(p => `<option value="${esc(`${l.id}|${p.colaboradorId}`)}" ${se(f.pessoa === `${l.id}|${p.colaboradorId}`, 'selected')}>${esc([p.nome, p.funcao, p.noDia].filter(Boolean).join(' · '))}</option>`).join('')}</optgroup>`).join('')}
           </select>
-          ${outras.length ? '' : `<small>${s.grupos.some(g => g.lojas.includes(f.lojaDestino))
-            ? 'Você não vê a equipe das outras lojas do grupo. Peça ao supervisor ou ao dono, que veem as duas lojas.'
-            : 'Esta loja ainda não está num grupo. O dono monta os grupos em Empresa.'}</small>`}</label>
+          <small>${esc(dica)}</small></label>
           <button type="submit" class="btn main" ${se(s.pedindo || !outras.length, 'disabled')}>${s.pedindo ? 'Enviando...' : 'Pedir cobertura'}</button>
         </div>
       </form>`;
@@ -198,7 +220,7 @@ export function telaCoberturas(): Tela {
       }, e => { s.erro = mensagemDeErro(e); redesenhar(); }));
       desligar.push(observarGrupos(org, g => {
         s.grupos = g;
-        if (s.form.lojaDestino) { acompanharLoja(s.form.lojaDestino); vizinhas(s.form.lojaDestino).forEach(acompanharLoja); }
+        if (s.form.lojaDestino) acompanharLoja(s.form.lojaDestino);
         redesenhar();
       }, () => undefined));
       return () => desligar.forEach(f => f());
@@ -207,7 +229,8 @@ export function telaCoberturas(): Tela {
       campo: el => {
         const k = el.dataset.campo as keyof typeof s.form;
         s.form[k] = (el as HTMLInputElement).value;
-        if (k === 'lojaDestino') { s.form.turnoId = ''; s.form.setor = ''; s.form.pessoa = ''; acompanharLoja(s.form.lojaDestino); vizinhas(s.form.lojaDestino).forEach(acompanharLoja); }
+        if (k === 'lojaDestino') { s.form.turnoId = ''; s.form.setor = ''; acompanharLoja(s.form.lojaDestino); }
+        if (k === 'lojaDestino' || k === 'dia') { s.form.pessoa = ''; void buscarDisponiveis(); }
         if (k !== 'dia') redesenhar();
       },
       pedir: el => { if ((el as HTMLFormElement).reportValidity()) void pedir(); },

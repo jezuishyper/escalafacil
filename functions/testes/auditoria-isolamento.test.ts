@@ -4,7 +4,7 @@
 // Os testes "ACHADO" reproduzem um problema: passam HOJE, mostrando o comportamento que não deveria
 // existir. Quando a correção entrar, eles devem ser invertidos.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { aprovarCobertura, cancelarCobertura, horasEmOutrasLojas, pedirCobertura } from '../src/coberturas.js';
+import { aprovarCobertura, cancelarCobertura, disponiveisParaCobrir, horasEmOutrasLojas, pedirCobertura } from '../src/coberturas.js';
 import { criarEmpresa } from '../src/empresa.js';
 import { linkDoPdf, responderLink, tokenDoCaminho } from '../src/links.js';
 import { criarLoja } from '../src/lojas.js';
@@ -53,10 +53,11 @@ async function rascunho(loja: string, linhas: Record<string, unknown[]>): Promis
   }
 }
 
-describe('ACHADO 1.1: pedirCobertura não confere se quem pede acessa a loja da pessoa chamada', () => {
+describe('CORRIGIDO 1.1: quem pede cobertura vê só nome, função e o dia de quem pode vir, e as respostas não contam mais nada', () => {
   beforeEach(montarEmpresa);
   const pedido = (colaboradorId: string, dia = '2027-01-09') =>
     ({ org, lojaBase: loja1, lojaDestino: loja2, colaboradorId, turnoId: 'manha', setor: 'geral', dia });
+  const INDISPONIVEL = 'não está disponível';
 
   it('gerente só da loja2 chama uma pessoa da loja1 pelo id e recebe nome e função dela na cobertura', async () => {
     // g2 não tem a loja1 na lista: pelas regras não lê a equipe dela. A tela também não oferece ninguém da loja1
@@ -67,10 +68,47 @@ describe('ACHADO 1.1: pedirCobertura não confere se quem pede acessa a loja da 
     expect(c).toMatchObject({ lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', nome: 'Ana Souza', funcao: 'Caixa', pedidaPor: 'g2' });
   });
 
-  it('as respostas dizem se o id existe na loja1 e se a pessoa está de férias (dá para varrer ids em sequência)', async () => {
-    await falha(pedirCobertura(ctx('g2'), pedido('p001')), 'not-found', 'Pessoa não encontrada na loja dela');
+  it('id que não existe, pessoa desligada, de férias ou de loja fora do grupo: a mesma resposta, com o mesmo código', async () => {
+    // Antes: "Pessoa não encontrada na loja dela" (not-found) e "de férias" (failed-precondition) contavam quem existe e quem está de férias.
+    const respostas: string[] = [];
+    const guardar = async (p: Promise<unknown>) => { try { await p; respostas.push('aceito'); } catch (e) { respostas.push(`${(e as { code?: string }).code} ${(e as Error).message}`); } };
+    await guardar(pedirCobertura(ctx('g2'), pedido('p001')));
+    await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/bia`).set({ nome: 'Bia', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: 'F', consentimentoWhatsApp: false, ativo: false, historicoLojas: [] });
+    await guardar(pedirCobertura(ctx('g2'), pedido('bia')));
     await db.doc(`orgs/${org}/lojas/${loja1}/ferias/f1`).set({ colaboradorId: 'ana', inicio: '2027-01-05', fim: '2027-01-15', criadaPor: 'g1' });
-    await falha(pedirCobertura(ctx('g2'), pedido('ana')), 'failed-precondition', 'de férias');
+    await guardar(pedirCobertura(ctx('g2'), pedido('ana')));
+    await guardar(pedirCobertura(ctx('g2'), { ...pedido('ana'), lojaBase: 'loja-de-fora' }));
+    expect(respostas).toHaveLength(4);
+    expect(new Set(respostas).size).toBe(1);
+    expect(respostas[0]).toMatch(/^failed-precondition /);
+    expect(respostas[0]).toContain(INDISPONIVEL);
+    expect(respostas[0]).not.toMatch(/férias|não encontrada|grupo/i);
+  });
+
+  it('a lista de quem pode vir traz, por loja do grupo, só nome, função e como a pessoa está no dia', async () => {
+    await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/bia`).set({ nome: 'Bia Lima', funcao: 'Padeira', setor: 'geral', turnoPadrao: 'manha', sexo: 'F', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] });
+    await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/caio`).set({ nome: 'Caio', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: 'M', consentimentoWhatsApp: false, ativo: false, historicoLojas: [] });
+    await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/duda`).set({ nome: 'Duda', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: 'F', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] });
+    await db.doc(`orgs/${org}/lojas/${loja1}/documentos/bia`).set({ cpf: '', telefone: '81999990000' });
+    await db.doc(`orgs/${org}/lojas/${loja1}/ferias/f1`).set({ colaboradorId: 'duda', inicio: '2027-01-08', fim: '2027-01-20', criadaPor: 'g1' });
+    // Sábado (dia 5): Ana trabalha na loja1, Bia está de folga.
+    await rascunho(loja1, { ana: [T(), T(), T(), T(), F, T(), F], bia: [T(), T(), T(), T(), T(), F, F] });
+    const r = await disponiveisParaCobrir(ctx('g2'), { org, lojaDestino: loja2, dia: '2027-01-09' });
+    // Caio (desligado) e Duda (de férias) não aparecem; ninguém da própria loja2.
+    expect(r).toEqual({ lojas: [{ id: loja1, nome: 'Centro', pessoas: [
+      { colaboradorId: 'ana', nome: 'Ana Souza', funcao: 'Caixa', noDia: 'Trabalha das 07:00 às 15:20 na loja dela' },
+      { colaboradorId: 'bia', nome: 'Bia Lima', funcao: 'Padeira', noDia: 'De folga neste dia' },
+    ] }] });
+    expect(JSON.stringify(r)).not.toMatch(/81999990000|sexo|ferias|historico/);
+  });
+
+  it('a lista pede papel na loja de destino, não abre loja fora do grupo e fica vazia no modo independentes', async () => {
+    await falha(disponiveisParaCobrir(ctx('g1'), { org, lojaDestino: loja2, dia: '2027-01-09' }), 'permission-denied');
+    await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja2] });
+    expect(await disponiveisParaCobrir(ctx('g2'), { org, lojaDestino: loja2, dia: '2027-01-09' })).toEqual({ lojas: [] });
+    await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
+    await db.doc(`orgs/${org}`).update({ modoEquipe: 'independentes' });
+    expect(await disponiveisParaCobrir(ctx('g2'), { org, lojaDestino: loja2, dia: '2027-01-09' })).toEqual({ lojas: [] });
   });
 });
 

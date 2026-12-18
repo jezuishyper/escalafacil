@@ -190,7 +190,7 @@ describe('ACHADO 2.5: apagar o grupo não desfaz o pedido de cobertura em aberto
     const pedido = { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' };
     const { id } = await pedirCobertura(ctx('g2'), pedido);
     await db.doc(`orgs/${org}/grupos/g`).delete(); // o dono apaga pelo app (apps/web/src/dados/empresas.ts:47)
-    await falha(pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-08' }), 'failed-precondition', 'mesmo grupo');
+    await falha(pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-08' }), 'failed-precondition', 'não está disponível');
     expect(await aprovarCobertura(ctx('sup'), { org, id })).toEqual({ status: 'aprovada' });
   });
 });

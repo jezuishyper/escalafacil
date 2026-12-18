@@ -2,7 +2,7 @@
 
 ## Como o gerente relata um problema
 
-**Onde:** no grupo de WhatsApp "EscalaFácil Piloto" (você e os gerentes e supervisores das lojas no piloto). Se for urgente, ligue também.
+**Onde:** no grupo de WhatsApp "EscalaFácil Piloto" (você e os gerentes e supervisores das lojas no piloto). Sem WhatsApp, pelo e-mail de suporte: **suporteescalafacil5x2@gmail.com**. Se for urgente, ligue também.
 
 **O que mandar** (copie e preencha):
 

@@ -48,6 +48,10 @@ Em **Empresa > Lojas** estão as lojas da empresa. Os horários, turnos, setores
 - As atualizações entram **às quintas-feiras** (o que impede publicar é corrigido no mesmo dia), com aviso no grupo do piloto. Depois do aviso, **feche o EscalaFácil e abra de novo** (no celular, feche também na lista de apps abertos). Se algo parecer estranho, faça isso primeiro.
 - **Computador da loja, usado por mais gente:** entre sempre por uma **janela anônima** (`Ctrl + Shift + N` no Chrome e no Edge), não salve a senha no navegador e feche a janela ao terminar. Vale para você e para os gerentes.
 
+## Suporte
+- No grupo de WhatsApp do piloto, com um print, a loja e o que você tentou fazer. Resposta no mesmo dia útil.
+- Ou pelo e-mail de suporte: **suporteescalafacil5x2@gmail.com**.
+
 ## Histórico
 Mostra quem fez o quê e quando: publicou, reabriu (com o motivo), marcou férias, aprovou cobertura, enviou pelo WhatsApp. Dá para filtrar por loja.
 

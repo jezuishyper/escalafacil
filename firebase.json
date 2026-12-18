@@ -31,6 +31,7 @@
   "hosting": {
     "public": "apps/web/dist",
     "predeploy": [
+      "npm run build -w packages/motor",
       "npm run build -w apps/web"
     ],
     "ignore": [

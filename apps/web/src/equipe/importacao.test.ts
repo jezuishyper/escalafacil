@@ -293,3 +293,32 @@ describe('relatório de erros por linha', () => {
     expect(lerCsv('Nome,Função\r\n"Silva, Ana","Caixa\nfixa"\r\n')).toEqual([['Nome', 'Função'], ['Silva, Ana', 'Caixa\nfixa']]);
   });
 });
+
+describe('atualizar pela planilha grava campo por campo', () => {
+  it('um campo a mais no banco (e o id) fica de fora; o que a planilha não traz fica como estava', () => {
+    // Como a tela recebe a pessoa do banco: com um campo que não está na lista das regras.
+    const dados = {
+      nome: 'Bruno Lima', funcao: 'Caixa', setor: 'cx', turnoPadrao: 'm', sexo: 'M' as const, consentimentoWhatsApp: true, ativo: false,
+      historicoLojas: [{ ate: '2026-11-30', lojaId: 'antiga' }], diasSeguidosAntes: 2, domingosSeguidosAntes: 1, semanaDoHistorico: '2026-12-28',
+      apelido: 'Bruninho', id: 'b',
+    };
+    const banco: Existente[] = [{ id: 'b', dados }];
+    const p = planejar(interpretar(lerCsv('Nome;Função;Setor;Turno;Sexo\nBruno Lima;Caixa;Caixa;Tarde;'), config).linhas, banco);
+    expect(p[0]).toMatchObject({ tipo: 'atualizar', id: 'b' });
+    expect(gravacoesDaImportacao(p, banco, {}).gravacoes).toEqual([{
+      id: 'b',
+      dados: {
+        nome: 'Bruno Lima', funcao: 'Caixa', setor: 'cx', turnoPadrao: 't', sexo: 'M', consentimentoWhatsApp: true, ativo: true,
+        historicoLojas: [{ ate: '2026-11-30', lojaId: 'antiga' }], diasSeguidosAntes: 2, domingosSeguidosAntes: 1, semanaDoHistorico: '2026-12-28',
+      },
+    }]);
+  });
+
+  it('pessoa sem os campos opcionais: não grava campo vazio (undefined)', () => {
+    const banco: Existente[] = [{ id: 'a', dados: { nome: 'Ana', funcao: 'Caixa', setor: 'cx', turnoPadrao: 'm', sexo: 'F', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] } }];
+    const p = planejar(interpretar(lerCsv('Nome;Função;Setor;Turno;Sexo\nAna;Caixa;Caixa;Tarde;'), config).linhas, banco);
+    const dados = gravacoesDaImportacao(p, banco, {}).gravacoes[0]?.dados ?? {};
+    expect(Object.keys(dados).sort()).toEqual(['ativo', 'consentimentoWhatsApp', 'funcao', 'historicoLojas', 'nome', 'setor', 'sexo', 'turnoPadrao']);
+    expect(Object.values(dados)).not.toContain(undefined);
+  });
+});

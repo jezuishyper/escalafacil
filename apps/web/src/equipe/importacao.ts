@@ -4,6 +4,7 @@
 // não junta sozinho: a prévia pergunta.
 import { cpfValido, MENSAGEM_CPF_INVALIDO, normalizarCpf } from '@escalafacil/motor';
 import type { Colaborador, ConfigLoja, Sexo } from '@escalafacil/tipos';
+import { semVazios } from '../dados/campos.js';
 
 export type Existente = { id: string; dados: Colaborador; cpf?: string; telefone?: string };
 export type LinhaLida = {
@@ -205,6 +206,29 @@ export type Escolhas = Record<number, string>;
 /** cpf e telefone vão para a caixa Documentos; só os que mudam. */
 export type GravacaoDePessoa = { id?: string; dados: Colaborador; cpf?: string; telefone?: string };
 
+/**
+ * Cadastro de quem já existe, atualizado pela planilha. Montado campo por campo, como o
+ * cadastroParaGravar (equipe/cadastro.ts): nunca espalha o que veio do banco, porque um campo fora da
+ * lista das regras (colaboradorValido) faria o banco recusar a gravação. Da planilha vêm nome, função,
+ * setor, turno e sexo (coluna vazia = fica o de antes); a pessoa volta a ficar ativa; autorização de
+ * WhatsApp, histórico de lojas e de dias e domingos seguidos ficam como estavam.
+ */
+function cadastroAtualizado(antes: Colaborador, l: LinhaLida): Colaborador {
+  return semVazios<Colaborador>({
+    nome: l.nome,
+    funcao: l.funcao,
+    setor: l.setor,
+    turnoPadrao: l.turnoPadrao,
+    sexo: l.sexo ?? antes.sexo,
+    consentimentoWhatsApp: antes.consentimentoWhatsApp,
+    ativo: true,
+    historicoLojas: antes.historicoLojas ?? [],
+    diasSeguidosAntes: antes.diasSeguidosAntes,
+    domingosSeguidosAntes: antes.domingosSeguidosAntes,
+    semanaDoHistorico: antes.semanaDoHistorico,
+  });
+}
+
 export function gravacoesDaImportacao(plano: ItemDoPlano[], existentes: Existente[], escolhas: Escolhas): { gravacoes: GravacaoDePessoa[]; semResposta: number[] } {
   const porId = new Map(existentes.map(e => [e.id, e]));
   const gravacoes: GravacaoDePessoa[] = [];
@@ -220,10 +244,7 @@ export function gravacoesDaImportacao(plano: ItemDoPlano[], existentes: Existent
   });
   const atualizar = (l: LinhaLida, e: Existente): GravacaoDePessoa => ({
     id: e.id,
-    dados: {
-      ...e.dados, nome: l.nome, funcao: l.funcao, setor: l.setor, turnoPadrao: l.turnoPadrao, ativo: true,
-      ...(l.sexo !== undefined ? { sexo: l.sexo } : {}),
-    },
+    dados: cadastroAtualizado(e.dados, l),
     ...(l.cpf && l.cpf !== e.cpf ? { cpf: l.cpf } : {}),
     ...(l.telefone && l.telefone !== e.telefone ? { telefone: l.telefone } : {}),
   });

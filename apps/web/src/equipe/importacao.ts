@@ -2,6 +2,7 @@
 // já está cadastrado e montar o que gravar. Tudo puro: a tela mostra a prévia e só grava depois.
 // Reconhece a pessoa pelo CPF; sem CPF, por nome + função. Se houver mais de uma pessoa possível,
 // não junta sozinho: a prévia pergunta.
+import { cpfValido, MENSAGEM_CPF_INVALIDO, normalizarCpf } from '@escalafacil/motor';
 import type { Colaborador, ConfigLoja, Sexo } from '@escalafacil/tipos';
 
 export type Existente = { id: string; dados: Colaborador; cpf?: string; telefone?: string };
@@ -22,18 +23,6 @@ export type ErroDeLinha = { linha: number; mensagem: string };
 export const normalizar = (s: string): string =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const soDigitos = (s: string) => s.replace(/\D/g, '');
-
-/** CPF com os dois dígitos verificadores certos (11 números, não todos iguais). */
-export function cpfValido(cpf: string): boolean {
-  if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
-  const digito = (n: number) => {
-    let soma = 0;
-    for (let i = 0; i < n; i++) soma += Number(cpf[i]) * (n + 1 - i);
-    const r = (soma * 10) % 11;
-    return r === 10 ? 0 : r;
-  };
-  return digito(9) === Number(cpf[9]) && digito(10) === Number(cpf[10]);
-}
 
 export const formatarCpf = (cpf: string): string => cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
 
@@ -145,10 +134,11 @@ export function interpretar(tabela: string[][], config: Pick<ConfigLoja, 'setore
     const telefone = telefoneTexto ? soDigitos(telefoneTexto) : undefined;
     if (telefone && (telefone.length < 10 || telefone.length > 13)) problemas.push('Telefone deve ter DDD e número (10 a 13 números).');
 
-    let cpf = soDigitos(v('cpf'));
+    let cpf = normalizarCpf(v('cpf'));
     // O Excel guarda CPF como número e some com o zero da frente.
     if (cpf && cpf.length >= 9 && cpf.length < 11) cpf = cpf.padStart(11, '0');
-    if (cpf && !cpfValido(cpf)) problemas.push('CPF inválido: confira os números.');
+    // CPF é opcional: vazio passa; preenchido, tem de ser válido (validador único, do motor).
+    if (cpf && !cpfValido(cpf)) problemas.push(MENSAGEM_CPF_INVALIDO);
 
     // Mesma pessoa duas vezes no arquivo.
     if (!problemas.length) {

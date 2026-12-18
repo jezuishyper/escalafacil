@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, setDoc } from 'firebase/firestore';
 import { ref, uploadString } from 'firebase/storage';
+import { digitosVerificadoresCpf } from '@escalafacil/motor';
 
 const raiz = (arquivo: string) => readFileSync(fileURLToPath(new URL(`../../${arquivo}`, import.meta.url)), 'utf8');
 
@@ -22,6 +23,10 @@ export async function criarAmbiente(): Promise<RulesTestEnvironment> {
 }
 
 const membro = (papel: string, lojas: string[], ativo = true) => ({ nome: papel, email: `${papel}@x.com`, papel, lojas, ativo });
+/** CPF válido só para teste: 9 números daqui e os dígitos calculados na hora (nenhum CPF válido escrito). */
+export const cpfDeTeste = (base: string): string => base + digitosVerificadoresCpf(base);
+export const CPF_ANA = cpfDeTeste('100200300');
+export const CPF_BIA = cpfDeTeste('700800900');
 export const SEMANA = '2026-12-14';
 export const PUBLICADA = '2026-12-07';
 const folga = { tipo: 'FOLGA', turnoId: '' };
@@ -50,7 +55,7 @@ export async function semear(amb: RulesTestEnvironment): Promise<void> {
       await set(`orgs/A/lojas/${loja}`, { nome: loja, assinatura: { status, plano: 'mensal' } });
       await set(`orgs/A/lojas/${loja}/colaboradores/ana`, colaborador);
       await set(`orgs/A/lojas/${loja}/ferias/f1`, { colaboradorId: 'ana', inicio: '2026-12-21', fim: '2026-12-30', criadaPor: 'ger1' });
-      await set(`orgs/A/lojas/${loja}/documentos/ana`, { cpf: '12345678900', telefone: '81990000001' });
+      await set(`orgs/A/lojas/${loja}/documentos/ana`, { cpf: CPF_ANA, telefone: '81990000001' });
       await set(`orgs/A/lojas/${loja}/semanas/${SEMANA}`, { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
       await set(`orgs/A/lojas/${loja}/semanas/${SEMANA}/linhas/ana`, linha(1, 'ger1'));
       await set(`orgs/A/lojas/${loja}/semanas/${PUBLICADA}`, { status: 'publicada', versao: 1, pacoteUsado: 'phase1', publicadaPor: 'servidor' });

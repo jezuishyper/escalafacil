@@ -155,13 +155,33 @@ service cloud.firestore {
 
         // CPF e celular ficam à parte do cadastro: só o dono e o gerente da loja veem (LGPD; o
         // supervisor e o papel leitura leem o cadastro, mas não o CPF nem o celular).
+        // CPF: a mesma conta de packages/motor/src/cpf.ts (as regras não importam código). Só os 11
+        // números, sem pontos; não pode ser uma das 10 sequências repetidas (RE2 não tem \1, então
+        // vão uma por uma); os dígitos verificadores têm de bater. Resto 10 vira 0 (por isso o % 10).
+        function cpfValido(c) {
+          return c is string
+            && c.matches('^[0-9]{11}$')
+            && !c.matches('^(0{11}|1{11}|2{11}|3{11}|4{11}|5{11}|6{11}|7{11}|8{11}|9{11})$')
+            && digitosDoCpfBatem(c);
+        }
+        function digitosDoCpfBatem(c) {
+          let s1 = int(c[0]) * 10 + int(c[1]) * 9 + int(c[2]) * 8 + int(c[3]) * 7 + int(c[4]) * 6
+            + int(c[5]) * 5 + int(c[6]) * 4 + int(c[7]) * 3 + int(c[8]) * 2;
+          let d1 = ((s1 * 10) % 11) % 10;
+          let s2 = int(c[0]) * 11 + int(c[1]) * 10 + int(c[2]) * 9 + int(c[3]) * 8 + int(c[4]) * 7
+            + int(c[5]) * 6 + int(c[6]) * 5 + int(c[7]) * 4 + int(c[8]) * 3 + d1 * 2;
+          let d2 = ((s2 * 10) % 11) % 10;
+          return int(c[9]) == d1 && int(c[10]) == d2;
+        }
+
         match /documentos/{colab} {
           allow read: if temPapelNaLoja(org, loja, ['dono', 'gerente']);
           allow create, update: if temPapelNaLoja(org, loja, ['dono', 'gerente'])
             && lojaAtiva(org, loja)
             && request.resource.data.keys().hasOnly(['cpf', 'telefone'])
             && request.resource.data.keys().size() > 0
-            && (!('cpf' in request.resource.data) || (request.resource.data.cpf is string && request.resource.data.cpf.matches('^[0-9]{11}$')))
+            // CPF é opcional (sem o campo, passa); se vier, só os 11 números e válido.
+            && (!('cpf' in request.resource.data) || cpfValido(request.resource.data.cpf))
             && (!('telefone' in request.resource.data) || (request.resource.data.telefone is string && request.resource.data.telefone.matches('^[0-9]{10,13}$')));
           allow delete: if temPapelNaLoja(org, loja, ['dono', 'gerente']) && lojaAtiva(org, loja);
         }

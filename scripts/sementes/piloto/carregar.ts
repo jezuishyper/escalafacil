@@ -85,7 +85,8 @@ for (const l of lojas) {
   feriasDe(l).forEach(f => gravar(db.doc(`${L(l.id)}/ferias/ferias-1`), { ...f, criadaPor: `gerente-${l.id}`, criadaEm: AGORA }));
   l.pessoas.forEach(p => {
     gravar(db.doc(`${L(l.id)}/colaboradores/${p.id}`), p.dados);
-    gravar(db.doc(`${L(l.id)}/documentos/${p.id}`), { cpf: p.cpf, ...(p.telefone ? { telefone: p.telefone } : {}) });
+    // Documentos só com o celular (a semente não tem CPF). Quem não tem celular fica sem documento.
+    if (p.telefone) gravar(db.doc(`${L(l.id)}/documentos/${p.id}`), { telefone: p.telefone });
   });
 }
 for (const { uid, email, nome, papel, lojas: lista } of LOGINS) {

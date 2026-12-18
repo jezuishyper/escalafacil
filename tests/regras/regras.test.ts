@@ -3,8 +3,9 @@
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where } from 'firebase/firestore';
 import { getBytes, ref, uploadString } from 'firebase/storage';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
-import { PUBLICADA, SEMANA, colaborador, criarAmbiente, linha, semear } from './ambiente.js';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { cpfValido, digitosVerificadoresCpf } from '@escalafacil/motor';
+import { CPF_BIA, PUBLICADA, SEMANA, colaborador, criarAmbiente, cpfDeTeste, linha, semear } from './ambiente.js';
 
 let amb: RulesTestEnvironment;
 beforeAll(async () => { amb = await criarAmbiente(); });
@@ -277,9 +278,9 @@ describe('11. CPF e celular: só o dono e o gerente da loja veem', () => {
     for (const uid of ['dono_a', 'ger1']) {
       await assertSucceeds(getDoc(doc(db(uid), L('loja1', '/documentos/ana'))));
       await assertSucceeds(getDocs(collection(db(uid), L('loja1', '/documentos'))));
-      await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf: '12345678901' }));
+      await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf: CPF_BIA }));
       await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/caio')), { telefone: '81990000002' }));
-      await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf: '12345678901', telefone: '81990000003' }));
+      await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf: CPF_BIA, telefone: '81990000003' }));
     }
   });
   it('supervisor, leitura, gerente de outra loja e outra empresa não leem', async () => {
@@ -294,10 +295,60 @@ describe('11. CPF e celular: só o dono e o gerente da loja veem', () => {
     await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { telefone: '(81) 99000-0001' }));
     await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { telefone: '123' }));
     await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), {}));
-    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { cpf: '123.456.789-01' }));
-    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { cpf: '12345678901', nome: 'Bia' }));
-    await assertFails(setDoc(doc(db('ger3'), L('loja3', '/documentos/bia')), { cpf: '12345678901' }));
-    await assertFails(setDoc(doc(db('sup_a'), L('loja1', '/documentos/bia')), { cpf: '12345678901' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { cpf: CPF_BIA, nome: 'Bia' }));
+    await assertFails(setDoc(doc(db('ger3'), L('loja3', '/documentos/bia')), { cpf: CPF_BIA }));
+    await assertFails(setDoc(doc(db('sup_a'), L('loja1', '/documentos/bia')), { cpf: CPF_BIA }));
+  });
+});
+
+describe('11b. CPF: as regras conferem como o validador do motor (opcional; se vier, válido)', () => {
+  const grava = (cpf: unknown, uid = 'ger1') => setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf });
+  const comPontos = (c: string) => `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6, 9)}-${c.slice(9)}`;
+
+  it('aceita CPF válido (inclusive começando com zero) e documento sem CPF', async () => {
+    for (const cpf of [CPF_BIA, cpfDeTeste('012345678'), cpfDeTeste('000000001')]) await assertSucceeds(grava(cpf));
+    await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', '/documentos/bia')), { telefone: '81990000002' }));
+    await assertSucceeds(setDoc(doc(db('dono_a'), L('loja1', '/documentos/bia')), { telefone: '81990000002' }));
+  });
+
+  it('recusa dígito verificador errado (cada um dos dois, todos os valores)', async () => {
+    for (const pos of [9, 10]) {
+      for (let d = 0; d <= 9; d++) {
+        if (String(d) === CPF_BIA[pos]) continue;
+        await assertFails(grava(CPF_BIA.slice(0, pos) + d + CPF_BIA.slice(pos + 1)));
+      }
+    }
+  });
+
+  it('recusa as 10 sequências de dígito repetido (passam na conta dos dígitos)', async () => {
+    for (let d = 0; d <= 9; d++) {
+      const repetido = String(d).repeat(11);
+      if (d > 0) expect(digitosVerificadoresCpf(repetido.slice(0, 9))).toBe(repetido.slice(9));
+      await assertFails(grava(repetido));
+    }
+  });
+
+  it('recusa CPF com pontos e traço, espaço, letras, tamanho errado, vazio e número', async () => {
+    for (const cpf of [comPontos(CPF_BIA), ` ${CPF_BIA}`, `${CPF_BIA.slice(0, 10)}a`, CPF_BIA.slice(1), `${CPF_BIA}0`, '', Number(CPF_BIA), null]) {
+      await assertFails(grava(cpf));
+    }
+  });
+
+  it('atualizar também passa pela conferência', async () => {
+    await assertSucceeds(grava(CPF_BIA));
+    await assertFails(updateDoc(doc(db('ger1'), L('loja1', '/documentos/bia')), { cpf: '12345678900' }));
+    await assertSucceeds(updateDoc(doc(db('ger1'), L('loja1', '/documentos/bia')), { cpf: cpfDeTeste('400500600') }));
+  });
+
+  it('300 CPFs sorteados: as regras dizem o mesmo que o validador do motor', async () => {
+    let semente = 20261218;
+    const sorteio = () => { semente = (semente * 1103515245 + 12345) % 2147483648; return semente; };
+    for (let i = 0; i < 300; i++) {
+      const base = String(sorteio() % 1_000_000_000).padStart(9, '0');
+      // Metade com os dígitos certos, metade com um dígito qualquer.
+      const cpf = i % 2 ? cpfDeTeste(base) : base + String(sorteio() % 100).padStart(2, '0');
+      if (cpfValido(cpf)) await assertSucceeds(grava(cpf)); else await assertFails(grava(cpf));
+    }
   });
 });
 

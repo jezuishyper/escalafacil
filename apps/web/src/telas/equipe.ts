@@ -1,5 +1,6 @@
 // Equipe da loja: lista por setor, cadastro e importação por planilha (CSV ou XLSX) com prévia.
 // Gravam: dono e gerente. CPF: só dono e gerente veem (caixa Documentos).
+import { cpfValido, MENSAGEM_CPF_INVALIDO, normalizarCpf } from '@escalafacil/motor';
 import type { Colaborador, ConfigLoja, DocumentoColaborador, Sexo } from '@escalafacil/tipos';
 import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
 import { importarColaboradores, observarDocumentos, observarEquipe, salvarColaborador, type ColaboradorComId } from '../dados/equipe.js';
@@ -7,7 +8,7 @@ import { observarFerias, type FeriasComId } from '../dados/ferias.js';
 import { mensagemDeErro } from '../dados/erros.js';
 import { lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
 import {
-  cpfValido, formatarCpf, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, modeloCsv, normalizar, planejar,
+  formatarCpf, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, modeloCsv, normalizar, planejar,
   type ErroDeLinha, type Escolhas, type Existente, type ItemDoPlano,
 } from '../equipe/importacao.js';
 import { abrirMarcarFerias, periodo } from './ferias.js';
@@ -75,8 +76,9 @@ export function telaEquipe(lojaId: string): Tela {
   async function salvar(ativo?: boolean): Promise<void> {
     const f = s.form;
     if (!f || !podeEditar()) return;
-    const cpf = f.cpf.replace(/\D/g, '');
-    if (cpf && !cpfValido(cpf)) { f.erro = 'CPF inválido: confira os números.'; redesenhar(); return; }
+    // CPF é opcional: vazio passa; preenchido, tem de ser válido (validador único, do motor; o banco confere de novo).
+    const cpf = normalizarCpf(f.cpf);
+    if (cpf && !cpfValido(cpf)) { f.erro = MENSAGEM_CPF_INVALIDO; redesenhar(); return; }
     const outro = cpf ? Object.entries(s.docs).find(([id, x]) => x.cpf === cpf && id !== f.id) : undefined;
     if (outro) { f.erro = `Este CPF já é de ${s.equipe?.find(c => c.id === outro[0])?.nome ?? 'outra pessoa'} nesta loja.`; redesenhar(); return; }
     const telefone = f.telefone.replace(/\D/g, '');

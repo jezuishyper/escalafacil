@@ -1,6 +1,7 @@
 // Painel do admin da plataforma: acesso só com as duas etapas, ações com motivo e auditoria,
 // números agregados e a prova de que o admin não recebe dado de funcionário.
 import { Timestamp } from 'firebase-admin/firestore';
+import { digitosVerificadoresCpf } from '@escalafacil/motor';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { acaoDoAdmin, fichaDaEmpresa, listarEmpresas, saudeDasFuncoes, visaoGeral } from '../src/admin.js';
 import { aplicarEventoDoAsaas, statusPeloEvento } from '../src/asaas.js';
@@ -10,9 +11,12 @@ import { criarLoja } from '../src/lojas.js';
 import { faixaDe, valorDaEmpresa, valorDaLoja } from '../src/precos.js';
 import { AGORA, auth, ctx, ctxAdmin, ctxAdminSemDuasEtapas, db, falha, limpar } from './ambiente.js';
 
+/** CPF válido só para teste: dígitos calculados na hora (nenhum CPF válido escrito no código). */
+const CPF = `100200300${digitosVerificadoresCpf('100200300')}`;
+
 const lojaDados = (nome: string, cidade = 'Caruaru') => ({ nome, cidade, cidadeId: cidade.toLowerCase(), uf: 'PE', segmento: 'comercio' });
 /** Dados de funcionário que nunca podem aparecer no que o admin recebe. */
-const SENSIVEIS = ['Ana Souza', 'Bruno Lima', 'Operadora de Caixa', '12345678900', '81990000001', 'gerente.privado@teste.com', 'TURNO', 'minutosPorColaborador'];
+const SENSIVEIS = ['Ana Souza', 'Bruno Lima', 'Operadora de Caixa', CPF, '81990000001', 'gerente.privado@teste.com', 'TURNO', 'minutosPorColaborador'];
 
 let org = '';
 let loja1 = '';
@@ -41,7 +45,7 @@ async function montar(): Promise<void> {
   lote.set(db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/saiu`), { nome: 'Desligado', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: 'M', ativo: false, historicoLojas: [] });
   lote.set(db.doc(`orgs/${org}/lojas/${loja2}/colaboradores/b1`), { nome: 'Bruno Lima', funcao: 'Açougueiro', setor: 'geral', turnoPadrao: 'manha', sexo: 'M', ativo: true, historicoLojas: [] });
   lote.set(db.doc(`orgs/${org}/lojas/${loja2}/colaboradores/b2`), { nome: 'Carla', funcao: 'Padeira', setor: 'geral', turnoPadrao: 'manha', sexo: 'F', ativo: true, historicoLojas: [] });
-  lote.set(db.doc(`orgs/${org}/lojas/${loja1}/documentos/c0`), { cpf: '12345678900', telefone: '81990000001' });
+  lote.set(db.doc(`orgs/${org}/lojas/${loja1}/documentos/c0`), { cpf: CPF, telefone: '81990000001' });
   // Uso: semana de 07/12 publicada nas duas lojas (loja 1 em duas versões); 14/12 com bloqueios na loja 2.
   const celulas = [{ tipo: 'TURNO', turnoId: 'manha' }];
   lote.set(db.doc(`orgs/${org}/lojas/${loja1}/publicacoes/p1`), { semana: '2026-12-07', versao: 1, linhas: { c0: celulas }, folha: { pessoas: { c0: { nome: 'Ana Souza' } } } });

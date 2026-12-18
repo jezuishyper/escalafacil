@@ -7,6 +7,8 @@ export default tseslint.config(
   {
     ignores: [
       'legado/**',
+      // Worktrees do Claude Code: cópias do repositório, cada uma com o seu tsconfig e o seu lint.
+      '.claude/**',
       '**/dist/**',
       '**/lib/**',
       '**/node_modules/**',

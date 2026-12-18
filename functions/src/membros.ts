@@ -57,6 +57,11 @@ async function meuConvite(ctx: Contexto, org: string, tx: FirebaseFirestore.Tran
   // O convite é do e-mail: só a conta desse e-mail aceita.
   const conta = await ctx.auth.getUser(uid);
   if ((conta.email ?? '').toLowerCase() !== m.email.toLowerCase()) throw erro('permission-denied', 'Este convite é de outro e-mail.');
+  // E só com o e-mail confirmado: conta criada por outra pessoa com este e-mail, antes do convite, não aceita nem
+  // recusa (achado 6.1). Quem cria a senha pelo link do e-mail fica com ele confirmado.
+  if (!conta.emailVerified) {
+    throw erro('failed-precondition', 'Confirme o seu e-mail antes de responder ao convite: abra o link que mandamos para ele, crie a senha e entre de novo.');
+  }
   return { ref, m };
 }
 

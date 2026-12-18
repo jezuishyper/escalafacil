@@ -1,10 +1,11 @@
 // Equipe da loja: lista por setor, cadastro e importação por planilha (CSV ou XLSX) com prévia.
 // Gravam: dono e gerente. CPF: só dono e gerente veem (caixa Documentos).
 import { cpfValido, MENSAGEM_CPF_INVALIDO, normalizarCpf } from '@escalafacil/motor';
-import type { Colaborador, ConfigLoja, DocumentoColaborador, Sexo } from '@escalafacil/tipos';
+import type { ConfigLoja, DocumentoColaborador, Sexo } from '@escalafacil/tipos';
 import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
 import { importarColaboradores, observarDocumentos, observarEquipe, salvarColaborador, type ColaboradorComId } from '../dados/equipe.js';
 import { observarFerias, type FeriasComId } from '../dados/ferias.js';
+import { cadastroParaGravar } from '../equipe/cadastro.js';
 import { mensagemDeErro } from '../dados/erros.js';
 import { lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
 import {
@@ -83,13 +84,9 @@ export function telaEquipe(lojaId: string): Tela {
     if (outro) { f.erro = `Este CPF já é de ${s.equipe?.find(c => c.id === outro[0])?.nome ?? 'outra pessoa'} nesta loja.`; redesenhar(); return; }
     const telefone = f.telefone.replace(/\D/g, '');
     if (telefone && (telefone.length < 10 || telefone.length > 13)) { f.erro = 'Telefone deve ter DDD e número.'; redesenhar(); return; }
+    // Lista explícita de campos (a mesma das regras do banco): a pessoa lida traz o id, que o banco recusa.
     const antes = s.equipe?.find(c => c.id === f.id);
-    const dados: Colaborador = {
-      ...(antes ?? { historicoLojas: [] }),
-      nome: f.nome.trim().replace(/\s+/g, ' '), funcao: f.funcao.trim(), setor: f.setor, turnoPadrao: f.turnoPadrao,
-      sexo: f.sexo, consentimentoWhatsApp: f.consentimentoWhatsApp && !!telefone, ativo: ativo ?? antes?.ativo ?? true,
-      historicoLojas: antes?.historicoLojas ?? [],
-    };
+    const dados = cadastroParaGravar(antes, f, { ...(ativo !== undefined ? { ativo } : {}), temTelefone: !!telefone });
     s.salvando = true; redesenhar();
     try {
       await salvarColaborador(org, lojaId, f.id, dados, { cpf, telefone });

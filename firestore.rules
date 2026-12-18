@@ -246,8 +246,12 @@ service cloud.firestore {
         && (!('historicoLojas' in d) || (d.historicoLojas is list && d.historicoLojas.size() <= 50));
     }
 
+    // O dia só tem tipo, turno e a marca de mudança à mão. A marca `ferias` não entra: as férias vêm da
+    // caixa Férias, gravada pelo servidor (achado 2.1 da auditoria; o servidor também tira a marca).
     function celulaValida(c) {
-      return c is map && c.tipo in ['TURNO', 'FOLGA', 'AUSENCIA'] && c.turnoId is string;
+      return c is map && c.keys().hasOnly(['tipo', 'turnoId', 'manual'])
+        && c.tipo in ['TURNO', 'FOLGA', 'AUSENCIA'] && c.turnoId is string
+        && (!('manual' in c) || c.manual is bool);
     }
 
     function linhaValida(d) {

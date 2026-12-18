@@ -93,7 +93,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 | Empresa | E | servidor | `functions/src/empresa.ts` · `apps/web/src/telas/empresa.ts` |
 | Pessoas e acessos | E/members/{uid} | servidor | `functions/src/membros.ts` · `telas/empresa-pessoas.ts` |
 | Grupos de lojas | E/grupos/{grupo} | dono | `telas/empresa-grupos.ts` |
-| Jornadas | E/jornadas/{colab_semana} | servidor | `functions/src/coberturas.ts` |
+| Jornadas | E/jornadas/{lojaBase_colab_semana} | servidor | `functions/src/coberturas.ts` · `functions/src/entrada.ts` (`idDaJornada`) |
 | Coberturas | E/coberturas/{id} | servidor | `functions/src/coberturas.ts` · `telas/coberturas.ts` |
 | Disponibilidade | E/disponibilidade/{loja_semana} | servidor | `functions/src/coberturas.ts` |
 | Auditoria | E/auditoria/{id} | servidor | `functions/src/auditoria.ts` · `telas/historico.ts` |

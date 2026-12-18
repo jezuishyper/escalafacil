@@ -13,8 +13,8 @@ Você vê todas as lojas. Os gerentes montam e publicam; você acompanha e decid
 - Abre logo que você entra. Mostra a semana, que você troca pelas setas.
 - **No alto**, o resumo: quantas lojas publicaram, quantas têm problema que impede publicar, e quantas coberturas esperam resposta.
 - **Cada loja** aparece com a situação (Rascunho ou Publicada), o número de pessoas, o total de horas e o que falta:
-  - "X problemas impedem publicar": a escala ainda está fora da lei ou falta gente. Toque em **Revisar e publicar** para ver.
-  - "Tudo certo": a semana está publicada e dentro da lei.
+  - "X problemas impedem publicar": a escala tem algo fora das regras que o sistema confere, ou falta gente. Toque em **Revisar e publicar** para ver.
+  - "Nada a apontar": a semana está publicada e o sistema não achou problema nas regras que ele confere. O sistema ajuda a conferir e avisa; quem decide é a empresa (confira férias e feriados da cidade).
 - As lojas com problema aparecem primeiro.
 
 **O que olhar toda quinta ou sexta:** todas as lojas publicadas antes da segunda. Se alguma não estiver, fale com o gerente.
@@ -29,7 +29,7 @@ Fica em **Empresa > Pessoas e acessos**. São as pessoas que **entram no sistema
 | Gerente | A loja dele (normalmente 1) | Equipe, montar, publicar, pedir cobertura |
 | Só consulta | As lojas que você escolher | Ver escalas e baixar PDFs |
 
-- **Convidar pessoa:** nome, e-mail, papel e lojas. O sistema mostra um link para a pessoa criar a senha. **O link vale 1 hora**: mande na hora.
+- **Convidar pessoa:** nome, e-mail, papel e lojas. A pessoa recebe no e-mail dela o link para criar a senha (**vale 1 hora**; vencido, ela usa "Esqueci a senha" na tela de entrar). Ao entrar, ela aceita o convite, e só então o acesso começa. Até lá, aparece "Convite pendente" na lista.
 - **Alterar:** muda o papel ou as lojas.
 - **Desligar:** a pessoa não entra mais. O que ela fez continua no histórico.
 

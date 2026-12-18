@@ -8,7 +8,7 @@
     "sementes:emulador": "node sementes/carregar.ts --destino emulador",
     "sementes:dev": "node sementes/carregar.ts --destino dev",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "firebase emulators:exec --only auth,firestore,storage --project demo-escalafacil \"vitest run\"",
+    "test": "firebase emulators:exec --only auth,firestore,storage --project demo-escalafacil \"vitest run --no-file-parallelism\"",
     "admin:dev": "node admin.ts --destino dev",
     "acompanhamento": "node acompanhamento/acompanhamento.ts",
     "producao:preparar": "bash producao/preparar.sh",
@@ -21,6 +21,7 @@
     "semente:admin": "node sementes/admin-exemplos.ts",
     "semente:piloto:dev": "npm run build -w @escalafacil/motor --prefix .. && node sementes/piloto/executar.mjs --destino dev",
     "cpf:remover-invalido:dev": "npm run build -w @escalafacil/motor --prefix .. && node manutencao/remover-cpf-invalido.ts --destino dev",
+    "jornadas:migrar:dev": "node manutencao/migrar-jornadas.ts --destino dev",
     "empresa:remover": "node manutencao/remover-empresa.ts"
   },
   "dependencies": {

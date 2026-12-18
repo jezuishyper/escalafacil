@@ -71,6 +71,7 @@ export function telaEntrar(): Tela {
                 <button type="button" class="link" data-acao="esqueci">Esqueci a senha</button>
               </div>
               <p class="muted">Recebeu um convite? Abra o link do convite para criar sua senha e depois entre aqui.</p>
+              <p class="muted">Problemas para entrar? Fale com o suporte: suporteescalafacil5x2@gmail.com</p>
             </form>`}
           </main>
         </div>`;

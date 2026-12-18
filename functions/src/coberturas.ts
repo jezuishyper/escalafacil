@@ -218,7 +218,7 @@ export async function aprovarCobertura(ctx: Contexto, dados: { org?: unknown; id
     // Com a loja na chave, a jornada lida é sempre da mesma pessoa. Se não for, o documento está torto:
     // recusar em vez de juntar as horas de duas pessoas (achado 1.2).
     if (atual && (atual.lojaBase !== c.lojaBase || atual.colaboradorId !== c.colaboradorId)) {
-      throw erro('failed-precondition', 'As horas desta pessoa em outras lojas estão guardadas de um jeito que não confere. Peça ajuda ao suporte antes de aprovar.');
+      throw erro('failed-precondition', 'As horas desta pessoa em outras lojas estão guardadas de um jeito que não confere. Peça ajuda ao suporte (suporteescalafacil5x2@gmail.com) antes de aprovar.');
     }
     const minutos = { ...(atual?.minutosPorLoja ?? {}) };
     minutos[c.lojaDestino] = (minutos[c.lojaDestino] ?? 0) + minutosLiquidos(nova);

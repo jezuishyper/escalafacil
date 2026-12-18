@@ -114,8 +114,13 @@ Pode ser no console (🔑 Jezuis) ou pela API (🤖 Claude, com o seu ok). Os tr
 
 ## 5. Nome público, remetente e e-mail de suporte · 🔑 Jezuis · Volta: ✅
 
-1. **Nome público:** Console → engrenagem → **Configurações do projeto** → **Geral** → "Nome voltado ao público" → **EscalaFácil**. É o que entra no assunto do e-mail (`%APP_NAME%`); no dev aparecia `project-…` antes da troca.
-2. **E-mail de suporte:** na mesma tela, "E-mail de suporte". O Firebase só deixa escolher e-mails de quem é membro do projeto (ou um grupo do Google que você administra). Se o e-mail da marca não aparecer na lista, fique com o seu por enquanto e anote.
+**Feito em 18/12/2026.** No prod a seção "Configurações públicas" só apareceu depois de criar a marca no Google Cloud (o app da Web sozinho não bastou):
+- Firebase → Configurações do projeto → Geral: app da Web **"EscalaFácil web"** registrado, sem Hosting (o site não mudou);
+- Google Cloud → **Google Auth Platform → Branding**: nome do app **EscalaFácil**, público externo, em modo de teste, sem escopos, sem publicar nem pedir verificação; e-mail de suporte do usuário: o Gmail do Jezuis (o Google só aceita o da conta logada ou um Grupo do Google); contato do desenvolvedor: **suporteescalafacil5x2@gmail.com**;
+- Firebase → Configurações do projeto → Geral → Configurações públicas: "Nome exibido ao público" ficou **EscalaFácil**.
+
+1. **Nome público:** o "Nome exibido ao público" é o que entra no assunto do e-mail (`%APP_NAME%`); no dev aparecia `project-…` antes da troca.
+2. **E-mail de suporte:** o do suporte para quem usa o app é **suporteescalafacil5x2@gmail.com** (guias e mensagens). O campo do Google fica com o Gmail do Jezuis.
 3. **Nome do remetente:** Authentication → **Modelos** → "Redefinição de senha" → editar → "Nome do remetente": **EscalaFácil**. No dev a edição está **travada** pelo Firebase ("As atualizações de modelos de e-mail não estão disponíveis para este projeto"); no prod deve acontecer o mesmo. Se travar, siga: o convite chega com o remetente padrão e cai no spam (pendência 2 do estado; os guias já avisam).
 
 **Conferir:** o assunto do primeiro convite de domingo diz "EscalaFácil" e não `project-…`.

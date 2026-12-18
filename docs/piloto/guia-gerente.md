@@ -64,4 +64,4 @@ O EscalaFácil monta a escala da semana e confere a lei por você. Você revisa,
 - Quem escolhe a pessoa de outra loja e aprova é o supervisor ou o dono. Você acompanha a situação na mesma tela.
 - Pedido, aprovação e cancelamento têm o botão **Enviar pelo WhatsApp**, para avisar quem precisa.
 
-**Algo deu errado?** Tire um print e mande no grupo do piloto, dizendo a loja e o que você tentou fazer. Veja o [feedback.md](feedback.md).
+**Algo deu errado?** Tire um print e mande no grupo do piloto, dizendo a loja e o que você tentou fazer. Sem WhatsApp à mão? Mande para o e-mail de suporte: **suporteescalafacil5x2@gmail.com**. Veja o [feedback.md](feedback.md).

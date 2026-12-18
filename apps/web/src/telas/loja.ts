@@ -189,7 +189,7 @@ export function telaLoja(lojaId: string): Tela {
       if (s.loja === null) return falhou('Loja não encontrada ou sem acesso.');
       if (s.loja === undefined || s.salva === undefined) return carregando('Carregando a loja...');
       const c = s.rascunho;
-      if (!c) return falhou('A configuração desta loja não foi encontrada. Fale com o suporte.');
+      if (!c) return falhou('A configuração desta loja não foi encontrada. Fale com o suporte: suporteescalafacil5x2@gmail.com.');
       const l = s.loja;
       return `
         <div class="between">

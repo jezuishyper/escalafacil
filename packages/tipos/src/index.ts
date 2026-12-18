@@ -280,6 +280,25 @@ export type CanalDeEnvio = 'compartilhar' | 'whatsapp-web';
  * orgs/{org}/lojas/{loja}/envios/{id} — registro de que alguém enviou pelo app. Não prova que a
  * mensagem chegou: só que o app abriu o envio. Escreve: servidor.
  */
+/**
+ * linksPdf/{id}: o que um link de PDF abre, com quem pediu (achado 1.4). O link leva só o id, assinado.
+ * Só o servidor lê e grava; ao abrir, ele confere a validade e se quem pediu ainda tem acesso à loja.
+ */
+export type LinkDoPdf = {
+  org: string;
+  loja: string;
+  semana: DataIso;
+  versao: number;
+  /** Sem ele, é o PDF da loja. */
+  colaboradorId?: string;
+  nomeArquivo: string;
+  /** uid de quem pediu o link. */
+  pedidoPor: string;
+  para: 'app' | 'whatsapp';
+  criadoEm: Carimbo;
+  expiraEm: Carimbo;
+};
+
 export type Envio = {
   quem: string;
   quemNome: string;
@@ -384,6 +403,8 @@ export type VisaoGeralDaPlataforma = {
   receitaPrevista: number;
   /** Quanto as empresas em teste pagariam, se virassem clientes hoje. */
   receitaEmTeste: number;
+  /** Empresas em teste com o "teste até" no passado: o fim do teste não muda nada sozinho (achado 3.4). */
+  testeVencido: number;
 };
 
 export type EmpresaNaLista = {
@@ -399,6 +420,8 @@ export type EmpresaNaLista = {
   entrouEm: string;
   /** Último acesso do dono (ISO), se já entrou alguma vez. */
   ultimoAcessoDono?: string;
+  /** Em teste, com o "teste até" no passado (achado 3.4): o painel destaca para o admin decidir. */
+  testeVencido?: boolean;
 };
 
 export type FichaDaEmpresa = EmpresaNaLista & {

@@ -2,7 +2,7 @@
 // Camada 1: cada problema do motor em linguagem simples, com o botão para corrigir.
 // Camada 3: avisos de calendário (semana não publicada, feriado chegando, pessoa perto do limite).
 // Funções puras: recebem o que a tela já calculou.
-import { escolherPacote, formatarHoras, NOMES_DIAS_COMPLETOS, somarDias, type DiaDaLoja, type EntradaMotor, type Falta, type Problema, type ResumoSemana } from '@escalafacil/motor';
+import { escolherPacote, formatarHoras, NOMES_DIAS_COMPLETOS, somarDias, validarSemana, type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type Problema, type ResumoSemana } from '@escalafacil/motor';
 import type { Semana } from '@escalafacil/tipos';
 
 /** O que o botão do item faz. A tela decide como executar. */
@@ -57,11 +57,34 @@ export function explicarProblemas(problemas: Problema[], nomes: Record<string, s
 
 const comQuantas = (n: number, nome: string, mensagem: string) => (n > 1 ? `${n} pessoas: ${mensagem.charAt(0).toLowerCase()}${mensagem.slice(1)}` : `${nome}: ${mensagem}`);
 
+/** Quando a pessoa trabalha em outra loja, o aparelho não vê o horário de lá: não dá para dizer que não há nada (achado 4.1). */
+export const CONFERENCIA_INCOMPLETA = 'Não achei problema nas regras que confiro aqui. O descanso entre lojas o servidor confere ao publicar.';
+
+/**
+ * O que a correção sugerida resolve e o que ainda sobra de bloqueio, conferido pelo motor com a semana corrigida
+ * (achado 4.2). A janela de Corrigir mostra as duas listas, em vez de prometer que a semana fica certa.
+ */
+export function efeitoDaCorrecao(entrada: EntradaMotor, colab: string, r: { semana: Celula[]; semanaSeguinte?: Celula[] | undefined }): { resolve: string[]; sobra: string[] } {
+  const daPessoa = (p: Problema) => p.colaboradorId === colab && p.gravidade === 'bloqueia';
+  const antes = validarSemana(entrada).problemas.filter(daPessoa);
+  const depois = validarSemana({
+    ...entrada,
+    semana: { ...entrada.semana, [colab]: r.semana },
+    ...(r.semanaSeguinte ? { semanaSeguinte: { ...entrada.semanaSeguinte, [colab]: r.semanaSeguinte } } : {}),
+  }).problemas.filter(daPessoa);
+  return {
+    resolve: [...new Set(antes.filter(p => !depois.some(q => q.regra === p.regra)).map(p => p.mensagem))],
+    sobra: [...new Set(depois.map(p => p.mensagem))],
+  };
+}
+
 /** O que a janela de publicar diz. Nunca afirma que a semana está na lei: diz o que foi conferido e o que não foi. */
-export function textoParaPublicar(o: { alertas: number; semExternas: boolean }): string {
+export function textoParaPublicar(o: { alertas: number; semExternas: boolean; foraSemHorario?: boolean }): string {
   const trava = 'Depois de publicada, só muda reabrindo com um motivo.';
   if (o.alertas) return `Nada impede publicar, mas confira antes ${o.alertas === 1 ? 'este ponto' : 'estes pontos'} de atenção. ${trava}`;
   if (o.semExternas) return `Não deu para conferir aqui as horas em outras lojas. O servidor confere de novo ao publicar. ${trava}`;
+  // O app recebe das outras lojas só os minutos, sem o horário: o descanso entre lojas fica para o servidor (achado 4.1).
+  if (o.foraSemHorario) return `${CONFERENCIA_INCOMPLETA} ${trava}`;
   return `Não achei nada fora das regras que o EscalaFácil confere, e os mínimos estão cobertos. Confira férias e feriados da sua cidade. ${trava}`;
 }
 

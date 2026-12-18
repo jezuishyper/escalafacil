@@ -15,6 +15,9 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 - Coberturas: pedir, aprovar, recusar e cancelar com motivo. Quem vem cobrir conta no mínimo do setor da loja de destino.
   - Quem pode vir sai de `disponiveisParaCobrir`: só nome, função e como a pessoa está no dia na loja dela. Nunca abre a equipe, o cadastro ou as férias da outra loja.
   - `pedirCobertura` responde a mesma mensagem e o mesmo código para id que não existe, pessoa desligada, de férias ou loja fora do grupo (achado 1.1).
+  - `aprovarCobertura` confere de novo o grupo (2.5).
+  - Desligar a pessoa (o app grava `ativo: false`) dispara `cancelarCoberturasDeQuemSaiu`. O gatilho cancela as coberturas dela de hoje em diante, com o motivo e `canceladaPor: 'sistema'`, e tira os dias da jornada; o turno que já começou fica (2.4).
+  - O núcleo do cancelamento é `desfazerCobertura`, o mesmo de `cancelarCobertura`.
 - Jornada na chave `{lojaBase}_{colaborador}_{semana}` (`idDaJornada` em `entrada.ts`): o id do colaborador só é único dentro da loja. A aprovação recusa jornada lida com outra `lojaBase` (achado 1.2, PR #12).
 - Loja nova recebe os feriados `nacional_`, `{uf}_` e `{cidadeId}_` do ano e do seguinte, quando existem.
 - Segredos só no Secret Manager (`defineSecret`), nunca no código.
@@ -23,12 +26,15 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 - Convite (`convidarMembro`) e dono do cadastro (`criarEmpresa`) nascem como **convite pendente** (`ativo: false`, `convitePendente`), sem acesso, até a pessoa aceitar com a conta dela (`aceitarConvite`; `recusarConvite` apaga). A resposta é igual para conta nova e conta que já existe, e o link de criar a senha **nunca** volta para quem convida: vai pelo e-mail do Firebase (`ctx.correio`) para conta nova e para conta que existe sem o e-mail confirmado (achados 3.1 e 1.5, PR #14; 6.1, PR #18). Aceitar e recusar exigem o e-mail confirmado (`emailVerified`): conta criada por outra pessoa pelo cadastro aberto do Auth não entra. Criar a senha pelo link confirma o e-mail. O dono não ativa um convite pendente; desligar cancela.
 
 ## PDFs e links
+- Na loja suspensa, `gerarPdfDaSemana` recusa antes de gerar, e o gerador não troca um PDF pronto por "bloqueado" (3.2, PR #21).
 - PDF da loja e individual gerados no servidor só da publicação (que guarda a "folha"); versão antiga marcada "substituída"; loja suspensa não gera. Download só por link assinado (15 min no app, 24 h no WhatsApp).
 - Links assinados com HMAC e a chave `CHAVE_LINKS_PDF` do Secret Manager (`functions/src/links.ts`); a função `baixarPdf` entrega em `/pdf/<token>`.
+- Link novo é opaco (`p.<id>.<assinatura>`, 1.4, PR #23): o que ele abre e quem pediu ficam em `linksPdf/{id}`; ao abrir, o servidor confere se quem pediu ainda é membro ativo com acesso à loja (senão, 403 "Link sem acesso"). O link antigo (conteúdo em base64) continua abrindo até vencer. Loja suspensa não trava o link: ela fica só para consulta (3.2). Os registros vencidos ficam no banco até haver uma política de TTL em `expiraEm` (configuração do Jezuis).
 - Antes do prod: criar o segredo `CHAVE_LINKS_PDF` lá e mover `telefone` de colaboradores para documentos, se houver.
 
 ## Admin da plataforma e assinaturas
 - Painel em `#/admin`: visão geral, empresas (busca e filtro), ficha (lojas e faixas, dono, uso em 8 semanas, linha do tempo) com ações (sempre com motivo e auditoria) e saúde (erros das funções em 24 h e 7 dias, pelo Cloud Monitoring). Só números: o admin não vê nome, CPF nem escala de funcionário.
+- Empresa suspensa ou cancelada fica só para consulta também no que é da empresa: `empresaGravavel` (`assinaturas.ts`) em convidar, alterar acesso (desativar continua), criar loja e modo de equipe (3.3, PR #21). O fim do teste não suspende sozinho; o painel marca "Teste vencido" (3.4).
 - Situação da empresa em `assinaturas/{org}`, espelhada nas lojas. Preços em `functions/src/precos.json` (valores de exemplo). `functions/src/asaas.ts` é o lugar da Etapa 8.
 - Duas etapas obrigatórias para o admin (aplicativo autenticador, TOTP), com 10 códigos de recuperação (página Segurança e "Perdi o celular" no login; sem códigos, `npm run admin:recuperar -w scripts`). O dev já está no Firebase Authentication com Identity Platform e TOTP ligado. **Antes do prod:** fazer o mesmo lá (não tem volta) e, depois de entrar, gerar os códigos.
 

@@ -16,7 +16,7 @@ afterAll(async () => { await amb.cleanup(); });
 
 const db = (uid: string) => amb.authenticatedContext(uid).firestore();
 
-describe('ACHADO 1.3: disponibilidade de qualquer loja é lida por gerente de outra loja', () => {
+describe('CORRIGIDO 1.3: ninguém lê a caixa Disponibilidade pelo navegador', () => {
   beforeEach(async () => {
     // A caixa guarda nome, função e horas livres (packages/tipos/src/index.ts:87). Hoje nenhuma função grava nela;
     // o documento entra aqui como o servidor gravaria.
@@ -26,11 +26,13 @@ describe('ACHADO 1.3: disponibilidade de qualquer loja é lida por gerente de ou
       });
     });
   });
-  it('gerente só da loja1 (e o da loja3, suspensa) leem a disponibilidade da loja2, mesmo com a empresa em equipes independentes', async () => {
-    await assertSucceeds(getDoc(doc(db('ger1'), 'orgs/A/disponibilidade/loja2_2026-12-14')));
-    await assertSucceeds(getDoc(doc(db('ger3'), 'orgs/A/disponibilidade/loja2_2026-12-14')));
-    // E listam a caixa inteira, de todas as lojas.
-    await assertSucceeds(getDocs(collection(db('ger1'), 'orgs/A/disponibilidade')));
+  it('nem o gerente de outra loja, nem o da loja suspensa, nem o dono leem ou listam a caixa', async () => {
+    // Antes, a regra só olhava o papel: o gerente da loja1 (e o da loja3, suspensa) lia a disponibilidade da loja2.
+    // Quem pode vir cobrir sai agora da função disponiveisParaCobrir (só nome, função e o dia; achado 1.1).
+    for (const uid of ['ger1', 'ger3', 'dono_a']) {
+      await assertFails(getDoc(doc(db(uid), 'orgs/A/disponibilidade/loja2_2026-12-14')));
+      await assertFails(getDocs(collection(db(uid), 'orgs/A/disponibilidade')));
+    }
   });
   it('(o papel leitura e a outra empresa não leem: a regra só olha o papel, não a loja)', async () => {
     await assertFails(getDoc(doc(db('leit1'), 'orgs/A/disponibilidade/loja2_2026-12-14')));

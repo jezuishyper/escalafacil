@@ -159,14 +159,14 @@ Resultado em 18/12/2026: 20 de 20 e 6 de 6 passando. Os tipos dos dois pacotes e
 - **Testes:** `tests/regras/auditoria-gravacoes.test.ts`, "ACHADO 2.3 (parte do banco)" (2 testes); `functions/testes/auditoria-gravacoes.test.ts`, "ACHADO 2.3".
 - **Correção sugerida:** nas regras, tipo e tamanho de cada campo do cadastro (`funcao` texto até 80, `setor` e `turnoPadrao` texto até 60, os dois contadores inteiros de 0 a 60, `semanaDoHistorico` data). Na configuração, `pacoteRegras` igual ao que está gravado (`request.resource.data.pacoteRegras == resource.data.pacoteRegras`: só o servidor troca) e `anteciparFase40h` booleano. O conteúdo dos turnos (horário `^[0-2][0-9]:[0-5][0-9]$`, pausa inteira) fica melhor num conferidor do servidor ou numa regra com os primeiros itens, porque as regras não fazem laço.
 
-#### 2.4 · Baixo · Desligar não fecha a cobertura aprovada da pessoa
+#### 2.4 · Baixo · Desligar não fecha a cobertura aprovada da pessoa · **Corrigido no PR #20** (gatilho `cancelarCoberturasDeQuemSaiu`: cancela as coberturas de hoje em diante, tira da jornada e registra)
 - **Onde:** `apps/web/src/dados/equipe.ts:34-45` (desligar só grava `ativo: false`), `functions/src/folha.ts:38-44` (quem vem cobrir sai das coberturas aprovadas, sem olhar se a pessoa ainda está na equipe).
 - **O que acontece:** a Ana, da loja1, tem cobertura aprovada no sábado na loja2. Ela é desligada. A cobertura continua "aprovada", a jornada continua com as horas dela, e a loja2 publica com a Ana em "quem vem cobrir" no PDF. Ninguém é avisado. (O pedido ainda não aprovado de quem foi desligado é recusado na aprovação: bloco OK do mesmo teste.)
 - **Por que é baixo:** não quebra regra da lei nem vaza dado; é um PDF que promete alguém que não vem, e a loja2 pode contar com ela no mínimo do setor.
 - **Teste:** `functions/testes/auditoria-gravacoes.test.ts`, "ACHADO 2.4" (2 testes: o achado e o OK).
 - **Correção sugerida:** desligar pelo servidor (uma função `desligarColaborador`), que cancela com motivo as coberturas pedidas e aprovadas a partir de hoje, tira os dias da jornada e avisa as duas lojas, como `cancelarCobertura` já faz. Ou, mais simples, a tela de desligar listar as coberturas futuras e pedir para cancelar antes.
 
-#### 2.5 · Baixo · Apagar o grupo não desfaz o pedido de cobertura em aberto
+#### 2.5 · Baixo · Apagar o grupo não desfaz o pedido de cobertura em aberto · **Corrigido no PR #20** (aprovar confere o grupo de novo; recusar continua livre)
 - **Onde:** `firestore.rules:98` (o dono apaga o grupo sem condição), `functions/src/coberturas.ts:46-48` (o grupo é conferido no pedido) e `:116-175` (não é conferido de novo na aprovação).
 - **O que acontece:** a loja2 pede a Ana da loja1. O dono apaga o grupo das duas lojas. Um pedido novo é recusado ("mesmo grupo"), mas o supervisor ainda aprova o antigo, entre duas lojas que já não dividem a equipe.
 - **Por que é baixo:** quem aprova é o dono ou um supervisor das duas lojas, que pode tudo nelas; não quebra a lei (o motor confere as duas lojas). É uma regra do produto que deixa de valer.

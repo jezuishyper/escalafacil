@@ -51,7 +51,7 @@ Resultado em 18/12/2026: 10 de 10 e 2 de 2 passando. Os tipos dos dois pacotes e
 
 ### Achados
 
-#### 6.1 · Alto · Cadastro aberto no Auth: quem cria antes a conta com o e-mail de um futuro dono ou gerente entra na empresa com a senha dele
+#### 6.1 · Alto · Cadastro aberto no Auth: quem cria antes a conta com o e-mail de um futuro dono ou gerente entra na empresa com a senha dele · **Código corrigido no PR #18** (falta a configuração)
 - **Configuração (prova):** a configuração do Auth dos dois projetos (`identitytoolkit.googleapis.com/admin/v2/projects/<id>/config`) vem com `client.permissions: {}`, ou seja, sem `disabledUserSignup`: a criação de conta pelo navegador está **ligada** no dev e no prod. Qualquer pessoa cria uma conta com a chave pública que o próprio site serve em `/__/firebase/init.json`.
 - **Código:** `functions/src/comum.ts:69-77` (`contaPorEmail`: conta que já existe volta sem link e é usada como está, sem olhar se o e-mail foi confirmado nem quem criou a conta), usado por `criarEmpresa` (`functions/src/empresa.ts:24`) e `convidarMembro` (`functions/src/membros.ts:33`). As regras não olham `email_verified` (`firestore.rules:47-49` só para o admin).
 - **O que acontece:** alguém que sabe ou adivinha o e-mail que vai ser usado (o do dono que o admin vai cadastrar, ou o de um gerente que o dono vai convidar: `gerente.loja@empresa`) cria a conta antes, com a senha dele. Quando o admin cria a empresa (ou o dono convida), a conta já existe: não sai link, ninguém é avisado, e o membro é gravado com o uid de quem criou. Ele entra com a própria senha e vê tudo o que o papel deixa: equipe, escalas e CPFs da loja ou, como dono, da empresa inteira. Como dono, ainda convida uma conta só dele como segundo dono, e o acesso fica mesmo depois que o dono de verdade usar "esqueci a senha".
@@ -61,6 +61,14 @@ Resultado em 18/12/2026: 10 de 10 e 2 de 2 passando. Os tipos dos dois pacotes e
 - **Correção sugerida:**
   - **Configuração (sábado):** no prod, depois de ligar o Identity Platform, desligar a criação de conta (Authentication → Configurações → Ações do usuário → "Ativar criação de conta"; ou `client.permissions.disabledUserSignup: true`). O servidor cria as contas pelo Admin SDK, que não depende disso, e o app nunca cria conta. Pensar também em desligar "Ativar exclusão" (a pessoa apagar a própria conta). O mesmo no dev, antes, para testar um convite.
   - **Código:** em `contaPorEmail`, não aproveitar conta que já existe sem e-mail confirmado e sem nunca ter entrado: tratar como convite pendente (ver 1.5) ou recusar com uma mensagem para o admin. Nas regras, `request.auth.token.email_verified == true` em `membro()` fecha o resto, mas só depois de conferir que as contas criadas pelo servidor ficam com o e-mail confirmado ao definir a senha pelo link.
+
+- **Corrigido no PR #18 (código):**
+  - Desde o PR #14 (3.1 e 1.5), todo convite nasce pendente e só a conta do e-mail convidado o aceita.
+  - Agora, aceitar ou recusar exige o **e-mail confirmado** (`meuConvite` em `functions/src/membros.ts`).
+  - Uma conta que já existe **sem** o e-mail confirmado também recebe o link de criar a senha (`contaPorEmail` em `functions/src/comum.ts`). Quem abre o link é a dona do e-mail: ela define a senha, a conta fica confirmada e a senha de quem criou a conta antes para de valer. Teste com o link de verdade no emulador.
+  - Conta já confirmada continua sem receber nada.
+  - O bloco virou "CORRIGIDO 6.1", com 3 testes. Nas regras, o bloco virou "POR DESENHO 6.1 (parte do banco)": `email_verified` em `membro()` fica como camada a mais, depois de conferir as contas do dev.
+- **Falta (configuração, com o Jezuis):** desligar a criação de conta no Auth do dev e do prod, como na correção sugerida acima.
 
 #### 6.2 · Baixo · App Check desligado: nenhuma função chamável o exige, e o Firestore e o Storage também não
 - **Configuração (prova):** a API do App Check (`firebaseappcheck.googleapis.com`) está **desligada** no dev e no prod ("has not been used in project … or it is disabled"): não há App Check em nenhum serviço, nem em modo de observação. O prod não tem nenhum app web registrado (`/__/firebase/init.json` do prod vem sem `appId`), e o App Check precisa de um. As chaves de API dos dois projetos não têm restrição de site (`browserKeyRestrictions: {}`).
@@ -86,12 +94,17 @@ Resultado em 18/12/2026: 10 de 10 e 2 de 2 passando. Os tipos dos dois pacotes e
 - **Testes:** `functions/testes/auditoria-config.test.ts`, "ACHADO 6.4" (2 testes).
 - **Correção sugerida:** no `gerarPdf`, não refazer se o PDF da publicação estiver `pronto` (ou só depois de alguns minutos do `geradoEm`), e registrar na Auditoria. No `convidarMembro`, um limite por empresa e por dia (um contador na própria empresa, na mesma transação). Um limite geral por uid (contador por minuto num documento do servidor) cobre o resto, inclusive o `pedirCobertura` do 1.1.
 
-#### 6.5 · Médio · "Reenviar convite" dá ao admin o link de senha de um dono que nunca entrou, numa empresa que já tem dados
+#### 6.5 · Médio · "Reenviar convite" dá ao admin o link de senha de um dono que nunca entrou, numa empresa que já tem dados · **Corrigido no PR #14**
 - **Onde:** `functions/src/admin.ts:27` (a ficha pega o primeiro dono ativo, `limit(1)`, pela ordem do uid), `:230-243` (dono que nunca entrou: o link de definir senha volta para o admin).
 - **O que acontece:** o dono de verdade já usa o app e põe a sócia como segunda dona; ela ainda não entrou. O admin pede "reenviar convite" (com motivo): a ficha escolhe a sócia, e o link de senha dela vem para o admin. Com o link, o admin define a senha da sócia, entra como dona e vê a equipe e os CPFs da empresa. A Auditoria da empresa registra "gerou um novo convite para o dono", com o e-mail, mas o dono só vê se olhar o Histórico.
 - **Por que é médio:** quebra a regra do painel ("o admin nunca vê nomes, CPFs ou escalas"), mas precisa do admin agindo de má-fé (ou da conta dele tomada, o que exige senha e TOTP) e de uma empresa com um segundo dono que ainda não entrou. O comentário do código (`:226-229`) só pensou no dono que já entrou.
 - **Teste:** `functions/testes/auditoria-config.test.ts`, "ACHADO 6.5".
 - **Correção sugerida:** reenviar só se a empresa ainda não tem nenhum membro que já entrou (ou nenhuma pessoa na equipe), e escolher o dono pela data de criação, não pelo uid; nos outros casos, mandar o e-mail do Firebase para a caixa do dono (como já faz com quem entrou), nunca o link para o admin. Avisar o dono na tela inicial quando o admin fizer uma ação na empresa.
+
+- **Corrigido no PR #14** (junto com o 3.1):
+  - "reenviar convite" só manda o e-mail do Firebase para a caixa do dono e nunca devolve o link ao admin;
+  - a ficha escolhe o dono ativo e, sem ele, o pendente.
+  - O bloco virou "CORRIGIDO 6.5" no PR #18.
 
 #### 6.6 · Alto · O prod tem o cliente piloto cadastrado, mas sem as regras da lei e sem feriados: nenhuma semana publica e a loja não tem o Natal
 - **Configuração (prova):** leitura do Firestore do prod: `orgs` 1 (Supermercado Santana, criada em 17/12/2026 às 06:16 UTC, modo independentes), 1 loja em Gravatá com assinatura `teste`, 46 colaboradores ativos, 2 membros (dono e gerente), 0 documentos, 0 semanas. **`regras`: 0 documentos; `feriados`: 0; `convencoes`: 0.** A configuração da loja aponta para o pacote `2026-12` e tem **0 feriados** (4 turnos e 10 setores). Nenhum colaborador tem telefone ou CPF no cadastro (o "mover telefone para documentos" do módulo do servidor não é preciso).

@@ -20,7 +20,7 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 - Segredos só no Secret Manager (`defineSecret`), nunca no código.
 
 ## Convites
-- Convite (`convidarMembro`) e dono do cadastro (`criarEmpresa`) nascem como **convite pendente** (`ativo: false`, `convitePendente`), sem acesso, até a pessoa aceitar com a conta dela (`aceitarConvite`; `recusarConvite` apaga). A resposta é igual para conta nova e conta que já existe, e o link de criar a senha **nunca** volta para quem convida: vai pelo e-mail do Firebase (`ctx.correio`) só para conta nova (achados 3.1 e 1.5, PR #14). O dono não ativa um convite pendente; desligar cancela.
+- Convite (`convidarMembro`) e dono do cadastro (`criarEmpresa`) nascem como **convite pendente** (`ativo: false`, `convitePendente`), sem acesso, até a pessoa aceitar com a conta dela (`aceitarConvite`; `recusarConvite` apaga). A resposta é igual para conta nova e conta que já existe, e o link de criar a senha **nunca** volta para quem convida: vai pelo e-mail do Firebase (`ctx.correio`) para conta nova e para conta que existe sem o e-mail confirmado (achados 3.1 e 1.5, PR #14; 6.1, PR #18). Aceitar e recusar exigem o e-mail confirmado (`emailVerified`): conta criada por outra pessoa pelo cadastro aberto do Auth não entra. Criar a senha pelo link confirma o e-mail. O dono não ativa um convite pendente; desligar cancela.
 
 ## PDFs e links
 - PDF da loja e individual gerados no servidor só da publicação (que guarda a "folha"); versão antiga marcada "substituída"; loja suspensa não gera. Download só por link assinado (15 min no app, 24 h no WhatsApp).

@@ -1,4 +1,4 @@
-Última atualização: b287a57
+Última atualização: b344ca2
 
 # Estado atual do EscalaFácil
 
@@ -107,8 +107,14 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 - **Etapa 5, PDF e envio por WhatsApp** (17/12/2026, tag `etapa-5`; só no dev). Relatório: `docs/etapa-5/relatorio.md`. O celular saiu do cadastro e foi para Documentos (só dono e gerente).
 - **Etapa 4, app completo para o piloto** (17/12/2026, tag `etapa-4`). Medições em `docs/etapa-4/desempenho.md`. Férias por período, valendo em todas as semanas que ele toca. Telas em `.claude/rules/app-web.md`.
 
-## Dados no escalafacil-dev (empresa `piloto`)
+## Dados no escalafacil-dev (empresa `piloto` e as 2 de ensaio)
 - 7 lojas, 300 colaboradores, 15 logins (`@piloto.test`). Não rodar a semente de novo (ver `.claude/rules/scripts-e-ambientes.md`).
+- **Empresas de ensaio de duas empresas, que ficam no dev (decisão do Jezuis, 18/12/2026; não apagar):**
+  - `Rj5KSEgQzYuBaqYD9hpg` "Ensaio Duas Empresas A (Mercado)", loja "Loja Ensaio A";
+  - `ozGWKXbTN14d7HXBr9AQ` "Ensaio Duas Empresas B (Bistrô)", loja "Loja Ensaio B";
+  - as duas em Gravatá, com o mesmo dono: a conta `jezuishyper+teste3@gmail.com` ("Teste Dono Duas Empresas", uid `ppTje1txNdhDMu0nepqMP419Ecm1`), ativa nas duas, com a senha que só o Jezuis sabe;
+  - em cada loja, só dados de teste: 2 pessoas ("Ensaio A1/A2", "Ensaio B1/B2", sem CPF), 2 documentos com telefone que não existe (`81900000001` a `…04`) e o rascunho da semana de 21/12.
+  - **Servem para** ensaiar o caso do piloto (o mesmo dono do Santana e da Panini, uma empresa por CNPJ): a tela "Escolha a empresa", o "Trocar de empresa" e o isolamento entre as duas no app de verdade. Também servem para repetir esse ensaio depois de mudanças em convites, membros, regras do banco ou no menu da conta. Os testes automáticos do mesmo caso estão no PR #37 (emulador). Detalhes do ensaio na linha de 18/12 abaixo.
 - 18/12/2026, CPFs: o `remover-cpf-invalido` apagou os 300 CPFs com dígito errado da semente antiga. Dos 300 documentos, 225 ficaram com o telefone e 75 vazios; as telas leem os vazios sem quebrar (teste em `app-edicoes.test.ts`).
 - 18/12/2026, teste do PR #7: uma pessoa de teste foi criada, editada e desligada pelo app em Caruaru Centro e depois apagada pelo servidor (só esse cadastro; não tinha documento, escala nem férias). Adriana Almeida Cabral (`p001`) foi salva pelo app sem mudança e segue com os mesmos campos.
 - 18/12/2026, teste da senha mínima: o Claude rodou o `convidarMembro` (o código do servidor) desta máquina, como `dono@piloto.test`, para `jezuishyper+teste2@gmail.com` ("Teste Convite 2"), gerente da Delicatessen Gravatá. O Jezuis criou a senha pelo link (9 caracteres recusados, 10 aceitos); a conta está com o e-mail confirmado. O convite **não foi aceito**: o membro segue inativo, com convite pendente.

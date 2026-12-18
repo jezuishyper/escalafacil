@@ -140,7 +140,7 @@ describe('OK: os números do título saem do pacote da semana, não do texto', (
   });
 });
 
-describe('ACHADO 4.1: a explicação traz números fixos que não acompanham o pacote de regras', () => {
+describe('ACHADO 4.4: a explicação traz números fixos que não acompanham o pacote de regras', () => {
   // Hoje os dois pacotes têm 11h/35h/59h, 2 folgas, 2h de pausa e mulher a cada 2 domingos: o texto está certo.
   // Num pacote com outros números (outra fase ou convenção), o título segue o pacote e o texto, não.
   it('descanso de 12h no pacote: o título diz 12h e a explicação continua dizendo 11h', () => {
@@ -175,7 +175,7 @@ describe('ACHADO 4.1: a explicação traz números fixos que não acompanham o p
   });
 });
 
-describe('ACHADO 4.2: no modo compartilhada, o Escaleto diz que está tudo certo numa semana que o servidor recusa', () => {
+describe('ACHADO 4.1: no modo compartilhada, o Escaleto diz que está tudo certo numa semana que o servidor recusa', () => {
   // A Ana trabalha na loja2 na segunda até as 23h (cobertura aprovada) e aqui na terça às 7h: 8h de descanso.
   const semana = [F, T(), T(), T(), T(), F, F];
   const doServidor: HorasExternas = { ana: [{ data: '2027-01-04', lojaId: 'l2', inicio: '15:00', fim: '23:00', pausaMin: 60 }] };
@@ -204,7 +204,7 @@ describe('ACHADO 4.2: no modo compartilhada, o Escaleto diz que está tudo certo
   });
 });
 
-describe('ACHADO 4.3: "Corrigir" promete deixar a semana dentro da regra e ela continua bloqueada', () => {
+describe('ACHADO 4.2: "Corrigir" promete deixar a semana dentro da regra e ela continua bloqueada', () => {
   it('turno de 8h48 em 6 dias: a correção "dá certo", mas a semana corrigida ainda não pode ser publicada', () => {
     const e = entrada([T('g'), T('g'), T('g'), T('g'), T('g'), T('g'), F], { pessoa: { turnoPadraoId: 'g' } }); // a correção só usa o turno da pessoa
     const antes = validarSemana(e).problemas;
@@ -221,7 +221,7 @@ describe('ACHADO 4.3: "Corrigir" promete deixar a semana dentro da regra e ela c
   });
 });
 
-describe('ACHADO 4.4: textos do Escaleto que afirmam mais do que o sistema confere', () => {
+describe('ACHADO 4.3: textos do Escaleto que afirmam mais do que o sistema confere', () => {
   it('a janela de publicar diz que a semana "está dentro da regra" e que "o servidor confere tudo"', () => {
     expect(textoParaPublicar({ alertas: 0, semExternas: false })).toBe('A semana está dentro da regra e com os mínimos cobertos. Depois de publicada, só muda reabrindo com um motivo.');
     expect(textoParaPublicar({ alertas: 0, semExternas: true })).toContain('O servidor confere tudo e recusa se algo passar do limite.');

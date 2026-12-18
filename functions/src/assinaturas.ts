@@ -1,7 +1,7 @@
 // Caixa Assinatura (assinaturas/{org}): status, plano e condições da empresa, e o reflexo nas lojas.
 // Todo jeito de mudar o status passa por alterarAssinatura: o painel do admin (origem "admin") e,
 // na Etapa 8, o webhook do Asaas (origem "asaas", ver asaas.ts). Nenhum status apaga dado.
-import { Timestamp, type DocumentSnapshot, type Firestore, type Transaction } from 'firebase-admin/firestore';
+import { Timestamp, type DocumentReference, type DocumentSnapshot, type Firestore, type Transaction } from 'firebase-admin/firestore';
 import type { Assinatura, Carimbo, Empresa, Loja, MudancaDeStatus, OrigemDoStatus, StatusAssinatura, StatusEmpresa } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
 import { erro } from './comum.js';
@@ -35,6 +35,28 @@ export function assinaturaDeAntes(empresa: Partial<Empresa> | undefined, lojas: 
 
 export const lerAssinaturaDe = (snap: DocumentSnapshot, empresa: Partial<Empresa> | undefined, lojas: Loja[]): Assinatura =>
   (snap.data() as Assinatura | undefined) ?? assinaturaDeAntes(empresa, lojas);
+
+/**
+ * Empresa suspensa ou cancelada fica só para consulta: nada novo é gravado no que é da empresa (convites,
+ * acessos, lojas novas, modo de equipe; achado 3.3). As lojas já ficam só em leitura pelo espelho do status.
+ */
+export function exigirEmpresaGravavel(status: StatusEmpresa): void {
+  if (status === 'cancelada') throw erro('failed-precondition', 'A assinatura da empresa foi cancelada: ela fica só para consulta.');
+  if (status === 'suspensa') throw erro('failed-precondition', 'A assinatura da empresa está suspensa: ela fica só para consulta até ser regularizada.');
+}
+
+/** Lê o status da empresa (empresa de antes da Etapa 7: pelas lojas) e recusa se ela estiver suspensa ou cancelada. */
+export async function empresaGravavel(db: Firestore, org: string, tx?: Transaction): Promise<void> {
+  const ler = (r: DocumentReference) => (tx ? tx.get(r) : r.get());
+  const ass = await ler(db.doc(`assinaturas/${org}`));
+  let a = ass.data() as Assinatura | undefined;
+  if (!a) {
+    const consulta = db.collection(`orgs/${org}/lojas`);
+    const [empresa, lojas] = await Promise.all([ler(db.doc(`orgs/${org}`)), tx ? tx.get(consulta) : consulta.get()]);
+    a = assinaturaDeAntes(empresa.data() as Empresa | undefined, lojas.docs.map(d => d.data() as Loja));
+  }
+  exigirEmpresaGravavel(a.status);
+}
 
 /** Assinatura de uma empresa que acabou de ser criada (em teste). */
 export function assinaturaNova(plano: string, testeAte: string, agora: Date, quem: string): Assinatura {

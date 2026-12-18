@@ -38,7 +38,10 @@ describe('ACHADO 2.1 (parte do banco): a linha da semana aceita a marca de féri
   });
 });
 
-describe('ACHADO 2.2 (parte do banco): a linha da semana não confere se a pessoa existe e está na equipe', () => {
+// 2.2 corrigido no servidor: ao publicar, a linha de quem não está na equipe ativa recusa a publicação
+// (functions/testes/auditoria-gravacoes.test.ts, CORRIGIDO 2.2). As regras continuam aceitando estas
+// gravações por desenho: conferir a pessoa custaria um get() a mais por linha, e o servidor é o lugar certo.
+describe('POR DESENHO 2.2 (parte do banco): a linha da semana não confere se a pessoa existe e está na equipe', () => {
   it('gerente grava linha de um id sem cadastro na loja', async () => {
     await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/fantasma`)), linha(1, 'ger1')));
   });

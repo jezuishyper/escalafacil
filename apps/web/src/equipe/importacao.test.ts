@@ -106,6 +106,21 @@ describe('planilha modelo (docs/piloto/modelo-importacao.xlsx)', () => {
     expect(erros).toEqual([2, 3, 4].map(linha => ({ linha, mensagem: 'Linha de exemplo do modelo: apague esta linha antes de importar.' })));
   });
 
+  it('a recusa do EXEMPLO não liga para maiúsculas, minúsculas, acento nem espaços no começo', () => {
+    for (const nome of ['EXEMPLO – Ana', 'Exemplo – Ana', 'exemplo – Ana', ' EXEMPLO – Ana', '   Exemplo – Ana', '\tEXEMPLO – Ana', 'ÉXEMPLO – Ana']) {
+      expect(ehLinhaDeExemplo(nome)).toBe(true);
+    }
+    expect(ehLinhaDeExemplo('Ana Exemplo')).toBe(false);
+    const r = interpretar(lerCsv([
+      'Nome;Função;Setor',
+      'Exemplo – Ana Souza Lima;Operadora de caixa;Caixa',
+      ' EXEMPLO – Bruno Ferreira Alves;Açougueiro;Açougue',
+      'Ana Exemplo;Operadora de caixa;Caixa',
+    ].join('\n')), config);
+    expect(r.erros).toEqual([2, 3].map(linha => ({ linha, mensagem: 'Linha de exemplo do modelo: apague esta linha antes de importar.' })));
+    expect(r.linhas.map(l => l.nome)).toEqual(['Ana Exemplo']);
+  });
+
   it('o exemplo não traz CPF válido', () => {
     expect(EXEMPLO.every(l => ehLinhaDeExemplo(l[0] ?? ''))).toBe(true);
     expect(EXEMPLO.map(l => (l[6] ?? '').replace(/\D/g, '')).filter(Boolean).some(cpfValido)).toBe(false);
@@ -253,6 +268,24 @@ describe('relatório de erros por linha', () => {
     expect(cpfValido(CPF_A_ERRADO)).toBe(false);
     expect(cpfValido('12345678900')).toBe(false);
     expect(cpfValido('11111111111')).toBe(false);
+  });
+
+  // 000.000.000-00 a 999.999.999-99 passam na conta dos dígitos verificadores: o validador recusa à parte.
+  const REPETIDOS = Array.from({ length: 10 }, (_, d) => String(d).repeat(11));
+
+  it('CPF: recusa as 10 sequências de dígito repetido, que passam na conta dos dígitos', () => {
+    expect(REPETIDOS).toHaveLength(10);
+    for (const cpf of REPETIDOS) {
+      expect(cpfDeTeste(cpf.slice(0, 9))).toBe(cpf); // só a conta aceitaria
+      expect(cpfValido(cpf)).toBe(false);
+    }
+  });
+
+  it('importação: as 10 sequências repetidas viram "CPF inválido", com ou sem pontos', () => {
+    const linhas = REPETIDOS.map((cpf, i) => `Pessoa ${i};Caixa;Caixa;;;${i % 2 ? cpf : formatarCpf(cpf)}`);
+    const r = interpretar(lerCsv(['Nome;Função;Setor;Turno;Sexo;CPF', ...linhas].join('\n')), config);
+    expect(r.linhas).toEqual([]);
+    expect(r.erros).toEqual(REPETIDOS.map((_, i) => ({ linha: i + 2, mensagem: 'CPF inválido: confira os números.' })));
   });
 
   it('CSV com vírgula, aspas e quebra de linha dentro do campo', () => {

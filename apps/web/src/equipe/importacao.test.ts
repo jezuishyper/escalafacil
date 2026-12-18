@@ -1,8 +1,9 @@
+import { cpfValido } from '@escalafacil/motor';
 import type { ConfigLoja } from '@escalafacil/tipos';
 import * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
 import {
-  cpfValido, ehLinhaDeExemplo, formatarCpf, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, modeloCsv, planejar, type Existente, type GravacaoDePessoa,
+  ehLinhaDeExemplo, formatarCpf, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, modeloCsv, planejar, type Existente, type GravacaoDePessoa,
 } from './importacao.js';
 import { EXEMPLO, TITULOS, planilhaModelo } from './modelo-planilha.js';
 import { readFileSync } from 'node:fs';

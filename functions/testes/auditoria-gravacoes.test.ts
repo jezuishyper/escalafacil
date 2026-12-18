@@ -12,7 +12,7 @@ import { criarEmpresa } from '../src/empresa.js';
 import { criarLoja } from '../src/lojas.js';
 import { modeloDaEscala } from '../src/modelos/modelo.js';
 import { publicarSemana } from '../src/publicar.js';
-import { F, T, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
+import { F, T, aceitar, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
 
 const SEMANA = '2027-01-04'; // segunda; sem feriado
 const lojaDados = (nome: string) => ({ nome, cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio' });
@@ -32,6 +32,7 @@ async function montarEmpresa(): Promise<void> {
   ({ org, lojaId: loja1 } = await criarEmpresa(ctxAdmin(), {
     nome: 'Mercado Bom', cnpjRaiz: '12345678', loja: lojaDados('Centro'), dono: { email: 'dono@teste.com', nome: 'dono' },
   }));
+  await aceitar('dono', org);
   ({ lojaId: loja2 } = await criarLoja(ctx('dono'), { org, loja: lojaDados('Bairro') }));
   const membros = { sup: ['supervisor', [loja1, loja2]], g1: ['gerente', [loja1]], g2: ['gerente', [loja2]] } as const;
   for (const [uid, [papel, lojas]] of Object.entries(membros)) {

@@ -11,7 +11,7 @@ import { criarLoja } from '../src/lojas.js';
 import { alterarAcesso, convidarMembro } from '../src/membros.js';
 import { aoPublicar } from '../src/pdf.js';
 import { publicarSemana } from '../src/publicar.js';
-import { AGORA, F, T, balde, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
+import { AGORA, F, T, aceitar, balde, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
 
 const SEMANA = '2027-01-04'; // segunda; sem feriado
 const lojaDados = (nome: string) => ({ nome, cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio' });
@@ -28,6 +28,7 @@ async function montarEmpresa(): Promise<void> {
   ({ org, lojaId: loja1 } = await criarEmpresa(ctxAdmin(), {
     nome: 'Mercado Bom', cnpjRaiz: '12345678', loja: lojaDados('Centro'), dono: { email: 'dono@teste.com', nome: 'dono' },
   }));
+  await aceitar('dono', org);
   ({ lojaId: loja2 } = await criarLoja(ctx('dono'), { org, loja: lojaDados('Bairro') }));
   const membros = { sup: ['supervisor', [loja1, loja2]], g1: ['gerente', [loja1]], g2: ['gerente', [loja2]] } as const;
   for (const [uid, [papel, lojas]] of Object.entries(membros)) {
@@ -152,17 +153,20 @@ describe('ACHADO 1.4: link do PDF continua abrindo depois que o acesso da pessoa
   });
 });
 
-describe('ACHADO 1.5: convidar pelo e-mail revela se a pessoa já tem conta na plataforma (de outra empresa)', () => {
+describe('CORRIGIDO 1.5: convidar não revela se o e-mail tem conta, e ninguém vira membro sem aceitar', () => {
   beforeEach(montarEmpresa);
 
-  it('o dono da empresa A convida o e-mail do dono de outra empresa: sem link (já existe); e-mail novo: com link', async () => {
+  it('o dono da A convida o e-mail do dono de outra empresa e um e-mail novo: as respostas são iguais, e os dois ficam pendentes', async () => {
     await criarEmpresa(ctxAdmin(), { nome: 'Concorrente', loja: lojaDados('Outra'), dono: { email: 'dono.b@teste.com', nome: 'Dono B' } });
     const existente = await convidarMembro(ctx('dono'), { org, email: 'dono.b@teste.com', nome: 'Quem?', papel: 'leitura', lojas: [] });
     const novo = await convidarMembro(ctx('dono'), { org, email: 'ninguem@teste.com', nome: 'Novo', papel: 'leitura', lojas: [] });
-    expect(existente.link).toBeUndefined();
-    expect(novo.link).toBeTruthy();
-    // E a conta da outra empresa passa a ser membro ativo da A sem ter aceitado nada.
-    expect((await db.doc(`orgs/${org}/members/${existente.uid}`).get()).get('ativo')).toBe(true);
+    expect(Object.keys(existente).sort()).toEqual(Object.keys(novo).sort());
+    expect(existente).toEqual({ uid: existente.uid, enviadoPara: 'dono.b@teste.com' });
+    expect(novo).toEqual({ uid: novo.uid, enviadoPara: 'ninguem@teste.com' });
+    // A conta da outra empresa não vira membro ativo da A: fica como convite, até ela aceitar (ou recusar).
+    for (const uid of [existente.uid, novo.uid]) {
+      expect((await db.doc(`orgs/${org}/members/${uid}`).get()).data()).toMatchObject({ ativo: false, convitePendente: { nomeEmpresa: 'Mercado Bom' } });
+    }
   });
 });
 

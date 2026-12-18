@@ -21,7 +21,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 | Caixa | Caminho | Guarda | Escreve | Arquivos |
 |---|---|---|---|---|
 | Empresa | E | nome, cnpjRaiz, modoEquipe | servidor | `functions/src/empresa.ts` · `apps/web/src/telas/empresa.ts` |
-| Pessoas e acessos | E/members/{uid} | uid, nome, email, papel, lojas[], ativo | servidor | `functions/src/membros.ts` · `telas/empresa-pessoas.ts` |
+| Pessoas e acessos | E/members/{uid} | uid, nome, email, papel, lojas[], ativo, convitePendente (nomeEmpresa, convidadoPor, em: o convite que a pessoa ainda não aceitou; sem acesso até ela aceitar com a conta dela) | servidor | `functions/src/membros.ts` · `telas/empresa-pessoas.ts` |
 | Grupos de lojas | E/grupos/{grupo} | nome, lojas[] | dono | `telas/empresa-grupos.ts` |
 | Jornadas | E/jornadas/{lojaBase_colab_semana} | colaboradorId, lojaBase, semana, minutosPorLoja e dias da pessoa em outras lojas (só o dono lê direto; o app recebe só os totais por `horasEmOutrasLojas`). A loja base entra na chave porque o id do colaborador só é único dentro da loja (achado 1.2); jornadas na chave antiga `{colab_semana}` vão para a nova com `scripts/manutencao/migrar-jornadas.ts` | servidor | `functions/src/coberturas.ts` · `functions/src/entrada.ts` (`idDaJornada`) |
 | Coberturas | E/coberturas/{id} | pedido, aprovação, dia, turno (nome e horário), setor (em que conta no mínimo da loja de destino), nome e função de quem vem, lojaBase, nomeLojaBase, lojaDestino, nomeLojaDestino, status, motivo, cancelamento | servidor | `functions/src/coberturas.ts` · `telas/coberturas.ts` |

@@ -3,17 +3,18 @@ import type { Empresa, Membro, ModoEquipe } from '@escalafacil/tipos';
 import { FieldValue } from 'firebase-admin/firestore';
 import { assinaturaNova } from './assinaturas.js';
 import { registrar } from './auditoria.js';
-import { contaPorEmail, erro, exigirAdmin, exigirEmail, exigirPapel, exigirTexto, hojeNoFuso, type Contexto } from './comum.js';
+import { contaPorEmail, convitePendente, erro, exigirAdmin, exigirEmail, exigirPapel, exigirTexto, hojeNoFuso, type Contexto } from './comum.js';
 import { gravarLojaNova, validarLoja } from './lojas.js';
 import { PRECOS } from './precos.js';
 import { somarDias } from '@escalafacil/motor';
 
 /**
  * Cria a empresa, a primeira loja e o dono. Só o admin da plataforma chama (o cadastro aberto
- * entra com o Asaas). O admin não vira membro: o dono é a pessoa do e-mail informado.
- * Se a conta do dono foi criada agora, devolve o link para ele definir a senha.
+ * entra com o Asaas). O admin não vira membro: o dono é a pessoa do e-mail informado, como convite
+ * pendente, que só vale quando ela aceitar ao entrar, com a conta dela (achado 3.1). Conta nova recebe
+ * no próprio e-mail o link de criar a senha; o link nunca volta para o admin.
  */
-export async function criarEmpresa(ctx: Contexto, dados: { nome?: unknown; cnpjRaiz?: unknown; loja?: unknown; dono?: unknown }): Promise<{ org: string; lojaId: string; donoUid: string; link?: string }> {
+export async function criarEmpresa(ctx: Contexto, dados: { nome?: unknown; cnpjRaiz?: unknown; loja?: unknown; dono?: unknown }): Promise<{ org: string; lojaId: string; donoUid: string; enviadoPara: string }> {
   const admin = exigirAdmin(ctx);
   const nome = exigirTexto(dados.nome, 'o nome da empresa', 120);
   const cnpjRaiz = typeof dados.cnpjRaiz === 'string' ? dados.cnpjRaiz.replace(/\D/g, '').slice(0, 8) : '';
@@ -27,14 +28,14 @@ export async function criarEmpresa(ctx: Contexto, dados: { nome?: unknown; cnpjR
     const lojaId = await gravarLojaNova(ctx.db, tx, orgRef.id, loja, ctx.agora);
     const empresa: Omit<Empresa, 'criadaEm'> = { nome, cnpjRaiz, modoEquipe: 'independentes' };
     tx.set(orgRef, { ...empresa, criadaEm: FieldValue.serverTimestamp() });
-    const dono: Membro = { uid: conta.uid, nome: nomeDono, email, papel: 'dono', lojas: [], ativo: true };
+    const dono: Membro = { uid: conta.uid, nome: nomeDono, email, papel: 'dono', lojas: [], ativo: false, convitePendente: convitePendente(nome, admin, ctx.agora) };
     tx.set(orgRef.collection('members').doc(conta.uid), dono);
     // Começa em teste, no plano mensal, pelos dias de teste da tabela de preços.
     tx.set(ctx.db.doc(`assinaturas/${orgRef.id}`), assinaturaNova('mensal', somarDias(hojeNoFuso(ctx.agora), PRECOS.diasDeTeste), ctx.agora, admin));
     registrar(ctx.db, tx, orgRef.id, { quem: admin, oQue: 'criou a empresa', lojaId, detalhes: { nome, dono: email } });
     return lojaId;
   });
-  return { org: orgRef.id, lojaId, donoUid: conta.uid, ...(conta.link ? { link: conta.link } : {}) };
+  return { org: orgRef.id, lojaId, donoUid: conta.uid, enviadoPara: email };
 }
 
 /** Troca o modo de equipe. Para "independentes", recusa se houver cobertura pedida ou aprovada de hoje em diante. */

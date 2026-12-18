@@ -6,10 +6,10 @@ import { aprovarCobertura, cancelarCobertura, horasEmOutrasLojas, pedirCobertura
 import { alterarModoEquipe, criarEmpresa } from '../src/empresa.js';
 import { cancelarFerias, marcarFerias } from '../src/ferias.js';
 import { criarLoja } from '../src/lojas.js';
-import { alterarAcesso, convidarMembro } from '../src/membros.js';
+import { aceitarConvite, alterarAcesso, convidarMembro, recusarConvite } from '../src/membros.js';
 import { atualizarHorarios, hashDaPublicacao, publicarSemana, reabrirSemana } from '../src/publicar.js';
 import { atualizarResumo } from '../src/resumos.js';
-import { AGORA, F, T, auth, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
+import { AGORA, F, T, aceitar, auth, ctx, ctxAdmin, db, emailsEnviados, falha, limpar, usuario } from './ambiente.js';
 
 const SEMANA = '2027-01-04'; // sem feriado
 const lojaDados = (nome: string) => ({ nome, cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio' });
@@ -26,6 +26,7 @@ async function montarEmpresa(): Promise<void> {
   ({ org, lojaId: loja1 } = await criarEmpresa(ctxAdmin(), {
     nome: 'Mercado Bom', cnpjRaiz: '12.345.678', loja: lojaDados('Centro'), dono: { email: 'dono@teste.com', nome: 'dono' },
   }));
+  await aceitar('dono', org);
   ({ lojaId: loja2 } = await criarLoja(ctx('dono'), { org, loja: lojaDados('Bairro') }));
   const membros = { sup: ['supervisor', [loja1, loja2]], g1: ['gerente', [loja1]], g2: ['gerente', [loja2]], leit: ['leitura', [loja1]] } as const;
   for (const [uid, [papel, lojas]] of Object.entries(membros)) {
@@ -49,16 +50,6 @@ async function rascunho(loja: string, semana: string, linhas: Record<string, unk
   for (const [id, dias] of Object.entries(linhas)) {
     await db.doc(`orgs/${org}/lojas/${loja}/semanas/${semana}/linhas/${id}`).set({ dias, ausencias: [], versao: 1, atualizadoPor: 'g1' });
   }
-}
-
-/** Usa o link de convite (redefinir senha) no emulador de Auth, como o navegador faria. */
-async function usarLink(link: string, senha: string): Promise<{ ok: boolean; erro?: string }> {
-  const oobCode = new URL(link).searchParams.get('oobCode');
-  const r = await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST ?? ''}/identitytoolkit.googleapis.com/v1/accounts:resetPassword?key=teste`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ oobCode, newPassword: senha }),
-  });
-  const corpo = await r.json() as { error?: { message: string } };
-  return { ok: r.ok, ...(corpo.error ? { erro: corpo.error.message } : {}) };
 }
 
 const auditoria = async (trecho: string) =>
@@ -87,17 +78,23 @@ describe('criarEmpresa', () => {
       expect.objectContaining({ data: '2027-05-18', abrangencia: 'MUNICIPAL', regra: 'OPEN_COMP' }),
     ]));
   });
-  it('o admin não vira membro; o dono que já tinha conta não recebe link', async () => {
+  it('o admin não vira membro; o dono que já tinha conta vira convite pendente, sem link (achado 3.1)', async () => {
     expect((await db.doc(`orgs/${org}/members/admin`).get()).exists).toBe(false);
     const nova = await criarEmpresa(ctxAdmin(), { nome: 'Outra', loja: lojaDados('A'), dono: { email: 'dono@teste.com', nome: 'dono' } });
-    expect(nova.donoUid).toBe('dono');
-    expect(nova.link).toBeUndefined();
+    expect(nova).toEqual({ org: nova.org, lojaId: nova.lojaId, donoUid: 'dono', enviadoPara: 'dono@teste.com' });
+    expect((await db.doc(`orgs/${nova.org}/members/dono`).get()).data()).toMatchObject({ papel: 'dono', ativo: false, convitePendente: { nomeEmpresa: 'Outra' } });
+    expect(emailsEnviados).toEqual([]); // conta que já existe: nenhum e-mail de senha
+    await falha(criarLoja(ctx('dono'), { org: nova.org, loja: lojaDados('B') }), 'permission-denied');
+    await aceitar('dono', nova.org);
+    expect((await db.doc(`orgs/${nova.org}/members/dono`).get()).data()).toEqual(expect.not.objectContaining({ convitePendente: expect.anything() }));
+    await criarLoja(ctx('dono'), { org: nova.org, loja: lojaDados('B') });
   });
-  it('dono novo: cria a conta e devolve o link para definir a senha', async () => {
+  it('dono novo: cria a conta e o e-mail de criar a senha vai para a caixa dele; o admin não recebe o link', async () => {
     const nova = await criarEmpresa(ctxAdmin(), { nome: 'Outra', loja: lojaDados('A'), dono: { email: 'Novo.Dono@teste.com', nome: 'Novo' } });
     expect((await auth.getUser(nova.donoUid)).email).toBe('novo.dono@teste.com');
-    expect((await usarLink(nova.link ?? '', 'senha-forte-1')).ok).toBe(true);
-    expect((await db.doc(`orgs/${nova.org}/members/${nova.donoUid}`).get()).get('papel')).toBe('dono');
+    expect(JSON.stringify(nova)).not.toContain('oobCode');
+    expect(emailsEnviados).toEqual(['novo.dono@teste.com']);
+    expect((await db.doc(`orgs/${nova.org}/members/${nova.donoUid}`).get()).data()).toMatchObject({ papel: 'dono', ativo: false });
   });
   it('só o admin da plataforma cria empresa: dono, gerente e sem login são recusados', async () => {
     const pedido = { nome: 'X', loja: lojaDados('A'), dono: { email: 'x@x.com', nome: 'X' } };
@@ -125,22 +122,46 @@ describe('criarLoja', () => {
 
 describe('convidarMembro e alterarAcesso', () => {
   beforeEach(montarEmpresa);
-  it('dono convida: cria a conta, o acesso e devolve o link', async () => {
-    const { uid, link } = await convidarMembro(ctx('dono'), { org, email: 'Nova@Teste.com', nome: 'Nova', papel: 'gerente', lojas: [loja2] });
-    expect(new URL(link ?? '').searchParams.get('mode')).toBe('resetPassword');
-    expect((await auth.getUser(uid)).email).toBe('nova@teste.com');
-    expect((await db.doc(`orgs/${org}/members/${uid}`).get()).data()).toMatchObject({ uid, papel: 'gerente', lojas: [loja2], ativo: true });
+  it('dono convida: cria a conta e o convite pendente; o e-mail de criar a senha vai só para a pessoa', async () => {
+    const r = await convidarMembro(ctx('dono'), { org, email: 'Nova@Teste.com', nome: 'Nova', papel: 'gerente', lojas: [loja2] });
+    expect(r).toEqual({ uid: r.uid, enviadoPara: 'nova@teste.com' });
+    expect((await auth.getUser(r.uid)).email).toBe('nova@teste.com');
+    expect(emailsEnviados).toEqual(['nova@teste.com']);
+    expect((await db.doc(`orgs/${org}/members/${r.uid}`).get()).data()).toMatchObject({
+      uid: r.uid, papel: 'gerente', lojas: [loja2], ativo: false, convitePendente: { nomeEmpresa: 'Mercado Bom', convidadoPor: 'dono' },
+    });
     await falha(convidarMembro(ctx('dono'), { org, email: 'nova@teste.com', nome: 'Nova', papel: 'gerente', lojas: [] }), 'already-exists');
   });
-  it('o link de convite vale uma vez só', async () => {
-    const { link } = await convidarMembro(ctx('dono'), { org, email: 'nova@teste.com', nome: 'Nova', papel: 'gerente', lojas: [loja2] });
-    expect(await usarLink(link ?? '', 'primeira-senha')).toEqual({ ok: true });
-    expect(await usarLink(link ?? '', 'segunda-senha')).toEqual({ ok: false, erro: 'INVALID_OOB_CODE' });
+  it('a pessoa aceita com a conta dela e passa a ter o acesso; antes disso não tem nenhum', async () => {
+    const { uid } = await convidarMembro(ctx('dono'), { org, email: 'nova@teste.com', nome: 'Nova', papel: 'gerente', lojas: [loja2] });
+    await falha(horasEmOutrasLojas(ctx(uid), { org, loja: loja2, semana: SEMANA }), 'permission-denied');
+    // O dono não ativa por ela.
+    await falha(alterarAcesso(ctx('dono'), { org, uid, ativo: true }), 'failed-precondition', 'aceitou');
+    // Outra conta não aceita o convite dela.
+    await usuario('intrusa');
+    await falha(aceitarConvite(ctx('intrusa'), { org }), 'not-found');
+    const m = await aceitar(uid, org);
+    expect(m).toMatchObject({ uid, papel: 'gerente', lojas: [loja2], ativo: true });
+    expect(m.convitePendente).toBeUndefined();
+    await horasEmOutrasLojas(ctx(uid), { org, loja: loja2, semana: SEMANA });
+    await falha(aceitar(uid, org), 'not-found');
+    expect(await auditoria('aceitou o convite como gerente')).toHaveLength(1);
   });
-  it('quem já tem conta não recebe link: o dono não pode trocar a senha de outra pessoa', async () => {
+  it('a pessoa recusa: o convite sai; o dono cancela: ela não consegue mais aceitar', async () => {
+    const a = await convidarMembro(ctx('dono'), { org, email: 'a@teste.com', nome: 'A', papel: 'leitura', lojas: [loja1] });
+    expect(await recusarConvite(ctx(a.uid), { org })).toEqual({ recusado: true });
+    expect((await db.doc(`orgs/${org}/members/${a.uid}`).get()).exists).toBe(false);
+    const b = await convidarMembro(ctx('dono'), { org, email: 'b@teste.com', nome: 'B', papel: 'leitura', lojas: [loja1] });
+    await alterarAcesso(ctx('dono'), { org, uid: b.uid, ativo: false });
+    await falha(aceitar(b.uid, org), 'not-found');
+    expect((await db.doc(`orgs/${org}/members/${b.uid}`).get()).get('ativo')).toBe(false);
+  });
+  it('quem já tem conta não recebe link nem e-mail, e a resposta é igual à de conta nova (achado 1.5)', async () => {
     await usuario('pessoa-de-outra-empresa', 'ja.tenho@conta.com');
     const r = await convidarMembro(ctx('dono'), { org, email: 'ja.tenho@conta.com', nome: 'Já', papel: 'gerente', lojas: [loja1] });
-    expect(r).toEqual({ uid: 'pessoa-de-outra-empresa' });
+    expect(r).toEqual({ uid: 'pessoa-de-outra-empresa', enviadoPara: 'ja.tenho@conta.com' });
+    expect(emailsEnviados).toEqual([]);
+    expect((await db.doc(`orgs/${org}/members/pessoa-de-outra-empresa`).get()).get('ativo')).toBe(false);
   });
   it('só o dono convida, e só para lojas da empresa', async () => {
     await falha(convidarMembro(ctx('sup'), { org, email: 'x@x.com', nome: 'X', papel: 'gerente', lojas: [] }), 'permission-denied');

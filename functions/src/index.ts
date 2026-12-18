@@ -91,7 +91,7 @@ export const linkDoPdf = onCall({ secrets: [chaveDosLinks] }, req => linkPdf(con
 
 /** /pdf/<token>: entrega o PDF se o link estiver assinado e dentro da validade. */
 export const baixarPdf = onRequest({ secrets: [chaveDosLinks], memory: '256MiB' }, async (req, res) => {
-  const r = await responderLink(chaveDosLinks.value(), balde(), tokenDoCaminho(req.path), new Date());
+  const r = await responderLink(chaveDosLinks.value(), balde(), tokenDoCaminho(req.path), new Date(), db);
   res.status(r.status).set(r.cabecalhos).send(r.corpo);
 });
 export const gerarPdf = onCall({ memory: '512MiB', timeoutSeconds: 120 }, req => gerarPdfDaSemana(contexto(req), (req.data ?? {}) as Dados, balde()));

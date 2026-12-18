@@ -280,6 +280,25 @@ export type CanalDeEnvio = 'compartilhar' | 'whatsapp-web';
  * orgs/{org}/lojas/{loja}/envios/{id} — registro de que alguém enviou pelo app. Não prova que a
  * mensagem chegou: só que o app abriu o envio. Escreve: servidor.
  */
+/**
+ * linksPdf/{id}: o que um link de PDF abre, com quem pediu (achado 1.4). O link leva só o id, assinado.
+ * Só o servidor lê e grava; ao abrir, ele confere a validade e se quem pediu ainda tem acesso à loja.
+ */
+export type LinkDoPdf = {
+  org: string;
+  loja: string;
+  semana: DataIso;
+  versao: number;
+  /** Sem ele, é o PDF da loja. */
+  colaboradorId?: string;
+  nomeArquivo: string;
+  /** uid de quem pediu o link. */
+  pedidoPor: string;
+  para: 'app' | 'whatsapp';
+  criadoEm: Carimbo;
+  expiraEm: Carimbo;
+};
+
 export type Envio = {
   quem: string;
   quemNome: string;

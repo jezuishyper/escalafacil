@@ -140,9 +140,10 @@ describe('OK: o que só o servidor grava continua fechado (caixas que nenhum tes
       await assertFails(deleteDoc(doc(db(uid), `orgs/A/members/${uid}`)));
     }
   });
-  it('assinaturas, admins e webhookEvents: nem o dono nem o admin com duas etapas leem, gravam ou apagam pelo navegador', async () => {
+  it('assinaturas, admins, webhookEvents e linksPdf: nem o dono nem o admin com duas etapas leem, gravam ou apagam pelo navegador', async () => {
     for (const c of [db('dono_a'), db('admin', ADMIN)]) {
-      for (const caminho of ['assinaturas/A', 'admins/admin', 'webhookEvents/e1']) {
+      // linksPdf/{id}: o que cada link de PDF abre e quem pediu (achado 1.4), só o servidor.
+      for (const caminho of ['assinaturas/A', 'admins/admin', 'webhookEvents/e1', 'linksPdf/abc']) {
         await assertFails(setDoc(doc(c, caminho), { status: 'isenta', codigos: [] }));
         await assertFails(deleteDoc(doc(c, caminho)));
         await assertFails(getDoc(doc(c, caminho)));

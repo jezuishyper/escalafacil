@@ -96,6 +96,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 | Publicações | L/publicacoes/{id} | servidor | `functions/src/publicar.ts` · `functions/src/folha.ts` · `functions/src/pdf.ts` |
 | Resumos | L/resumos/{semana} | servidor | `functions/src/resumos.ts` · `telas/painel-dono.ts` |
 | PDFs | Storage: E/lojas/{loja}/pdf/{semana}/v{versao}/ (loja.pdf e pessoas/{colab}.pdf) | servidor | `functions/src/pdf.ts` · `functions/src/modelos/` · `functions/src/links.ts` · `storage.rules` |
+| Links dos PDFs | linksPdf/{id} | servidor | `functions/src/links.ts` · `firestore.rules` |
 | Envios | L/envios/{id} | servidor | `functions/src/envios.ts` · `apps/web/src/envio/` |
 | Regras | regras/{pacote} | admin | `scripts/sementes/regras.ts` · `packages/motor/src/pacote.ts` |
 | Convenções | convencoes/{id} | admin | `telas/admin.ts` |

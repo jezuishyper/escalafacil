@@ -144,7 +144,7 @@ bash scripts/producao/deploy.sh prod --confirmo-producao
 O `deploy.sh` recusa se não estiver na `main`, num commit com tag e sem mudanças; roda a bateria completa; publica regras e índices do banco, regras do Storage, funções e site; e no fim roda o `conferir.sh`.
 
 **Conferir:**
-- o `conferir.sh` termina com "tudo certo em escalafacil-prod-83fed";
+- o `conferir.sh` termina sem nenhuma linha "FALHOU" (a última é um "ok" com o nome do projeto);
 - `gcloud functions list --project escalafacil-prod-83fed` mostra **33** funções `ACTIVE` (hoje são 23; entram `adminAcao`, `adminCodigos`, `adminEmpresas`, `adminFicha`, `adminSaude`, `adminVisaoGeral`, `recuperarDuasEtapas`, `aceitarConvite`, `recusarConvite` e `disponiveisParaCobrir`);
 - Console → Hosting: a versão no ar tem a mensagem `EscalaFácil etapa-7.1`;
 - Console → Firestore → Índices: todos "Ativado" (leva uns minutos).

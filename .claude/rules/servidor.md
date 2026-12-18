@@ -13,8 +13,14 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 - Uma loja com assinatura suspensa fica só em leitura; as outras seguem normais.
 - O servidor recusa publicar acima do limite semanal ou diário, com intervalo abaixo do mínimo da lei ou sem as 11h entre jornadas.
 - Coberturas: pedir, aprovar, recusar e cancelar com motivo. Quem vem cobrir conta no mínimo do setor da loja de destino.
+  - Quem pode vir sai de `disponiveisParaCobrir`: só nome, função e como a pessoa está no dia na loja dela. Nunca abre a equipe, o cadastro ou as férias da outra loja.
+  - `pedirCobertura` responde a mesma mensagem e o mesmo código para id que não existe, pessoa desligada, de férias ou loja fora do grupo (achado 1.1).
+- Jornada na chave `{lojaBase}_{colaborador}_{semana}` (`idDaJornada` em `entrada.ts`): o id do colaborador só é único dentro da loja. A aprovação recusa jornada lida com outra `lojaBase` (achado 1.2, PR #12).
 - Loja nova recebe os feriados `nacional_`, `{uf}_` e `{cidadeId}_` do ano e do seguinte, quando existem.
 - Segredos só no Secret Manager (`defineSecret`), nunca no código.
+
+## Convites
+- Convite (`convidarMembro`) e dono do cadastro (`criarEmpresa`) nascem como **convite pendente** (`ativo: false`, `convitePendente`), sem acesso, até a pessoa aceitar com a conta dela (`aceitarConvite`; `recusarConvite` apaga). A resposta é igual para conta nova e conta que já existe, e o link de criar a senha **nunca** volta para quem convida: vai pelo e-mail do Firebase (`ctx.correio`) para conta nova e para conta que existe sem o e-mail confirmado (achados 3.1 e 1.5, PR #14; 6.1, PR #18). Aceitar e recusar exigem o e-mail confirmado (`emailVerified`): conta criada por outra pessoa pelo cadastro aberto do Auth não entra. Criar a senha pelo link confirma o e-mail. O dono não ativa um convite pendente; desligar cancela.
 
 ## PDFs e links
 - PDF da loja e individual gerados no servidor só da publicação (que guarda a "folha"); versão antiga marcada "substituída"; loja suspensa não gera. Download só por link assinado (15 min no app, 24 h no WhatsApp).
@@ -30,4 +36,4 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 - `npm test -w functions` sobe os emuladores de Auth, Firestore e Storage e roda tudo (não aceita nome de arquivo: o `emulators:exec` recusa argumento a mais). Ambiente em `functions/testes/ambiente.ts` (relógio fixo em 16/12/2026). Para um arquivo só: `cd functions && npx firebase emulators:exec --only auth,firestore,storage --project demo-escalafacil "npx vitest run <nome>"`.
 - `functions/testes/auditoria-isolamento.test.ts` (frente 1: coberturas, jornadas, links e convite) e `functions/testes/auditoria-gravacoes.test.ts` (frente 2: marca de férias na linha, linha de quem foi desligado, pacote de regras, cobertura de quem foi desligado, grupo apagado): achados da auditoria antes do prod. Os blocos "ACHADO" passam hoje; ao corrigir, inverta-os. Relatório em `docs/auditoria-pre-prod/relatorio.md`.
 - `functions/testes/feriados-gravata.test.ts`: loja criada em Gravatá como a tela cria (`cidadeId` `gravatá`, com acento) recebe o Natal de 2026 e o Ano-Novo de 2027; `pe_{ano}` e `gravatá_{ano}` entram e `gravata_{ano}` (sem acento) não; feriado gravado depois de a loja existir não chega a ela.
-- Ao publicar, o motor confere só quem está ativo, mas a publicação leva todas as linhas da semana, e a marca `ferias` que vem na linha é aceita como férias (achados 2.1 e 2.2, sem correção ainda).
+- Ao publicar, a publicação leva só as linhas que o motor conferiu (a equipe ativa, `linhasConferidas` em `functions/src/publicar.ts`): linha de quem foi desligado ou de id sem cadastro com algum dia que não é folga recusa a publicação com o nome; só de folgas, fica de fora (achado 2.2, corrigido no PR #10). A marca `ferias` que vem na linha é tirada (`comFerias` no motor): as férias vêm só da caixa Férias ou do retrato da semana publicada (achado 2.1, corrigido no PR #11).

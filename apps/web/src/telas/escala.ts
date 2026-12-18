@@ -464,10 +464,10 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       ${miolo}
     </aside>`;
 
-  // Botões dos painéis: as semanas candidatas ficam guardadas e o botão leva só o índice.
-  let candidatas: Celula[][] = [];
-  const botaoCand = (rotulo: string, cand: Celula[], colab: string, classe = 'btn', nota = '', aria = '') => {
-    candidatas.push(cand);
+  // Botões dos painéis: as semanas candidatas (e o nome da mudança, para a janela) ficam guardadas e o botão leva só o índice.
+  let candidatas: { cand: Celula[]; mudanca: string }[] = [];
+  const botaoCand = (rotulo: string, cand: Celula[], colab: string, classe = 'btn', nota = '', aria = '', mudanca = '') => {
+    candidatas.push({ cand, mudanca: mudanca || aria || rotulo });
     return `<button type="button" class="${classe}" data-acao="aplicar" data-colab="${esc(colab)}" data-cand="${candidatas.length - 1}" ${aria ? `aria-label="${esc(`${rotulo}. ${aria}`)}"` : ''}>${esc(rotulo)}${nota ? `<small>${esc(nota)}</small>` : ''}</button>`;
   };
 
@@ -505,7 +505,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         return tr ? botaoCand(nome, tr.cand, colab, 'btn', '', trabalhar ? `Folgar ${noDia(x)}` : `Trabalhar ${noDia(x)}`)
           : `<span class="${se(x === d, 'now')}" aria-hidden="true">${nome}</span>`;
       }).join('')}</div>` : ''}
-      ${o.botoes.length ? `<h3>${o.trocas.length ? 'Ou marcar como' : 'Mudar para'}</h3><div class="list">${o.botoes.map(b => botaoCand(b.rotulo, b.cand, colab, 'btn', b.nota)).join('')}</div>` : ''}
+      ${o.botoes.length ? `<h3>${o.trocas.length ? 'Ou marcar como' : 'Mudar para'}</h3><div class="list">${o.botoes.map(b => botaoCand(b.rotulo, b.cand, colab, 'btn', b.nota, '', `${b.rotulo} ${noDia(d)}`)).join('')}</div>` : ''}
       ${o.motivos.length ? `<div class="alert">${o.motivos.map(esc).join('<br>')}</div>` : ''}
       <button type="button" class="link" style="align-self:flex-start" data-acao="pessoa" data-colab="${esc(colab)}">Ver a semana de ${esc(nomeCurto(pessoa))}</button>`);
   }
@@ -555,7 +555,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         <div class="option ${se(!i, 'best')}">
           <div><strong>${esc(o.colab.nome)}</strong><span class="text">${esc(o.texto)}</span></div>
           ${quadros(c, o.cand, linhaDe(o.colab.id))}
-          ${editavel() ? botaoCand(`Escalar ${nomeCurto(o.colab)}`, o.cand, o.colab.id, i ? 'btn' : 'btn go') : ''}
+          ${editavel() ? botaoCand(`Escalar ${nomeCurto(o.colab)}`, o.cand, o.colab.id, i ? 'btn' : 'btn go', '', '', `Escalar ${nomeCurto(o.colab)} ${noDia(f.dia)}`) : ''}
         </div>`).join('')
         : '<p class="text">Ninguém deste setor pode cobrir sem passar da regra ou abrir outra falta. Dá para adicionar alguém em Equipe ou mudar o mínimo do setor em Loja.</p>'}
       ${naoPodem.length ? `<div class="stack" style="gap:8px"><h3>Não podem</h3>
@@ -580,14 +580,15 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const pode = editavel();
     return `
       <aside class="card panel escaleto" aria-labelledby="escaletoTitulo">
-        <div class="panel-head"><div><h2 id="escaletoTitulo">Escaleto</h2><div class="muted">${c.itens.length ? 'O que olhar nesta semana' : temEscala() ? 'Tudo certo por aqui' : 'Nada para conferir ainda'}</div></div></div>
+        <div class="panel-head"><div><h2 id="escaletoTitulo">Escaleto</h2><div class="muted">${c.itens.length ? 'O que olhar nesta semana' : temEscala() ? 'Nada a apontar por aqui' : 'Nada para conferir ainda'}</div></div></div>
         ${c.itens.length ? c.itens.map(i => `
           <div class="option ${i.gravidade === 'bloqueia' ? 'ruim' : i.gravidade === 'alerta' ? 'atencao' : ''}">
             <div><strong>${esc(i.titulo)}</strong><span class="text">${esc(i.texto)}</span>
               ${i.baseLegal ? `<details><summary>Base legal</summary><span class="muted">${esc(i.baseLegal)}</span></details>` : ''}</div>
             ${i.acao && (pode || (i.acao.tipo === 'revisar-turnos' && gestor())) ? `<button type="button" class="btn ${se(i.gravidade === 'bloqueia', 'main')}" data-acao="escaleto" data-item="${esc(i.chave)}">${esc(i.acao.rotulo)}</button>` : ''}
           </div>`).join('')
-        : `<p class="text">${temEscala() ? 'Semana dentro da regra e com todos os mínimos cobertos.' : 'Monte a semana para eu conferir.'}</p>`}
+        : `<p class="text">${temEscala() ? 'Não achei nada fora das regras que eu confiro, e os mínimos estão cobertos.' : 'Monte a semana para eu conferir.'}</p>`}
+        <p class="muted" style="margin:0">Eu aviso o que achei. Quem decide é a empresa.</p>
       </aside>`;
   }
 
@@ -607,7 +608,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const importantes = c.itens.filter(i => i.gravidade !== 'aviso');
     const primeiro = importantes[0];
     if (!primeiro) {
-      return temEscala() ? `<div class="state" role="status"><strong>${ICONE.ok}<span>Semana pronta. Todos os dias cobertos e dentro da regra.</span></strong></div>`
+      return temEscala() ? `<div class="state" role="status"><strong>${ICONE.ok}<span>Semana pronta. Mínimos cobertos e nada a apontar nas regras conferidas.</span></strong></div>`
         : `<div class="state neutro" role="status"><strong>${ICONE.escala}<span>Semana ainda não montada.</span></strong></div>`;
     }
     const mais = importantes.length - 1;
@@ -649,7 +650,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       ${canceladas()}
       ${mudouDesdeAPublicacao().length ? `<div class="alert between" role="status"><span>Esta semana usa os horários de quando foi publicada. A loja mudou depois.</span>
         ${c && editavel() ? `<button type="button" class="btn clear" data-acao="atualizar-horarios" ${ocupado}>Atualizar para os turnos de hoje</button>` : ''}</div>` : ''}
-      ${s.semExternas ? '<div class="alert" role="status">Não deu para buscar as horas desta equipe em outras lojas. A conferência da tela pode deixar passar algo; o servidor confere tudo ao publicar.</div>' : ''}
+      ${s.semExternas ? '<div class="alert" role="status">Não deu para buscar as horas desta equipe em outras lojas. A conferência da tela pode deixar passar algo; o servidor confere de novo ao publicar.</div>' : ''}
       ${estado.empresa?.modoEquipe === 'compartilhada' && !s.semExternas ? '<details class="nota"><summary>Equipe compartilhada: como as horas contam</summary><p class="muted">As horas e os dias em outras lojas já entram na conta. O descanso entre jornadas em lojas diferentes é conferido pelo servidor ao publicar.</p></details>' : ''}
       ${!s.semana?.pendente ? '' : navigator.onLine
     ? '<p class="muted" role="status">Salvando suas mudanças. Elas já estão guardadas neste aparelho.</p>'
@@ -675,7 +676,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     if (!c || !editavel()) return;
     const r = sugerirCorrecao(c.entrada, colab);
     const nome = s.equipe?.find(x => x.id === colab)?.nome ?? 'a pessoa';
-    if (!r.corrigiu) { avisar(`Não achei uma semana dentro da regra para ${nome} sem mexer em dias marcados à mão. Mude um dia e tente de novo.`); return; }
+    if (!r.corrigiu) { avisar(`Não achei uma semana sem problemas para ${nome} sem mexer em dias marcados à mão. Mude um dia e tente de novo.`); return; }
     const prox = somarDias(segunda, 7);
     const atual = s.semana?.linhas[colab];
     let seguinte;
@@ -684,7 +685,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const resolve = c.validacao.problemas.filter(p => p.colaboradorId === colab && !p.doTurno).map(p => p.mensagem);
     confirmar({
       titulo: `Corrigir a semana de ${nome}?`,
-      texto: 'Esta é a mudança que deixa a semana dentro da regra. Nada é gravado antes de você confirmar.',
+      texto: 'Esta é a mudança que o Escaleto sugere para a semana. Confira o antes e o depois: nada é gravado antes de você confirmar.',
       miolo: antesEDepois(c, nomeDaSemana(segunda, estado.hoje), linhaDe(colab), r.semana)
         + (r.semanaSeguinte ? antesEDepois(null, `Também muda a semana seguinte (${nomeDaSemana(prox, estado.hoje)})`, seguinte?.dias ?? vazia(), r.semanaSeguinte) : '')
         + (resolve.length ? '<h3>O que fica resolvido</h3>' : ''),
@@ -704,6 +705,18 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
           avisar(`Semana de ${nome} corrigida${gravacoes.length > 1 ? ', e a semana seguinte também' : ''}.`);
         },
       }],
+    });
+  }
+
+  /** A opção do dia e o "Escalar" de quem cobre: só gravam depois que a pessoa vê o antes e o depois e confirma. */
+  function confirmarAplicar(colab: string, cand: Celula[], mudanca: string): void {
+    if (!editavel()) return;
+    const nome = s.equipe?.find(x => x.id === colab)?.nome ?? 'a pessoa';
+    confirmar({
+      titulo: `Mudar a semana de ${nome}?`,
+      texto: `${mudanca}. Nada é gravado antes de você confirmar.`,
+      miolo: antesEDepois(calcular(), nomeDaSemana(segunda, estado.hoje), linhaDe(colab), cand),
+      acoes: [{ rotulo: 'Aplicar a mudança', executar: () => (editavel() ? aplicar(colab, cand) : undefined) }],
     });
   }
 
@@ -1004,8 +1017,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         if (f) abrirPainel({ tipo: 'cobrir', falta: f });
       },
       aplicar: el => {
-        const cand = candidatas[Number(el.dataset.cand)];
-        if (cand && editavel()) void aplicar(el.dataset.colab ?? '', cand);
+        const c = candidatas[Number(el.dataset.cand)];
+        if (c && editavel()) confirmarAplicar(el.dataset.colab ?? '', c.cand, c.mudanca);
       },
       'ferias-marcar': el => {
         const p = s.equipe?.find(x => x.id === el.dataset.colab);

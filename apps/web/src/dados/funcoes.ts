@@ -1,5 +1,5 @@
 // Chamadas às funções do servidor (o que o navegador não pode gravar sozinho).
-import type { CanalDeEnvio, HorasEmOutrasLojas, Membro, ModoEquipe, Papel, TipoDeEnvio } from '@escalafacil/tipos';
+import type { CanalDeEnvio, HorasEmOutrasLojas, LojaParaCobrir, Membro, ModoEquipe, Papel, TipoDeEnvio } from '@escalafacil/tipos';
 import { httpsCallable } from 'firebase/functions';
 import { fb } from './firebase.js';
 
@@ -9,10 +9,13 @@ export type DadosNovaLoja = { nome: string; cidade: string; cidadeId?: string; u
 export type ProblemaDoServidor = { colaboradorId?: string; dia: number; regra: string; mensagem: string };
 
 export const criarEmpresa = (d: { nome: string; cnpjRaiz?: string; loja: DadosNovaLoja; dono: { email: string; nome: string } }) =>
-  chamar<typeof d, { org: string; lojaId: string; donoUid: string; link?: string }>('criarEmpresa', d);
+  chamar<typeof d, { org: string; lojaId: string; donoUid: string; enviadoPara: string }>('criarEmpresa', d);
 export const criarLoja = (org: string, loja: DadosNovaLoja) => chamar<object, { lojaId: string }>('criarLoja', { org, loja });
 export const convidarMembro = (org: string, d: { email: string; nome: string; papel: Papel; lojas: string[] }) =>
-  chamar<object, { uid: string; link?: string }>('convidarMembro', { org, ...d });
+  chamar<object, { uid: string; enviadoPara: string }>('convidarMembro', { org, ...d });
+/** A própria pessoa aceita ou recusa o convite de uma empresa, com a conta dela. */
+export const aceitarConvite = (org: string) => chamar<object, Membro>('aceitarConvite', { org });
+export const recusarConvite = (org: string) => chamar<object, { recusado: true }>('recusarConvite', { org });
 export const alterarAcesso = (org: string, uid: string, d: Partial<Pick<Membro, 'papel' | 'lojas' | 'ativo'>>) =>
   chamar<object, Membro>('alterarAcesso', { org, uid, ...d });
 export const alterarModoEquipe = (org: string, modo: ModoEquipe) => chamar<object, { modo: ModoEquipe }>('alterarModoEquipe', { org, modo });
@@ -31,6 +34,9 @@ export const cancelarFerias = (org: string, loja: string, id: string, reabrir: b
 /** Modo compartilhada: só os totais de minutos e dias de cada pessoa em outras lojas. */
 export const horasEmOutrasLojas = (org: string, loja: string, semana: string) =>
   chamar<object, { semanas: HorasEmOutrasLojas }>('horasEmOutrasLojas', { org, loja, semana });
+/** Modo compartilhada: quem das outras lojas do grupo pode vir cobrir o dia, só com nome, função e como está no dia. */
+export const disponiveisParaCobrir = (org: string, lojaDestino: string, dia: string) =>
+  chamar<object, { lojas: LojaParaCobrir[] }>('disponiveisParaCobrir', { org, lojaDestino, dia });
 export const pedirCobertura = (org: string, d: { lojaBase: string; lojaDestino: string; colaboradorId: string; turnoId: string; setor: string; dia: string }) =>
   chamar<object, { id: string }>('pedirCobertura', { org, ...d });
 export const cancelarCobertura = (org: string, id: string, motivo: string) =>

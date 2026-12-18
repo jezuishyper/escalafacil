@@ -19,7 +19,7 @@ import { telaEquipe } from './telas/equipe.js';
 import { telaEscala } from './telas/escala.js';
 import { telaSeguranca } from './telas/admin-seguranca.js';
 import { telaHistorico } from './telas/historico.js';
-import { telaCarregando, telaEmpresas, telaErroGeral, telaLojas, telaSemEmpresa } from './telas/inicio.js';
+import { telaCarregando, telaConvites, telaEmpresas, telaErroGeral, telaLojas, telaSemEmpresa } from './telas/inicio.js';
 import { telaLoja } from './telas/loja.js';
 import { telaPainel } from './telas/painel-dono.js';
 
@@ -71,6 +71,8 @@ async function rotear(): Promise<void> {
   const r = lerRota();
   if (r.tela === 'admin') { rotearAdmin(); return; }
   const vinculos = estado.vinculos ?? [];
+  // Convite pendente: a pessoa aceita ou recusa antes de escolher a empresa (o acesso só vale depois de aceitar).
+  if (estado.convites?.length && !estado.convitesDepois && !r.org) { ultimaChave = ''; mostrar(telaConvites()); return; }
   // O admin da plataforma normalmente não é membro de empresa nenhuma: vai direto para o painel dele.
   if (!vinculos.length) { if (estado.usuario.admin) { ir({ tela: 'admin' }); return; } ultimaChave = ''; mostrar(telaSemEmpresa()); return; }
   if (!r.org) {
@@ -156,7 +158,12 @@ async function iniciar(): Promise<void> {
     ultimaChave = '';
     if (u) {
       mostrar(telaCarregando('Entrando...'));
-      try { estado.vinculos = await minhasEmpresas(u.uid); } catch { mostrar(telaErroGeral('Não foi possível carregar suas empresas.')); return; }
+      try {
+        const { vinculos, convites } = await minhasEmpresas(u.uid);
+        estado.vinculos = vinculos;
+        estado.convites = convites;
+        estado.convitesDepois = false;
+      } catch { mostrar(telaErroGeral('Não foi possível carregar suas empresas.')); return; }
     }
     await rotear();
     if (u) conferir();

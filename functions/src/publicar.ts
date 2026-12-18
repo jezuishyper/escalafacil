@@ -1,11 +1,11 @@
 // Caixas Semanas e Publicações: publicar (motor no servidor) e reabrir com motivo.
 import { createHash } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
-import { escolherPacote, retratoDaConfig, temPacote, validarSemana, type Linhas } from '@escalafacil/motor';
+import { escolherPacote, retratoDaConfig, temPacote, validarSemana, type EntradaMotor, type Linhas } from '@escalafacil/motor';
 import type { RetratoDaConfig, Semana } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
 import { erro, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, lojaGravavel, type Contexto } from './comum.js';
-import { lerDadosDaLoja, montarEntrada } from './entrada.js';
+import { lerDadosDaLoja, montarEntrada, type DadosDaLoja } from './entrada.js';
 import { lerFolha } from './folha.js';
 
 /** JSON com as chaves em ordem: o mesmo conteúdo sempre dá o mesmo hash. */
@@ -21,6 +21,28 @@ export const hashDaPublicacao = (semana: string, linhas: Linhas, pacote: string,
 const ANTES_DA_LEI = 'Esta semana é anterior às regras da 5x2 (16/12/2026): ela fica só para consulta.';
 
 type Pedido = { org?: unknown; loja?: unknown; semana?: unknown };
+
+/**
+ * Separa as linhas da semana pelo que o motor confere: só as de quem está em `entrada.colaboradores`
+ * (a equipe ativa). As outras (pessoa desligada ou id sem cadastro) não vão para a publicação: se
+ * tiverem algum dia que não é folga, a publicação é recusada; só com folgas, ficam de fora.
+ */
+export function linhasConferidas(entrada: EntradaMotor, colaboradores: DadosDaLoja['colaboradores']) {
+  const naEquipe = new Set(entrada.colaboradores.map(c => c.id));
+  const linhas: Linhas = {};
+  const fora: { colaboradorId: string; nome: string }[] = [];
+  Object.entries(entrada.semana).forEach(([id, dias]) => {
+    if (naEquipe.has(id)) linhas[id] = dias;
+    else if (dias.some(c => c.tipo !== 'FOLGA')) fora.push({ colaboradorId: id, nome: colaboradores[id]?.nome ?? '' });
+  });
+  return { linhas, fora };
+}
+
+/** "Ana Souza", "Ana Souza e a linha "x7" (sem cadastro)"... para a mensagem de recusa. */
+function quemEstaFora(fora: { colaboradorId: string; nome: string }[]): string {
+  const nomes = fora.map(f => f.nome || `a linha "${f.colaboradorId}" (sem cadastro)`);
+  return nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0] ?? '';
+}
 
 /**
  * Publica a semana: roda o motor com o pacote vigente e recusa se houver problema que bloqueia.
@@ -41,7 +63,17 @@ export async function publicarSemana(ctx: Contexto, dados: Pedido) {
     const atual = (await tx.get(semanaRef)).data() as Semana | undefined;
     if (!atual) throw erro('not-found', 'Semana não encontrada. Monte a escala antes de publicar.');
     if (atual.status !== 'rascunho') throw erro('failed-precondition', 'Esta semana já está publicada. Para mudar, reabra com um motivo.');
-    const { dados: daLoja, entrada } = await montarEntrada(ctx.db, tx, org, loja, semana, hojeNoFuso(ctx.agora, lojaDoc.fuso));
+    const { dados: daLoja, entrada: lida } = await montarEntrada(ctx.db, tx, org, loja, semana, hojeNoFuso(ctx.agora, lojaDoc.fuso));
+    // O motor confere só a equipe ativa: a publicação leva exatamente essas linhas, nem mais nem menos.
+    const { linhas, fora } = linhasConferidas(lida, daLoja.colaboradores);
+    if (fora.length) {
+      const um = fora.length === 1;
+      throw erro('failed-precondition',
+        `Não dá para publicar: ${quemEstaFora(fora)} não ${um ? 'está' : 'estão'} na equipe e ainda ${um ? 'tem' : 'têm'} dias marcados nesta semana. ` +
+        'Volte a pessoa para a equipe, limpe a linha dela e publique de novo.',
+        { foraDaEquipe: fora });
+    }
+    const entrada = { ...lida, semana: linhas };
     if (!Object.keys(entrada.semana).length) throw erro('failed-precondition', 'A semana está vazia. Monte a escala antes de publicar.');
     if (!temPacote(entrada.pacotes, semana)) throw erro('failed-precondition', ANTES_DA_LEI);
     const { problemas } = validarSemana(entrada);

@@ -1,6 +1,6 @@
 # Plano do piloto
 
-**Objetivo:** as 7 lojas montando e publicando a escala da semana no EscalaFácil, dentro da lei, sem voltar para a planilha.
+**Objetivo:** as 7 lojas montando e publicando a escala da semana no EscalaFácil, com o sistema ajudando a conferir as regras da 5x2, sem voltar para a planilha.
 
 **Regra de ouro:** nas 2 primeiras semanas de cada loja, a escala antiga continua sendo feita em paralelo. Se algo der errado, a loja usa a antiga naquela semana e ninguém fica sem escala.
 

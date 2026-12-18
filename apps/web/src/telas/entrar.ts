@@ -21,7 +21,7 @@ export function telaEntrar(): Tela {
         <div class="enter">
           <header class="rail hero">
             <div class="logo">${LOGO}EscalaFácil</div>
-            <b>A escala da semana pronta, dentro da lei.</b>
+            <b>A escala da semana montada com as regras da 5x2.</b>
             <div class="demo ${tocar}" aria-hidden="true">
               <span></span>${NOMES_DIAS.map(d => `<span class="d">${d}</span>`).join('')}
               ${demo.map(([nome, folgas, tarde], r) => `<span>${nome}</span>${NOMES_DIAS.map((_, d) => folgas.includes(d)

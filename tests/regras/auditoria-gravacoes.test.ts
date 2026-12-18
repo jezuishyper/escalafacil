@@ -24,21 +24,32 @@ const semRegras = (f: (d: Banco) => Promise<unknown>) => amb.withSecurityRulesDi
 const T = { tipo: 'TURNO', turnoId: 'sh_m' };
 const F = { tipo: 'FOLGA', turnoId: '' };
 
-describe('ACHADO 2.1 (parte do banco): a linha da semana aceita a marca de férias num dia de turno', () => {
-  it('gerente grava 6 turnos com "ferias: true" em um deles, sem nenhuma férias marcada na caixa Férias', async () => {
-    // celulaValida (firestore.rules:249-251) confere só tipo e turnoId: qualquer outro campo do dia passa.
-    // O app nunca grava essa marca (apps/web/src/escala/gravacoes.ts:35 troca o dia de férias pelo de antes).
-    // O servidor acredita nela: ver functions/testes/auditoria-gravacoes.test.ts, ACHADO 2.1.
+describe('CORRIGIDO 2.1 (parte do banco): o dia da linha só aceita tipo, turno e a marca de mudança à mão', () => {
+  it('recusa 6 turnos com "ferias: true" em um deles (as férias vêm da caixa Férias, gravada pelo servidor)', async () => {
+    // O servidor também tira a marca ao montar a entrada do motor: functions/testes/auditoria-gravacoes.test.ts, CORRIGIDO 2.1.
     const dias = [T, T, T, T, T, { ...T, ferias: true }, F];
-    await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), { ...linha(2, 'ger1'), dias }));
+    await assertFails(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), { ...linha(2, 'ger1'), dias }));
   });
-  it('e qualquer outro campo dentro do dia', async () => {
-    const dias = [{ ...T, manual: 'sim', qualquer: { coisa: 1 } }, F, F, F, F, F, F];
+  it('recusa a marca também na ausência e com "ferias: false"', async () => {
+    for (const marca of [{ tipo: 'AUSENCIA', turnoId: '', ferias: true }, { ...T, ferias: false }]) {
+      await assertFails(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), { ...linha(2, 'ger1'), dias: [marca, F, F, F, F, F, F] }));
+    }
+  });
+  it('recusa qualquer outro campo dentro do dia, e "manual" que não é verdadeiro ou falso', async () => {
+    for (const dia of [{ ...T, qualquer: { coisa: 1 } }, { ...T, manual: 'sim' }]) {
+      await assertFails(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), { ...linha(2, 'ger1'), dias: [dia, F, F, F, F, F, F] }));
+    }
+  });
+  it('(OK: o que o app grava continua passando: turno, folga, ausência e a marca "manual")', async () => {
+    const dias = [T, { ...T, manual: true }, { tipo: 'AUSENCIA', turnoId: '', manual: false }, F, F, F, F];
     await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), { ...linha(2, 'ger1'), dias }));
   });
 });
 
-describe('ACHADO 2.2 (parte do banco): a linha da semana não confere se a pessoa existe e está na equipe', () => {
+// 2.2 corrigido no servidor: ao publicar, a linha de quem não está na equipe ativa recusa a publicação
+// (functions/testes/auditoria-gravacoes.test.ts, CORRIGIDO 2.2). As regras continuam aceitando estas
+// gravações por desenho: conferir a pessoa custaria um get() a mais por linha, e o servidor é o lugar certo.
+describe('POR DESENHO 2.2 (parte do banco): a linha da semana não confere se a pessoa existe e está na equipe', () => {
   it('gerente grava linha de um id sem cadastro na loja', async () => {
     await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/fantasma`)), linha(1, 'ger1')));
   });

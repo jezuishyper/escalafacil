@@ -1,6 +1,6 @@
 /*
- * Direção B — "Quadro de turno" (proposta, ainda não ligada ao app).
- * Só cores, tipografia, bordas, sombras e movimento por cima de estilo.css: nenhuma tela, botão ou texto muda de lugar.
+ * Realce visual "Quadro de turno" (direção B, escolhida pelo Jezuis em 18/12/2026). Carrega depois de estilo.css (main.ts).
+ * Só cores, tipografia, bordas, sombras e movimento: nenhuma tela, botão ou texto muda de lugar.
  * Ideia: o quadro de avisos da loja. Fundo mais fundo, cartões brancos com sombra dura de papel,
  * setores em faixas de Pinho (como na folha impressa), números grandes, Lima nas folgas, no dia de hoje,
  * no item ativo e no Publicar; estados com cor cheia e barra lateral grossa.

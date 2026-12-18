@@ -1,5 +1,6 @@
 // Entrada do app: conecta ao Firebase, acompanha a sessão e leva cada rota à sua tela.
 import './estilo.css';
+import './realce.css';
 import type { Unsubscribe } from 'firebase/firestore';
 import { minhasEmpresas, observarEmpresa, observarMeuAcesso } from './dados/empresas.js';
 import { conferirGuardadas } from './dados/escala.js';

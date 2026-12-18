@@ -434,7 +434,8 @@ describe('pedirCobertura e aprovarCobertura', () => {
     await falha(pedirCobertura(ctx('g2'), pedido()), 'failed-precondition', 'compartilhada');
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
     await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja2] });
-    await falha(pedirCobertura(ctx('g2'), pedido()), 'failed-precondition', 'mesmo grupo');
+    // Loja fora do grupo: a mesma resposta de quem não está disponível (achado 1.1).
+    await falha(pedirCobertura(ctx('g2'), pedido()), 'failed-precondition', 'não está disponível');
     await falha(pedirCobertura(ctx('g2'), { ...pedido(), setor: '' }), 'invalid-argument', 'setor');
     await falha(pedirCobertura(ctx('g1'), pedido()), 'permission-denied'); // g1 não é da loja de destino
   });
@@ -677,7 +678,7 @@ describe('férias por período', () => {
     await aprovarCobertura(ctx('sup'), { org, id });
     expect((await marcarFerias(ctx('g1'), ferias())).coberturas).toEqual(['2027-01-09']);
     await falha(aprovarCobertura(ctx('sup'), { org, id: outra.id }), 'failed-precondition', 'de férias');
-    await falha(pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-12' }), 'failed-precondition', 'de férias');
+    await falha(pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-12' }), 'failed-precondition', 'não está disponível'); // quem pede não fica sabendo das férias (achado 1.1)
   });
 });
 

@@ -13,6 +13,7 @@ Primeiro cliente (piloto): 5 supermercados e 2 delicatessens em 2 cidades, ~300 
 - **Vá direto na caixa certa.** Para uma alteração, use o mapa abaixo para achar a caixa, a tela, a função e os testes dela. Leia e mude **só esses arquivos**. Não releia nem reescreva o sistema inteiro.
 - Rode **só os testes da parte alterada** (ex.: `npm test -w packages/motor -- domingo`). A bateria completa roda só antes de publicar.
 - Commits pequenos, um assunto por commit. Nunca reescreva o histórico do git.
+- **GitHub** (`jezuishyper/escalafacil`, privado). A `main` **só muda por pull request que o Jezuis junta no GitHub**: trabalhe numa branch, envie a branch e abra o PR; nunca envie para a `main` e nunca junte o PR. **Nunca** faça force push. **Nunca** pule os hooks (`--no-verify`, `commit -n`, `core.hooksPath`). **Nunca** mova nem apague tags (tag nova, como `etapa-7.1`, só quando o Jezuis mandar). O GitHub gratuito não aplica regra de branch em repositório privado, então a proteção é local: `.githooks/pre-push` recusa qualquer envio para a `main`, force push, apagar branch ou tag e mover tag (instalar uma vez por cópia: `npm run hooks:instalar`), e `.claude/settings.json` bloqueia force push, `--delete`, `git tag -d/-f`, `--no-verify`, `commit -n`, troca de `core.hooksPath` e qualquer comando com `ESCALAFACIL_ENVIAR_MAIN`.
 - **Nunca** publique em produção (`escalafacil-prod`) sem pedir. Em teste (`escalafacil-dev`), pode.
 - **Nunca** coloque chave, token ou senha no código ou no git. Segredos ficam no Secret Manager (`defineSecret`).
 - A pasta `legado/` é só leitura: é o sistema antigo, usado como referência.
@@ -28,6 +29,8 @@ escalafacil/
   apps/web/               app (Vite + TypeScript, sem framework, telas portadas do legado)
   tests/regras/           testes das regras de acesso no emulador (@firebase/rules-unit-testing)
   scripts/                sementes, importação de planilha, utilitários
+  .githooks/              pre-push que protege a main e as tags (npm run hooks:instalar)
+  .claude/settings.json   comandos de git bloqueados para o Claude (force push, apagar, mover tag)
   firestore.rules  storage.rules  firestore.indexes.json  firebase.json  .firebaserc
 ```
 Projetos Firebase: `escalafacil-dev` (testes, ID `escalafacil-dev-44012`) e `escalafacil-prod` (clientes, ID `escalafacil-prod-83fed`), com Firestore `(default)` em `southamerica-east1`. O antigo `escalafacil-5x2` fica parado como demonstração.

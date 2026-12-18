@@ -277,9 +277,9 @@ describe('11. CPF e celular: só o dono e o gerente da loja veem', () => {
     for (const uid of ['dono_a', 'ger1']) {
       await assertSucceeds(getDoc(doc(db(uid), L('loja1', '/documentos/ana'))));
       await assertSucceeds(getDocs(collection(db(uid), L('loja1', '/documentos'))));
-      await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf: '11144477735' }));
+      await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf: '12345678901' }));
       await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/caio')), { telefone: '81990000002' }));
-      await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf: '11144477735', telefone: '81990000003' }));
+      await assertSucceeds(setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf: '12345678901', telefone: '81990000003' }));
     }
   });
   it('supervisor, leitura, gerente de outra loja e outra empresa não leem', async () => {
@@ -294,10 +294,10 @@ describe('11. CPF e celular: só o dono e o gerente da loja veem', () => {
     await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { telefone: '(81) 99000-0001' }));
     await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { telefone: '123' }));
     await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), {}));
-    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { cpf: '111.444.777-35' }));
-    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { cpf: '11144477735', nome: 'Bia' }));
-    await assertFails(setDoc(doc(db('ger3'), L('loja3', '/documentos/bia')), { cpf: '11144477735' }));
-    await assertFails(setDoc(doc(db('sup_a'), L('loja1', '/documentos/bia')), { cpf: '11144477735' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { cpf: '123.456.789-01' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/documentos/bia')), { cpf: '12345678901', nome: 'Bia' }));
+    await assertFails(setDoc(doc(db('ger3'), L('loja3', '/documentos/bia')), { cpf: '12345678901' }));
+    await assertFails(setDoc(doc(db('sup_a'), L('loja1', '/documentos/bia')), { cpf: '12345678901' }));
   });
 });
 

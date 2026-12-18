@@ -2,10 +2,31 @@ import type { ConfigLoja } from '@escalafacil/tipos';
 import * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
 import {
-  cpfValido, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, planejar, type Existente, type GravacaoDePessoa,
+  cpfValido, ehLinhaDeExemplo, formatarCpf, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, modeloCsv, planejar, type Existente, type GravacaoDePessoa,
 } from './importacao.js';
 import { EXEMPLO, TITULOS, planilhaModelo } from './modelo-planilha.js';
 import { readFileSync } from 'node:fs';
+
+/**
+ * CPF válido só para teste: 9 números escolhidos aqui e os 2 dígitos verificadores calculados na hora.
+ * Nenhum CPF válido fica escrito no código.
+ */
+function cpfDeTeste(base: string): string {
+  const dig = (s: string) => {
+    let soma = 0;
+    for (let i = 0; i < s.length; i++) soma += Number(s[i]) * (s.length + 1 - i);
+    const r = (soma * 10) % 11;
+    return String(r === 10 ? 0 : r);
+  };
+  const com1 = base + dig(base);
+  return com1 + dig(com1);
+}
+const CPF_A = cpfDeTeste('100200300');
+const CPF_B = cpfDeTeste('400500600');
+/** Começa com zero: o Excel guarda como número e perde o zero da frente. */
+const CPF_ZERO = cpfDeTeste('012345678');
+/** Com o último dígito errado: inválido. */
+const CPF_A_ERRADO = CPF_A.slice(0, 10) + String((Number(CPF_A[10]) + 1) % 10);
 
 const config: Pick<ConfigLoja, 'setores' | 'turnos'> = {
   setores: [{ id: 'cx', nome: 'Caixa', minimo: 2, modoMinimo: 'dia' }, { id: 'ac', nome: 'Açougue', minimo: 1, modoMinimo: 'dia' }],
@@ -14,9 +35,9 @@ const config: Pick<ConfigLoja, 'setores' | 'turnos'> = {
 
 const CSV = [
   'Nome;Função;Setor;Turno;Sexo;Telefone;CPF',
-  'Ana Souza;Operadora de caixa;Caixa;Manhã;F;(11) 98765-4321;529.982.247-25',
+  `Ana Souza;Operadora de caixa;Caixa;Manhã;F;(81) 90000-0002;${formatarCpf(CPF_A)}`,
   'Bruno Lima;Açougueiro;açougue;T;M;;',
-  'Carla Dias;Operadora de caixa;Caixa;;;;111.444.777-35',
+  `Carla Dias;Operadora de caixa;Caixa;;;;${formatarCpf(CPF_B)}`,
   '"Dias, Elisa";Fiscal;Caixa;Tarde;feminino;;',
 ].join('\r\n');
 
@@ -77,13 +98,42 @@ describe('planilha modelo (docs/piloto/modelo-importacao.xlsx)', () => {
     expect(interpretar(tabela, configDoExemplo)).toEqual({ linhas: [], erros: [] });
   });
 
-  it('as linhas do exemplo, copiadas para a aba Equipe, entram sem erro (com o celular e o CPF)', async () => {
+  it('as linhas do exemplo, copiadas para a aba Equipe por engano, não entram: cada uma é recusada como exemplo', async () => {
     const wb = planilhaModelo(XLSX);
     XLSX.utils.sheet_add_aoa(wb.Sheets.Equipe as XLSX.WorkSheet, EXEMPLO, { origin: 'A2' });
     const { linhas, erros } = interpretar(await ler(wb), configDoExemplo);
+    expect(linhas).toEqual([]);
+    expect(erros).toEqual([2, 3, 4].map(linha => ({ linha, mensagem: 'Linha de exemplo do modelo: apague esta linha antes de importar.' })));
+  });
+
+  it('a recusa do EXEMPLO não liga para maiúsculas, minúsculas, acento nem espaços no começo', () => {
+    for (const nome of ['EXEMPLO – Ana', 'Exemplo – Ana', 'exemplo – Ana', ' EXEMPLO – Ana', '   Exemplo – Ana', '\tEXEMPLO – Ana', 'ÉXEMPLO – Ana']) {
+      expect(ehLinhaDeExemplo(nome)).toBe(true);
+    }
+    expect(ehLinhaDeExemplo('Ana Exemplo')).toBe(false);
+    const r = interpretar(lerCsv([
+      'Nome;Função;Setor',
+      'Exemplo – Ana Souza Lima;Operadora de caixa;Caixa',
+      ' EXEMPLO – Bruno Ferreira Alves;Açougueiro;Açougue',
+      'Ana Exemplo;Operadora de caixa;Caixa',
+    ].join('\n')), config);
+    expect(r.erros).toEqual([2, 3].map(linha => ({ linha, mensagem: 'Linha de exemplo do modelo: apague esta linha antes de importar.' })));
+    expect(r.linhas.map(l => l.nome)).toEqual(['Ana Exemplo']);
+  });
+
+  it('o exemplo não traz CPF válido', () => {
+    expect(EXEMPLO.every(l => ehLinhaDeExemplo(l[0] ?? ''))).toBe(true);
+    expect(EXEMPLO.map(l => (l[6] ?? '').replace(/\D/g, '')).filter(Boolean).some(cpfValido)).toBe(false);
+  });
+
+  it('sem o prefixo EXEMPLO, as mesmas linhas entram (o formato do exemplo é o certo)', async () => {
+    const wb = planilhaModelo(XLSX);
+    const semPrefixo = EXEMPLO.map(([nome = '', ...resto]) => [nome.replace(/^EXEMPLO – /, ''), ...resto.slice(0, 5), '']);
+    XLSX.utils.sheet_add_aoa(wb.Sheets.Equipe as XLSX.WorkSheet, semPrefixo, { origin: 'A2' });
+    const { linhas, erros } = interpretar(await ler(wb), configDoExemplo);
     expect(erros).toEqual([]);
-    expect(linhas.map(l => [l.nome, l.setor, l.turnoPadrao, l.telefone, l.cpf])).toEqual([
-      ['Ana Souza Lima', 's0', 'a', '81900000001', '52998224725'], ['Bruno Ferreira Alves', 's1', 'f', undefined, ''], ['Carla Dias', 's2', 'a', undefined, ''],
+    expect(linhas.map(l => [l.nome, l.setor, l.turnoPadrao, l.telefone])).toEqual([
+      ['Ana Souza Lima', 's0', 'a', '81900000001'], ['Bruno Ferreira Alves', 's1', 'f', undefined], ['Carla Dias', 's2', 'a', undefined],
     ]);
   });
 
@@ -96,12 +146,20 @@ describe('planilha modelo (docs/piloto/modelo-importacao.xlsx)', () => {
   });
 });
 
+describe('modelo CSV para baixar', () => {
+  it('traz os títulos e uma linha de exemplo, que a importação recusa', () => {
+    const r = interpretar(lerCsv(modeloCsv(config)), config);
+    expect(r.linhas).toEqual([]);
+    expect(r.erros).toEqual([{ linha: 2, mensagem: 'Linha de exemplo do modelo: apague esta linha antes de importar.' }]);
+  });
+});
+
 describe('celular da planilha', () => {
   it('vai para Documentos (só dono e gerente leem), nunca para o cadastro', () => {
     const { gravacoes } = importar(lerCsv(CSV), []);
     const ana = gravacoes.find(g => g.dados.nome === 'Ana Souza');
-    expect(ana?.telefone).toBe('11987654321');
-    expect(JSON.stringify(gravacoes.map(g => g.dados))).not.toContain('11987654321');
+    expect(ana?.telefone).toBe('81900000002');
+    expect(JSON.stringify(gravacoes.map(g => g.dados))).not.toContain('81900000002');
     expect(gravacoes.find(g => g.dados.nome === 'Bruno Lima')?.telefone).toBeUndefined();
   });
 });
@@ -120,11 +178,11 @@ describe('importar o mesmo arquivo duas vezes não duplica ninguém', () => {
   it('XLSX: o mesmo vale para a planilha do Excel (CPF como número perde o zero da frente e é recuperado)', async () => {
     const tabela = await lerXlsx(xlsxDe([
       ['Nome', 'Função', 'Setor', 'CPF'],
-      ['Ana Souza', 'Operadora de caixa', 'Caixa', 52998224725],
-      ['Davi Rocha', 'Operador de caixa', 'Caixa', 1234567890], // 012.345.678-90
+      ['Ana Souza', 'Operadora de caixa', 'Caixa', Number(CPF_A)],
+      ['Davi Rocha', 'Operador de caixa', 'Caixa', Number(CPF_ZERO)],
       ['Bruno Lima', 'Açougueiro', 'Açougue', ''],
     ]));
-    expect(interpretar(tabela, config).linhas[1]?.cpf).toBe('01234567890');
+    expect(interpretar(tabela, config).linhas[1]?.cpf).toBe(CPF_ZERO);
     const primeira = importar(tabela, []);
     const segunda = importar(tabela, primeira.banco);
     expect(segunda.gravacoes).toEqual([]);
@@ -143,20 +201,20 @@ describe('reconhecer a pessoa', () => {
   const pessoa = (nome: string, funcao: string, setor: string, ativo = true, consentimentoWhatsApp = false) =>
     ({ nome, funcao, setor, turnoPadrao: 'm', sexo: '' as const, consentimentoWhatsApp, ativo, historicoLojas: [] });
   const banco: Existente[] = [
-    { id: 'a', dados: pessoa('Ana Souza', 'Operadora de caixa', 'cx', true, true), cpf: '52998224725' },
+    { id: 'a', dados: pessoa('Ana Souza', 'Operadora de caixa', 'cx', true, true), cpf: CPF_A },
     { id: 'j1', dados: pessoa('João Silva', 'Repositor', 'cx') },
     { id: 'j2', dados: pessoa('JOÃO  SILVA', 'repositor', 'ac', false) },
   ];
   const plano = (linhas: string[], b = banco) => planejar(interpretar(lerCsv(['Nome;Função;Setor;CPF', ...linhas].join('\n')), config).linhas, b);
 
   it('pelo CPF, mesmo com o nome escrito de outro jeito (e mantém a autorização de WhatsApp)', () => {
-    const p = plano(['Ana Souza Lima;Operadora de caixa;Caixa;52998224725']);
+    const p = plano([`Ana Souza Lima;Operadora de caixa;Caixa;${CPF_A}`]);
     expect(p[0]).toMatchObject({ tipo: 'atualizar', id: 'a', mudancas: ['nome'] });
     expect(gravacoesDaImportacao(p, banco, {}).gravacoes[0]?.dados.consentimentoWhatsApp).toBe(true);
   });
 
   it('nome + função iguais mas CPF diferente do cadastrado: é outra pessoa', () => {
-    expect(plano(['Ana Souza;Operadora de caixa;Caixa;111.444.777-35'])[0]?.tipo).toBe('nova');
+    expect(plano([`Ana Souza;Operadora de caixa;Caixa;${formatarCpf(CPF_B)}`])[0]?.tipo).toBe('nova');
   });
 
   it('sem CPF e com duas pessoas possíveis: não junta sozinho, pergunta', () => {
@@ -170,9 +228,9 @@ describe('reconhecer a pessoa', () => {
 
   it('com CPF na planilha e sem CPF no cadastro: reconhece por nome + função e guarda o CPF', () => {
     const b: Existente[] = [{ id: 'b', dados: pessoa('Bruno Lima', 'Açougueiro', 'ac') }];
-    const p = plano(['Bruno Lima;Açougueiro;Açougue;111.444.777-35'], b);
+    const p = plano([`Bruno Lima;Açougueiro;Açougue;${formatarCpf(CPF_B)}`], b);
     expect(p[0]).toMatchObject({ tipo: 'atualizar', id: 'b', mudancas: ['CPF'] });
-    expect(gravacoesDaImportacao(p, b, {}).gravacoes[0]?.cpf).toBe('11144477735');
+    expect(gravacoesDaImportacao(p, b, {}).gravacoes[0]?.cpf).toBe(CPF_B);
   });
 });
 
@@ -186,8 +244,8 @@ describe('relatório de erros por linha', () => {
       '',
       'Carla;Fiscal;Caixa;;;',
       'Carla;Fiscal;Caixa;;;',
-      'Duda;Fiscal;Caixa;;;529.982.247-25',
-      'Duda 2;Fiscal;Caixa;;;52998224725',
+      `Duda;Fiscal;Caixa;;;${formatarCpf(CPF_A)}`,
+      `Duda 2;Fiscal;Caixa;;;${CPF_A}`,
     ].join('\n')), config);
     expect(r.erros).toEqual([
       { linha: 2, mensagem: 'CPF inválido: confira os números.' },
@@ -205,9 +263,29 @@ describe('relatório de erros por linha', () => {
   });
 
   it('CPF: confere os dígitos', () => {
-    expect(cpfValido('52998224725')).toBe(true);
-    expect(cpfValido('52998224724')).toBe(false);
+    expect(cpfValido(CPF_A)).toBe(true);
+    expect(cpfValido(CPF_ZERO)).toBe(true);
+    expect(cpfValido(CPF_A_ERRADO)).toBe(false);
+    expect(cpfValido('12345678900')).toBe(false);
     expect(cpfValido('11111111111')).toBe(false);
+  });
+
+  // 000.000.000-00 a 999.999.999-99 passam na conta dos dígitos verificadores: o validador recusa à parte.
+  const REPETIDOS = Array.from({ length: 10 }, (_, d) => String(d).repeat(11));
+
+  it('CPF: recusa as 10 sequências de dígito repetido, que passam na conta dos dígitos', () => {
+    expect(REPETIDOS).toHaveLength(10);
+    for (const cpf of REPETIDOS) {
+      expect(cpfDeTeste(cpf.slice(0, 9))).toBe(cpf); // só a conta aceitaria
+      expect(cpfValido(cpf)).toBe(false);
+    }
+  });
+
+  it('importação: as 10 sequências repetidas viram "CPF inválido", com ou sem pontos', () => {
+    const linhas = REPETIDOS.map((cpf, i) => `Pessoa ${i};Caixa;Caixa;;;${i % 2 ? cpf : formatarCpf(cpf)}`);
+    const r = interpretar(lerCsv(['Nome;Função;Setor;Turno;Sexo;CPF', ...linhas].join('\n')), config);
+    expect(r.linhas).toEqual([]);
+    expect(r.erros).toEqual(REPETIDOS.map((_, i) => ({ linha: i + 2, mensagem: 'CPF inválido: confira os números.' })));
   });
 
   it('CSV com vírgula, aspas e quebra de linha dentro do campo', () => {

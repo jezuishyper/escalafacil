@@ -114,6 +114,7 @@ export function interpretar(tabela: string[][], config: Pick<ConfigLoja, 'setore
     const problemas: string[] = [];
     const nome = v('nome').replace(/\s+/g, ' ');
     const funcao = v('funcao').replace(/\s+/g, ' ');
+    if (ehLinhaDeExemplo(nome)) { erros.push({ linha, mensagem: 'Linha de exemplo do modelo: apague esta linha antes de importar.' }); return; }
     if (!nome) problemas.push('Falta o nome.');
     else if (nome.length > 120) problemas.push('Nome com mais de 120 letras.');
     if (!funcao) problemas.push('Falta a função (ela ajuda a reconhecer a pessoa quando não há CPF).');
@@ -249,9 +250,12 @@ export function gravacoesDaImportacao(plano: ItemDoPlano[], existentes: Existent
   return { gravacoes, semResposta };
 }
 
-/** Modelo para baixar: os títulos que a importação entende. */
+/** Linha de exemplo do modelo (nome começando com "EXEMPLO"): nunca é importada. */
+export const ehLinhaDeExemplo = (nome: string): boolean => normalizar(nome).startsWith('exemplo');
+
+/** Modelo para baixar: os títulos que a importação entende e uma linha de exemplo, que a importação recusa. */
 export function modeloCsv(config: Pick<ConfigLoja, 'setores' | 'turnos'>): string {
   const setor = config.setores[0]?.nome ?? 'Caixa';
   const turno = config.turnos[0]?.nome ?? '';
-  return `\uFEFFNome;Função;Setor;Turno;Sexo;Telefone;CPF\r\nMaria da Silva;Operadora de caixa;${setor};${turno};F;11987654321;\r\n`;
+  return `\uFEFFNome;Função;Setor;Turno;Sexo;Telefone;CPF\r\nEXEMPLO (apague esta linha) Maria da Silva;Operadora de caixa;${setor};${turno};F;(81) 90000-0001;000.000.000-00\r\n`;
 }

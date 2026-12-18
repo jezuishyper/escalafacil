@@ -149,6 +149,8 @@ describe('convidarMembro e alterarAcesso', () => {
   });
   it('a pessoa recusa: o convite sai; o dono cancela: ela não consegue mais aceitar', async () => {
     const a = await convidarMembro(ctx('dono'), { org, email: 'a@teste.com', nome: 'A', papel: 'leitura', lojas: [loja1] });
+    await falha(recusarConvite(ctx(a.uid), { org }), 'failed-precondition', 'Confirme o seu e-mail'); // achado 6.1
+    await auth.updateUser(a.uid, { emailVerified: true }); // como depois de criar a senha pelo link
     expect(await recusarConvite(ctx(a.uid), { org })).toEqual({ recusado: true });
     expect((await db.doc(`orgs/${org}/members/${a.uid}`).get()).exists).toBe(false);
     const b = await convidarMembro(ctx('dono'), { org, email: 'b@teste.com', nome: 'B', papel: 'leitura', lojas: [loja1] });

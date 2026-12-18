@@ -41,11 +41,18 @@ export async function limpar(): Promise<void> {
   await lote.commit();
 }
 
-/** A pessoa aceita o convite da empresa, como faria ao entrar (convites e cadastro nascem pendentes). */
-export const aceitar = (uid: string, org: string) => aceitarConvite(ctx(uid), { org });
+/**
+ * A pessoa aceita o convite da empresa, como faria ao entrar (convites e cadastro nascem pendentes). Antes, o
+ * e-mail fica confirmado, como fica quando ela cria a senha pelo link do convite (achado 6.1).
+ */
+export async function aceitar(uid: string, org: string) {
+  await auth.updateUser(uid, { emailVerified: true });
+  return aceitarConvite(ctx(uid), { org });
+}
 
+/** Conta de uma pessoa que já usa o sistema: o e-mail dela está confirmado. */
 export async function usuario(uid: string, email = `${uid}@teste.com`): Promise<string> {
-  await auth.createUser({ uid, email, displayName: uid });
+  await auth.createUser({ uid, email, displayName: uid, emailVerified: true });
   return uid;
 }
 

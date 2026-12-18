@@ -38,7 +38,7 @@ Opcional: recuperação de qualquer momento dos últimos 7 dias (PITR), com cust
 ```
 cd scripts && node sementes/carregar.ts --destino prod --confirmo-producao
 ```
-Grava os pacotes de regras (42h até 15/12/2027 e 40h depois) e as listas de feriados. **Antes, acrescente os feriados de PE, Caruaru e Gravatá** em `scripts/sementes/feriados.ts` (ids `pe_2027`, `caruaru_2027`, `gravatá_2027`: o id da cidade vai em minúsculas e **com acento**, como a tela manda; `gravata_2027` não chega à loja). PE e Gravatá de 2027 já estão lá desde o PR dos feriados de 19/12. A loja criada depois disso já nasce com eles.
+Grava os pacotes de regras (42h até 15/12/2027 e 40h depois) e as listas de feriados. **Antes, acrescente os feriados de PE, Caruaru e Gravatá** em `scripts/sementes/feriados.ts` (ids `pe_2027`, `caruaru_2027`, `gravatá_2027`: o id da cidade vai em minúsculas e **com acento**, como a tela manda; `gravata_2027` não chega à loja). PE e Gravatá de 2027 já estão lá desde o PR dos feriados de 18/12 (`feriados-pe-gravata-2027`). A loja criada depois disso já nasce com eles.
 
 ## 3. Publicar (regras do banco, índices, Storage, funções e site)
 

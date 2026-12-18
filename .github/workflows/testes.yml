@@ -1,0 +1,76 @@
+# Bateria completa em todo pull request para a main: tipos, lint e os testes de todas as partes
+# (motor, functions, web, scripts e regras do banco no emulador). Não publica nada: os emuladores
+# rodam no projeto de mentira "demo-escalafacil", sem chave nem acesso ao dev ou ao prod.
+name: Testes
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Mesma versão usada no computador do Jezuis (firebase --version).
+  FIREBASE_TOOLS: 15.37.0
+
+jobs:
+  bateria:
+    name: Tipos, lint e testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      # Os emuladores do Firestore e do Storage rodam em Java.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Guardar os emuladores baixados
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/firebase/emulators
+          key: emuladores-${{ env.FIREBASE_TOOLS }}
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Instalar o Firebase CLI
+        run: npm install -g firebase-tools@${{ env.FIREBASE_TOOLS }}
+
+      # O pacote do motor aponta para dist/: o resto do sistema precisa dele compilado.
+      - name: Compilar o motor
+        run: npm run build -w packages/motor
+
+      - name: Tipos
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Testes do motor
+        run: npm test -w packages/motor
+
+      - name: Testes das functions (emulador)
+        run: npm test -w functions
+
+      - name: Testes do app
+        run: npm test -w apps/web
+
+      - name: Testes dos scripts
+        run: npm test -w scripts
+
+      - name: Testes das regras do banco (emulador)
+        run: npm test -w tests/regras

@@ -14,8 +14,16 @@ O EscalaFácil monta a escala da semana e confere a lei por você. Você revisa,
 ## 1. Entrar
 - Abra o endereço que você recebeu no celular, digite seu e-mail e senha e toque em **Entrar**.
 - Primeira vez? Abra o e-mail do convite e crie sua senha (**o link vale 1 hora**; vencido, use "Esqueci a senha"). Ao entrar, toque em **Aceitar** no convite da empresa.
+- **O convite chega por e-mail e pode cair no spam.** Não achou na caixa de entrada? Abra a pasta **Spam** (ou "Lixo eletrônico") e procure "EscalaFácil". Abra o e-mail e toque em **Não é spam** (no Gmail: "Informar que não é spam"). Assim os próximos e-mails chegam na caixa de entrada.
+- O texto do e-mail fala em "redefinir a senha": é esse mesmo, é o seu convite. Crie uma senha com **pelo menos 10 letras ou números**.
 - Dica: no menu do navegador, toque em "Adicionar à tela inicial". O EscalaFácil vira um ícone no celular.
-- Esqueceu a senha? Toque em **Esqueci a senha**.
+- Esqueceu a senha? Toque em **Esqueci a senha**. O e-mail também pode cair no spam.
+- **Computador da loja (usado por mais gente)?** Abra uma **janela anônima** antes de entrar: no Chrome ou no Edge, aperte `Ctrl + Shift + N`. Não salve a senha no navegador. Ao terminar, feche a janela anônima: a sua sessão sai junto.
+
+## Depois de cada atualização
+- As correções e novidades entram **às quintas-feiras** (bug que impede publicar é corrigido no mesmo dia). O aviso vem no grupo do piloto.
+- Quando chegar o aviso, **feche o EscalaFácil e abra de novo**: no celular, feche o app (ou a aba do navegador) também na lista de apps abertos; no computador, feche a aba e abra o endereço de novo.
+- Se a tela parecer estranha ou um botão não funcionar depois de uma atualização, faça isso primeiro, antes de avisar no grupo.
 
 ## 2. Montar a semana
 - Em **Escala**, use as setas para ir até a semana seguinte.

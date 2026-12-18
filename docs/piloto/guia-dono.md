@@ -30,6 +30,7 @@ Fica em **Empresa > Pessoas e acessos**. São as pessoas que **entram no sistema
 | Só consulta | As lojas que você escolher | Ver escalas e baixar PDFs |
 
 - **Convidar pessoa:** nome, e-mail, papel e lojas. A pessoa recebe no e-mail dela o link para criar a senha (**vale 1 hora**; vencido, ela usa "Esqueci a senha" na tela de entrar). Ao entrar, ela aceita o convite, e só então o acesso começa. Até lá, aparece "Convite pendente" na lista.
+- **Avise a pessoa antes de convidar:** o e-mail **pode cair no spam**. Ela abre a pasta **Spam** (ou "Lixo eletrônico"), procura "EscalaFácil", abre o e-mail e toca em **Não é spam** (no Gmail: "Informar que não é spam"). O texto fala em "redefinir a senha": é o convite mesmo. A senha precisa ter pelo menos 10 letras ou números. Há uma mensagem pronta para o WhatsApp em [mensagens-whatsapp.md](mensagens-whatsapp.md).
 - **Alterar:** muda o papel ou as lojas.
 - **Desligar:** a pessoa não entra mais. O que ela fez continua no histórico.
 
@@ -42,6 +43,10 @@ Trocar o modo não muda escalas já publicadas.
 
 ## Lojas
 Em **Empresa > Lojas** estão as lojas da empresa. Os horários, turnos, setores, mínimos e feriados de cada loja ficam em **Loja**, e só o dono e o supervisor mudam.
+
+## Atualizações e computador compartilhado
+- As atualizações entram **às quintas-feiras** (o que impede publicar é corrigido no mesmo dia), com aviso no grupo do piloto. Depois do aviso, **feche o EscalaFácil e abra de novo** (no celular, feche também na lista de apps abertos). Se algo parecer estranho, faça isso primeiro.
+- **Computador da loja, usado por mais gente:** entre sempre por uma **janela anônima** (`Ctrl + Shift + N` no Chrome e no Edge), não salve a senha no navegador e feche a janela ao terminar. Vale para você e para os gerentes.
 
 ## Histórico
 Mostra quem fez o quê e quando: publicou, reabriu (com o motivo), marcou férias, aprovou cobertura, enviou pelo WhatsApp. Dá para filtrar por loja.

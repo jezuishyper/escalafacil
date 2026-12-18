@@ -1,6 +1,7 @@
 // Contas do acompanhamento semanal do piloto (sem banco: recebe os dados já lidos).
 // Por loja: publicou? no prazo? quanto tempo do rascunho até publicar? quantas reaberturas,
-// bloqueios por lei, alertas, coberturas e envios pelo WhatsApp.
+// bloqueios por lei, alertas, coberturas e envios pelo WhatsApp. E a conferência independente da
+// lei sobre a semana publicada (lei.ts), que não depende do resumo calculado pelo servidor.
 
 export type DadosDaLoja = {
   id: string;
@@ -10,6 +11,8 @@ export type DadosDaLoja = {
   primeiraPublicacao?: Date | undefined;
   resumo?: { bloqueios: number; alertas: number; coberturas: number } | undefined;
   envios: number;
+  /** Conferência independente da lei na última publicação da semana (só existe se publicou). */
+  lei?: { versao: number; bloqueios: number; semCadastro: number; problemas: string[] } | undefined;
 };
 
 export type LinhaDoAcompanhamento = {
@@ -23,6 +26,9 @@ export type LinhaDoAcompanhamento = {
   alertas: number;
   coberturas: number;
   envios: number;
+  /** Bloqueios achados pela conferência independente na semana publicada; sem publicação, undefined. */
+  leiConferida: number | undefined;
+  problemasDaLei: string[];
 };
 
 /** Prazo: publicada antes da segunda-feira da semana começar (00:00 no horário de Pernambuco, UTC-3). */
@@ -43,10 +49,15 @@ export function linhaDaLoja(segunda: string, l: DadosDaLoja): LinhaDoAcompanhame
     alertas: l.resumo?.alertas ?? 0,
     coberturas: l.resumo?.coberturas ?? 0,
     envios: l.envios,
+    leiConferida: l.lei?.bloqueios,
+    problemasDaLei: l.lei ? [
+      ...l.lei.problemas,
+      ...(l.lei.semCadastro ? [`${l.lei.semCadastro} linha(s) publicada(s) de pessoa sem cadastro`] : []),
+    ] : [],
   };
 }
 
-export type Totais = { lojas: number; publicadas: number; noPrazo: number; comBloqueio: number; reaberturas: number; envios: number; mediaMinutos: number | undefined };
+export type Totais = { lojas: number; publicadas: number; noPrazo: number; comBloqueio: number; foraDaLei: number; reaberturas: number; envios: number; mediaMinutos: number | undefined };
 
 export function totais(linhas: LinhaDoAcompanhamento[]): Totais {
   const tempos = linhas.flatMap(l => (l.minutosParaMontar === undefined ? [] : [l.minutosParaMontar]));
@@ -55,6 +66,7 @@ export function totais(linhas: LinhaDoAcompanhamento[]): Totais {
     publicadas: linhas.filter(l => l.situacao.startsWith('publicada')).length,
     noPrazo: linhas.filter(l => l.noPrazo).length,
     comBloqueio: linhas.filter(l => l.bloqueios > 0).length,
+    foraDaLei: linhas.filter(l => (l.leiConferida ?? 0) > 0).length,
     reaberturas: linhas.reduce((n, l) => n + l.reaberturas, 0),
     envios: linhas.reduce((n, l) => n + l.envios, 0),
     mediaMinutos: tempos.length ? Math.round(tempos.reduce((a, b) => a + b, 0) / tempos.length) : undefined,
@@ -75,11 +87,16 @@ export function duracao(min: number | undefined): string {
 export function relatorio(segunda: string, linhas: LinhaDoAcompanhamento[]): string {
   const t = totais(linhas);
   const sim = (b: boolean | undefined) => (b === undefined ? '—' : b ? 'sim' : 'não');
+  const lei = (l: LinhaDoAcompanhamento) => (l.leiConferida === undefined ? 'sem publicação' : l.leiConferida ? `${l.leiConferida} bloqueio(s) NA ESCALA PUBLICADA` : 'ok');
   return [
     `Semana de ${segunda.split('-').reverse().join('/')}`,
+    ...(t.foraDaLei ? [`ATENÇÃO: ${t.foraDaLei} ${t.foraDaLei === 1 ? 'loja publicou' : 'lojas publicaram'} escala fora da lei pela conferência independente. Bug grave: corrigir no mesmo dia.`] : []),
     `${t.publicadas} de ${t.lojas} lojas publicaram · ${t.noPrazo} no prazo · ${t.comBloqueio} com bloqueio por lei · ${t.reaberturas} reaberturas · ${t.envios} envios pelo WhatsApp`,
     `Tempo médio do rascunho até publicar: ${duracao(t.mediaMinutos)}`,
     '',
-    ...linhas.map(l => `- ${l.loja}: ${l.situacao}; no prazo: ${sim(l.noPrazo)}; montar: ${duracao(l.minutosParaMontar)}; reaberturas: ${l.reaberturas}; bloqueios: ${l.bloqueios}; alertas: ${l.alertas}; coberturas: ${l.coberturas}; envios: ${l.envios}`),
+    ...linhas.flatMap(l => [
+      `- ${l.loja}: ${l.situacao}; no prazo: ${sim(l.noPrazo)}; montar: ${duracao(l.minutosParaMontar)}; reaberturas: ${l.reaberturas}; bloqueios: ${l.bloqueios}; alertas: ${l.alertas}; coberturas: ${l.coberturas}; envios: ${l.envios}; lei (conferência): ${lei(l)}`,
+      ...l.problemasDaLei.map(p => `    ! ${p}`),
+    ]),
   ].join('\n');
 }

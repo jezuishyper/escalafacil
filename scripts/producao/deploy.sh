@@ -20,6 +20,8 @@ fi
 ok "branch $ramo, versão $versao"
 
 passo "2. Bateria completa"
+# O app, as functions e os testes usam o motor compilado (packages/motor/dist): compila antes, para nada rodar com um motor velho.
+npm run build -w packages/motor
 npm run typecheck
 npm run lint
 npm test

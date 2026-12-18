@@ -1,4 +1,4 @@
-Última atualização: ea55a15
+Última atualização: f891bc4
 
 # Estado atual do EscalaFácil
 
@@ -22,15 +22,37 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 | [#8](https://github.com/jezuishyper/escalafacil/pull/8) | `contexto-modular` | Contexto modular: núcleo no `CLAUDE.md`, módulos em `.claude/rules/`, este arquivo e o `/salvar-contexto`. |
 | [#9](https://github.com/jezuishyper/escalafacil/pull/9) | `gravacao-explicita` | Importação pela planilha e configuração da loja gravam campo por campo (`TodosOsCampos<T>`); ainda não publicado no dev. |
 
+## Piloto real (decidido pelo Jezuis em 18/12/2026)
+- **Começa na segunda, 21/12/2026**, na fase 1 do `docs/piloto/plano-piloto.md`: 2 lojas (um supermercado em Caruaru e uma delicatessen em Gravatá, com os gerentes mais animados), no **escalafacil-prod**, com dados reais. Fases seguintes como no plano (até 7 lojas), no mínimo 4 semanas de escalas publicadas, para fechar o ciclo do domingo.
+- **Natal e Ano Novo:** a escala antiga é a oficial. A primeira semana montada no sistema é a de 28/12 (prazo: quarta, 23/12).
+- **Fim de semana:**
+  - **até sábado, 19/12, 18h:** frentes 3, 4 e 6 e as correções dos altos;
+  - **sábado à noite:** Etapa 7 no prod, duas etapas e códigos de recuperação;
+  - **domingo:** feriados de PE, Caruaru e Gravatá, empresa, 2 lojas, equipes (o Jezuis já tem as planilhas) e logins dos gerentes;
+  - **segunda, 21/12:** 1 hora de treino com cada gerente (inclui janela anônima em computador compartilhado).
+- **Regra de corte:** achado **crítico ou alto** sem correção no sábado às 18h adia o início para 28/12. Médio e baixo não seguram o início. Nenhuma loja da fase 2 entra antes de a auditoria (6 frentes) fechar.
+- **Sucesso do piloto:** as lojas publicam pelo sistema sem planilha paralela; o gerente monta sozinho (o Jezuis só observa e registra no `docs/piloto/feedback.md`); nenhuma escala publicada fura a lei, conferida toda semana pelo script de acompanhamento refazendo a conta do motor; o tempo de montagem de cada gerente fica anotado.
+- **Suporte:** um grupo de WhatsApp só do piloto, resposta no mesmo dia útil. **Correções no prod:** bug que impede publicar ou erro de lei no mesmo dia; o resto toda quinta.
+- **Aparelhos:** cada gerente usa o próprio aparelho; em computador compartilhado da loja, janela anônima.
+- **Comercial:** 1º mês grátis; do 2º mês em diante, a tabela de `precos.json` como base com 50% de desconto nos 3 primeiros meses pagos; cobrança manual pelo painel do Asaas até haver mais de um cliente pagando. Assinar **termo de piloto** simples agora (auxilia, a decisão é da empresa; dados só para a escala; operador e controlador); termos de uso e acordo LGPD completos, revisados pelo advogado, antes da 1ª cobrança. Promessa do produto: **auxilia e avisa**, nunca "garante".
+- **Próximos clientes:** conversar com 3 a 5 redes da região a partir de janeiro; assinar só depois de o piloto cumprir os critérios de sucesso.
+
+## Plano até o prod (do chat guia, 18/12/2026)
+- **Auditoria:** frentes 3 (papéis, convites, último dono, loja suspensa, assinaturas), 4 (Escaleto: só enxerga o que o usuário pode ver, não altera escala sem confirmação, não obedece a instruções escondidas nos dados) e 6 (configuração real do dev e do prod, App Check, limite de tentativas, funções do admin) rodam em paralelo, cada uma na sua worktree (`claude/auditoria-frente-N-*`), escrevendo em `docs/auditoria-pre-prod/frente-N.md`; a junção no `relatorio.md` é feita depois. A frente 5 (aviso de versão nova com recarregar, versão velha presa pelo modo offline, cache limpo ao sair em tablet compartilhado, teste no navegador) roda durante a fase 1. Passada final no relatório consolidado, opcional, no Fable.
+- **Correções, cada uma no seu PR, nesta ordem:** 2.2 → 1.2 e 2.1 (princípio único da publicação) → 1.1 (tela com os disponíveis do grupo e mensagem genérica no servidor) e 1.5 (sempre por convite pendente) → baixos. Na 1.4, o link do PDF passa a usar um código opaco no lugar dos ids, sem invalidar os links já enviados.
+- **Produção:** duas etapas → códigos de recuperação → preços reais no `precos.json` → tag nova `etapa-7.1` (sem mover a `etapa-7`) → deploy no prod e conferência.
+- **Fora do código (Jezuis):** conferir se as escalas que as lojas usam hoje já estão em 42h por semana e no máximo 8h24 por dia (valendo desde 16/12/2026), inclusive as geradas pelo legado; restringir a chave do legado (manter Identity Toolkit, Token Service e as APIs do banco; não trocar a chave com o legado no ar); guardar os códigos de recuperação no gerenciador de senhas; revisar o `MEMORY.md` da memória automática; conferir que não sobrou login da conta antiga nem `ANTHROPIC_API_KEY` no computador; GitHub Pro para proteger a `main` no servidor (opcional).
+- **Forma de trabalhar:** Opus no esforço alto no dia a dia, Fable só na passada final; juntar PR com "Create a merge commit", na ordem combinada; o `caixas.md` não é restringido.
+
 ## Pendências, em ordem
-1. **Auditoria antes do prod** (`auditoria-pre-prod`): frentes 3 a 6 nesta mesma branch; o PR só depois da última. Só leitura: corrigir nada até o Jezuis decidir.
+1. **Auditoria antes do prod** (`auditoria-pre-prod`): 6 frentes; frentes 3, 4 e 6 em andamento nas worktrees (ver "Plano até o prod"); o PR só depois da última. Só leitura: corrigir nada até o Jezuis decidir.
    - Frente 1 (isolamento), achados sem correção (gravidades revistas pelo Jezuis em 18/12/2026): 1.2 **alto**, jornada `{colaborador}_{semana}` mistura pessoas de lojas diferentes com o mesmo id e deixa publicar semana fora da 5x2; 1.1 médio, `pedirCobertura` revela pelas respostas se o id existe e se a pessoa está de férias; 1.5 **médio**, convite revela se o e-mail tem conta e põe a pessoa na empresa sem aceite; 1.3 baixo, Disponibilidade lida por gerente de qualquer loja; 1.4 baixo, link de PDF abre depois do acesso cortado. Suspeita a confirmar: cache offline fica no aparelho depois de sair.
    - Frente 2 (gravações x regras, 18/12/2026), achados sem correção (2.1 e 2.2 confirmados altos pelo Jezuis; o 2.2 é o primeiro a corrigir, depois 2.1 e 1.2): 2.1 **alto**, a marca `ferias: true` gravada na linha (as regras não fecham os campos do dia) tira o dia da conta das folgas, e o servidor publica 6 dias com "Férias" no PDF; 2.2 **alto**, desligar, publicar e pôr de volta na equipe publica a semana fora da 5x2 (o motor só confere quem está ativo, mas todas as linhas vão para a publicação); 2.3 baixo, cadastro e configuração sem tipo nem tamanho, e o `pacoteRegras` que o servidor usa vem da configuração; 2.4 baixo, desligar não fecha a cobertura aprovada; 2.5 baixo, aprovar não confere de novo o grupo; 2.6 baixo, CPF sem pessoa e semana fora do calendário. O app não escolhe o id do colaborador, mas o banco aceita qualquer um: o 1.2 pode ser causado de propósito pelo console.
-   - **Decisão pendente do Jezuis:** prazo de guarda do CPF e do celular de quem foi desligado (LGPD; suspeita 3 da frente 2).
+   - **Decisão pendente do Jezuis:** prazo de guarda do CPF e do celular de quem foi desligado (LGPD; suspeita 3 da frente 2). Opções: (a) apagar uns 90 dias depois do desligamento, ou (b) 2 anos depois. Confirmar com o contador ou o jurídico.
 2. **Publicar o PR #9 no dev**, quando o Jezuis pedir (o dev está em `b58695f`).
 3. **Duas etapas no prod:** ligar Identity Platform e TOTP no escalafacil-prod antes de publicar a Etapa 7 lá (não tem volta).
 4. **Códigos de recuperação** do admin no prod, depois de entrar com as duas etapas (página Segurança).
-5. **Preços reais** em `functions/src/precos.json` (hoje, valores de exemplo).
+5. **Preços reais** em `functions/src/precos.json`: decidido usar a tabela atual como base (os 50% do piloto entram na cobrança manual).
 6. **Tag `etapa-7.1`**, só depois do item 3 e quando o Jezuis mandar.
 7. **Restringir a chave do Google do legado** no Google Cloud Console para `https://escalafacil-5x2.web.app/*` e `https://escalafacil-5x2.firebaseapp.com/*`.
 8. Produto:
@@ -69,3 +91,4 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 | 18/12/2026 | Achado 1.2 sobe para alto e 1.5 para médio | 1.2 deixa o servidor publicar semana fora da lei; 1.5 mostra a uma empresa quem usa a plataforma (concorrentes na mesma cidade) e a põe como membro sem aceite | Decisão do Jezuis na revisão da frente 1 |
 | 18/12/2026 | Achados 2.1 e 2.2 ficam altos; o 2.2 é o primeiro da lista de correções | Os dois deixam o servidor publicar semana fora da 5x2, e o 2.2 só com os botões do app | Decisão do Jezuis na revisão da frente 2 |
 | 18/12/2026 | Princípio de correção de 1.2, 2.1 e 2.2: ao publicar, o servidor valida pelo motor exatamente as linhas que serão publicadas (inclusive desligados e ids sem cadastro), não confia em marcação vinda do app (férias só da caixa Férias, nunca do campo `ferias` da linha) e guarda as horas de cobertura com a loja na chave | Um só jeito de fechar os três caminhos para publicar fora da lei | Decisão do Jezuis, `docs/auditoria-pre-prod/relatorio.md`, frente 2 |
+| 18/12/2026 | Piloto real no prod a partir de 21/12/2026 (fase 1, 2 lojas); achado crítico ou alto em aberto no sábado 19/12 às 18h adia para 28/12; médio e baixo não seguram o início | Começar antes do fim do ano sem publicar escala fora da lei | Questionário com o Jezuis (sessão "Assuntos com o claude") |

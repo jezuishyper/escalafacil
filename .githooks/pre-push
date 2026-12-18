@@ -2,8 +2,8 @@
 # Proteção local da main e das tags (o GitHub gratuito não aplica regras de branch em repositório privado).
 # Recusa: envio direto para a main, force push (qualquer branch), apagar branch ou tag no GitHub,
 # e mover uma tag que já existe lá.
+# A main só muda por pull request que o Jezuis junta no GitHub: daqui, nunca se envia para ela.
 # Instalar (uma vez por cópia do repositório): npm run hooks:instalar
-# Envio para a main pedido pelo Jezuis: ESCALAFACIL_ENVIAR_MAIN=sim git push origin main
 zero=0000000000000000000000000000000000000000
 recusado=0
 
@@ -27,9 +27,8 @@ while read -r ref_local sha_local ref_remota sha_remoto; do
       continue
       ;;
     refs/heads/main)
-      if [ "${ESCALAFACIL_ENVIAR_MAIN:-}" != "sim" ]; then
-        recusar "envio direto para a main. Envie uma branch; a main só quando o Jezuis pedir."
-      fi
+      recusar "envio direto para a main. Envie uma branch e abra um pull request; quem junta na main é o Jezuis, no GitHub."
+      continue
       ;;
   esac
   # Force push: o que está no GitHub tem de estar dentro do que vai subir.

@@ -26,7 +26,19 @@
       "PowerShell(git tag -d:*)",
       "PowerShell(git tag -f:*)",
       "PowerShell(git tag --delete:*)",
-      "PowerShell(git tag --force:*)"
+      "PowerShell(git tag --force:*)",
+      "Bash(*ESCALAFACIL_ENVIAR_MAIN*)",
+      "Bash(*--no-verify*)",
+      "Bash(git commit -n*)",
+      "Bash(git commit * -n*)",
+      "Bash(git * core.hooksPath*)",
+      "Bash(git -c core.hooksPath*)",
+      "PowerShell(*ESCALAFACIL_ENVIAR_MAIN*)",
+      "PowerShell(*--no-verify*)",
+      "PowerShell(git commit -n*)",
+      "PowerShell(git commit * -n*)",
+      "PowerShell(git * core.hooksPath*)",
+      "PowerShell(git -c core.hooksPath*)"
     ]
   }
 }

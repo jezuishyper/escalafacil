@@ -2,6 +2,8 @@
 
 Este arquivo é o **núcleo**: vale para todas as sessões e carrega sempre. Leia-o inteiro antes de qualquer tarefa.
 
+**No início de toda sessão nova, leia `docs/estado-atual.md`**: é o único arquivo de estado (ambientes, PRs, pendências em ordem e decisões). Ao terminar uma tarefa relevante e antes de `/clear`, rode **`/salvar-contexto`** (`.claude/commands/salvar-contexto.md`; aceita um foco, ex.: `/salvar-contexto coberturas`): ele atualiza os módulos afetados e o estado e faz o commit na branch atual.
+
 ## Contexto modular
 O resto do contexto fica em módulos, que entram sozinhos quando a sessão abre um arquivo da parte deles (lê ou edita). Não precisa abrir os módulos à mão; para planejar antes de tocar em arquivo, leia o módulo da parte.
 
@@ -14,7 +16,7 @@ O resto do contexto fica em módulos, que entram sozinhos quando a sessão abre 
 | `.claude/rules/servidor.md` | `functions/` | o que só o servidor grava, PDFs e links, admin, assinaturas |
 | `.claude/rules/scripts-e-ambientes.md` | `scripts/`, `firebase.json`, `.firebaserc` | dev, prod e emulador, sementes, manutenção, publicação |
 
-Fora dos módulos (não carregam sozinhos; leia quando precisar): `docs/estado-atual.md` (PRs, o que rodou no dev, pendências de operação) e `docs/andamento.md` (histórico das etapas e pendências de produto).
+Fora dos módulos: `docs/estado-atual.md` (lido no início da sessão, como dito acima) e os relatórios das etapas em `docs/`.
 Se criar ou mudar um módulo, atualize esta tabela no mesmo commit. Um módulo só carrega pelos caminhos do campo `paths` dele.
 
 ## O que é
@@ -48,6 +50,7 @@ escalafacil/
   .githooks/              pre-push que protege a main e as tags (npm run hooks:instalar)
   .claude/settings.json   comandos de git bloqueados para o Claude (force push, apagar, mover tag)
   .claude/rules/          módulos de contexto: cada um carrega só quando um arquivo da parte dele é aberto
+  .claude/commands/       /salvar-contexto (atualiza módulos e estado ao fim da tarefa)
   firestore.rules  storage.rules  firestore.indexes.json  firebase.json  .firebaserc
 ```
 Projetos Firebase: `escalafacil-dev` (testes, ID `escalafacil-dev-44012`) e `escalafacil-prod` (clientes, ID `escalafacil-prod-83fed`), com Firestore `(default)` em `southamerica-east1`. O antigo `escalafacil-5x2` fica parado como demonstração.
@@ -116,6 +119,4 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 9. O Escaleto **explica**; quem decide se algo está certo é o motor. A IA (fase 2) nunca grava sozinha.
 
 ## Andamento
-Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`; publicada só no escalafacil-dev). A Etapa 8 (pagamento pelo Asaas) tem o lugar reservado em `functions/src/asaas.ts`.
-- Histórico das etapas 4 a 7 e pendências de produto (férias pelo art. 134 da CLT, feriados de PE e das 2 cidades, avisos automáticos de cobertura): `docs/andamento.md`.
-- PRs juntados, o que rodou no dev e pendências de operação (duas etapas no prod, códigos de recuperação, preços reais, tag `etapa-7.1`, chave do legado): `docs/estado-atual.md`.
+Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`; publicada só no escalafacil-dev). Histórico das etapas, ambientes, PRs, pendências e decisões: `docs/estado-atual.md`.

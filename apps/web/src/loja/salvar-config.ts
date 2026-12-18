@@ -1,7 +1,38 @@
 // O que a tela Loja grava ao salvar a configuração. Função pura (a data de hoje entra como parâmetro).
 import type { ConfigLoja } from '@escalafacil/tipos';
+import { semVazios } from '../dados/campos.js';
 
 const copiar = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+
+/** Os campos que o banco aceita na configuração (firestore.rules, config/atual). Um teste confere as duas listas. */
+export const CAMPOS_DA_CONFIG = [
+  'dias', 'turnos', 'modo', 'setores', 'feriados', 'turnosArquivados',
+  'pacoteRegras', 'anteciparFase40h', 'convencao', 'historico',
+] as const satisfies readonly (keyof ConfigLoja)[];
+// Se um campo novo entrar em ConfigLoja sem entrar na lista (e nas regras), isto deixa de compilar.
+type Faltando = Exclude<keyof ConfigLoja, (typeof CAMPOS_DA_CONFIG)[number]>;
+const _listaCompleta: [Faltando] extends [never] ? true : Faltando = true;
+void _listaCompleta;
+
+/**
+ * A configuração como vai para o banco: campo por campo, nunca o documento lido espalhado. Um campo
+ * antigo que ainda esteja no banco (ou qualquer outro fora da lista das regras) fica de fora, em vez
+ * de fazer o banco recusar a gravação inteira.
+ */
+export function configParaGravar(c: ConfigLoja): ConfigLoja {
+  return semVazios<ConfigLoja>({
+    dias: c.dias,
+    turnos: c.turnos,
+    modo: c.modo,
+    setores: c.setores,
+    feriados: c.feriados,
+    turnosArquivados: c.turnosArquivados,
+    pacoteRegras: c.pacoteRegras,
+    anteciparFase40h: c.anteciparFase40h,
+    convencao: c.convencao,
+    historico: c.historico,
+  });
+}
 
 /**
  * Configuração a gravar, a partir da que está salva (`antes`) e da que a pessoa editou (`rascunho`).

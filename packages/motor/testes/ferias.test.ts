@@ -85,3 +85,28 @@ describe('semana publicada', () => {
     expect(entrada(S1, '2028-01-01', '2028-01-02', undefined, retrato).semana).toEqual(publicada.semana);
   });
 });
+
+describe('a marca de férias só vem da caixa Férias (achado 2.1 da auditoria)', () => {
+  const M: Celula = { ...T, ferias: true }; // turno com a marca, gravado pelo navegador
+  const comMarca = (ana: Celula[]) => new Map([[S1, { ...cheia, ana }], [S2, cheia]]);
+
+  it('a marca que vem na linha sai: o dia volta a ser o que está escalado', () => {
+    const e = entrada(S1, '2028-01-01', '2028-01-02', comMarca([T, T, T, T, T, M, F]));
+    expect(e.semana.ana).toEqual([T, T, T, T, T, T, F]);
+    expect(e.semana.ana?.some(c => 'ferias' in c)).toBe(false);
+  });
+  it('6 turnos com o sábado marcado continuam fora da 5x2', () => {
+    const e = entrada(S1, '2028-01-01', '2028-01-02', comMarca([T, T, T, T, T, M, F]));
+    expect(daAna(e).some(p => p.gravidade === 'bloqueia')).toBe(true);
+    expect(retratoDaConfig(config, S1, e.semana).ferias).toEqual({});
+  });
+  it('a ausência marcada como férias sem férias na caixa vira ausência comum, e as férias de verdade continuam', () => {
+    const e = entrada(S1, '2027-01-09', '2027-01-10', comMarca([X, T, T, T, T, F, F]));
+    expect(e.semana.ana).toEqual([{ tipo: 'AUSENCIA', turnoId: '' }, T, T, T, T, X, X]);
+  });
+  it('na semana publicada valem só as férias guardadas no retrato', () => {
+    const retrato = new Map([[S1, { ...retratoDaConfig(config, S1, cheia), ferias: { ana: [6] } }]]);
+    const e = entrada(S1, '2028-01-01', '2028-01-02', comMarca([T, T, T, T, T, M, F]), retrato);
+    expect(e.semana.ana).toEqual([T, T, T, T, T, T, X]);
+  });
+});

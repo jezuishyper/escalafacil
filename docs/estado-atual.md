@@ -1,4 +1,4 @@
-Última atualização: dfff13f
+Última atualização: 4730b26
 
 # Estado atual do EscalaFácil
 
@@ -87,10 +87,10 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
    - **férias pelo art. 134 da CLT** (aguardando o advogado);
    - **feriados de PE e Gravatá** (as 2 lojas do piloto; Caruaru só quando entrar loja de lá): a semente (`scripts/sementes/feriados.ts`) só tem os nacionais de 2026 e 2027. `functions/src/lojas.ts` copia, só ao criar a loja, `nacional_{ano}`, `{uf}_{ano}` e `{cidadeId}_{ano}`; a tela manda `cidadeId` em minúsculas e **com acento**. Gravar `pe_2026`, `pe_2027`, `gravatá_2026` e `gravatá_2027` (com acento; `gravata_2027`, sem acento, não entra) **antes** de criar as lojas, senão entram à mão na tela Loja. Lista de PE e Gravatá de 2027 levantada (Data Magna 06/03, Lei estadual 16.241/2017; municipais pela Lei 3.815/2019: Reis, Emancipação 15/03, Paixão, São João, Sant'Ana), à espera da conferência do contador. O teste `functions/testes/feriados-gravata.test.ts` já está na `auditoria-pre-prod` (PR #25);
    - **avisos de cobertura**: desde a Etapa 5 há o botão de enviar pelo WhatsApp do próprio aparelho, mas o envio automático (API oficial ou e-mail) ainda não existe, porque o provedor de WhatsApp está em decisão.
+   - **observação de produto (baixo, depois do piloto):** mudar um dia e desfazer pela tela deixa o dia marcado como `manual`, e o "Refazer escala" passa a mantê-lo fixo (`packages/motor/src/montagem.ts:12`). Visto no teste do "Escalar" no dev (18/12/2026): as segundas de `p295` e `p299` da Delicatessen Gravatá (semana de 14/12) ficaram com `manual: true` e continuam assim, por decisão do Jezuis.
 
    Detalhes de férias e feriados em `.claude/rules/lei-e-motor.md`.
-9. **Decisão do Jezuis, dados do dev:** no teste do "Escalar", as segundas (14/12) de `p295` e `p299` da Delicatessen Gravatá voltaram com `manual: true` (versão das linhas 1 → 3, `atualizadoPor` o dono); o resto da semana ficou igual ao retrato de antes. Com `manual`, o "Refazer escala" mantém esses dias fixos. Tirar a marca exige gravar pelo Admin SDK.
-10. Etapa 8 (pagamento pelo Asaas): lugar reservado em `functions/src/asaas.ts`.
+9. Etapa 8 (pagamento pelo Asaas): lugar reservado em `functions/src/asaas.ts`.
 
 ## Etapas fechadas
 - **Etapa 7, painel do admin da plataforma** (17/12/2026, tag `etapa-7`, `b631c7d`; só no dev). Relatório: `docs/etapa-7/relatorio.md`. Detalhes em `.claude/rules/servidor.md`.
@@ -104,7 +104,7 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 - 18/12/2026, teste do PR #7: uma pessoa de teste foi criada, editada e desligada pelo app em Caruaru Centro e depois apagada pelo servidor (só esse cadastro; não tinha documento, escala nem férias). Adriana Almeida Cabral (`p001`) foi salva pelo app sem mudança e segue com os mesmos campos.
 - 18/12/2026, ensaio do convite: o dono convidou `jezuishyper+teste1@gmail.com` ("Teste Convite 1") como gerente da Delicatessen Gravatá. Criar a senha pelo link confirmou o e-mail; o aceite deixou o membro ativo, sem convite pendente, e a Auditoria registrou "aceitou o convite como gerente".
 - 18/12/2026, #17: para o Supermercado Centro em 22/12, a lista de quem pode vir trouxe só as 53 pessoas do Boa Vista (a outra loja do grupo), com nome, função e situação no dia. Nenhum pedido enviado.
-- 18/12/2026, #15: a opção do dia, a falta e o "Escalar" abrem a janela com o antes e o depois; para o "Escalar" aparecer foram marcadas faltas de `p295` e `p299` na segunda e desfeitas depois (ver pendência 9).
+- 18/12/2026, #15: a opção do dia, a falta e o "Escalar" abrem a janela com o antes e o depois; para o "Escalar" aparecer foram marcadas faltas de `p295` e `p299` na segunda e desfeitas depois; as duas segundas ficaram com `manual: true` e continuam assim (ver a observação de produto na pendência 8).
 - Logins já usados: `dono@piloto.test` (17/12 e 18/12/2026; senha redefinida pelo Jezuis em 18/12 por um link do Admin SDK), `gerente.caruaru-centro@piloto.test` (17/12 e 18/12/2026, com a senha trocada pelo Jezuis em 18/12) e `jezuishyper+teste1@gmail.com` (18/12/2026). Nenhum tem duas etapas.
 
 ## Decisões
@@ -130,3 +130,4 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 | 18/12/2026 | A empresa "Supermercado Santana" do prod (`GC7ZeESW1nDIcEdTYLil`) é de teste e será apagada no sábado, com o `remover-empresa` | Não misturar o teste com o piloto real | Decisão do Jezuis (achado 6.6, PR #26) |
 | 18/12/2026 | Lojas da fase 1 do piloto: Supermercado Santana Loja 1 e Panini Delicatessen, as duas em Gravatá | Escolha do Jezuis (o plano sugeria 1 supermercado e 1 delicatessen na mesma cidade); feriados só de PE e Gravatá para começar | Decisão do Jezuis |
 | 18/12/2026 | Modelo de e-mail travado pelo Firebase: pedir ao suporte; a solução definitiva é o servidor mandar o e-mail com domínio próprio, depois do início do piloto | O texto padrão confunde no convite e o remetente `firebaseapp.com` cai no spam; não dá tempo antes de 21/12 | Decisão do Jezuis (ensaio no dev, `docs/teste-dev-18-12/prints/`) |
+| 18/12/2026 | O `manual: true` deixado pelo teste do "Escalar" fica no dev; o dia mudado e desfeito pela tela ficar `manual` vira observação de produto, baixa, para depois do piloto | O efeito (Refazer mantém o dia fixo) não segura o piloto, e os dados são de teste | Decisão do Jezuis |

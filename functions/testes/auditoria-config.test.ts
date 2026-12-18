@@ -214,13 +214,16 @@ describe('ACHADO 6.4: funções caras ou que criam contas não têm limite de ch
     const { publicacaoId } = await publicarSemana(ctx('dono'), { org, loja, semana: SEMANA });
     await aoPublicar(db, balde, org, loja, publicacaoId);
     const auditoriaAntes = (await db.collection(`orgs/${org}/auditoria`).get()).size;
-    const arquivo = balde.file(`${pastaDaPublicacao(org, loja, { semana: SEMANA, versao: 1 })}/loja.pdf`);
-    const geracoes = [String((await arquivo.getMetadata())[0].generation)];
+    // Cada geração grava de novo o PDF da loja e o de cada pessoa e carimba publicacao.pdf.geradoEm com a hora do banco.
+    const publicacao = db.doc(`orgs/${org}/lojas/${loja}/publicacoes/${publicacaoId}`);
+    const geradoEm = async () => String((await publicacao.get()).get('pdf.geradoEm')?.valueOf());
+    const geracoes = [await geradoEm()];
     for (let i = 0; i < 3; i++) {
       expect(await gerarPdfDaSemana(ctx('dono'), { org, loja, semana: SEMANA }, balde)).toEqual({ status: 'pronto' });
-      geracoes.push(String((await arquivo.getMetadata())[0].generation));
+      geracoes.push(await geradoEm());
     }
-    expect(new Set(geracoes).size).toBe(4); // o arquivo foi gravado de novo nas 3 chamadas
+    expect(new Set(geracoes).size).toBe(4); // gerado de novo nas 3 chamadas, mesmo já estando pronto
+    expect((await balde.file(`${pastaDaPublicacao(org, loja, { semana: SEMANA, versao: 1 })}/loja.pdf`).exists())[0]).toBe(true);
     expect((await db.collection(`orgs/${org}/auditoria`).get()).size).toBe(auditoriaAntes);
   });
 });

@@ -1,4 +1,4 @@
-Última atualização: f891bc4
+Última atualização: 7973118
 
 # Estado atual do EscalaFácil
 
@@ -44,6 +44,18 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 - **Fora do código (Jezuis):** conferir se as escalas que as lojas usam hoje já estão em 42h por semana e no máximo 8h24 por dia (valendo desde 16/12/2026), inclusive as geradas pelo legado; restringir a chave do legado (manter Identity Toolkit, Token Service e as APIs do banco; não trocar a chave com o legado no ar); guardar os códigos de recuperação no gerenciador de senhas; revisar o `MEMORY.md` da memória automática; conferir que não sobrou login da conta antiga nem `ANTHROPIC_API_KEY` no computador; GitHub Pro para proteger a `main` no servidor (opcional).
 - **Forma de trabalhar:** Opus no esforço alto no dia a dia, Fable só na passada final; juntar PR com "Create a merge commit", na ordem combinada; o `caixas.md` não é restringido.
 
+## Integração local dos PRs (18/12/2026)
+- **Resultado:** branch só local `integracao-sabado` (worktree `.claude/worktrees/integracao-sabado`, nunca enviada), a partir de `origin/auditoria-pre-prod` (`7973118`), com #10, #11, #12, #14, #15, #16, #17 e #18 a #24 juntados nessa ordem, **sem conflito**. Bateria completa **verde, 0 falhas**: tipos e lint ok; motor 144, servidor 186 (com os 4 de feriados), app 112, scripts 38, regras 127. CI disparado à mão nas branches do #18 e do #24: os dois **success**.
+- **Frentes 3, 4 e 6:** as branches originais não entram (dariam conflito); os 8 arquivos delas já vêm, mais novos, pelos PRs (#14, #16, #18, #22, #24), sem achado nem teste perdido.
+- **4 blocos ACHADO que sobraram** (passam porque o problema ainda existe ou é aceito):
+  - **6.2:** nenhuma função exige App Check (baixo, sem correção);
+  - **2.3:** o servidor ainda usa o pacote de regras da configuração (o #19 fechou só a parte do banco);
+  - **3.3 (parte do banco):** empresa suspensa ainda grava grupos (o #21 fechou só o servidor);
+  - **1.2 (parte do banco):** o banco aceita qualquer id de colaborador; deixou de ser problema com a loja na chave da jornada (#12). Falta só renomear o teste para "comportamento aceito".
+- **Ordem decidida:** antes de sábado entram só **#10 a #18**. **#19 a #24 na primeira quinta do piloto**, juntos: o #23 cria `linksPdf` (precisa de TTL) e vários mexem nas regras do banco e nas functions ao mesmo tempo, então o deploy de regras e functions vai junto.
+- **Outros PRs abertos (não juntados):** #25, teste dos feriados de Gravatá; #26, `scripts/manutencao/remover-empresa.ts` (simulação por padrão; no prod, `--aplicar --confirmo-producao --confirmo-id`).
+- **Simulação do #26 no prod** (só leitura): empresa `GC7ZeESW1nDIcEdTYLil` "Supermercado Santana" (loja "Santana Centro", Gravatá), 55 documentos, 0 arquivos, sem assinatura, 2 contas (dono e gerente, nenhuma é admin).
+
 ## Pendências, em ordem
 1. **Auditoria antes do prod** (`auditoria-pre-prod`): 6 frentes; frentes 3, 4 e 6 em andamento nas worktrees (ver "Plano até o prod"); o PR só depois da última. Só leitura: corrigir nada até o Jezuis decidir.
    - Frente 1 (isolamento), achados sem correção (gravidades revistas pelo Jezuis em 18/12/2026): 1.2 **alto**, jornada `{colaborador}_{semana}` mistura pessoas de lojas diferentes com o mesmo id e deixa publicar semana fora da 5x2; 1.1 médio, `pedirCobertura` revela pelas respostas se o id existe e se a pessoa está de férias; 1.5 **médio**, convite revela se o e-mail tem conta e põe a pessoa na empresa sem aceite; 1.3 baixo, Disponibilidade lida por gerente de qualquer loja; 1.4 baixo, link de PDF abre depois do acesso cortado. Suspeita a confirmar: cache offline fica no aparelho depois de sair.
@@ -57,7 +69,7 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 7. **Restringir a chave do Google do legado** no Google Cloud Console para `https://escalafacil-5x2.web.app/*` e `https://escalafacil-5x2.firebaseapp.com/*`.
 8. Produto:
    - **férias pelo art. 134 da CLT** (aguardando o advogado);
-   - **feriados de PE, Caruaru e Gravatá**;
+   - **feriados de PE, Caruaru e Gravatá**: a semente (`scripts/sementes/feriados.ts`) só tem os nacionais de 2026 e 2027. `functions/src/lojas.ts` copia, só ao criar a loja, `nacional_{ano}`, `{uf}_{ano}` e `{cidadeId}_{ano}`; a tela manda `cidadeId` em minúsculas e **com acento**. Gravar `pe_2026`, `pe_2027`, `gravatá_2026` e `gravatá_2027` (com acento; `gravata_2027`, sem acento, não entra) **antes** de criar as lojas, senão entram à mão na tela Loja. Lista de PE e Gravatá de 2027 levantada (Data Magna 06/03, Lei estadual 16.241/2017; municipais pela Lei 3.815/2019: Reis, Emancipação 15/03, Paixão, São João, Sant'Ana), à espera da conferência do contador. O teste `functions/testes/feriados-gravata.test.ts` está na worktree `.claude/worktrees/integracao-sabado` e no PR #25;
    - **avisos de cobertura**: desde a Etapa 5 há o botão de enviar pelo WhatsApp do próprio aparelho, mas o envio automático (API oficial ou e-mail) ainda não existe, porque o provedor de WhatsApp está em decisão.
 
    Detalhes de férias e feriados em `.claude/rules/lei-e-motor.md`.
@@ -92,3 +104,7 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 | 18/12/2026 | Achados 2.1 e 2.2 ficam altos; o 2.2 é o primeiro da lista de correções | Os dois deixam o servidor publicar semana fora da 5x2, e o 2.2 só com os botões do app | Decisão do Jezuis na revisão da frente 2 |
 | 18/12/2026 | Princípio de correção de 1.2, 2.1 e 2.2: ao publicar, o servidor valida pelo motor exatamente as linhas que serão publicadas (inclusive desligados e ids sem cadastro), não confia em marcação vinda do app (férias só da caixa Férias, nunca do campo `ferias` da linha) e guarda as horas de cobertura com a loja na chave | Um só jeito de fechar os três caminhos para publicar fora da lei | Decisão do Jezuis, `docs/auditoria-pre-prod/relatorio.md`, frente 2 |
 | 18/12/2026 | Piloto real no prod a partir de 21/12/2026 (fase 1, 2 lojas); achado crítico ou alto em aberto no sábado 19/12 às 18h adia para 28/12; médio e baixo não seguram o início | Começar antes do fim do ano sem publicar escala fora da lei | Questionário com o Jezuis (sessão "Assuntos com o claude") |
+| 18/12/2026 | Antes de sábado entram só os PRs #10 a #18; #19 a #24 na primeira quinta do piloto | Os altos (e o 6.1) fechados antes do prod; os baixos mexem juntos em regras do banco e functions e o #23 cria `linksPdf`, que precisa de TTL: um deploy só, com calma | Decisão do Jezuis depois da integração local |
+| 18/12/2026 | 3.4: a empresa não é suspensa sozinha quando o teste vence; o painel só mostra o teste vencido | Decidido na revisão dos baixos da frente 3 | Decisão do Jezuis (PR #21) |
+| 18/12/2026 | 4.1: o Escaleto mantém a privacidade no modo compartilhada (não lê o que o usuário não vê); avisa que a conferência está incompleta | Decidido na revisão dos baixos da frente 4 | Decisão do Jezuis (PR #22) |
+| 18/12/2026 | A empresa "Supermercado Santana" do prod (`GC7ZeESW1nDIcEdTYLil`) é de teste e será apagada no sábado, com o `remover-empresa` | Não misturar o teste com o piloto real | Decisão do Jezuis (achado 6.6, PR #26) |

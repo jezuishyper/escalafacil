@@ -8,7 +8,7 @@
     "sementes:emulador": "node sementes/carregar.ts --destino emulador",
     "sementes:dev": "node sementes/carregar.ts --destino dev",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
+    "test": "firebase emulators:exec --only firestore --project demo-escalafacil \"vitest run\"",
     "admin:dev": "node admin.ts --destino dev",
     "acompanhamento": "node acompanhamento/acompanhamento.ts",
     "producao:preparar": "bash producao/preparar.sh",
@@ -19,7 +19,8 @@
     "semente:piloto": "npm run build -w @escalafacil/motor --prefix .. && firebase emulators:exec --only auth,firestore --project demo-escalafacil --export-on-exit ../firebase-export-piloto \"node sementes/piloto/executar.mjs\"",
     "emulador:piloto": "npm run build -w @escalafacil/motor --prefix .. && npm run build -w @escalafacil/functions --prefix .. && firebase emulators:start --only auth,firestore,functions,storage --project demo-escalafacil --import ../firebase-export-piloto",
     "semente:admin": "node sementes/admin-exemplos.ts",
-    "semente:piloto:dev": "npm run build -w @escalafacil/motor --prefix .. && node sementes/piloto/executar.mjs --destino dev"
+    "semente:piloto:dev": "npm run build -w @escalafacil/motor --prefix .. && node sementes/piloto/executar.mjs --destino dev",
+    "cpf:remover-invalido:dev": "npm run build -w @escalafacil/motor --prefix .. && node manutencao/remover-cpf-invalido.ts --destino dev"
   },
   "dependencies": {
     "@escalafacil/motor": "*",

@@ -40,4 +40,4 @@ Esses valores vivem na caixa **Regras** (pacotes com vigência), nunca fixos no 
 
 ## Pendências da lei
 - **Férias, art. 134 da CLT:** aguardando o advogado (dúvidas 5.8, 5.9 e 5.10 em `docs/revisao-advogado.md`). Hoje o sistema não confere o início perto de feriado ou descanso (§ 3º) nem a quantidade e o tamanho dos períodos (§ 1º), e conta os dias de férias da semana da volta como dias de trabalho.
-- **Feriados de PE e das 2 cidades do piloto (Caruaru e Gravatá):** as sementes só têm os nacionais de 2026 e 2027. Faltam os estaduais e os municipais em `scripts/sementes/feriados.ts`.
+- **Feriados de PE e Gravatá (as 2 lojas da fase 1):** o PR #32 (aberto) põe na semente `pe_2027` (Data Magna 06/03) e `gravatá_2027` (Emancipação 15/03, Paixão 26/03, São João 24/06, Sant'Ana 26/07), com a fonte de cada um no comentário. A **Festa de Reis** fica comentada, aguardando o contador (11/01 ou 15/01). Corpus Christi e Carnaval são ponto facultativo em Gravatá. Caruaru entra quando houver loja lá. A loja copia os feriados só ao ser criada, pelo `cidadeId` com acento (`functions/src/lojas.ts`); o que entrar depois vai à mão na tela Loja.

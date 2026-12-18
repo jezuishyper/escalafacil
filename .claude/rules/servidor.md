@@ -28,4 +28,5 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 
 ## Testes
 - `npm test -w functions` sobe os emuladores de Auth, Firestore e Storage e roda tudo (não aceita nome de arquivo: o `emulators:exec` recusa argumento a mais). Ambiente em `functions/testes/ambiente.ts` (relógio fixo em 16/12/2026). Para um arquivo só: `cd functions && npx firebase emulators:exec --only auth,firestore,storage --project demo-escalafacil "npx vitest run <nome>"`.
-- `functions/testes/auditoria-isolamento.test.ts`: achados da auditoria antes do prod (frente 1: coberturas, jornadas, links e convite). Os blocos "ACHADO" passam hoje; ao corrigir, inverta-os. Relatório em `docs/auditoria-pre-prod/relatorio.md`.
+- `functions/testes/auditoria-isolamento.test.ts` (frente 1: coberturas, jornadas, links e convite) e `functions/testes/auditoria-gravacoes.test.ts` (frente 2: marca de férias na linha, linha de quem foi desligado, pacote de regras, cobertura de quem foi desligado, grupo apagado): achados da auditoria antes do prod. Os blocos "ACHADO" passam hoje; ao corrigir, inverta-os. Relatório em `docs/auditoria-pre-prod/relatorio.md`.
+- Ao publicar, o motor confere só quem está ativo, mas a publicação leva todas as linhas da semana, e a marca `ferias` que vem na linha é aceita como férias (achados 2.1 e 2.2, sem correção ainda).

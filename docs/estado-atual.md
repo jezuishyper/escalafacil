@@ -1,11 +1,11 @@
-Última atualização: b7f11ce
+Última atualização: a129216
 
 # Estado atual do EscalaFácil
 
 Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` manda). Atualize com `/salvar-contexto` ao fim de uma tarefa relevante e antes de `/clear`. O que cada parte do sistema faz está nos módulos de `.claude/rules/`; aqui fica só o que muda: ambientes, PRs, pendências e decisões.
 
 ## Ambientes (18/12/2026)
-- **`main`** em `8b1ac2d` (PR #9 juntado). Branch aberta: `auditoria-pre-prod` (auditoria antes do prod, 5 frentes; sem PR até as 5 entrarem). Frente 1, isolamento, feita: `docs/auditoria-pre-prod/relatorio.md`.
+- **`main`** em `8b1ac2d` (PR #9 juntado). Branch aberta: `auditoria-pre-prod` (auditoria antes do prod, 6 frentes; sem PR até as 6 entrarem). Feitas: frente 1 (isolamento) e frente 2 (gravações x regras), em `docs/auditoria-pre-prod/relatorio.md`.
 - **escalafacil-dev:** publicado em 18/12/2026 a partir da `main` em `b58695f` (`etapa-7-34-gb58695f`, PRs #1 a #8). Testado no app com o gerente de Caruaru Centro: criar, editar, desligar e salvar uma das 300 antigas funcionam. Quem estava com o app aberto antes da publicação precisa recarregar a página (a aba antiga seguia com o código velho e dava "Você não tem permissão para isso."). Prints: `docs/correcao-editar-equipe/prints-dev/`.
 - **escalafacil-prod:** Etapa 6 (tag `etapa-6`, `e81144e`), publicada em 17/12/2026, sem empresas nem sementes; admin: o Jezuis. Tem o mesmo erro de Editar e Desligar, sem efeito enquanto não houver empresa.
 - **Legado** (`escalafacil-5x2.web.app` e `.firebaseapp.com`): no ar, só leitura, sem domínio próprio.
@@ -23,8 +23,9 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 | [#9](https://github.com/jezuishyper/escalafacil/pull/9) | `gravacao-explicita` | Importação pela planilha e configuração da loja gravam campo por campo (`TodosOsCampos<T>`); ainda não publicado no dev. |
 
 ## Pendências, em ordem
-1. **Auditoria antes do prod** (`auditoria-pre-prod`): frentes 2 a 5 nesta mesma branch; o PR só depois da última. Só leitura: corrigir nada até o Jezuis decidir.
+1. **Auditoria antes do prod** (`auditoria-pre-prod`): frentes 3 a 6 nesta mesma branch; o PR só depois da última. Só leitura: corrigir nada até o Jezuis decidir.
    - Frente 1 (isolamento), achados sem correção (gravidades revistas pelo Jezuis em 18/12/2026): 1.2 **alto**, jornada `{colaborador}_{semana}` mistura pessoas de lojas diferentes com o mesmo id e deixa publicar semana fora da 5x2; 1.1 médio, `pedirCobertura` revela pelas respostas se o id existe e se a pessoa está de férias; 1.5 **médio**, convite revela se o e-mail tem conta e põe a pessoa na empresa sem aceite; 1.3 baixo, Disponibilidade lida por gerente de qualquer loja; 1.4 baixo, link de PDF abre depois do acesso cortado. Suspeita a confirmar: cache offline fica no aparelho depois de sair.
+   - Frente 2 (gravações x regras, 18/12/2026), achados sem correção, gravidades a revisar pelo Jezuis: 2.1 **alto**, a marca `ferias: true` gravada na linha (as regras não fecham os campos do dia) tira o dia da conta das folgas, e o servidor publica 6 dias com "Férias" no PDF; 2.2 **alto**, desligar, publicar e pôr de volta na equipe publica a semana fora da 5x2 (o motor só confere quem está ativo, mas todas as linhas vão para a publicação); 2.3 baixo, cadastro e configuração sem tipo nem tamanho, e o `pacoteRegras` que o servidor usa vem da configuração; 2.4 baixo, desligar não fecha a cobertura aprovada; 2.5 baixo, aprovar não confere de novo o grupo; 2.6 baixo, CPF sem pessoa e semana fora do calendário. O app não escolhe o id do colaborador, mas o banco aceita qualquer um: o 1.2 pode ser causado de propósito pelo console.
 2. **Publicar o PR #9 no dev**, quando o Jezuis pedir (o dev está em `b58695f`).
 3. **Duas etapas no prod:** ligar Identity Platform e TOTP no escalafacil-prod antes de publicar a Etapa 7 lá (não tem volta).
 4. **Códigos de recuperação** do admin no prod, depois de entrar com as duas etapas (página Segurança).

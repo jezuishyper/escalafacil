@@ -21,7 +21,7 @@ type Form = { uid?: string; nome: string; email: string; papel: Papel; lojas: st
 
 export function secaoPessoas(membros: () => Membro[] | undefined) {
   let form: Form | null = null;
-  let link: { email: string; link: string } | null = null;
+  let enviado = '';
   const lojas = () => estado.lojas ?? [];
   const nomesDasLojas = (ids: string[]) => ids.map(id => lojas().find(l => l.id === id)?.nome ?? 'loja removida').join(', ');
 
@@ -36,8 +36,8 @@ export function secaoPessoas(membros: () => Membro[] | undefined) {
         avisar('Acesso alterado. Vale na hora.');
       } else {
         const r = await convidarMembro(estado.org, { nome: f.nome.trim(), email: f.email.trim(), papel: f.papel, lojas: f.papel === 'dono' ? [] : f.lojas });
-        link = r.link ? { email: f.email.trim(), link: r.link } : null;
-        avisar(r.link ? 'Pessoa convidada. Mande o link para ela criar a senha.' : 'Pessoa incluída. Ela já tinha conta: entra com a senha dela.');
+        enviado = r.enviadoPara;
+        avisar('Convite enviado.');
       }
       form = null;
     } catch (e) { f.erro = mensagemDeErro(e); f.enviando = false; }
@@ -69,30 +69,32 @@ export function secaoPessoas(membros: () => Membro[] | undefined) {
       return `<section class="card pad stack" aria-labelledby="sPessoas">
         <div class="between"><h2 id="sPessoas">Pessoas e acessos</h2>${form ? '' : '<button type="button" class="btn main" data-acao="p-novo">Convidar pessoa</button>'}</div>
         <p class="muted">Quem entra no sistema: donos, supervisores, gerentes e quem só consulta. A equipe das escalas fica em Equipe.</p>
-        ${link ? `<div class="good stack" role="status"><span>Link para <b>${esc(link.email)}</b> criar a senha. Vale uma vez só e expira em 1 hora:</span>
-          <input id="p-link" class="in" readonly value="${esc(link.link)}"/><div class="row"><button type="button" class="btn" data-acao="p-copiar">Copiar link</button><button type="button" class="link" data-acao="p-fechar-link">Pronto</button></div></div>` : ''}
+        ${enviado ? `<div class="good stack" role="status"><span>Convite enviado para <b>${esc(enviado)}</b>. Se a pessoa ainda não tem conta, ela recebe por e-mail o link para criar a senha. O acesso começa quando ela entrar e aceitar o convite.</span>
+          <div class="row"><button type="button" class="link" data-acao="p-fechar-link">Pronto</button></div></div>` : ''}
         ${form ? formulario(form) : ''}
         ${lista === undefined ? '<p class="muted">Carregando...</p>' : `<div class="scroll"><table class="people acessos">
           <thead><tr><th scope="col" class="c-nome">Pessoa</th><th scope="col" class="c-papel">Papel</th><th scope="col" class="c-lojas">Lojas</th><th scope="col" class="c-acoes"><span class="sr">Ações</span></th></tr></thead>
           <tbody>${[...lista].sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome, 'pt-BR')).map(m => `<tr>
-            <th scope="row"><span class="nome-linha"><span class="who-name">${esc(m.nome)}</span>${m.uid === eu ? '<span class="tag">Você</span>' : ''}${m.ativo ? '' : '<span class="tag warn">Desligada</span>'}</span><span class="email" title="${esc(m.email)}">${esc(m.email)}</span></th>
+            <th scope="row"><span class="nome-linha"><span class="who-name">${esc(m.nome)}</span>${m.uid === eu ? '<span class="tag">Você</span>' : ''}${m.convitePendente ? '<span class="tag">Convite pendente</span>' : m.ativo ? '' : '<span class="tag warn">Desligada</span>'}</span><span class="email" title="${esc(m.email)}">${esc(m.email)}</span></th>
             <td class="c-papel"><span class="tag ${COR_DO_PAPEL[m.papel]}">${esc(nomeDoPapel(m.papel))}</span></td>
             <td class="c-lojas">${m.papel === 'dono' ? 'Todas' : esc(nomesDasLojas(m.lojas)) || '<span class="muted">Nenhuma</span>'}</td>
             <td class="c-acoes">${m.uid === eu ? '' : `<div class="row" style="justify-content:flex-end">
-              ${m.ativo ? `<button type="button" class="btn" data-acao="p-editar" data-uid="${esc(m.uid)}">Alterar</button>
+              ${m.convitePendente ? `<button type="button" class="btn" data-acao="p-editar" data-uid="${esc(m.uid)}">Alterar</button>
+                <button type="button" class="btn bare" data-acao="p-cancelar-convite" data-uid="${esc(m.uid)}">Cancelar convite</button>`
+                : m.ativo ? `<button type="button" class="btn" data-acao="p-editar" data-uid="${esc(m.uid)}">Alterar</button>
                 <button type="button" class="btn bare" data-acao="p-desligar" data-uid="${esc(m.uid)}">Desligar</button>`
                 : `<button type="button" class="btn" data-acao="p-religar" data-uid="${esc(m.uid)}">Religar</button>`}</div>`}</td>
           </tr>`).join('')}</tbody></table></div>`}
       </section>`;
     },
     acoes: {
-      'p-novo': () => { link = null; form = { nome: '', email: '', papel: 'gerente', lojas: [], erro: '', enviando: false }; redesenhar(); document.getElementById('p-nome')?.focus(); },
+      'p-novo': () => { enviado = ''; form = { nome: '', email: '', papel: 'gerente', lojas: [], erro: '', enviando: false }; redesenhar(); document.getElementById('p-nome')?.focus(); },
       'p-editar': el => {
         const m = membros()?.find(x => x.uid === el.dataset.uid);
-        if (m) { link = null; form = { uid: m.uid, nome: m.nome, email: m.email, papel: m.papel, lojas: [...m.lojas], erro: '', enviando: false }; redesenhar(); }
+        if (m) { enviado = ''; form = { uid: m.uid, nome: m.nome, email: m.email, papel: m.papel, lojas: [...m.lojas], erro: '', enviando: false }; redesenhar(); }
       },
       'p-fechar': () => { form = null; redesenhar(); },
-      'p-fechar-link': () => { link = null; redesenhar(); },
+      'p-fechar-link': () => { enviado = ''; redesenhar(); },
       'p-campo': el => { if (form) (form as Record<'nome' | 'email', string>)[el.dataset.campo as 'nome' | 'email'] = (el as HTMLInputElement).value; },
       'p-papel': el => { if (form) { form.papel = (el as HTMLInputElement).value as Papel; redesenhar(); } },
       'p-loja': el => {
@@ -101,7 +103,9 @@ export function secaoPessoas(membros: () => Membro[] | undefined) {
         form.lojas = (el as HTMLInputElement).checked ? [...new Set([...form.lojas, id])] : form.lojas.filter(x => x !== id);
       },
       'p-enviar': el => { if ((el as HTMLFormElement).reportValidity()) void enviar(); },
-      'p-copiar': () => navigator.clipboard.writeText(link?.link ?? '').then(() => avisar('Link copiado.'), () => avisar('Não deu para copiar. Selecione o link e copie.')),
+      'p-cancelar-convite': async el => {
+        try { await alterarAcesso(estado.org, el.dataset.uid ?? '', { ativo: false }); avisar('Convite cancelado.'); } catch (e) { avisar(mensagemDeErro(e)); }
+      },
       'p-desligar': el => {
         const m = membros()?.find(x => x.uid === el.dataset.uid);
         if (!m) return;

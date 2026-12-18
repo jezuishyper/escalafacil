@@ -8,17 +8,22 @@ import { C } from './caminhos.js';
 import { fb } from './firebase.js';
 
 export type Vinculo = { org: string; empresa: Empresa; membro: Membro };
+/** Convite ainda não aceito: a pessoa não lê a empresa, só o próprio convite (com o nome dela). */
+export type Convite = { org: string; membro: Membro };
 
-/** Empresas em que a pessoa é membro ativo. */
-export async function minhasEmpresas(uid: string): Promise<Vinculo[]> {
+/** Empresas em que a pessoa é membro ativo, e os convites que ela ainda não respondeu. */
+export async function minhasEmpresas(uid: string): Promise<{ vinculos: Vinculo[]; convites: Convite[] }> {
   const { db } = fb();
   const snap = await getDocs(query(collectionGroup(db, 'members'), where('uid', '==', uid)));
-  const ativos = snap.docs.map(d => ({ org: d.ref.parent.parent?.id ?? '', membro: d.data() as Membro })).filter(x => x.org && x.membro.ativo);
+  const meus = snap.docs.map(d => ({ org: d.ref.parent.parent?.id ?? '', membro: d.data() as Membro })).filter(x => x.org);
+  const ativos = meus.filter(x => x.membro.ativo);
+  const convites = meus.filter(x => !x.membro.ativo && x.membro.convitePendente);
   const empresas = await Promise.all(ativos.map(x => getDoc(doc(db, C.empresa(x.org)))));
-  return ativos.flatMap((x, i) => {
+  const vinculos = ativos.flatMap((x, i) => {
     const e = empresas[i]?.data() as Empresa | undefined;
     return e ? [{ ...x, empresa: e }] : [];
   });
+  return { vinculos, convites };
 }
 
 /** Acompanha o próprio acesso: se o dono desativar ou mudar o papel, a tela muda na hora. */

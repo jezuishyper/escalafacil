@@ -165,7 +165,6 @@ const BOTAO: Record<AcaoDoAdmin, string> = {
 export function telaFichaAdmin(org: string): Tela {
   const { s, carregar } = carregador(() => lerFicha(org));
   let planos: Record<string, string> = {};
-  let link = '';
   let enviando = false;
 
   function usoHtml(f: FichaDaEmpresa): string {
@@ -216,8 +215,7 @@ export function telaFichaAdmin(org: string): Tela {
       <section class="card pad stack" aria-labelledby="fAcoes">
         <h2 id="fAcoes">Ações</h2>
         <p class="muted">Cada ação pede o motivo e fica no histórico da empresa.</p>
-        ${link ? `<div class="good stack" role="status"><span>Mande este link ao dono para ele criar a senha. Vale uma vez e expira em 1 hora:</span>
-          <input class="in" readonly value="${esc(link)}" id="linkDono" /><button type="button" class="btn" data-acao="copiar">Copiar link</button></div>` : ''}
+
         <div class="adm-acoes">${acoes.map(a => `<button type="button" class="btn ${se(perigo(a), 'perigo')}" data-acao="acao" data-qual="${a}" ${se(enviando, 'disabled')}>${BOTAO[a]}</button>`).join('')}</div>
       </section>`;
   }
@@ -247,7 +245,7 @@ export function telaFichaAdmin(org: string): Tela {
       trocarPlano: ['Trocar o plano?', `Hoje: ${f.nomePlano}. O valor muda nas próximas cobranças.`],
       reenviarConvite: ['Reenviar o convite do dono?', f.dono?.jaEntrou
         ? `O dono já entrou no sistema. O Firebase manda para ${f.dono.email} um e-mail para criar uma senha nova; você não recebe o link.`
-        : `O dono ainda não entrou. Vamos gerar um link novo para você mandar a ${f.dono?.email ?? 'ele'}.`],
+        : `O dono ainda não entrou. O Firebase manda de novo para ${f.dono?.email ?? 'ele'} o e-mail para criar a senha; você não recebe o link. Depois de entrar, ele aceita o convite.`],
     };
     const miolo = acao === 'desconto' ? `<div class="two">
         <label class="field">Desconto (%)<input class="in" name="percentual" type="number" min="1" max="100" step="1" required value="${f.desconto?.percentual ?? 10}" /></label>
@@ -262,7 +260,7 @@ export function telaFichaAdmin(org: string): Tela {
       acoes: [{
         rotulo: BOTAO[acao],
         executar: async (motivo, d) => {
-          enviando = true; link = ''; redesenhar();
+          enviando = true; redesenhar();
           try {
             const extra = {
               ...(d.get('percentual') ? { percentual: Number(d.get('percentual')) } : {}),
@@ -271,8 +269,7 @@ export function telaFichaAdmin(org: string): Tela {
             };
             const r = await executarAcao(org, acao, motivo, extra);
             s.dados = r.ficha;
-            link = r.link ?? '';
-            avisar(r.enviadoPara ? `E-mail enviado para ${r.enviadoPara}.` : r.link ? 'Link novo gerado: mande ao dono.' : 'Feito. A mudança está no histórico.');
+            avisar(r.enviadoPara ? `E-mail enviado para ${r.enviadoPara}.` : 'Feito. A mudança está no histórico.');
           } catch (e) { avisar(mensagemDeErro(e)); }
           enviando = false; redesenhar();
         },
@@ -311,9 +308,6 @@ export function telaFichaAdmin(org: string): Tela {
     acoes: {
       'recarregar-admin': () => carregar(),
       acao: el => { if (s.dados) abrir(el.dataset.qual as AcaoDoAdmin, s.dados); },
-      copiar: async () => {
-        await navigator.clipboard.writeText(link).then(() => avisar('Link copiado.'), () => avisar('Não deu para copiar. Selecione o link e copie.'));
-      },
     },
   };
 }

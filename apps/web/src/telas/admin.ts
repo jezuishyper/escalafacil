@@ -3,14 +3,13 @@
 import { mensagemDeErro } from '../dados/erros.js';
 import { criarEmpresa } from '../dados/funcoes.js';
 import { redesenhar, type Tela } from '../app/nucleo.js';
-import { avisar } from '../ui/avisos.js';
 import { esc } from '../ui/html.js';
 
 export function telaAdmin(): Tela {
   const f = { empresa: '', cnpj: '', loja: '', cidade: '', uf: '', segmento: 'comercio', dono: '', email: '' };
   let aguarde = false;
   let erro = '';
-  let feito: { org: string; nome: string; email: string; link?: string } | undefined;
+  let feito: { org: string; nome: string; email: string } | undefined;
   const campo = (id: keyof typeof f, rotulo: string, extra = '') =>
     `<label class="field">${rotulo}<input id="a-${id}" class="in" value="${esc(f[id])}" data-mudar="campo" data-campo="${id}" ${extra} /></label>`;
   return {
@@ -20,10 +19,7 @@ export function telaAdmin(): Tela {
         ${feito ? `<div class="good stack" role="status">
             <span>Empresa <b>${esc(feito.nome)}</b> criada, em teste. O dono é ${esc(feito.email)}.</span>
             <a class="link" href="#/admin/empresa/${encodeURIComponent(feito.org)}">Abrir a ficha da empresa</a>
-            ${feito.link ? `<span>Mande este link para o dono criar a senha. Ele vale uma vez só e expira em 1 hora:</span>
-              <input class="in" readonly value="${esc(feito.link)}" id="linkConvite" />
-              <button type="button" class="btn" data-acao="copiar">Copiar link</button>`
-            : '<span>Esse e-mail já tinha conta: o dono entra com a senha que já usa.</span>'}
+            <span>O convite foi para ${esc(feito.email)}. Se ainda não tem conta, o dono recebe por e-mail o link para criar a senha. Ele entra e aceita o convite: só então a empresa fica com ele.</span>
           </div>` : ''}
         ${erro ? `<div class="alert" role="alert">${esc(erro)}</div>` : ''}
         <form class="card pad stack" data-acao="criar">
@@ -51,13 +47,10 @@ export function telaAdmin(): Tela {
             loja: { nome: f.loja, cidade: f.cidade, cidadeId: f.cidade.trim().toLowerCase(), uf: f.uf.toUpperCase(), segmento: f.segmento as 'comercio' | 'servicos' },
             dono: { nome: f.dono, email: f.email },
           });
-          feito = { org: r.org, nome: f.empresa, email: f.email, ...(r.link ? { link: r.link } : {}) };
+          feito = { org: r.org, nome: f.empresa, email: r.enviadoPara };
           Object.keys(f).forEach(k => { f[k as keyof typeof f] = k === 'segmento' ? 'comercio' : ''; });
         } catch (e) { erro = mensagemDeErro(e); }
         aguarde = false; redesenhar();
-      },
-      copiar: async () => {
-        await navigator.clipboard.writeText(feito?.link ?? '').then(() => avisar('Link copiado.'), () => avisar('Não deu para copiar. Selecione o link e copie.'));
       },
     },
   };

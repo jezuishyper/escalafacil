@@ -38,7 +38,7 @@ Legenda: ✅ pronto · ⏳ depende de você (Jezuis) · 🔧 eu faço quando voc
 | ⏳ | Dados da empresa: nome, CNPJ (raiz), nome e e-mail do dono | Para o cadastro |
 | ⏳ | Dados de cada loja: nome, cidade, CNPJ, horário de cada dia, turnos, setores e mínimo de pessoas por setor | Uma conversa de uns 30 minutos por loja com o supervisor |
 | ⏳ | Modo de equipe: "independentes" (cada pessoa só na sua loja) ou "compartilhada" (cobre lojas do mesmo grupo) | Sugestão para o piloto: independentes |
-| ⏳ | Lista de logins: nome, e-mail e papel de cada um (dono, supervisor, gerente, só consulta) e as lojas de cada um | O convite cria a conta e gera um link para a pessoa criar a senha. **O link vale 1 hora**: combine para a pessoa abrir logo |
+| ⏳ | Lista de logins: nome, e-mail e papel de cada um (dono, supervisor, gerente, só consulta) e as lojas de cada um | O convite cria a conta e o Firebase manda para o e-mail da pessoa o link de criar a senha (**vale 1 hora**: combine para ela abrir logo; vencido, ela usa "Esqueci a senha"). Ao entrar, ela aceita o convite |
 | 🔧 | Criar empresa, lojas e logins no sistema | No mesmo dia do "pode publicar" |
 | ⏳ | Planilha da equipe preenchida por loja (modelo nesta pasta) | Cada gerente preenche. Celular e CPF são opcionais |
 | ⏳ | Autorização dos funcionários para receber a escala pelo WhatsApp | O gerente marca no cadastro de cada pessoa. Combine com o RH como guardar essa autorização (LGPD) |

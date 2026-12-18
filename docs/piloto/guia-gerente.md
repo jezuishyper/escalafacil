@@ -13,7 +13,7 @@ O EscalaFácil monta a escala da semana e confere a lei por você. Você revisa,
 
 ## 1. Entrar
 - Abra o endereço que você recebeu no celular, digite seu e-mail e senha e toque em **Entrar**.
-- Primeira vez? Abra o link do convite e crie sua senha. **O link vale 1 hora.**
+- Primeira vez? Abra o e-mail do convite e crie sua senha (**o link vale 1 hora**; vencido, use "Esqueci a senha"). Ao entrar, toque em **Aceitar** no convite da empresa.
 - Dica: no menu do navegador, toque em "Adicionar à tela inicial". O EscalaFácil vira um ícone no celular.
 - Esqueceu a senha? Toque em **Esqueci a senha**.
 
@@ -36,7 +36,7 @@ O EscalaFácil monta a escala da semana e confere a lei por você. Você revisa,
 </tr></table>
 
 ## 4. Publicar
-- Com tudo certo, toque em **Publicar** e confirme.
+- Quando o Escaleto não apontar mais nada (ou você já tiver conferido os pontos de atenção), toque em **Publicar** e confirme.
 - Semana publicada não muda mais. Se precisar mudar, toque em **Reabrir para mudar** e escreva o motivo. A versão antiga fica guardada, e a nova vira "versão 2".
 
 ## 5. Enviar no WhatsApp

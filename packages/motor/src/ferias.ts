@@ -14,6 +14,16 @@ export function diasDeFerias(periodos: PeriodoDeFerias[] | undefined, segunda: s
   });
 }
 
-/** A semana com os dias de férias marcados. Não altera a linha recebida. */
+/** O dia sem a marca de férias: a marca nunca vem da linha gravada, só da caixa Férias (ou do retrato). */
+const semMarca = (c: Celula): Celula => {
+  if (!('ferias' in c)) return c;
+  const { ferias: _ferias, ...resto } = c;
+  return resto;
+};
+
+/**
+ * A semana com os dias de férias marcados. Não altera a linha recebida. Valem só os `dias` pedidos:
+ * a marca `ferias` que já vier na linha (gravada pelo navegador) é tirada, para não sair da conta das folgas.
+ */
 export const comFerias = (linha: Celula[], dias: number[]): Celula[] =>
-  (dias.length ? linha.map((c, d) => (dias.includes(d) ? FERIAS() : c)) : linha);
+  (dias.length || linha.some(c => 'ferias' in c) ? linha.map((c, d) => (dias.includes(d) ? FERIAS() : semMarca(c))) : linha);

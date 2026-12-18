@@ -45,7 +45,7 @@ export function telaPainel(): Tela {
     // No celular o cartão vira uma linha: nome, o mais importante numa frase curta, a etiqueta e a seta.
     const curta = [
       !carregou ? 'carregando' : status === 'vazia' ? 'ainda não montada'
-        : r?.bloqueios ? `${r.bloqueios} ${r.bloqueios === 1 ? 'problema' : 'problemas'}` : pedidas ? `${pedidas} esperando` : status === 'publicada' ? 'tudo certo' : '',
+        : r?.bloqueios ? `${r.bloqueios} ${r.bloqueios === 1 ? 'problema' : 'problemas'}` : pedidas ? `${pedidas} esperando` : status === 'publicada' ? 'nada a apontar' : '',
       status !== 'vazia' && carregou ? `${pessoas} ${pessoas === 1 ? 'pessoa' : 'pessoas'}` : '',
     ].filter(Boolean).join(' · ');
     return `
@@ -53,7 +53,7 @@ export function telaPainel(): Tela {
         <div class="lc-head"><div><h2 id="p-${esc(id)}">${esc(l.nome)}</h2><span class="muted">${esc(l.cidade)}</span></div>${tag}</div>
         <p class="lc-curta${se(r?.bloqueios, ' ruim')}">${esc(curta)}</p>
         ${status !== 'vazia' ? `<div class="lc-num"><span><b>${pessoas}</b>${pessoas === 1 ? 'pessoa' : 'pessoas'}</span><span><b>${formatarHoras(minutos)}</b>na semana</span></div>` : ''}
-        ${linhas.length ? `<ul class="lc-info">${linhas.join('')}</ul>` : status === 'publicada' ? `<span class="lc-ok">${ICONE.ok}Tudo certo</span>` : ''}
+        ${linhas.length ? `<ul class="lc-info">${linhas.join('')}</ul>` : status === 'publicada' ? `<span class="lc-ok">${ICONE.ok}Nada a apontar</span>` : ''}
         <button type="button" class="btn ${se(status !== 'publicada', 'main')}" data-acao="abrir" data-loja="${esc(id)}">${status === 'vazia' ? 'Montar a escala' : status === 'rascunho' ? 'Revisar e publicar' : 'Ver a escala'}</button>
         <span class="lc-seta" aria-hidden="true">${ICONE.seguir}</span>
       </article>`;

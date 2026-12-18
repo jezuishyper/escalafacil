@@ -7,7 +7,7 @@ import { assinarLink, conferirLink, linkDoPdf, responderLink, tokenDoCaminho, VA
 import { criarLoja } from '../src/lojas.js';
 import { aoPublicar } from '../src/pdf.js';
 import { publicarSemana, reabrirSemana } from '../src/publicar.js';
-import { AGORA, F, T, balde, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
+import { AGORA, F, T, aceitar, balde, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
 
 const CHAVE = 'chave-de-teste-dos-links';
 const SEMANA = '2027-01-04';
@@ -37,6 +37,7 @@ beforeEach(async () => {
   ({ org, lojaId: lojaA } = await criarEmpresa(ctxAdmin(), {
     nome: 'Mercado Bom', cnpjRaiz: '12.345.678', loja: lojaDados('Centro'), dono: { email: 'dono@teste.com', nome: 'Dona' },
   }));
+  await aceitar('dono', org);
   ({ lojaId: lojaB } = await criarLoja(ctx('dono'), { org, loja: lojaDados('Bairro') }));
   const membros = { gA: ['gerente', [lojaA]], gB: ['gerente', [lojaB]], leitA: ['leitura', [lojaA]] } as const;
   for (const [uid, [papel, lojas]] of Object.entries(membros)) {

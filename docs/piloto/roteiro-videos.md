@@ -29,7 +29,7 @@
 | 10–20 s | "Semana ainda não montada" e o botão Montar escala | "A semana está vazia. Toque em Montar escala." |
 | 20–35 s | "Montando a escala..." e depois a grade cheia | "Em poucos segundos, o sistema monta todo mundo, respeitando folgas, domingos, horas e o mínimo de cada setor." |
 | 35–55 s | Rolar a grade pelos dias; tocar em Ter, Qua | "Veja cada dia: quem trabalha em cada turno e quem está de folga." |
-| 55–75 s | Quadro verde "Semana pronta" ou laranja com problema | "Se aparecer um quadro verde, está tudo certo. Se for laranja, tem algo para corrigir. É o próximo vídeo." |
+| 55–75 s | Quadro verde "Semana pronta" ou laranja com problema | "Se aparecer um quadro verde, o sistema não achou nada para apontar. Se for laranja, tem algo para corrigir. É o próximo vídeo." |
 
 ## 3. Corrigir um problema (90 s)
 

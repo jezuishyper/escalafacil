@@ -24,7 +24,7 @@ async function lerEmpresa(db: Firestore, org: string): Promise<EmpresaLida | und
     db.doc(`orgs/${org}`).get(),
     db.doc(`assinaturas/${org}`).get(),
     db.collection(`orgs/${org}/lojas`).get(),
-    db.collection(`orgs/${org}/members`).where('papel', '==', 'dono').where('ativo', '==', true).limit(1).get(),
+    db.collection(`orgs/${org}/members`).where('papel', '==', 'dono').limit(20).get(),
   ]);
   if (!empresaSnap.exists) return undefined;
   const empresa = empresaSnap.data() as Empresa;
@@ -33,7 +33,9 @@ async function lerEmpresa(db: Firestore, org: string): Promise<EmpresaLida | und
     const n = await d.ref.collection('colaboradores').where('ativo', '==', true).count().get();
     return { id: d.id, dados: d.data() as Loja, pessoas: n.data().count };
   }));
-  const dono = donos.docs[0]?.data() as Membro | undefined;
+  // O dono ativo; sem ele, o dono que ainda não aceitou o convite do cadastro.
+  const todosDonos = donos.docs.map(d => d.data() as Membro);
+  const dono = todosDonos.find(m => m.ativo) ?? todosDonos.find(m => m.convitePendente);
   return { org, empresa, assinatura: lerAssinaturaDe(assSnap, empresa, lojas.map(l => l.dados)), lojas, ...(dono ? { dono } : {}) };
 }
 
@@ -223,27 +225,21 @@ export async function acaoDoAdmin(ctx: Contexto, dados: Record<string, unknown>)
 }
 
 /**
- * Convite do dono de novo. Se ele nunca entrou, devolve um link novo para criar a senha (como no
- * cadastro: o admin manda). Se já entrou, o próprio Firebase manda o e-mail de trocar a senha para a
- * caixa dele: o admin nunca recebe um link que troque a senha de uma conta em uso.
+ * Convite do dono de novo: o próprio Firebase manda para a caixa do dono o e-mail de criar (ou trocar)
+ * a senha. O admin nunca recebe o link: quem tivesse o link escolheria a senha do dono (achado 3.1).
  */
-async function reenviarConvite(ctx: Contexto, org: string, admin: string, motivo: string): Promise<{ link?: string; enviadoPara?: string }> {
+async function reenviarConvite(ctx: Contexto, org: string, admin: string, motivo: string): Promise<{ enviadoPara: string }> {
   const e = await lerEmpresa(ctx.db, org);
   if (!e) throw erro('not-found', 'Empresa não encontrada.');
-  if (!e.dono) throw erro('failed-precondition', 'A empresa não tem dono ativo.');
+  if (!e.dono) throw erro('failed-precondition', 'A empresa não tem dono.');
   const conta = await ctx.auth.getUser(e.dono.uid);
   const jaEntrou = !!ultimoAcesso(conta);
-  let resultado: { link?: string; enviadoPara?: string };
-  if (!jaEntrou) {
-    resultado = { link: await ctx.auth.generatePasswordResetLink(e.dono.email) };
-  } else {
-    if (!ctx.correio) throw erro('unavailable', 'O envio de e-mail não está disponível agora.');
-    await ctx.correio.linkDeSenha(e.dono.email);
-    resultado = { enviadoPara: e.dono.email };
-  }
+  if (!ctx.correio) throw erro('unavailable', 'O envio de e-mail não está disponível agora.');
+  await ctx.correio.linkDeSenha(e.dono.email);
+  const resultado = { enviadoPara: e.dono.email };
   const lote = ctx.db.batch();
   registrar(ctx.db, lote, org, {
-    quem: admin, oQue: jaEntrou ? 'mandou ao dono o e-mail para trocar a senha' : 'gerou um novo convite para o dono',
+    quem: admin, oQue: jaEntrou ? 'mandou ao dono o e-mail para trocar a senha' : 'mandou ao dono, de novo, o e-mail para criar a senha',
     detalhes: { motivo, origem: 'admin', plataforma: true, dono: e.dono.email },
   });
   await lote.commit();

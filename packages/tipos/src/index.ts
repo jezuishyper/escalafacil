@@ -33,12 +33,22 @@ export type Membro = {
   /** Lojas que a pessoa vê (o dono vê todas, a lista não importa). */
   lojas: string[];
   ativo: boolean;
+  /**
+   * Convite ainda não aceito: a pessoa não tem acesso (ativo: false) até aceitar ao entrar, com a conta
+   * dela (aceitarConvite). Guarda o nome da empresa porque, antes de aceitar, ela não lê a empresa.
+   */
+  convitePendente?: ConvitePendente;
 };
+
+export type ConvitePendente = { nomeEmpresa: string; convidadoPor: string; em: string };
 
 /** orgs/{org}/grupos/{grupo} — escreve: dono. */
 export type Grupo = { nome: string; lojas: string[] };
 
-/** orgs/{org}/jornadas/{colab_semana} — horas da pessoa em todas as lojas. Escreve: servidor. */
+/**
+ * orgs/{org}/jornadas/{lojaBase}_{colab}_{semana} — horas da pessoa em outras lojas. Escreve: servidor.
+ * A loja base entra na chave: o id do colaborador só é único dentro da loja (`idDaJornada` em functions/src/entrada.ts).
+ */
 export type Jornada = {
   colaboradorId: string;
   lojaBase: string;
@@ -55,6 +65,12 @@ export type Jornada = {
  * lojas. Só totais: sem loja, horário ou turno (quem vê a loja A não lê nada da B).
  */
 export type HorasEmOutrasLojas = Record<DataIso, Record<string, { minutos: number; dias: { data: DataIso; minutos: number }[] }>>;
+
+/**
+ * Resposta de disponiveisParaCobrir: por loja do mesmo grupo, quem pode ser chamado para cobrir um dia. Só nome,
+ * função e como a pessoa está no dia na loja dela (achado 1.1): nada de cadastro, documentos ou férias.
+ */
+export type LojaParaCobrir = { id: string; nome: string; pessoas: { colaboradorId: string; nome: string; funcao: string; noDia: string }[] };
 
 export type StatusCobertura = 'pedida' | 'aprovada' | 'recusada' | 'cancelada';
 

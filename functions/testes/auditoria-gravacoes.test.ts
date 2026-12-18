@@ -60,30 +60,40 @@ const lerPublicacao = async (loja: string, id: string) => (await db.doc(`orgs/${
 const linhaDoPdf = (p: Publicacao, id: string) => modeloDaEscala(p).grupos.flatMap(g => g.linhas).find(l => l.id === id);
 const SEIS_DIAS = [T(), T(), T(), T(), T(), T(), F];
 
-describe('ACHADO 2.1: o servidor acredita na marca de férias que vem na linha da semana', () => {
+describe('CORRIGIDO 2.1: o servidor não acredita na marca de férias que vem na linha da semana', () => {
   beforeEach(montarEmpresa);
 
-  it('6 dias de turno com o sábado marcado "ferias: true" passam; o PDF mostra Férias no sábado e 30 h na semana', async () => {
-    // Sem a marca, o servidor recusa: 6 dias de trabalho, 1 folga.
-    await rascunho(loja1, { ana: SEIS_DIAS });
+  it('6 dias de turno com o sábado marcado "ferias: true" continuam recusados: a marca sai e a folga falta', async () => {
+    // As regras já recusam a marca (tests/regras/auditoria-gravacoes.test.ts, CORRIGIDO 2.1); aqui a linha
+    // entra como uma linha antiga gravada antes da correção, pelo Admin SDK.
+    await rascunho(loja1, { ana: [T(), T(), T(), T(), T(), { ...T(), ferias: true }, F] });
+    expect((await db.collection(`orgs/${org}/lojas/${loja1}/ferias`).get()).empty).toBe(true);
     const recusa = await falha(publicar(loja1), 'failed-precondition', 'problema');
     expect(JSON.stringify(recusa.details)).toContain('folga');
-
-    // A mesma semana com a marca num dia de turno. Nenhuma férias existe na caixa Férias.
-    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}/linhas/ana`).set({
-      dias: [T(), T(), T(), T(), T(), { ...T(), ferias: true }, F], ausencias: [], versao: 2, atualizadoPor: 'g1',
-    });
-    expect((await db.collection(`orgs/${org}/lojas/${loja1}/ferias`).get()).empty).toBe(true);
-    const { publicacaoId } = await publicar(loja1);
-
-    const p = await lerPublicacao(loja1, publicacaoId);
-    expect(p.linhas.ana?.[5]).toMatchObject({ tipo: 'TURNO', turnoId: 'manha', ferias: true });
-    // A semana guarda o sábado como férias oficiais (retrato.ferias) e o PDF mostra "Férias" e só 5 turnos.
     const s = (await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}`).get()).data() as Semana;
-    expect(s.retrato?.ferias).toEqual({ ana: [5] });
-    const l = linhaDoPdf(p, 'ana');
-    expect(l?.celulas[5]?.principal).toBe('Férias');
-    expect(l?.total).toBe('30h');
+    expect(s.status).toBe('rascunho');
+    expect(s.retrato).toBeUndefined();
+  });
+
+  it('a ausência marcada como férias, sem férias na caixa, sai na publicação e no PDF como ausência, não como "Férias"', async () => {
+    // Ausência conta como dia escalado (não é folga): 4 turnos + a ausência + 2 folgas fecham a 5x2.
+    await rascunho(loja1, { ana: [T(), T(), T(), T(), { tipo: 'AUSENCIA', turnoId: '', ferias: true }, F, F] });
+    const { publicacaoId } = await publicar(loja1);
+    const p = await lerPublicacao(loja1, publicacaoId);
+    expect(p.linhas.ana?.[4]).toEqual({ tipo: 'AUSENCIA', turnoId: '' });
+    expect(p.config?.ferias).toEqual({});
+    expect(linhaDoPdf(p, 'ana')?.celulas[4]?.principal).not.toBe('Férias');
+  });
+
+  it('(OK: férias de verdade, marcadas pela caixa Férias, continuam saindo como "Férias" no PDF)', async () => {
+    await rascunho(loja1, { ana: SEIS_DIAS });
+    await db.collection(`orgs/${org}/lojas/${loja1}/ferias`).add({ colaboradorId: 'ana', inicio: '2027-01-09', fim: '2027-01-09', criadaPor: 'g1' });
+    const { publicacaoId } = await publicar(loja1);
+    const p = await lerPublicacao(loja1, publicacaoId);
+    expect(p.linhas.ana?.[5]).toMatchObject({ tipo: 'AUSENCIA', ferias: true });
+    expect(p.config?.ferias).toEqual({ ana: [5] });
+    expect(linhaDoPdf(p, 'ana')?.celulas[5]?.principal).toBe('Férias');
+    expect(linhaDoPdf(p, 'ana')?.total).toBe('30h');
   });
 });
 

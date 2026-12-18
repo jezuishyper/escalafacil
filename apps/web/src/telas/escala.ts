@@ -464,10 +464,10 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       ${miolo}
     </aside>`;
 
-  // Botões dos painéis: as semanas candidatas ficam guardadas e o botão leva só o índice.
-  let candidatas: Celula[][] = [];
-  const botaoCand = (rotulo: string, cand: Celula[], colab: string, classe = 'btn', nota = '', aria = '') => {
-    candidatas.push(cand);
+  // Botões dos painéis: as semanas candidatas (e o nome da mudança, para a janela) ficam guardadas e o botão leva só o índice.
+  let candidatas: { cand: Celula[]; mudanca: string }[] = [];
+  const botaoCand = (rotulo: string, cand: Celula[], colab: string, classe = 'btn', nota = '', aria = '', mudanca = '') => {
+    candidatas.push({ cand, mudanca: mudanca || aria || rotulo });
     return `<button type="button" class="${classe}" data-acao="aplicar" data-colab="${esc(colab)}" data-cand="${candidatas.length - 1}" ${aria ? `aria-label="${esc(`${rotulo}. ${aria}`)}"` : ''}>${esc(rotulo)}${nota ? `<small>${esc(nota)}</small>` : ''}</button>`;
   };
 
@@ -505,7 +505,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         return tr ? botaoCand(nome, tr.cand, colab, 'btn', '', trabalhar ? `Folgar ${noDia(x)}` : `Trabalhar ${noDia(x)}`)
           : `<span class="${se(x === d, 'now')}" aria-hidden="true">${nome}</span>`;
       }).join('')}</div>` : ''}
-      ${o.botoes.length ? `<h3>${o.trocas.length ? 'Ou marcar como' : 'Mudar para'}</h3><div class="list">${o.botoes.map(b => botaoCand(b.rotulo, b.cand, colab, 'btn', b.nota)).join('')}</div>` : ''}
+      ${o.botoes.length ? `<h3>${o.trocas.length ? 'Ou marcar como' : 'Mudar para'}</h3><div class="list">${o.botoes.map(b => botaoCand(b.rotulo, b.cand, colab, 'btn', b.nota, '', `${b.rotulo} ${noDia(d)}`)).join('')}</div>` : ''}
       ${o.motivos.length ? `<div class="alert">${o.motivos.map(esc).join('<br>')}</div>` : ''}
       <button type="button" class="link" style="align-self:flex-start" data-acao="pessoa" data-colab="${esc(colab)}">Ver a semana de ${esc(nomeCurto(pessoa))}</button>`);
   }
@@ -555,7 +555,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         <div class="option ${se(!i, 'best')}">
           <div><strong>${esc(o.colab.nome)}</strong><span class="text">${esc(o.texto)}</span></div>
           ${quadros(c, o.cand, linhaDe(o.colab.id))}
-          ${editavel() ? botaoCand(`Escalar ${nomeCurto(o.colab)}`, o.cand, o.colab.id, i ? 'btn' : 'btn go') : ''}
+          ${editavel() ? botaoCand(`Escalar ${nomeCurto(o.colab)}`, o.cand, o.colab.id, i ? 'btn' : 'btn go', '', '', `Escalar ${nomeCurto(o.colab)} ${noDia(f.dia)}`) : ''}
         </div>`).join('')
         : '<p class="text">Ninguém deste setor pode cobrir sem passar da regra ou abrir outra falta. Dá para adicionar alguém em Equipe ou mudar o mínimo do setor em Loja.</p>'}
       ${naoPodem.length ? `<div class="stack" style="gap:8px"><h3>Não podem</h3>
@@ -704,6 +704,18 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
           avisar(`Semana de ${nome} corrigida${gravacoes.length > 1 ? ', e a semana seguinte também' : ''}.`);
         },
       }],
+    });
+  }
+
+  /** A opção do dia e o "Escalar" de quem cobre: só gravam depois que a pessoa vê o antes e o depois e confirma. */
+  function confirmarAplicar(colab: string, cand: Celula[], mudanca: string): void {
+    if (!editavel()) return;
+    const nome = s.equipe?.find(x => x.id === colab)?.nome ?? 'a pessoa';
+    confirmar({
+      titulo: `Mudar a semana de ${nome}?`,
+      texto: `${mudanca}. Nada é gravado antes de você confirmar.`,
+      miolo: antesEDepois(calcular(), nomeDaSemana(segunda, estado.hoje), linhaDe(colab), cand),
+      acoes: [{ rotulo: 'Aplicar a mudança', executar: () => (editavel() ? aplicar(colab, cand) : undefined) }],
     });
   }
 
@@ -1004,8 +1016,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         if (f) abrirPainel({ tipo: 'cobrir', falta: f });
       },
       aplicar: el => {
-        const cand = candidatas[Number(el.dataset.cand)];
-        if (cand && editavel()) void aplicar(el.dataset.colab ?? '', cand);
+        const c = candidatas[Number(el.dataset.cand)];
+        if (c && editavel()) confirmarAplicar(el.dataset.colab ?? '', c.cand, c.mudanca);
       },
       'ferias-marcar': el => {
         const p = s.equipe?.find(x => x.id === el.dataset.colab);

@@ -19,7 +19,8 @@
     "lint": "eslint .",
     "test": "npm test --workspaces --if-present",
     "emuladores": "firebase emulators:start",
-    "test:regras": "npm test -w tests/regras"
+    "test:regras": "npm test -w tests/regras",
+    "hooks:instalar": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

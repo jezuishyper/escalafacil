@@ -12,7 +12,7 @@ import { AGORA, auth, ctx, ctxAdmin, ctxAdminSemDuasEtapas, db, falha, limpar } 
 
 const lojaDados = (nome: string, cidade = 'Caruaru') => ({ nome, cidade, cidadeId: cidade.toLowerCase(), uf: 'PE', segmento: 'comercio' });
 /** Dados de funcionário que nunca podem aparecer no que o admin recebe. */
-const SENSIVEIS = ['Ana Souza', 'Bruno Lima', 'Operadora de Caixa', '52998224725', '81990000001', 'gerente.privado@teste.com', 'TURNO', 'minutosPorColaborador'];
+const SENSIVEIS = ['Ana Souza', 'Bruno Lima', 'Operadora de Caixa', '12345678900', '81990000001', 'gerente.privado@teste.com', 'TURNO', 'minutosPorColaborador'];
 
 let org = '';
 let loja1 = '';
@@ -41,7 +41,7 @@ async function montar(): Promise<void> {
   lote.set(db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/saiu`), { nome: 'Desligado', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: 'M', ativo: false, historicoLojas: [] });
   lote.set(db.doc(`orgs/${org}/lojas/${loja2}/colaboradores/b1`), { nome: 'Bruno Lima', funcao: 'Açougueiro', setor: 'geral', turnoPadrao: 'manha', sexo: 'M', ativo: true, historicoLojas: [] });
   lote.set(db.doc(`orgs/${org}/lojas/${loja2}/colaboradores/b2`), { nome: 'Carla', funcao: 'Padeira', setor: 'geral', turnoPadrao: 'manha', sexo: 'F', ativo: true, historicoLojas: [] });
-  lote.set(db.doc(`orgs/${org}/lojas/${loja1}/documentos/c0`), { cpf: '52998224725', telefone: '81990000001' });
+  lote.set(db.doc(`orgs/${org}/lojas/${loja1}/documentos/c0`), { cpf: '12345678900', telefone: '81990000001' });
   // Uso: semana de 07/12 publicada nas duas lojas (loja 1 em duas versões); 14/12 com bloqueios na loja 2.
   const celulas = [{ tipo: 'TURNO', turnoId: 'manha' }];
   lote.set(db.doc(`orgs/${org}/lojas/${loja1}/publicacoes/p1`), { semana: '2026-12-07', versao: 1, linhas: { c0: celulas }, folha: { pessoas: { c0: { nome: 'Ana Souza' } } } });

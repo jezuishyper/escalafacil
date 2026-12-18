@@ -52,7 +52,7 @@ const emuladorLocal = noEmulador() && projetoAtual().startsWith('demo-');
 const saude = emuladorLocal ? undefined : saudePeloMonitoring(FUNCOES);
 
 const contexto = (req: CallableRequest): Contexto => ({
-  db, auth, uid: req.auth?.uid ?? '', admin: req.auth?.token.admin === true, agora: new Date(),
+  db, auth, uid: req.auth?.uid ?? '', admin: req.auth?.token.admin === true, agora: new Date(), origem: req.rawRequest?.ip ?? '',
   segundoFator: emuladorLocal || !!(req.auth?.token.firebase as { sign_in_second_factor?: string } | undefined)?.sign_in_second_factor,
   correio, ...(saude ? { saude } : {}),
 });

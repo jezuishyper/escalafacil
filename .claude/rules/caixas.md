@@ -20,7 +20,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 
 | Caixa | Caminho | Guarda | Escreve | Arquivos |
 |---|---|---|---|---|
-| Empresa | E | nome, cnpjRaiz, modoEquipe | servidor | `functions/src/empresa.ts` · `apps/web/src/telas/empresa.ts` |
+| Empresa | E | nome, cnpjRaiz, modoEquipe, convitesDoDia (dia e quantos, para o limite de 30 convites por dia, 6.4) | servidor | `functions/src/empresa.ts` · `apps/web/src/telas/empresa.ts` |
 | Pessoas e acessos | E/members/{uid} | uid, nome, email, papel, lojas[], ativo, convitePendente (nomeEmpresa, convidadoPor, em: o convite que a pessoa ainda não aceitou; sem acesso até ela aceitar com a conta dela) | servidor | `functions/src/membros.ts` · `telas/empresa-pessoas.ts` |
 | Grupos de lojas | E/grupos/{grupo} | nome, lojas[] | dono | `telas/empresa-grupos.ts` |
 | Jornadas | E/jornadas/{lojaBase_colab_semana} | colaboradorId, lojaBase, semana, minutosPorLoja e dias da pessoa em outras lojas (só o dono lê direto; o app recebe só os totais por `horasEmOutrasLojas`). A loja base entra na chave porque o id do colaborador só é único dentro da loja (achado 1.2); jornadas na chave antiga `{colab_semana}` vão para a nova com `scripts/manutencao/migrar-jornadas.ts` | servidor | `functions/src/coberturas.ts` · `functions/src/entrada.ts` (`idDaJornada`) |
@@ -43,7 +43,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`.
 | Convenções | convencoes/{id} | ajustes revisados de convenção coletiva | admin | `telas/admin.ts` |
 | Feriados | feriados/{cidade_ano} | feriados nacionais, estaduais, municipais | admin | `scripts/sementes/feriados.ts` |
 | Assinaturas | assinaturas/{org} | status da empresa (teste, ativa, atrasada, suspensa, cancelada, isenta), plano, entrouEm, testeAte, desconto (percentual, ate, motivo), historico[] de status (de, para, quando, quem, origem admin/asaas/sistema, motivo), asaas{} (Etapa 8). O status vai para `assinatura.status` de cada loja (atrasada e isenta = ativa). Ninguém lê pelo navegador | servidor | `functions/src/assinaturas.ts` · `functions/src/precos.json` · `functions/src/admin.ts` |
-| Recuperação do admin | admins/{uid} | hash dos 10 códigos de recuperação das duas etapas (e quando cada um foi usado; nunca o código), geradosEm, tentativas (falhas e desde: 5 erradas seguram por 1 h), historico[] (gerou-codigos, usou-codigo, script com motivo). Ninguém lê pelo navegador | servidor (e o script) | `functions/src/recuperacao.ts` · `scripts/admin-recuperar.ts` · `apps/web/src/telas/admin-seguranca.ts` |
+| Recuperação do admin | admins/{uid} | hash dos 10 códigos de recuperação das duas etapas (e quando cada um foi usado; nunca o código), geradosEm, tentativas da conta (falhas e desde: 30 erradas seguram a conta por 1 h), porOrigem (hash curto do IP → falhas e desde: 5 erradas seguram só aquela origem, 6.3; o IP não fica gravado), historico[] (gerou-codigos, usou-codigo, script com motivo). Ninguém lê pelo navegador | servidor (e o script) | `functions/src/recuperacao.ts` · `scripts/admin-recuperar.ts` · `apps/web/src/telas/admin-seguranca.ts` |
 | Eventos de pagamento | webhookEvents/{id} | eventos do Asaas processados | servidor | `functions/src/asaas.ts` (fase 2) |
 
 `{semana}` = data da segunda-feira em ISO (`2026-12-14`). Os tipos de cada caixa ficam em `packages/tipos/src/index.ts`. Se criar ou mudar uma caixa, **atualize esta tabela, o mapa compacto do `CLAUDE.md` e os tipos no mesmo commit**.

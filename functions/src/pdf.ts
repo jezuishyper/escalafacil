@@ -3,6 +3,7 @@
 // quem usa o app baixa por link assinado (links.ts).
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import type { Loja, PdfDaPublicacao, Publicacao, Semana } from '@escalafacil/tipos';
+import { registrar } from './auditoria.js';
 import { erro, exigirPapel, exigirSegunda, exigirTexto, lojaGravavel, type Contexto } from './comum.js';
 import { desenharEscalaDaLoja, desenharEscalaDaPessoa } from './modelos/desenho.js';
 import { modeloDaEscala } from './modelos/modelo.js';
@@ -91,7 +92,14 @@ export async function gerarPdfDaSemana(ctx: Contexto, dados: { org?: unknown; lo
   const s = (await ctx.db.doc(`orgs/${org}/lojas/${loja}/semanas/${semana}`).get()).data() as Semana | undefined;
   if (!s) throw erro('not-found', 'Semana não encontrada.');
   if (s.status !== 'publicada') throw erro('failed-precondition', 'A semana está em rascunho: o PDF sai só da semana publicada.');
-  const estado = await gerarPdfsDaPublicacao(ctx.db, balde, org, loja, `${semana}_v${s.versao}`);
+  const publicacaoId = `${semana}_v${s.versao}`;
+  // PDF pronto não é refeito: a publicação é imutável e o PDF sairia igual (achado 6.4). "Gerar de novo" serve para o erro.
+  const pub = (await ctx.db.doc(`orgs/${org}/lojas/${loja}/publicacoes/${publicacaoId}`).get()).data() as Publicacao | undefined;
+  if (pub?.pdf?.status === 'pronto') return { status: 'pronto' as const };
+  const estado = await gerarPdfsDaPublicacao(ctx.db, balde, org, loja, publicacaoId);
+  const lote = ctx.db.batch();
+  registrar(ctx.db, lote, org, { quem: ctx.uid, oQue: `gerou de novo o PDF da semana ${semana} (v${s.versao})`, lojaId: loja, detalhes: { status: estado.status } });
+  await lote.commit();
   if (estado.status === 'bloqueado') throw erro('failed-precondition', estado.mensagem ?? 'Loja sem assinatura ativa: o PDF não é gerado.');
   if (estado.status === 'erro') throw erro('internal', `Não deu para gerar o PDF: ${estado.mensagem ?? ''}`);
   return { status: estado.status };

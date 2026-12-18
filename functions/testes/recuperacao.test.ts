@@ -79,9 +79,9 @@ describe('recuperarDuasEtapas', () => {
     expect(await fatores()).toBe(1);
   });
 
-  it('5 códigos errados seguram as tentativas por 1 hora, até com o código certo', async () => {
+  it('5 códigos errados da mesma origem seguram as tentativas dela por 1 hora, até com o código certo, com a mesma resposta', async () => {
     for (let i = 0; i < 5; i++) await falha(recuperar('AAAAA-BBBBB'), 'permission-denied');
-    await falha(recuperar(codigos[0] ?? ''), 'resource-exhausted', 'Espere 1 hora');
+    await falha(recuperar(codigos[0] ?? ''), 'permission-denied', 'Código de recuperação inválido.');
     expect(await fatores()).toBe(1);
     const depois = new Date(AGORA.getTime() + 61 * 60 * 1000);
     expect(await recuperar(codigos[0] ?? '', EMAIL, depois)).toEqual({ restantes: 9 });

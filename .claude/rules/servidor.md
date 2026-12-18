@@ -26,12 +26,14 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 - Convite (`convidarMembro`) e dono do cadastro (`criarEmpresa`) nascem como **convite pendente** (`ativo: false`, `convitePendente`), sem acesso, até a pessoa aceitar com a conta dela (`aceitarConvite`; `recusarConvite` apaga). A resposta é igual para conta nova e conta que já existe, e o link de criar a senha **nunca** volta para quem convida: vai pelo e-mail do Firebase (`ctx.correio`) para conta nova e para conta que existe sem o e-mail confirmado (achados 3.1 e 1.5, PR #14; 6.1, PR #18). Aceitar e recusar exigem o e-mail confirmado (`emailVerified`): conta criada por outra pessoa pelo cadastro aberto do Auth não entra. Criar a senha pelo link confirma o e-mail. O dono não ativa um convite pendente; desligar cancela.
 
 ## PDFs e links
+- Na loja suspensa, `gerarPdfDaSemana` recusa antes de gerar, e o gerador não troca um PDF pronto por "bloqueado" (3.2, PR #21).
 - PDF da loja e individual gerados no servidor só da publicação (que guarda a "folha"); versão antiga marcada "substituída"; loja suspensa não gera. Download só por link assinado (15 min no app, 24 h no WhatsApp).
 - Links assinados com HMAC e a chave `CHAVE_LINKS_PDF` do Secret Manager (`functions/src/links.ts`); a função `baixarPdf` entrega em `/pdf/<token>`.
 - Antes do prod: criar o segredo `CHAVE_LINKS_PDF` lá e mover `telefone` de colaboradores para documentos, se houver.
 
 ## Admin da plataforma e assinaturas
 - Painel em `#/admin`: visão geral, empresas (busca e filtro), ficha (lojas e faixas, dono, uso em 8 semanas, linha do tempo) com ações (sempre com motivo e auditoria) e saúde (erros das funções em 24 h e 7 dias, pelo Cloud Monitoring). Só números: o admin não vê nome, CPF nem escala de funcionário.
+- Empresa suspensa ou cancelada fica só para consulta também no que é da empresa: `empresaGravavel` (`assinaturas.ts`) em convidar, alterar acesso (desativar continua), criar loja e modo de equipe (3.3, PR #21). O fim do teste não suspende sozinho; o painel marca "Teste vencido" (3.4).
 - Situação da empresa em `assinaturas/{org}`, espelhada nas lojas. Preços em `functions/src/precos.json` (valores de exemplo). `functions/src/asaas.ts` é o lugar da Etapa 8.
 - Duas etapas obrigatórias para o admin (aplicativo autenticador, TOTP), com 10 códigos de recuperação (página Segurança e "Perdi o celular" no login; sem códigos, `npm run admin:recuperar -w scripts`). O dev já está no Firebase Authentication com Identity Platform e TOTP ligado. **Antes do prod:** fazer o mesmo lá (não tem volta) e, depois de entrar, gerar os códigos.
 

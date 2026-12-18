@@ -33,6 +33,7 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 - Antes do prod: criar o segredo `CHAVE_LINKS_PDF` lá e mover `telefone` de colaboradores para documentos, se houver.
 
 ## Admin da plataforma e assinaturas
+- Recuperação das duas etapas (6.3, PR #24): bloqueado responde igual a código errado ("inválido"), 5 erradas seguram só a origem (hash do IP, `ctx.origem` de `rawRequest.ip`) e 30 erradas seguram a conta. Limites (6.4): `convidarMembro` até 30 por empresa por dia (`convitesDoDia`, contado antes de criar a conta); `gerarPdf` não refaz PDF pronto e registra na Auditoria quando refaz.
 - Painel em `#/admin`: visão geral, empresas (busca e filtro), ficha (lojas e faixas, dono, uso em 8 semanas, linha do tempo) com ações (sempre com motivo e auditoria) e saúde (erros das funções em 24 h e 7 dias, pelo Cloud Monitoring). Só números: o admin não vê nome, CPF nem escala de funcionário.
 - Empresa suspensa ou cancelada fica só para consulta também no que é da empresa: `empresaGravavel` (`assinaturas.ts`) em convidar, alterar acesso (desativar continua), criar loja e modo de equipe (3.3, PR #21). O fim do teste não suspende sozinho; o painel marca "Teste vencido" (3.4).
 - Situação da empresa em `assinaturas/{org}`, espelhada nas lojas. Preços em `functions/src/precos.json` (valores de exemplo). `functions/src/asaas.ts` é o lugar da Etapa 8.

@@ -5,11 +5,15 @@ import type * as Xlsx from 'xlsx';
 
 export const TITULOS = ['Nome', 'Função', 'Setor', 'Turno', 'Sexo', 'Celular', 'CPF'] as const;
 
-/** Exemplo (pessoas inventadas; o CPF é um número de teste conhecido, o celular não existe). */
+/**
+ * Exemplo: pessoas inventadas, celular que não existe e CPF que não é de ninguém (000.000.000-00).
+ * Os nomes começam com "EXEMPLO": se alguém copiar estas linhas para a aba "Equipe", a importação
+ * recusa cada uma com "Linha de exemplo do modelo: apague esta linha antes de importar."
+ */
 export const EXEMPLO: string[][] = [
-  ['Ana Souza Lima', 'Operadora de caixa', 'Frente de caixa', 'Abertura', 'F', '(81) 90000-0001', '529.982.247-25'],
-  ['Bruno Ferreira Alves', 'Açougueiro', 'Açougue', 'Fechamento', 'M', '', ''],
-  ['Carla Dias', 'Repositora', 'Reposição', '', '', '', ''],
+  ['EXEMPLO – Ana Souza Lima', 'Operadora de caixa', 'Frente de caixa', 'Abertura', 'F', '(81) 90000-0001', '000.000.000-00'],
+  ['EXEMPLO – Bruno Ferreira Alves', 'Açougueiro', 'Açougue', 'Fechamento', 'M', '', ''],
+  ['EXEMPLO – Carla Dias', 'Repositora', 'Reposição', '', '', '', ''],
 ];
 
 const INSTRUCOES: string[][] = [
@@ -21,6 +25,7 @@ const INSTRUCOES: string[][] = [
   ['3. Setor e turno com o mesmo nome que estão no sistema (tela Loja). Na dúvida, pergunte ao supervisor.'],
   ['4. Salve o arquivo e importe no sistema: Equipe > Importar planilha. O sistema mostra tudo antes de gravar.'],
   ['5. Se algo estiver errado, o sistema diz a linha. Corrija aqui e importe de novo: quem já entrou não é cadastrado duas vezes.'],
+  ['6. Linhas com o nome começando por "EXEMPLO" não são importadas. Apague-as e escreva a sua equipe.'],
   [],
   ['O que vai em cada coluna'],
   ['Coluna', 'Precisa?', 'Como preencher'],
@@ -32,7 +37,7 @@ const INSTRUCOES: string[][] = [
   ['Celular', 'Não', 'Com DDD. Serve para mandar a escala pelo WhatsApp. Só o dono e o gerente da loja veem.'],
   ['CPF', 'Não', 'Ajuda a reconhecer a pessoa. Só o dono e o gerente da loja veem. Não vai no PDF da escala.'],
   [],
-  ['Exemplo (pessoas inventadas: não copie estas linhas para a aba "Equipe")'],
+  ['EXEMPLO – apague antes de importar. Pessoas inventadas: não copie estas linhas para a aba "Equipe".'],
   [...TITULOS],
   ...EXEMPLO,
   [],

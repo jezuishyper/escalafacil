@@ -95,10 +95,9 @@ As telas de ativar e de digitar o código não têm print: no emulador elas não
 `gerarResumoDaLinha` estourou a memória (256 MiB) 676 vezes no dev, a última às 04:21 de 17/12/2026, quando a semente do piloto gravou as 300 pessoas de uma vez. Não é da Etapa 7. **Corrigido no mesmo dia**, sem aumentar a memória: veja `docs/etapa-7/memoria-resumo/relatorio.md`.
 
 ## Fechamento (17/12/2026)
-Bateria completa depois dos códigos de recuperação e da correção da memória: typecheck e lint sem erro e **389 testes, todos passaram** (motor 133, functions 119, web 60, scripts 17, regras 60). Branch juntada na main com a tag `etapa-7` e publicada de novo no escalafacil-dev.
+Bateria completa depois dos códigos de recuperação e da correção da memória: typecheck e lint sem erro e **389 testes, todos passaram** (motor 133, functions 119, web 60, scripts 17, regras 60). Branch juntada na main com a tag `etapa-7` e publicada de novo no escalafacil-dev. Tudo enviado ao GitHub (`jezuishyper/escalafacil`): branches e tags; o README que o GitHub criou entrou na main num commit de junção depois da tag.
 
 ## O que falta
 - **Prod:** antes de publicar a Etapa 7 lá, ligar no escalafacil-prod o Firebase Authentication com Identity Platform e a verificação em duas etapas por aplicativo (TOTP). Sem isso o admin não consegue entrar no painel. Depois de entrar, gerar e guardar os códigos de recuperação.
 - **Preços de verdade** em `functions/src/precos.json`.
 - **Etapa 8:** webhook do Asaas usando `aplicarEventoDoAsaas`.
-- **GitHub:** o repositório local ainda não tem remoto `origin`, então nada foi enviado. Falta o endereço do repositório.

@@ -2,8 +2,13 @@
 // Uso: node acompanhamento/acompanhamento.ts --destino emulador|dev|prod --org piloto [--semana 2027-01-04]
 // Sem --semana, usa a semana que começa na próxima segunda (a que os gerentes estão montando).
 // Erros do servidor não ficam no banco: veja o Error Reporting do projeto (link no fim).
+// Em cada loja que publicou, refaz a conta da lei sobre a última publicação da semana (lei.ts),
+// sem usar o resumo do servidor: é a rede de segurança do piloto.
 import { initializeApp } from 'firebase-admin/app';
-import { getFirestore, type Timestamp } from 'firebase-admin/firestore';
+import { getFirestore, type Firestore, type Timestamp } from 'firebase-admin/firestore';
+import { NOMES_DIAS, paraPacote, semanasParaLer, type DadosDaLoja as DadosDoMotor, type HorasExternas, type Linhas } from '@escalafacil/motor';
+import type { Cobertura, Colaborador, ConfigLoja, DocRegras, Empresa, Ferias, Jornada, LinhaDaSemana, Loja, Publicacao, RetratoDaConfig, Semana } from '@escalafacil/tipos';
+import { conferirLei } from './lei.ts';
 import { linhaDaLoja, relatorio, type DadosDaLoja } from './metricas.ts';
 
 const PROJETOS: Record<string, string> = { emulador: 'demo-escalafacil', dev: 'escalafacil-dev-44012', prod: 'escalafacil-prod-83fed' };
@@ -32,6 +37,56 @@ if (!/^\d{4}-\d{2}-\d{2}$/.test(semana) || new Date(`${semana}T12:00:00Z`).getUT
 
 const db = getFirestore(initializeApp({ projectId }));
 const data = (t: unknown) => (t && typeof (t as Timestamp).toDate === 'function' ? (t as Timestamp).toDate() : undefined);
+
+/** A última publicação da semana, conferida de novo pelo motor, só com dados das caixas. */
+async function conferirLoja(db: Firestore, lojaId: string, loja: Loja): Promise<DadosDaLoja['lei']> {
+  const L = `orgs/${org}/lojas/${lojaId}`;
+  const pubs = await db.collection(`${L}/publicacoes`).where('semana', '==', semana).get();
+  const publicacao = pubs.docs.map(d => d.data() as Publicacao).sort((a, b) => b.versao - a.versao)[0];
+  if (!publicacao) return undefined;
+  const [configSnap, colabs, ferias, empresa] = await Promise.all([
+    db.doc(`${L}/config/atual`).get(),
+    db.collection(`${L}/colaboradores`).get(),
+    db.collection(`${L}/ferias`).get(),
+    db.doc(`orgs/${org}`).get(),
+  ]);
+  const config = configSnap.data() as ConfigLoja | undefined;
+  if (!config) return { versao: publicacao.versao, bloqueios: 0, semCadastro: 0, problemas: ['sem configuração da loja: conferência não feita'] };
+  const regras = await db.collection('regras').where('conjunto', '==', config.pacoteRegras).get();
+  const datas = semanasParaLer(semana);
+  const [semanasDocs, linhas, coberturas] = await Promise.all([
+    Promise.all(datas.map(s => db.doc(`${L}/semanas/${s}`).get())),
+    Promise.all(datas.map(s => db.collection(`${L}/semanas/${s}/linhas`).get())),
+    db.collection(`orgs/${org}/coberturas`).where('lojaDestino', '==', lojaId).where('status', '==', 'aprovada').get(),
+  ]);
+  const semanas = new Map<string, Linhas>(datas.map((s, i) => [s, Object.fromEntries((linhas[i]?.docs ?? []).map(d => [d.id, (d.data() as LinhaDaSemana).dias]))]));
+  const retratos = new Map<string, RetratoDaConfig>(datas.flatMap((s, i) => {
+    const r = (semanasDocs[i]?.data() as Semana | undefined)?.retrato;
+    return r && s !== semana ? [[s, r] as const] : [];
+  }));
+  const externas: HorasExternas = {};
+  if ((empresa.data() as Empresa | undefined)?.modoEquipe === 'compartilhada') {
+    const jornadas = await db.collection(`orgs/${org}/jornadas`).where('lojaBase', '==', lojaId).get();
+    jornadas.docs.map(d => d.data() as Jornada).filter(j => datas.includes(j.semana)).forEach(j => {
+      const fora = j.dias.filter(x => x.lojaId !== lojaId);
+      if (fora.length) (externas[j.colaboradorId] ??= []).push(...fora);
+    });
+  }
+  const dados: DadosDoMotor = {
+    loja, config,
+    colaboradores: Object.fromEntries(colabs.docs.map(d => [d.id, d.data() as Colaborador])),
+    pacotes: regras.docs.map(d => paraPacote(d.data() as DocRegras)),
+    ferias: ferias.docs.map(d => d.data() as Ferias),
+    coberturas: coberturas.docs.map(d => d.data() as Cobertura),
+  };
+  if (!dados.pacotes.length) return { versao: publicacao.versao, bloqueios: 0, semCadastro: 0, problemas: [`pacote de regras "${config.pacoteRegras}" não encontrado: conferência não feita`] };
+  const r = conferirLei(dados, lojaId, publicacao, semanas, externas, retratos);
+  return {
+    versao: r.versao, bloqueios: r.bloqueios, semCadastro: r.semCadastro.length,
+    problemas: r.problemas.map(p => `${p.pessoa}${p.dia === null ? '' : `, ${NOMES_DIAS[p.dia] ?? p.dia}`}: ${p.mensagem}`),
+  };
+}
+
 const lojas = await db.collection(`orgs/${org}/lojas`).get();
 const dados: DadosDaLoja[] = await Promise.all(lojas.docs.map(async l => {
   const L = `orgs/${org}/lojas/${l.id}`;
@@ -48,6 +103,7 @@ const dados: DadosDaLoja[] = await Promise.all(lojas.docs.map(async l => {
     primeiraPublicacao: data(p.get('publicadaEm')),
     resumo: r.exists ? { bloqueios: Number(r.get('bloqueios') ?? 0), alertas: Number(r.get('alertas') ?? 0), coberturas: Number(r.get('coberturas') ?? 0) } : undefined,
     envios: e.data().count,
+    lei: await conferirLoja(db, l.id, l.data() as Loja),
   };
 }));
 dados.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));

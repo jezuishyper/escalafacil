@@ -1,0 +1,283 @@
+// Caminhos de edição do app contra o emulador, com as regras de verdade (firestore.rules).
+// Cada teste faz o que a tela faz: lê o documento do banco com a função de leitura do app,
+// monta a gravação com a função da tela e grava com a função de gravação do app, logado como
+// a pessoa. As chamadas ao servidor (publicar, reabrir, cobertura) saem pelo httpsCallable do app
+// e chegam ao código real das functions, num servidor pequeno deste processo.
+// Pega o erro de 18/12/2026: a Equipe espalhava a pessoa lida (com o id) e o banco recusava.
+import { readFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { fileURLToPath } from 'node:url';
+import { deleteApp as fecharAdmin, initializeApp as iniciarAdmin } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
+import type { HttpsError } from 'firebase-functions/v2/https';
+import type { Colaborador, ConfigLoja, Membro } from '@escalafacil/tipos';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aprovarCobertura, pedirCobertura } from '../../functions/src/coberturas.js';
+import type { Contexto } from '../../functions/src/comum.js';
+import { configInicial } from '../../functions/src/padroes.js';
+import { publicarSemana, reabrirSemana } from '../../functions/src/publicar.js';
+import { FERIADOS } from '../../scripts/sementes/feriados.js';
+import { REGRAS } from '../../scripts/sementes/regras.js';
+import { conectarNoEmulador, PROJETO_DE_TESTE, type ConexaoDeTeste } from '../../apps/web/testes/emulador.js';
+import type { EstadoSemana } from '../../apps/web/src/dados/escala.js';
+
+// O app lê a conexão em fb() e guarda mudanças no localStorage do aparelho: aqui, as do teste.
+const app = vi.hoisted(() => {
+  const memoria = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k: string) => memoria.get(k) ?? null, setItem: (k: string, v: string) => { memoria.set(k, String(v)); },
+      removeItem: (k: string) => { memoria.delete(k); }, clear: () => memoria.clear(), key: () => null, get length() { return memoria.size; },
+    },
+  });
+  return { conexao: undefined as unknown };
+});
+vi.mock('../../apps/web/src/dados/firebase.js', () => ({
+  fb: () => { if (!app.conexao) throw new Error('Ninguém entrou.'); return app.conexao; },
+}));
+
+const { observarDocumentos, observarEquipe, salvarColaborador, lerDocumento } = await import('../../apps/web/src/dados/equipe.js');
+const { gravarLinha, observarSemana } = await import('../../apps/web/src/dados/escala.js');
+const funcoesDoApp = await import('../../apps/web/src/dados/funcoes.js');
+const { observarCoberturas } = await import('../../apps/web/src/dados/coberturas.js');
+const { observarConfig, salvarConfig } = await import('../../apps/web/src/dados/lojas.js');
+const { CAMPOS_DO_CADASTRO, cadastroParaGravar } = await import('../../apps/web/src/equipe/cadastro.js');
+const { linhaNova } = await import('../../apps/web/src/escala/gravacoes.js');
+const { configParaSalvar } = await import('../../apps/web/src/loja/salvar-config.js');
+
+const HOST_DB = process.env.FIRESTORE_EMULATOR_HOST ?? '';
+const AGORA = new Date('2026-12-16T15:00:00Z'); // quarta, meio-dia em São Paulo
+const HOJE = '2026-12-16';
+const SEMANA = '2027-01-04';
+const ORG = 'E';
+const L1 = 'loja1';
+const L2 = 'loja2';
+const T = (turnoId = 'manha') => ({ tipo: 'TURNO' as const, turnoId });
+const F = { tipo: 'FOLGA' as const, turnoId: '' };
+const CINCO_DIAS = [T(), T(), T(), T(), T(), F, F];
+
+// ---------- servidor (admin) ----------
+const admin = iniciarAdmin({ projectId: PROJETO_DE_TESTE }, 'servidor-app-edicoes');
+const db = getFirestore(admin);
+const ctx = (uid: string): Contexto => ({ db, auth: getAuth(admin), uid, admin: false, agora: AGORA });
+
+type Logica = (c: Contexto, dados: Record<string, unknown>) => Promise<unknown>;
+const NO_SERVIDOR: Record<string, Logica> = {
+  publicarSemana: (c, d) => publicarSemana(c, d),
+  reabrirSemana: (c, d) => reabrirSemana(c, d),
+  pedirCobertura: (c, d) => pedirCobertura(c, d),
+  aprovarCobertura: (c, d) => aprovarCobertura(c, d),
+};
+
+/** Servidor que fala o protocolo das funções chamáveis (como o emulador): um por pessoa, que é quem chama. */
+async function servidorDeFuncoes(uid: string): Promise<Server> {
+  const servidor = createServer((req, res) => {
+    let corpo = '';
+    req.on('data', p => { corpo += String(p); });
+    req.on('end', () => {
+      const nome = (req.url ?? '').split('/').pop() ?? '';
+      const responder = (status: number, json: unknown) => { res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(json)); };
+      const logica = NO_SERVIDOR[nome];
+      if (!logica) { responder(404, { error: { status: 'NOT_FOUND', message: `função ${nome} fora do teste` } }); return; }
+      const dados = (JSON.parse(corpo || '{}') as { data?: Record<string, unknown> }).data ?? {};
+      logica(ctx(uid), dados).then(
+        r => responder(200, { result: r ?? null }),
+        (e: unknown) => {
+          const h = e as HttpsError;
+          if (h?.httpErrorCode) responder(h.httpErrorCode.status, { error: h.toJSON() });
+          else responder(500, { error: { status: 'INTERNAL', message: String(e) } });
+        },
+      );
+    });
+  });
+  await new Promise<void>(ok => servidor.listen(0, '127.0.0.1', ok));
+  return servidor;
+}
+
+// ---------- quem está no app ----------
+const conexoes = new Map<string, { c: ConexaoDeTeste; s: Server }>();
+async function entrar(uid: string): Promise<void> {
+  let x = conexoes.get(uid);
+  if (!x) {
+    const s = await servidorDeFuncoes(uid);
+    x = { s, c: conectarNoEmulador(uid, HOST_DB, `127.0.0.1:${(s.address() as AddressInfo).port}`) };
+    conexoes.set(uid, x);
+  }
+  app.conexao = x.c;
+}
+
+/** Primeira resposta de uma função observar* do app que passa no filtro (e desliga a escuta). */
+function primeira<T>(assinar: (ok: (v: T) => void, falhou: (e: unknown) => void) => () => void, aceitar: (v: T) => boolean = () => true): Promise<T> {
+  return new Promise((ok, falhou) => {
+    let pronto = false;
+    // A resposta pode vir antes de assinar() devolver: desliga depois, numa microtarefa.
+    const desligar = assinar(v => { if (!pronto && aceitar(v)) { pronto = true; ok(v); queueMicrotask(() => desligar()); } }, falhou);
+  });
+}
+
+// ---------- dados ----------
+const membro = (uid: string, papel: Membro['papel'], lojas: string[]): Membro => ({ uid, nome: uid, email: `${uid}@teste.com`, papel, lojas, ativo: true });
+const MEMBROS = [membro('dono', 'dono', []), membro('sup', 'supervisor', [L1, L2]), membro('g1', 'gerente', [L1]), membro('g2', 'gerente', [L2])];
+
+async function semear(): Promise<void> {
+  const r = await fetch(`http://${HOST_DB}/emulator/v1/projects/${PROJETO_DE_TESTE}/databases/(default)/documents`, { method: 'DELETE' });
+  expect(r.ok).toBe(true);
+  const lote = db.batch();
+  REGRAS.forEach(x => lote.set(db.doc(`regras/${x.id}`), x));
+  Object.entries(FERIADOS).forEach(([id, f]) => lote.set(db.doc(`feriados/${id}`), f));
+  lote.set(db.doc(`orgs/${ORG}`), { nome: 'Mercado de Teste', cnpjRaiz: '12345678', modoEquipe: 'independentes' });
+  MEMBROS.forEach(m => lote.set(db.doc(`orgs/${ORG}/members/${m.uid}`), m));
+  for (const loja of [L1, L2]) {
+    lote.set(db.doc(`orgs/${ORG}/lojas/${loja}`), {
+      nome: loja, cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio', cnpj: '', fuso: 'America/Sao_Paulo',
+      assinatura: { status: 'ativa', plano: 'mensal' },
+    });
+    const config: ConfigLoja = { ...configInicial([]), turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 }], modo: 'unico' };
+    lote.set(db.doc(`orgs/${ORG}/lojas/${loja}/config/atual`), config);
+    const base = { funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] };
+    lote.set(db.doc(`orgs/${ORG}/lojas/${loja}/colaboradores/ana`), { ...base, nome: 'Ana Souza', sexo: 'F' } satisfies Colaborador);
+    // Bruno tem todos os campos que a tela não mostra: precisam continuar lá depois de editar.
+    lote.set(db.doc(`orgs/${ORG}/lojas/${loja}/colaboradores/bruno`), {
+      ...base, nome: 'Bruno Lima', sexo: 'M', consentimentoWhatsApp: true, historicoLojas: [{ ate: '2026-11-30', lojaId: 'antiga' }],
+      diasSeguidosAntes: 2, domingosSeguidosAntes: 1, semanaDoHistorico: '2026-12-28',
+    } satisfies Colaborador);
+  }
+  // Como os 75 do escalafacil-dev depois do remover-cpf-invalido: documento que ficou vazio.
+  lote.set(db.doc(`orgs/${ORG}/lojas/${L1}/documentos/ana`), {});
+  lote.set(db.doc(`orgs/${ORG}/lojas/${L1}/documentos/bruno`), { telefone: '81990000002' });
+  await lote.commit();
+}
+
+const lerNoBanco = async (caminho: string) => (await db.doc(caminho).get()).data();
+
+/** O que a tela Equipe põe no formulário ao abrir "Editar" (telas/equipe.ts, abrirForm). */
+const formularioDe = (c: Colaborador) => ({ nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, consentimentoWhatsApp: c.consentimentoWhatsApp });
+
+beforeAll(() => {
+  if (!/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(HOST_DB)) throw new Error('Rode com o emulador: npm test -w tests/regras');
+});
+beforeEach(semear);
+afterAll(async () => {
+  for (const { c, s } of conexoes.values()) { await c.fechar(); await new Promise(ok => s.close(ok)); }
+  await fecharAdmin(admin);
+});
+
+describe('Equipe: editar e desligar', () => {
+  it('a lista de campos do cadastro é a mesma que as regras aceitam (colaboradorValido)', () => {
+    const regras = readFileSync(fileURLToPath(new URL('../../firestore.rules', import.meta.url)), 'utf8');
+    const trecho = /function colaboradorValido\(d\)\s*\{\s*return d\.keys\(\)\.hasOnly\(\[([^\]]*)\]/.exec(regras)?.[1] ?? '';
+    const nasRegras = [...trecho.matchAll(/'([^']+)'/g)].map(m => m[1]).sort();
+    expect(nasRegras.length).toBeGreaterThan(0);
+    expect([...CAMPOS_DO_CADASTRO].sort()).toEqual(nasRegras);
+  });
+
+  it('editar uma pessoa lida do banco: grava, sem o id e sem perder os campos que a tela não mostra', async () => {
+    await entrar('g1');
+    const equipe = await primeira<(Colaborador & { id: string })[]>((ok, erro) => observarEquipe(ORG, L1, ok, erro));
+    const docs = await primeira<Record<string, { telefone?: string }>>((ok, erro) => observarDocumentos(ORG, L1, ok, erro));
+    const antes = equipe.find(c => c.id === 'bruno');
+    expect(antes?.id).toBe('bruno'); // a leitura do app traz o id junto
+    if (!antes) return;
+    const telefone = docs.bruno?.telefone ?? '';
+    const dados = cadastroParaGravar(antes, { ...formularioDe(antes), funcao: 'Fiscal de caixa' }, { temTelefone: !!telefone });
+    await salvarColaborador(ORG, L1, antes.id, dados, { cpf: '', telefone });
+    expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/bruno`)).toEqual({
+      nome: 'Bruno Lima', funcao: 'Fiscal de caixa', setor: 'geral', turnoPadrao: 'manha', sexo: 'M', consentimentoWhatsApp: true, ativo: true,
+      historicoLojas: [{ ate: '2026-11-30', lojaId: 'antiga' }], diasSeguidosAntes: 2, domingosSeguidosAntes: 1, semanaDoHistorico: '2026-12-28',
+    });
+    expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/documentos/bruno`)).toEqual({ telefone: '81990000002' });
+  });
+
+  it('o jeito antigo (espalhar a pessoa lida, com o id) é recusado pelo banco: este teste pegaria o erro', async () => {
+    await entrar('g1');
+    const equipe = await primeira<{ id: string }[]>((ok, erro) => observarEquipe(ORG, L1, ok, erro));
+    const antes = equipe.find(c => c.id === 'bruno') as (Colaborador & { id: string }) | undefined;
+    if (!antes) throw new Error('sem bruno');
+    await expect(salvarColaborador(ORG, L1, antes.id, { ...antes, funcao: 'Fiscal de caixa' }, { telefone: '81990000002' }))
+      .rejects.toMatchObject({ code: 'permission-denied' });
+    expect((await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/bruno`))?.funcao).toBe('Caixa');
+  });
+
+  it('desligar uma pessoa lida do banco: fica ativo false e o resto igual', async () => {
+    await entrar('g1');
+    const equipe = await primeira<(Colaborador & { id: string })[]>((ok, erro) => observarEquipe(ORG, L1, ok, erro));
+    const antes = equipe.find(c => c.id === 'bruno');
+    if (!antes) throw new Error('sem bruno');
+    await salvarColaborador(ORG, L1, antes.id, cadastroParaGravar(antes, formularioDe(antes), { ativo: false, temTelefone: true }), { cpf: '', telefone: '81990000002' });
+    const depois = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/bruno`);
+    expect(depois).toMatchObject({ ativo: false, nome: 'Bruno Lima', diasSeguidosAntes: 2, semanaDoHistorico: '2026-12-28' });
+    expect(depois).not.toHaveProperty('id');
+  });
+
+  it('pessoa com o documento vazio (como os 75 do dev): a Equipe e o envio leem sem quebrar, e editar salva', async () => {
+    await entrar('g1');
+    const docs = await primeira<Record<string, { cpf?: string; telefone?: string }>>((ok, erro) => observarDocumentos(ORG, L1, ok, erro));
+    expect(docs.ana).toEqual({});
+    expect(docs.ana?.cpf ?? '').toBe(''); // a tela mostra "—"
+    expect((await lerDocumento(ORG, L1, 'ana')).telefone).toBeUndefined(); // o envio segue sem celular
+    const equipe = await primeira<(Colaborador & { id: string })[]>((ok, erro) => observarEquipe(ORG, L1, ok, erro));
+    const ana = equipe.find(c => c.id === 'ana');
+    if (!ana) throw new Error('sem ana');
+    await salvarColaborador(ORG, L1, ana.id, cadastroParaGravar(ana, { ...formularioDe(ana), turnoPadrao: 'manha', nome: 'Ana  Souza ' }, { temTelefone: false }), { cpf: '', telefone: '' });
+    expect((await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/ana`))?.nome).toBe('Ana Souza');
+    // Sem CPF e sem celular, a tela tira o documento (vazio = apaga), como sempre fez.
+    expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/documentos/ana`)).toBeUndefined();
+  });
+});
+
+describe('Escala: editar e republicar', () => {
+  it('publica, reabre, muda a linha lida do banco e publica a versão 2', async () => {
+    await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
+    await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/linhas/ana`).set({ dias: CINCO_DIAS, ausencias: [], versao: 1, atualizadoPor: 'g1' });
+    await entrar('g1');
+    expect(await funcoesDoApp.publicarSemana(ORG, L1, SEMANA)).toMatchObject({ publicacaoId: `${SEMANA}_v1` });
+    expect(await funcoesDoApp.reabrirSemana(ORG, L1, SEMANA, 'Ana trocou a folga')).toEqual({ versao: 2 });
+    const tela = await primeira<EstadoSemana>(
+      (ok, erro) => observarSemana(ORG, L1, SEMANA, ok, erro), e => e.carregada && e.semana?.versao === 2);
+    expect(tela.semana?.status).toBe('rascunho');
+    const novos = [F, T(), T(), T(), T(), T(), F];
+    await gravarLinha(ORG, L1, linhaNova(SEMANA, 'ana', novos, tela.linhas.ana));
+    expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/linhas/ana`)).toEqual({ dias: novos, ausencias: [], versao: 2, atualizadoPor: 'g1' });
+    expect(await funcoesDoApp.publicarSemana(ORG, L1, SEMANA)).toMatchObject({ publicacaoId: `${SEMANA}_v2` });
+    expect((await lerNoBanco(`orgs/${ORG}/lojas/${L1}/publicacoes/${SEMANA}_v2`))?.linhas.ana).toEqual(novos);
+  });
+});
+
+describe('Coberturas: aprovar', () => {
+  it('o gerente pede pela tela, o supervisor lê o pedido do banco e aprova', async () => {
+    await db.doc(`orgs/${ORG}`).update({ modoEquipe: 'compartilhada' });
+    await db.doc(`orgs/${ORG}/grupos/g`).set({ nome: 'Campinas', lojas: [L1, L2] });
+    await entrar('g2');
+    const { id } = await funcoesDoApp.pedirCobertura(ORG, { lojaBase: L1, lojaDestino: L2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
+    await entrar('sup');
+    const sup = MEMBROS.find(m => m.uid === 'sup');
+    if (!sup) throw new Error('sem supervisor');
+    const lista = await primeira<{ id: string; status: string }[]>((ok, erro) => observarCoberturas(ORG, sup, HOJE, ok, erro), l => l.length > 0);
+    const pedido = lista.find(c => c.id === id);
+    expect(pedido?.status).toBe('pedida');
+    expect(await funcoesDoApp.responderCobertura(ORG, pedido?.id ?? '', true)).toEqual({ status: 'aprovada' });
+    expect((await lerNoBanco(`orgs/${ORG}/coberturas/${id}`))?.status).toBe('aprovada');
+  });
+});
+
+describe('Loja: editar a configuração', () => {
+  it('o supervisor lê a configuração do banco, muda turno e mínimo e salva com o histórico', async () => {
+    await entrar('sup');
+    const antes = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro));
+    if (!antes) throw new Error('sem configuração');
+    const rascunho: ConfigLoja = JSON.parse(JSON.stringify(antes)) as ConfigLoja;
+    const [turno] = rascunho.turnos;
+    const [setor] = rascunho.setores;
+    if (!turno || !setor) throw new Error('configuração sem turno ou setor');
+    turno.fim = '15:00';
+    setor.minimo = 2;
+    await salvarConfig(ORG, L1, configParaSalvar(antes, rascunho, HOJE));
+    const salva = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`) as ConfigLoja;
+    expect(salva.turnos[0]?.fim).toBe('15:00');
+    expect(salva.setores[0]?.minimo).toBe(2);
+    expect(salva.historico).toEqual([{ ate: HOJE, dias: antes.dias, turnos: antes.turnos, modo: antes.modo }]);
+  });
+});

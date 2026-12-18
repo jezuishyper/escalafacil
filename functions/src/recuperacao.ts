@@ -9,8 +9,13 @@ import type { CodigosDeRecuperacao, EventoDaRecuperacao, RecuperacaoDoAdmin } fr
 import { erro, exigirAdmin, exigirEmail, exigirTexto, type Contexto } from './comum.js';
 
 export const QUANTOS_CODIGOS = 10;
+/** Códigos errados por origem (IP) em 1 hora. */
 export const FALHAS_PERMITIDAS = 5;
+/** Códigos errados da conta em 1 hora, somando as origens: segura quem tenta de muitos endereços. */
+export const FALHAS_DA_CONTA = 30;
 const ESPERA_MS = 60 * 60 * 1000;
+/** A origem vira um hash curto, ligado à conta: o IP não fica gravado. */
+const chaveDaOrigem = (uid: string, origem: string) => createHash('sha256').update(`${uid}:${origem || 'sem-origem'}`).digest('hex').slice(0, 16);
 /** Sem letras que se confundem (0/O, 1/I/L). 10 letras desse alfabeto ≈ 50 bits por código. */
 const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const INVALIDO = 'Código de recuperação inválido.';
@@ -78,26 +83,29 @@ export async function recuperarDuasEtapas(ctx: Contexto, dados: Record<string, u
   const uid = usuario.uid;
   const ref = ctx.db.doc(caminho(uid));
   const agora = Timestamp.fromDate(ctx.agora);
+  const origem = chaveDaOrigem(uid, ctx.origem ?? '');
   const resultado = await ctx.db.runTransaction(async tx => {
     const r = (await tx.get(ref)).data() as RecuperacaoDoAdmin | undefined;
     if (!r) return { ok: false as const };
-    const t = r.tentativas;
-    const recente = t && ctx.agora.getTime() - t.desde.toDate().getTime() < ESPERA_MS;
-    if (recente && t.falhas >= FALHAS_PERMITIDAS) return { ok: false as const, bloqueado: true };
+    const vale = (x?: { desde: { toDate(): Date } }) => !!x && ctx.agora.getTime() - x.desde.toDate().getTime() < ESPERA_MS;
+    const t = vale(r.tentativas) ? r.tentativas : undefined;
+    // Só as origens da última hora ficam gravadas.
+    const porOrigem = Object.fromEntries(Object.entries(r.porOrigem ?? {}).filter(([, x]) => vale(x)));
+    const daOrigem = porOrigem[origem];
+    // Bloqueado responde igual a código errado, sem conferir o código: não revela que o e-mail é do admin (achado 6.3).
+    if ((t?.falhas ?? 0) >= FALHAS_DA_CONTA || (daOrigem?.falhas ?? 0) >= FALHAS_PERMITIDAS) return { ok: false as const };
     const hash = hashDoCodigo(uid, codigo);
     const i = r.codigos.findIndex(c => !c.usadoEm && iguais(c.hash, hash));
     if (i < 0) {
-      tx.set(ref, { tentativas: { falhas: recente ? t.falhas + 1 : 1, desde: recente ? t.desde : agora } }, { merge: true });
+      porOrigem[origem] = { falhas: (daOrigem?.falhas ?? 0) + 1, desde: daOrigem?.desde ?? agora };
+      tx.set(ref, { tentativas: { falhas: (t?.falhas ?? 0) + 1, desde: t?.desde ?? agora }, porOrigem }, { merge: true });
       return { ok: false as const };
     }
     const codigos = r.codigos.map((c, j) => (j === i ? { ...c, usadoEm: agora } : c));
-    tx.set(ref, { codigos, tentativas: FieldValue.delete(), historico: FieldValue.arrayUnion(evento(agora, 'usou-codigo')) }, { merge: true });
+    tx.set(ref, { codigos, tentativas: FieldValue.delete(), porOrigem: FieldValue.delete(), historico: FieldValue.arrayUnion(evento(agora, 'usou-codigo')) }, { merge: true });
     return { ok: true as const, restantes: codigos.filter(c => !c.usadoEm).length };
   });
-  if (!resultado.ok) {
-    if ('bloqueado' in resultado) throw erro('resource-exhausted', 'Muitas tentativas com código errado. Espere 1 hora e tente de novo.');
-    throw erro('permission-denied', INVALIDO);
-  }
+  if (!resultado.ok) throw erro('permission-denied', INVALIDO);
   await removerSegundoFator(ctx.auth, uid);
   return { restantes: resultado.restantes };
 }

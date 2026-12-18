@@ -19,6 +19,8 @@ export type Empresa = {
   cnpjRaiz: string;
   modoEquipe: ModoEquipe;
   criadaEm: Carimbo;
+  /** Convites do dia (fuso de São Paulo), para o limite diário de convidarMembro (achado 6.4). */
+  convitesDoDia?: { dia: DataIso; quantos: number };
 };
 
 export type Papel = 'dono' | 'supervisor' | 'gerente' | 'leitura';
@@ -280,6 +282,25 @@ export type CanalDeEnvio = 'compartilhar' | 'whatsapp-web';
  * orgs/{org}/lojas/{loja}/envios/{id} — registro de que alguém enviou pelo app. Não prova que a
  * mensagem chegou: só que o app abriu o envio. Escreve: servidor.
  */
+/**
+ * linksPdf/{id}: o que um link de PDF abre, com quem pediu (achado 1.4). O link leva só o id, assinado.
+ * Só o servidor lê e grava; ao abrir, ele confere a validade e se quem pediu ainda tem acesso à loja.
+ */
+export type LinkDoPdf = {
+  org: string;
+  loja: string;
+  semana: DataIso;
+  versao: number;
+  /** Sem ele, é o PDF da loja. */
+  colaboradorId?: string;
+  nomeArquivo: string;
+  /** uid de quem pediu o link. */
+  pedidoPor: string;
+  para: 'app' | 'whatsapp';
+  criadoEm: Carimbo;
+  expiraEm: Carimbo;
+};
+
 export type Envio = {
   quem: string;
   quemNome: string;
@@ -384,6 +405,8 @@ export type VisaoGeralDaPlataforma = {
   receitaPrevista: number;
   /** Quanto as empresas em teste pagariam, se virassem clientes hoje. */
   receitaEmTeste: number;
+  /** Empresas em teste com o "teste até" no passado: o fim do teste não muda nada sozinho (achado 3.4). */
+  testeVencido: number;
 };
 
 export type EmpresaNaLista = {
@@ -399,6 +422,8 @@ export type EmpresaNaLista = {
   entrouEm: string;
   /** Último acesso do dono (ISO), se já entrou alguma vez. */
   ultimoAcessoDono?: string;
+  /** Em teste, com o "teste até" no passado (achado 3.4): o painel destaca para o admin decidir. */
+  testeVencido?: boolean;
 };
 
 export type FichaDaEmpresa = EmpresaNaLista & {
@@ -433,8 +458,13 @@ export type EventoDaRecuperacao = 'gerou-codigos' | 'usou-codigo' | 'script';
 export type RecuperacaoDoAdmin = {
   codigos: { hash: string; usadoEm?: Carimbo }[];
   geradosEm?: Carimbo;
-  /** Códigos errados seguidos: com 5 em menos de 1 hora, novas tentativas esperam. */
+  /** Códigos errados da conta, de qualquer origem: com 30 em menos de 1 hora, novas tentativas esperam. */
   tentativas?: { falhas: number; desde: Carimbo };
+  /**
+   * Códigos errados por origem (hash do IP, nunca o IP): com 5 em menos de 1 hora, só aquela origem espera.
+   * Quem descobre o e-mail do admin não trava sozinho a recuperação dele (achado 6.3).
+   */
+  porOrigem?: Record<string, { falhas: number; desde: Carimbo }>;
   historico: { quando: Carimbo; evento: EventoDaRecuperacao; motivo?: string }[];
 };
 /** Resposta de adminCodigos. `codigos` só vem logo depois de gerar: eles não aparecem de novo. */

@@ -128,6 +128,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 7. LGPD: o cliente é controlador e o EscalaFácil é operador. Guardar só o necessário. WhatsApp só para quem autorizou, com registro.
 8. Mobile first. Toda tela com estados vazio, carregando, erro e sucesso. Textos simples, sem jargão.
 9. O Escaleto **explica**; quem decide se algo está certo é o motor. A IA (fase 2) nunca grava sozinha.
+10. Ao ler a configuração do Auth ou de qualquer serviço (dev ou prod), peça **só os campos necessários**: `fields=` na leitura (ex.: `.../config?fields=mfa,authorizedDomains,client.permissions`) e `updateMask=` na gravação. **Nunca mostre** `hashConfig`, `signerKey`, `saltSeparator`, chave de API, token, senha ou qualquer segredo, nem na saída de um comando: filtre antes de imprimir.
 
 ## Andamento
 Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`; publicada só no escalafacil-dev). Histórico das etapas, ambientes, PRs, pendências e decisões: `docs/estado-atual.md`.

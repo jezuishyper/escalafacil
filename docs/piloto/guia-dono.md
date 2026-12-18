@@ -13,8 +13,8 @@ Você vê todas as lojas. Os gerentes montam e publicam; você acompanha e decid
 - Abre logo que você entra. Mostra a semana, que você troca pelas setas.
 - **No alto**, o resumo: quantas lojas publicaram, quantas têm problema que impede publicar, e quantas coberturas esperam resposta.
 - **Cada loja** aparece com a situação (Rascunho ou Publicada), o número de pessoas, o total de horas e o que falta:
-  - "X problemas impedem publicar": a escala ainda está fora da lei ou falta gente. Toque em **Revisar e publicar** para ver.
-  - "Tudo certo": a semana está publicada e dentro da lei.
+  - "X problemas impedem publicar": a escala tem algo fora das regras que o sistema confere, ou falta gente. Toque em **Revisar e publicar** para ver.
+  - "Nada a apontar": a semana está publicada e o sistema não achou problema nas regras que ele confere. O sistema ajuda a conferir e avisa; quem decide é a empresa (confira férias e feriados da cidade).
 - As lojas com problema aparecem primeiro.
 
 **O que olhar toda quinta ou sexta:** todas as lojas publicadas antes da segunda. Se alguma não estiver, fale com o gerente.

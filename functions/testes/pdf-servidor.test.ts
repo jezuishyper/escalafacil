@@ -2,10 +2,14 @@
 // ao republicar, e nunca de rascunho nem de loja suspensa.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Publicacao } from '@escalafacil/tipos';
+import { digitosVerificadoresCpf } from '@escalafacil/motor';
 import { criarEmpresa } from '../src/empresa.js';
 import { aoPublicar, gerarPdfDaSemana, gerarPdfsDaPublicacao } from '../src/pdf.js';
 import { publicarSemana, reabrirSemana } from '../src/publicar.js';
 import { F, T, balde, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
+
+/** CPF válido só para teste: dígitos calculados na hora (nenhum CPF válido escrito no código). */
+const CPF = `100200300${digitosVerificadoresCpf('100200300')}`;
 
 const SEMANA = '2027-01-04';
 let org = '';
@@ -26,7 +30,7 @@ beforeEach(async () => {
     await db.doc(`orgs/${org}/lojas/${loja}/colaboradores/${id}`).set({
       nome, funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: 'F', consentimentoWhatsApp: true, ativo: true, historicoLojas: [],
     });
-    await db.doc(`orgs/${org}/lojas/${loja}/documentos/${id}`).set({ cpf: '12345678900', telefone: '81999990000' });
+    await db.doc(`orgs/${org}/lojas/${loja}/documentos/${id}`).set({ cpf: CPF, telefone: '81999990000' });
   }
   await db.doc(`orgs/${org}/lojas/${loja}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
   for (const id of ['ana', 'bruno']) {
@@ -46,7 +50,7 @@ describe('PDF gerado no servidor a partir da semana publicada', () => {
     expect(p.folha?.pessoas).toEqual({ ana: { nome: 'Ana Souza', funcao: 'Caixa', setor: 'geral' }, bruno: { nome: 'Bruno Lima', funcao: 'Caixa', setor: 'geral' } });
     expect(p.folha?.publicadaPorNome).toBe('Gerente Um');
     expect(p.folha?.regra).toMatchObject({ limiteSemanalMin: 2520, limiteDiarioMin: 504 });
-    expect(JSON.stringify(p)).not.toMatch(/81999990000|12345678900/);
+    expect(JSON.stringify(p)).not.toMatch(new RegExp(`81999990000|${CPF}`));
 
     await aoPublicar(db, balde, org, loja, publicacaoId);
     const { pdf } = await publicacao(publicacaoId);

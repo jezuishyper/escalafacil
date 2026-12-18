@@ -87,25 +87,51 @@ describe('ACHADO 2.1: o servidor acredita na marca de férias que vem na linha d
   });
 });
 
-describe('ACHADO 2.2: linha de pessoa desligada (ou sem cadastro) entra na publicação sem o motor conferir', () => {
+describe('CORRIGIDO 2.2: a publicação leva só as linhas que o motor conferiu', () => {
   beforeEach(montarEmpresa);
+  const CINCO_DIAS = [T(), T(), T(), T(), T(), F, F];
+  const semanaGravada = async () => (await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}`).get()).data() as Semana;
 
-  it('desligar, publicar e pôr de volta na equipe: a semana de 6 dias que o servidor recusava sai publicada', async () => {
-    await rascunho(loja1, { ana: SEIS_DIAS, fantasma: [T(), T(), T(), T(), T(), T(), T()] });
+  it('desligar e publicar: a linha de 6 dias de quem foi desligado recusa a publicação, com o nome da pessoa', async () => {
+    await rascunho(loja1, { ana: SEIS_DIAS });
     await falha(publicar(loja1), 'failed-precondition', 'problema');
 
     // Botão Desligar da Equipe (ativo: false; tests/regras/app-edicoes.test.ts mostra que o app grava assim).
     await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/ana`).update({ ativo: false });
-    const { publicacaoId } = await publicar(loja1);
-    // Botão "Voltar para a equipe" (apps/web/src/telas/equipe.ts:131 e :322).
-    await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/ana`).update({ ativo: true });
+    const recusa = await falha(publicar(loja1), 'failed-precondition', 'Não dá para publicar: Ana Souza não está na equipe');
+    expect(recusa.details).toEqual({ foraDaEquipe: [{ colaboradorId: 'ana', nome: 'Ana Souza' }] });
+    expect((await semanaGravada()).status).toBe('rascunho');
+    expect((await db.collection(`orgs/${org}/lojas/${loja1}/publicacoes`).get()).empty).toBe(true);
+  });
 
+  it('a linha de um id sem cadastro recusa a publicação, com o id na mensagem', async () => {
+    await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/bia`).set(pessoa('Bia Lima'));
+    await rascunho(loja1, { bia: CINCO_DIAS, fantasma: [T(), T(), T(), T(), T(), T(), T()] });
+    await falha(publicar(loja1), 'failed-precondition', 'a linha "fantasma" (sem cadastro) não está na equipe');
+    expect((await semanaGravada()).status).toBe('rascunho');
+  });
+
+  it('várias pessoas fora: a mensagem diz todas', async () => {
+    await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/bia`).set({ ...pessoa('Bia Lima'), ativo: false });
+    await rascunho(loja1, { ana: CINCO_DIAS, bia: CINCO_DIAS, fantasma: CINCO_DIAS });
+    await falha(publicar(loja1), 'failed-precondition', 'Bia Lima e a linha "fantasma" (sem cadastro) não estão na equipe e ainda têm dias');
+  });
+
+  it('a linha só de folgas de quem foi desligado não recusa e fica fora da publicação, da folha e do PDF', async () => {
+    await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/bia`).set({ ...pessoa('Bia Lima'), ativo: false });
+    await rascunho(loja1, { ana: CINCO_DIAS, bia: [F, F, F, F, F, F, F] });
+    const { publicacaoId } = await publicar(loja1);
     const p = await lerPublicacao(loja1, publicacaoId);
-    expect(p.linhas.ana?.filter(c => c.tipo === 'TURNO')).toHaveLength(6);
-    expect(p.folha?.pessoas.ana?.nome).toBe('Ana Souza');
-    expect(linhaDoPdf(p, 'ana')?.total).toBe('36h');
-    // A linha de um id sem cadastro também sai, com 7 dias, como "Sem nome" no PDF da loja.
-    expect(linhaDoPdf(p, 'fantasma')).toMatchObject({ nome: 'Sem nome', total: '42h' });
+    expect(Object.keys(p.linhas)).toEqual(['ana']);
+    expect(Object.keys(p.folha?.pessoas ?? {})).toEqual(['ana']);
+    expect(linhaDoPdf(p, 'bia')).toBeUndefined();
+    expect(linhaDoPdf(p, 'ana')?.total).toBe('30h');
+  });
+
+  it('só linhas de quem foi desligado, todas de folga: a semana conta como vazia', async () => {
+    await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/ana`).update({ ativo: false });
+    await rascunho(loja1, { ana: [F, F, F, F, F, F, F] });
+    await falha(publicar(loja1), 'failed-precondition', 'A semana está vazia');
   });
 });
 

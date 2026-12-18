@@ -1,6 +1,6 @@
 # Auditoria antes do prod
 
-Branch `auditoria-pre-prod`, a partir da `main` em `8b1ac2d` (PR #9 juntado). São 5 frentes, todas nesta branch e neste relatório. A auditoria só lê o código: nada foi corrigido nem publicado. Os testes que provam cada achado ficam no repositório.
+Branch `auditoria-pre-prod`, a partir da `main` em `8b1ac2d` (PR #9 juntado). São 6 frentes, todas nesta branch e neste relatório. A auditoria só lê o código: nada foi corrigido nem publicado. Os testes que provam cada achado ficam no repositório.
 
 Regra das frentes: **um problema só conta como achado se um teste no emulador o reproduz**. O que não tem teste vai para "Suspeitas não confirmadas".
 
@@ -92,3 +92,111 @@ Resultado em 18/12/2026: 9 de 9 e 9 de 9 passando. Os tipos dos dois pacotes e o
 - `recuperarDuasEtapas` (sem login) e as ações do painel do admin a fundo: aqui só conferi que exigem admin e duas etapas. São do admin da plataforma, não de uma empresa para outra.
 - O que vai dentro do PDF: o PDF da loja mostra quem vem cobrir de outra loja (nome, função e loja), por desenho. Não li o desenho dos modelos linha a linha.
 - O cache offline no navegador (suspeita 1).
+
+---
+
+## Frente 2 – Gravações
+
+Pergunta: todo caminho que grava ou apaga no banco ou no Storage (app, functions e scripts) bate com `firestore.rules` e `storage.rules`? O que o navegador consegue gravar que não devia, e o que fica solto quando algo é apagado ou desligado?
+
+**Resumo:** nenhum achado crítico; 2 altos (2.1 e 2.2), 4 baixos (2.3 a 2.6). **O que só o servidor grava continua fechado**: nenhum papel grava nem apaga pelo navegador status de publicação, versão, retrato, publicações, resumos, jornadas, coberturas, disponibilidade, auditoria, férias, acessos, lojas, assinaturas, admins nem PDFs. Os dois altos são do mesmo tipo: **as regras aceitam uma linha da semana que o servidor publica sem conferir de verdade**, e o resultado é uma semana fora da 5x2 publicada pelo servidor.
+
+**Resposta à pergunta do achado 1.2 (id escolhido):** o app **não** deixa escolher o id. Pessoa nova pela tela ganha id aleatório (`apps/web/src/dados/equipe.ts:36`), e a importação usa o id de quem já existe ou um aleatório (`apps/web/src/dados/equipe.ts:54`, `apps/web/src/equipe/importacao.ts:184-199`). Grupos também nascem com id aleatório (`apps/web/src/dados/empresas.ts:45`). Mas as regras aceitam qualquer id em colaboradores, documentos e linhas (`firestore.rules:142-146`, `:177-187`, `:208-219`), e o gerente lê nas coberturas da loja dele o `colaboradorId` de quem vem de outra loja. Então **o 1.2 pode ser causado de propósito**: o gerente, com o app aberto, usa o console do navegador para criar na loja dele um cadastro com o id que leu numa cobertura. O teste está em `tests/regras/auditoria-gravacoes.test.ts`, bloco "Pergunta da frente 2". Isso reforça a gravidade alta do 1.2 e a correção que o relatório já sugere (a loja na chave da jornada), porque obrigar id aleatório nas regras não fecha o caminho do servidor.
+
+### Testes desta frente
+- `tests/regras/auditoria-gravacoes.test.ts`: 20 testes das regras (Firestore e Storage).
+- `functions/testes/auditoria-gravacoes.test.ts`: 6 testes das functions (Auth, Firestore e Storage), que mostram o que o servidor faz com o que as regras aceitaram.
+
+Como nas outras frentes, os blocos **ACHADO** passam hoje porque mostram a gravação que não devia ser aceita, e devem ser invertidos quando a correção entrar. Os blocos **OK** conferem recusas que nenhum teste antigo cobria.
+
+Como rodar só estes testes:
+```
+cd tests/regras && npx firebase emulators:exec --only firestore,storage --project demo-escalafacil "npx vitest run auditoria-gravacoes"
+cd functions && npx firebase emulators:exec --only auth,firestore,storage --project demo-escalafacil "npx vitest run auditoria-gravacoes"
+```
+Resultado em 18/12/2026: 20 de 20 e 6 de 6 passando. Os tipos dos dois pacotes e o lint dos dois arquivos também passam.
+
+### Achados
+
+#### 2.1 · Alto · A marca de férias que vem na linha da semana tira o dia da conta das folgas, e o PDF publicado mostra "Férias"
+- **Onde:** `firestore.rules:249-251` (`celulaValida` confere só `tipo` e `turnoId`; qualquer outro campo do dia passa). `packages/motor/src/ferias.ts:18-19` (`comFerias` só põe a marca nos dias da caixa Férias, não tira a que já veio na linha). `packages/motor/src/regras.ts:272` (dia com `ferias` sai da conta dos dias de trabalho). `functions/src/publicar.ts:55` (o retrato guarda o dia como férias). `functions/src/modelos/modelo.ts:68` e `:87` (o PDF escreve "Férias" e não soma as horas desse dia).
+- **O que acontece:** o gerente grava, pelo console do navegador, a linha da Ana com 6 turnos e `ferias: true` no sábado, sem nenhuma férias marcada para ela. O servidor, que recusava a mesma semana sem a marca (1 folga só), **publica**. A semana passa a guardar o sábado como férias oficiais (`retrato.ferias`), e o PDF da loja e o da Ana mostram "Férias" no sábado e 30 h na semana. A escala combinada com a pessoa é de 6 dias; o documento publicado diz 5 dias e férias.
+- **Por que é alto:** é a conferência da lei, o centro do produto, desligada por quem ela existe para limitar: o empregador. Não precisa de condição nenhuma (qualquer loja, qualquer modo de equipe), só do console do navegador com o app aberto. E o PDF publicado fica falso: registra férias que não existem. O app nunca grava essa marca (`apps/web/src/escala/gravacoes.ts:35` troca o dia de férias pelo que estava antes), então isso só acontece de propósito. Pela tabela de gravidade, má-fé seria médio; subi para alto pelo mesmo motivo da revisão do 1.2 (o servidor publica semana fora da lei). O Jezuis decide.
+- **Testes:** `tests/regras/auditoria-gravacoes.test.ts`, "ACHADO 2.1 (parte do banco)" (2 testes); `functions/testes/auditoria-gravacoes.test.ts`, "ACHADO 2.1".
+- **Correção sugerida:** nas regras, fechar os campos do dia (`c.keys().hasOnly(['tipo', 'turnoId', 'manual'])`, sem `ferias`). No servidor, não confiar na marca que vem do banco: em `paraEntrada`, tirar `ferias` de toda célula antes de aplicar as férias da caixa Férias (ou do retrato, na semana publicada). As duas coisas, porque linhas antigas podem já ter a marca.
+
+#### 2.2 · Alto · Linha de pessoa desligada, ou de um id sem cadastro, entra na publicação sem o motor conferir
+- **Onde:** `packages/motor/src/banco.ts:95` (o motor confere só quem está ativo), mas `packages/motor/src/banco.ts:71-76` e `functions/src/publicar.ts:59-60` levam para a publicação **todas** as linhas da semana; `functions/src/folha.ts:23-27` põe o nome de quem tem linha (ou "Sem nome"). Do lado do banco, `firestore.rules:210-215` não confere se o colaborador existe nem se está ativo.
+- **O que acontece:** a Ana está com 6 dias na semana e o servidor recusa publicar. O gerente aperta **Desligar** na Equipe, publica e aperta **Voltar para a equipe** (`apps/web/src/telas/equipe.ts:131` e `:322`). A semana de 6 dias sai publicada, com o nome dela e 36 h no PDF. Tudo pelos botões do app, sem console. E uma linha com um id que não tem cadastro também sai, com 7 dias, como "Sem nome" no PDF da loja. Sem má-fé, o mesmo caminho põe no PDF uma pessoa desligada com a semana que ela não vai mais trabalhar.
+- **Por que é alto:** o servidor publica uma semana fora da 5x2, de novo sem condição especial, e agora só com os botões do app. Pela tabela seria médio (precisa de má-fé), mas o caminho é o mais curto de todos e quem o usa é o empregador. O Jezuis decide.
+- **Testes:** `tests/regras/auditoria-gravacoes.test.ts`, "ACHADO 2.2 (parte do banco)" (2 testes); `functions/testes/auditoria-gravacoes.test.ts`, "ACHADO 2.2".
+- **Correção sugerida:** no servidor, ao publicar, levar só as linhas de quem o motor conferiu (ativo, ou de férias na semana publicada, como `banco.ts:95` já faz) e recusar a publicação se houver linha com turno de quem não está na equipe, com uma mensagem que diga o nome. No app, ao desligar, perguntar o que fazer com as semanas em rascunho em que a pessoa tem turno. Nas regras não dá para conferir sem um `get()` a mais por linha; o servidor é o lugar certo.
+
+#### 2.3 · Baixo · Cadastro e configuração aceitam campos sem tipo nem tamanho, e o pacote de regras da lei vem da configuração
+- **Onde:** `firestore.rules:237-247` (`colaboradorValido` confere tipo só de nome, sexo, ativo, consentimento e histórico; `funcao`, `setor`, `turnoPadrao`, `diasSeguidosAntes`, `domingosSeguidosAntes` e `semanaDoHistorico` passam com qualquer tipo e tamanho; os itens de `historicoLojas` também). `firestore.rules:133-139` (na configuração, só o tamanho das listas `dias`, `turnos` e `setores` e o `modo`; o conteúdo dos turnos, `feriados`, `historico`, `convencao`, `anteciparFase40h` e `pacoteRegras` passam com qualquer valor). `functions/src/entrada.ts:26-28` (o servidor escolhe o pacote de regras da lei pelo `pacoteRegras` da configuração).
+- **O que acontece:** o gerente grava uma pessoa com a função como mapa, com 100 mil letras, o setor como número e o histórico como texto. O supervisor grava a configuração com turnos e feriados em qualquer formato, apaga o histórico de horários e troca o `pacoteRegras`; com o pacote trocado, a loja deixa de publicar ("O pacote de regras ... não foi encontrado."). O app não lê nem grava `pacoteRegras` (só repassa: `apps/web/src/loja/salvar-config.ts:30`).
+- **Por que é baixo:** precisa do console, e o motor trata a maior parte do lixo de forma segura (texto vira 0 em `packages/motor/src/tempo.ts:8-12` e `regras.ts:50-51`). Hoje só existe o conjunto `2026-12` na caixa Regras, então trocar o pacote só trava a própria loja. Vira **alto** no dia em que houver dois conjuntos (por exemplo, um com convenção mais folgada): o supervisor escolheria qual lei o servidor confere. O efeito de cada campo torto no PDF e no motor não foi provado (ver suspeitas).
+- **Testes:** `tests/regras/auditoria-gravacoes.test.ts`, "ACHADO 2.3 (parte do banco)" (2 testes); `functions/testes/auditoria-gravacoes.test.ts`, "ACHADO 2.3".
+- **Correção sugerida:** nas regras, tipo e tamanho de cada campo do cadastro (`funcao` texto até 80, `setor` e `turnoPadrao` texto até 60, os dois contadores inteiros de 0 a 60, `semanaDoHistorico` data). Na configuração, `pacoteRegras` igual ao que está gravado (`request.resource.data.pacoteRegras == resource.data.pacoteRegras`: só o servidor troca) e `anteciparFase40h` booleano. O conteúdo dos turnos (horário `^[0-2][0-9]:[0-5][0-9]$`, pausa inteira) fica melhor num conferidor do servidor ou numa regra com os primeiros itens, porque as regras não fazem laço.
+
+#### 2.4 · Baixo · Desligar não fecha a cobertura aprovada da pessoa
+- **Onde:** `apps/web/src/dados/equipe.ts:34-45` (desligar só grava `ativo: false`), `functions/src/folha.ts:38-44` (quem vem cobrir sai das coberturas aprovadas, sem olhar se a pessoa ainda está na equipe).
+- **O que acontece:** a Ana, da loja1, tem cobertura aprovada no sábado na loja2. Ela é desligada. A cobertura continua "aprovada", a jornada continua com as horas dela, e a loja2 publica com a Ana em "quem vem cobrir" no PDF. Ninguém é avisado. (O pedido ainda não aprovado de quem foi desligado é recusado na aprovação: bloco OK do mesmo teste.)
+- **Por que é baixo:** não quebra regra da lei nem vaza dado; é um PDF que promete alguém que não vem, e a loja2 pode contar com ela no mínimo do setor.
+- **Teste:** `functions/testes/auditoria-gravacoes.test.ts`, "ACHADO 2.4" (2 testes: o achado e o OK).
+- **Correção sugerida:** desligar pelo servidor (uma função `desligarColaborador`), que cancela com motivo as coberturas pedidas e aprovadas a partir de hoje, tira os dias da jornada e avisa as duas lojas, como `cancelarCobertura` já faz. Ou, mais simples, a tela de desligar listar as coberturas futuras e pedir para cancelar antes.
+
+#### 2.5 · Baixo · Apagar o grupo não desfaz o pedido de cobertura em aberto
+- **Onde:** `firestore.rules:98` (o dono apaga o grupo sem condição), `functions/src/coberturas.ts:46-48` (o grupo é conferido no pedido) e `:116-175` (não é conferido de novo na aprovação).
+- **O que acontece:** a loja2 pede a Ana da loja1. O dono apaga o grupo das duas lojas. Um pedido novo é recusado ("mesmo grupo"), mas o supervisor ainda aprova o antigo, entre duas lojas que já não dividem a equipe.
+- **Por que é baixo:** quem aprova é o dono ou um supervisor das duas lojas, que pode tudo nelas; não quebra a lei (o motor confere as duas lojas). É uma regra do produto que deixa de valer.
+- **Testes:** `tests/regras/auditoria-gravacoes.test.ts`, "ACHADO 2.5 (parte do banco)"; `functions/testes/auditoria-gravacoes.test.ts`, "ACHADO 2.5".
+- **Correção sugerida:** em `aprovarCobertura`, conferir de novo que as duas lojas estão num mesmo grupo (a mesma consulta de `pedirCobertura`). Ao apagar ou mudar um grupo, mostrar os pedidos em aberto entre as lojas que saem.
+
+#### 2.6 · Baixo · O banco aceita registros soltos: CPF sem pessoa, semana fora do calendário e `pacoteUsado` qualquer
+- **Onde:** `firestore.rules:179-186` (documento de um id sem cadastro), `:194` (o id da semana só precisa ter o formato `AAAA-MM-DD`: terça-feira ou `0000-99-99` passam), `:206` (`pacoteUsado` do rascunho com qualquer valor).
+- **O que acontece:** o gerente grava CPF e celular de um id que não existe na equipe, cria a semana `2026-12-15` (terça) e a `0000-99-99`, grava linha nelas e põe um mapa em `pacoteUsado`.
+- **Por que é baixo:** o servidor recusa publicar fora da segunda (`exigirSegunda`) e troca o `pacoteUsado` ao publicar (`functions/src/publicar.ts:64`). O que sobra é lixo no banco, e um CPF guardado sem pessoa ligada, que ninguém vê na tela e que a LGPD manda não guardar.
+- **Teste:** `tests/regras/auditoria-gravacoes.test.ts`, "ACHADO 2.6" (3 testes).
+- **Correção sugerida:** nas regras, `exists()` do colaborador ao criar o documento (um `get` a mais, só na criação); conferir no id da semana o mês (01 a 12) e o dia (01 a 31) e deixar a segunda para o servidor, ou criar o rascunho pelo servidor; `pacoteUsado` vazio no rascunho.
+
+### Quem apaga o quê
+| O quê | Pelo navegador | Pelo servidor ou script | Fica solto? |
+|---|---|---|---|
+| Colaborador | ninguém (`firestore.rules:147`); desligar = `ativo: false` | ninguém | linhas em rascunho (2.2), coberturas e jornada (2.4), CPF e celular (suspeita 3), férias futuras (o motor ignora quem está desligado) |
+| Documentos (CPF e celular) | dono e gerente da loja, com a loja ativa (`:186`) | `remover-cpf-invalido` tira só o campo `cpf`, com precondição de versão | nada |
+| Linha da semana | dono, supervisor e gerente, só em rascunho e com a loja ativa (`:216-218`) | ninguém | nada |
+| Grupo | dono (`:98`) | ninguém | pedidos de cobertura em aberto (2.5) |
+| Semana, configuração, acesso, loja, empresa | ninguém (testado: bloco OK e testes antigos 3, 4 e 7) | `atualizarHorarios` apaga só o retrato do rascunho; a semente do piloto apaga a empresa inteira (só no dev) | nada |
+| Férias | ninguém (teste antigo 9c) | `cancelarFerias`, com motivo, reabrindo as semanas | nada |
+| Cobertura e jornada | ninguém | `cancelarCobertura` tira o dia e apaga a jornada vazia; a cobertura fica como "cancelada" | nada |
+| Publicação, resumo, envio, auditoria, assinatura, admins, PDFs | ninguém | ninguém | nada |
+
+### Suspeitas não confirmadas (sem teste que reproduza)
+1. **Efeito dos campos tortos do 2.3.** Função como mapa vira "[object Object]" na cobertura (`functions/src/coberturas.ts:65` usa `String()`); uma função de 100 mil letras vai para a folha de cada publicação e, com 300 pessoas, pode passar do limite de 1 MiB do documento e travar a publicação da loja. Não testei o PDF nem o tamanho limite.
+2. **Ausências sem tamanho.** `firestore.rules:259` limita a lista de ausências a 7, mas não o texto do motivo, que vai para a folha e para o PDF (`functions/src/folha.ts:29-32`). Mesmo risco de tamanho da suspeita 1. Não testei.
+3. **CPF e celular de quem foi desligado ficam para sempre** em Documentos. Não é falha das regras, é falta de uma regra de guarda (LGPD: guardar só o necessário). Precisa de decisão: apagar ao desligar, ou depois de um prazo.
+4. **Quem vem cobrir não conta no mínimo do setor no servidor.** O app passa as coberturas ao motor (`apps/web/src/telas/escala.ts:86`), mas `functions/src/entrada.ts:30` não lê coberturas (`dados.coberturas` fica vazio em `packages/motor/src/banco.ts:107`). Se o mínimo do setor bloqueia, o servidor recusa uma semana que a tela mostra certa. Não testei; é da frente do motor.
+5. **`criarLoja` com `cidadeId` com barra ou fuso inválido** dá erro interno em vez de mensagem (`functions/src/lojas.ts:22-27` e `:37`). Nada é gravado (a transação cai). Não testei.
+
+### Conferido e ok
+- **Gravações do app contra as regras**, uma por uma:
+  - grupos (`apps/web/src/dados/empresas.ts:44-47`, `firestore.rules:93-98`);
+  - cadastro e documento, pela tela e pela importação (`apps/web/src/dados/equipe.ts:34-63`, `firestore.rules:142-146` e `:177-187`; testes antigos de `app-edicoes.test.ts`);
+  - rascunho da semana, numa transação com a hora do servidor e o próprio uid (`apps/web/src/dados/escala.ts:68-77`, `firestore.rules:192-201`; teste antigo 4);
+  - linha com `versao` = vista + 1 e o próprio uid (`apps/web/src/dados/escala.ts:97-105`, `firestore.rules:210-215`);
+  - configuração campo por campo (`apps/web/src/dados/lojas.ts:30-31`, `firestore.rules:130-139`).
+
+  Cada uma grava só os campos da lista das regras. O app não apaga nada além de grupo e documento.
+- **O que só o servidor grava**, com teste: status, versão, autor e retrato da semana; publicações, resumos, envios, auditoria, coberturas, jornadas, disponibilidade, férias, acessos, loja, empresa, assinaturas, admins e webhookEvents; regras, feriados e convenções sem admin com duas etapas; PDFs no Storage. Nenhum papel grava nem apaga, nem o dono, nem o admin com duas etapas onde não há regra. (Testes antigos 3, 4, 7, 9c e do bloco "formato"; novos no bloco OK.)
+- **Functions:** todas conferem o que recebem. Textos com tamanho máximo, datas no formato, semana na segunda, papel numa lista, lojas que existem na empresa, tipos, canais e assuntos de envio numa lista, motivo até 500 letras. `alterarAcesso` nunca deixa a empresa sem dono ativo; `convidarMembro` recusa quem já é membro; `marcarFerias` limita os dias e exige a pessoa ativa; `pedirCobertura` exige a pessoa ativa, o turno e o setor existentes e o dia que ainda não passou; `aprovarCobertura` recusa quem foi desligado depois do pedido. Gravam só pelo Admin SDK, em transação quando leem antes de gravar, e com registro na Auditoria.
+- **Storage:** só `functions/src/pdf.ts` grava, num caminho montado da empresa, da loja, da semana e da versão da publicação e do id da linha (id de documento do Firestore, que não tem `/`). `storage.rules` nega tudo a todos.
+- **Scripts:** a semente grava as linhas com `versao: 1` e `atualizadoPor`, que o app edita depois (versão 2); `remover-cpf-invalido` grava só com a precondição da versão lida (`lastUpdateTime`); a recuperação do admin grava só em `admins/{uid}`. A semente que apaga a empresa (`recursiveDelete`) é a do piloto, só no dev, e já está nas regras de `.claude/rules/scripts-e-ambientes.md`.
+
+### Não conferido nesta frente
+- As regras publicadas no dev e no prod: tudo aqui é o código da branch no emulador.
+- O efeito de cada campo torto do 2.3 em cada regra do motor e no desenho do PDF (suspeitas 1 e 2).
+- O tamanho máximo da publicação e do resumo com 500 pessoas por loja (fica para a frente de desempenho, se houver).
+- As ações do painel do admin a fundo (`functions/src/admin.ts`): só conferi que exigem admin com duas etapas e gravam com motivo e auditoria.
+- A fila do aparelho (`caderno` em `apps/web/src/dados/escala.ts`), que reenvia mudanças guardadas sem internet: não conferi se reenviar uma linha antiga pode passar por cima de outra.
+- O webhook do Asaas, que ainda não existe (Etapa 8).

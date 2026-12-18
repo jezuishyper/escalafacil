@@ -21,6 +21,7 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 
 ## Convites
 - Convite (`convidarMembro`) e dono do cadastro (`criarEmpresa`) nascem como **convite pendente** (`ativo: false`, `convitePendente`), sem acesso, até a pessoa aceitar com a conta dela (`aceitarConvite`; `recusarConvite` apaga). A resposta é igual para conta nova e conta que já existe, e o link de criar a senha **nunca** volta para quem convida: vai pelo e-mail do Firebase (`ctx.correio`) para conta nova e para conta que existe sem o e-mail confirmado (achados 3.1 e 1.5, PR #14; 6.1, PR #18). Aceitar e recusar exigem o e-mail confirmado (`emailVerified`): conta criada por outra pessoa pelo cadastro aberto do Auth não entra. Criar a senha pelo link confirma o e-mail. O dono não ativa um convite pendente; desligar cancela.
+- O e-mail é o modelo padrão de redefinição de senha do Firebase, pedido em pt-BR (`x-firebase-locale` em `correioDoFirebase`, `functions/src/google.ts`); o mesmo modelo serve ao "Esqueci a senha" do app. Os modelos estão travados pelo Firebase (não dá para mudar texto nem remetente); o plano é o servidor mandar o e-mail com domínio próprio (pendência 2 do `docs/estado-atual.md`).
 
 ## PDFs e links
 - PDF da loja e individual gerados no servidor só da publicação (que guarda a "folha"); versão antiga marcada "substituída"; loja suspensa não gera. Download só por link assinado (15 min no app, 24 h no WhatsApp).

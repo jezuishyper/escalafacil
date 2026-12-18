@@ -384,6 +384,8 @@ export type VisaoGeralDaPlataforma = {
   receitaPrevista: number;
   /** Quanto as empresas em teste pagariam, se virassem clientes hoje. */
   receitaEmTeste: number;
+  /** Empresas em teste com o "teste até" no passado: o fim do teste não muda nada sozinho (achado 3.4). */
+  testeVencido: number;
 };
 
 export type EmpresaNaLista = {
@@ -399,6 +401,8 @@ export type EmpresaNaLista = {
   entrouEm: string;
   /** Último acesso do dono (ISO), se já entrou alguma vez. */
   ultimoAcessoDono?: string;
+  /** Em teste, com o "teste até" no passado (achado 3.4): o painel destaca para o admin decidir. */
+  testeVencido?: boolean;
 };
 
 export type FichaDaEmpresa = EmpresaNaLista & {

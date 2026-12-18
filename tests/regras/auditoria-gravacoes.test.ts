@@ -92,12 +92,12 @@ describe('CORRIGIDO 2.3 (parte do banco): cadastro e configuração conferem tip
   });
 });
 
-describe('ACHADO 2.5 (parte do banco): apagar o grupo não olha os pedidos de cobertura em aberto', () => {
+describe('POR DESENHO 2.5 (parte do banco): o dono apaga o grupo mesmo com pedido em aberto; quem segura é o servidor', () => {
   it('dono apaga o grupo com um pedido pendente entre as duas lojas dele', async () => {
     await semRegras(d => setDoc(doc(d, 'orgs/A/grupos/g1'), { nome: 'Grupo', lojas: ['loja1', 'loja2'] }));
     // c1 (ambiente.ts) é um pedido de loja1 para loja2, status "pedida".
     await assertSucceeds(deleteDoc(doc(db('dono_a'), 'orgs/A/grupos/g1')));
-    // O servidor aprova depois mesmo assim: functions/testes/auditoria-gravacoes.test.ts, ACHADO 2.5.
+    // O servidor não aprova mais esse pedido: functions/testes/auditoria-gravacoes.test.ts, CORRIGIDO 2.5.
   });
 });
 

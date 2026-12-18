@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { FieldValue } from 'firebase-admin/firestore';
 import { criarEmpresa } from '../src/empresa.js';
 import { criarLoja } from '../src/lojas.js';
+import { FERIADOS } from '../../scripts/sementes/feriados.ts';
 import { ctx, ctxAdmin, db, limpar, usuario } from './ambiente.js';
 
 // Como apps/web/src/telas/empresa.ts:85 e admin.ts:47 montam a loja.
@@ -13,7 +14,7 @@ const feriadosDa = async (org: string, loja: string) =>
 
 let org = '';
 beforeEach(async () => {
-  await limpar(); // grava as regras e os feriados da semente (só os nacionais de 2026 e 2027)
+  await limpar(); // grava as regras e os feriados da semente (nacionais de 2026 e 2027, pe_2027 e gravatá_2027)
   await usuario('dono');
   ({ org } = await criarEmpresa(ctxAdmin(), {
     nome: 'Supermercado Teste', cnpjRaiz: '12.345.678', loja: gravata('Centro'), dono: { email: 'dono@teste.com', nome: 'dono' },
@@ -32,6 +33,19 @@ describe('feriados de uma loja em Gravatá', () => {
     const datas = (await feriadosDa(org, lojaId)).map(f => f.data);
     expect(datas).toContain('2026-12-25');
     expect(datas).toContain('2027-01-01');
+  });
+
+  it('loja nova recebe todos os feriados da semente: nacionais, de PE e de Gravatá de 2027', async () => {
+    const { lojaId } = await criarLoja(ctx('dono'), { org, loja: gravata('Loja 5') });
+    const recebidos = (await feriadosDa(org, lojaId)).map(f => `${f.abrangencia} ${f.data} ${f.nome}`);
+    const esperados = (['nacional_2027', 'pe_2027', 'gravatá_2027'] as const).flatMap(id => {
+      const doc = FERIADOS[id];
+      return (doc?.lista ?? []).map(f => `${doc?.abrangencia} ${f.data} ${f.nome}`);
+    });
+    expect(esperados).toHaveLength(9 + 1 + 4);
+    expect(recebidos).toEqual(expect.arrayContaining(esperados));
+    expect(recebidos).toContain('ESTADUAL 2027-03-06 Data Magna de Pernambuco');
+    expect(recebidos).toContain("MUNICIPAL 2027-07-26 Padroeira Senhora Sant'Ana");
   });
 
   it('feriado de PE e da cidade só entram se a caixa Feriados tiver pe_{ano} e gravatá_{ano} (com acento)', async () => {

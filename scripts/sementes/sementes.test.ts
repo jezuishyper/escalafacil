@@ -45,3 +45,29 @@ describe('feriados nacionais', () => {
     expect(FERIADOS.nacional_2026?.lista.map(x => x.data)).toEqual(expect.arrayContaining(['2026-12-25', '2026-11-20']));
   });
 });
+
+describe('feriados de Pernambuco e de Gravatá em 2027', () => {
+  it('ids que a loja nova procura: pe_2027 e gravatá_2027 (com acento), nunca gravata_2027', () => {
+    expect(FERIADOS.pe_2027).toMatchObject({ abrangencia: 'ESTADUAL', ano: 2027, uf: 'PE' });
+    expect(FERIADOS['gravatá_2027']).toMatchObject({ abrangencia: 'MUNICIPAL', ano: 2027, uf: 'PE', cidadeId: 'gravatá' });
+    expect(FERIADOS.gravata_2027).toBeUndefined();
+  });
+  it('PE: Data Magna em 06/03', () => {
+    expect(FERIADOS.pe_2027?.lista.map(f => f.data)).toEqual(['2027-03-06']);
+  });
+  it('Gravatá: Emancipação, Paixão, São João e Sant\'Ana; a Festa de Reis fica fora até o contador responder', () => {
+    const lista = FERIADOS['gravatá_2027']?.lista ?? [];
+    expect(lista.map(f => f.data)).toEqual(['2027-03-15', '2027-03-26', '2027-06-24', '2027-07-26']);
+    expect(lista.some(f => /reis/i.test(f.nome))).toBe(false);
+  });
+  it.each(['pe_2027', 'gravatá_2027'])('%s: datas válidas, do ano, sem repetir, loja fechada por padrão', id => {
+    const lista = FERIADOS[id]?.lista ?? [];
+    expect(new Set(lista.map(f => f.data)).size).toBe(lista.length);
+    for (const f of lista) {
+      expect(f.data.startsWith('2027-')).toBe(true);
+      expect(new Date(`${f.data}T12:00:00Z`).toISOString().slice(0, 10)).toBe(f.data);
+      expect(f.nome).not.toBe('');
+      expect(f.regraPadrao).toBe('CLOSED');
+    }
+  });
+});

@@ -7,7 +7,7 @@ import {
 import type { Cobertura, ConfigLoja, Empresa, Ferias, HorasEmOutrasLojas, Jornada, Semana } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
 import { acessaLoja, erro, exigirData, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, horaNoFuso, lojaGravavel, type Contexto } from './comum.js';
-import { lerDadosDaLoja, lerRetratos, montarEntrada, type DadosDaLoja } from './entrada.js';
+import { idDaJornada, lerDadosDaLoja, lerRetratos, montarEntrada, type DadosDaLoja } from './entrada.js';
 
 async function exigirCompartilhada(ctx: Contexto, org: string, tx: Transaction): Promise<void> {
   const empresa = (await tx.get(ctx.db.doc(`orgs/${org}`))).data() as Empresa | undefined;
@@ -137,7 +137,7 @@ export async function aprovarCobertura(ctx: Contexto, dados: { org?: unknown; id
     const [lojaBase] = await Promise.all([lojaGravavel(ctx, org, c.lojaBase, tx), lojaGravavel(ctx, org, c.lojaDestino, tx)]);
     const semana = segundaDaSemana(c.dia);
     const hoje = hojeNoFuso(ctx.agora, lojaBase.fuso);
-    const jornadaRef = ctx.db.doc(`orgs/${org}/jornadas/${c.colaboradorId}_${semana}`);
+    const jornadaRef = ctx.db.doc(`orgs/${org}/jornadas/${idDaJornada(c.lojaBase, c.colaboradorId, semana)}`);
     const [{ entrada: base }, destino, jornadaSnap] = await Promise.all([
       montarEntrada(ctx.db, tx, org, c.lojaBase, semana, hoje),
       lerDadosDaLoja(ctx.db, tx, org, c.lojaDestino),
@@ -164,6 +164,11 @@ export async function aprovarCobertura(ctx: Contexto, dados: { org?: unknown; id
     }
 
     const atual = jornadaSnap.data() as Jornada | undefined;
+    // Com a loja na chave, a jornada lida é sempre da mesma pessoa. Se não for, o documento está torto:
+    // recusar em vez de juntar as horas de duas pessoas (achado 1.2).
+    if (atual && (atual.lojaBase !== c.lojaBase || atual.colaboradorId !== c.colaboradorId)) {
+      throw erro('failed-precondition', 'As horas desta pessoa em outras lojas estão guardadas de um jeito que não confere. Peça ajuda ao suporte antes de aprovar.');
+    }
     const minutos = { ...(atual?.minutosPorLoja ?? {}) };
     minutos[c.lojaDestino] = (minutos[c.lojaDestino] ?? 0) + minutosLiquidos(nova);
     tx.set(jornadaRef, {
@@ -206,15 +211,16 @@ export async function cancelarCobertura(ctx: Contexto, dados: { org?: unknown; i
     }
 
     const semana = segundaDaSemana(c.dia);
-    const jornadaRef = ctx.db.doc(`orgs/${org}/jornadas/${c.colaboradorId}_${semana}`);
+    const jornadaRef = ctx.db.doc(`orgs/${org}/jornadas/${idDaJornada(c.lojaBase, c.colaboradorId, semana)}`);
     const [jornadaSnap, ...semanas] = await Promise.all([
       tx.get(jornadaRef), ...[c.lojaBase, c.lojaDestino].map(l => tx.get(ctx.db.doc(`orgs/${org}/lojas/${l}/semanas/${semana}`))),
     ]);
     const jornada = jornadaSnap.data() as Jornada | undefined;
-    const doDia = jornada?.dias.find(x => x.data === c.dia && x.lojaId === c.lojaDestino);
-    if (aprovada && jornada && doDia) {
-      const dias = jornada.dias.filter(x => x !== doDia);
-      const { [c.lojaDestino]: antes = 0, ...outras } = jornada.minutosPorLoja;
+    const daPessoa = jornada?.lojaBase === c.lojaBase && jornada.colaboradorId === c.colaboradorId ? jornada : undefined;
+    const doDia = daPessoa?.dias.find(x => x.data === c.dia && x.lojaId === c.lojaDestino);
+    if (aprovada && daPessoa && doDia) {
+      const dias = daPessoa.dias.filter(x => x !== doDia);
+      const { [c.lojaDestino]: antes = 0, ...outras } = daPessoa.minutosPorLoja;
       const restam = antes - minutosLiquidos(doDia);
       if (dias.length) tx.update(jornadaRef, { dias, minutosPorLoja: { ...outras, ...(restam > 0 ? { [c.lojaDestino]: restam } : {}) }, atualizadoEm: FieldValue.serverTimestamp() });
       else tx.delete(jornadaRef);

@@ -170,7 +170,7 @@ describe('ACHADO 2.4: desligar não fecha a cobertura aprovada da pessoa', () =>
     expect(p.folha?.quemVem).toEqual([expect.objectContaining({ nome: 'Ana Souza', nomeLojaBase: 'Centro', dia: 5 })]);
     expect(modeloDaEscala(p).quemVem.map(q => q.nome)).toEqual(['Ana Souza']);
     expect((await db.doc(`orgs/${org}/coberturas/${id}`).get()).get('status')).toBe('aprovada');
-    expect((await db.doc(`orgs/${org}/jornadas/ana_${SEMANA}`).get()).exists).toBe(true);
+    expect((await db.doc(`orgs/${org}/jornadas/${loja1}_ana_${SEMANA}`).get()).exists).toBe(true);
   });
 
   it('(OK: o pedido ainda não aprovado de quem foi desligado não é aprovado)', async () => {

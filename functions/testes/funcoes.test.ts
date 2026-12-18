@@ -426,7 +426,7 @@ describe('pedirCobertura e aprovarCobertura', () => {
     await falha(aprovarCobertura(ctx('dono'), { org, id: 'nao-existe' }), 'not-found');
     expect(await aprovarCobertura(ctx('sup'), { org, id })).toEqual({ status: 'aprovada' });
     expect((await db.doc(`orgs/${org}/coberturas/${id}`).get()).get('status')).toBe('aprovada');
-    expect((await db.doc(`orgs/${org}/jornadas/ana_${SEMANA}`).get()).data()).toMatchObject({
+    expect((await db.doc(`orgs/${org}/jornadas/${loja1}_ana_${SEMANA}`).get()).data()).toMatchObject({
       colaboradorId: 'ana', lojaBase: loja1, semana: SEMANA, minutosPorLoja: { [loja2]: 440 },
       dias: [{ data: '2027-01-09', lojaId: loja2, inicio: '07:00', fim: '15:20', pausaMin: 60 }],
     });
@@ -445,7 +445,7 @@ describe('pedirCobertura e aprovarCobertura', () => {
     await db.doc(`orgs/${org}/lojas/${loja2}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Cedo', codigo: 'C', inicio: '08:00', fim: '16:20', pausaMin: 60 }] });
     await aprovarCobertura(ctx('sup'), { org, id });
     expect(await ver()).toMatchObject({ ...pessoa, status: 'aprovada', turno: { nome: 'Cedo', inicio: '08:00', fim: '16:20', pausaMin: 60 } });
-    expect((await db.doc(`orgs/${org}/jornadas/ana_${SEMANA}`).get()).get('dias')[0]).toMatchObject({ inicio: '08:00', fim: '16:20' });
+    expect((await db.doc(`orgs/${org}/jornadas/${loja1}_ana_${SEMANA}`).get()).get('dias')[0]).toMatchObject({ inicio: '08:00', fim: '16:20' });
   });
 
   it('cobertura numa semana já publicada usa o horário com que ela foi publicada', async () => {
@@ -466,7 +466,7 @@ describe('pedirCobertura e aprovarCobertura', () => {
     const e = await falha(aprovarCobertura(ctx('dono'), { org, id }), 'failed-precondition', 'fora da regra');
     expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(expect.arrayContaining(['regime-5x2']));
     expect((await db.doc(`orgs/${org}/coberturas/${id}`).get()).get('status')).toBe('pedida');
-    expect((await db.doc(`orgs/${org}/jornadas/ana_${SEMANA}`).get()).exists).toBe(false);
+    expect((await db.doc(`orgs/${org}/jornadas/${loja1}_ana_${SEMANA}`).get()).exists).toBe(false);
   });
 
   it('recusa aprovar cobertura num turno com intervalo abaixo do mínimo', async () => {
@@ -507,7 +507,7 @@ describe('cancelarCobertura', () => {
   const pedido = (dia = '2027-01-09') => ({ org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia });
   const cancelar = (uid: string, id: string, motivo = 'A equipe da loja voltou') => cancelarCobertura(ctx(uid), { org, id, motivo });
   const ver = async (id: string) => (await db.doc(`orgs/${org}/coberturas/${id}`).get()).data();
-  const jornada = async () => (await db.doc(`orgs/${org}/jornadas/ana_${SEMANA}`).get()).data();
+  const jornada = async () => (await db.doc(`orgs/${org}/jornadas/${loja1}_ana_${SEMANA}`).get()).data();
   beforeEach(async () => {
     await montarEmpresa();
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });

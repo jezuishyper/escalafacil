@@ -7,6 +7,7 @@ import type { Ferias, Semana } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
 import { reaberta } from './publicar.js';
 import { erro, exigirData, exigirPapel, exigirTexto, hojeNoFuso, lojaGravavel, type Contexto } from './comum.js';
+import { idDaJornada } from './entrada.js';
 
 const MAX_DIAS = 30;
 const br = (iso: string) => iso.split('-').reverse().join('/');
@@ -84,8 +85,8 @@ export async function marcarFerias(ctx: Contexto, dados: Record<string, unknown>
 
     const f = { colaboradorId, inicio, fim };
     const { abertas, passadas } = await publicadasDoPeriodo(ctx, tx, org, loja, f, hojeNoFuso(ctx.agora, fuso));
-    const jornadas = await Promise.all(semanasDoPeriodo(inicio, fim).map(s => tx.get(ctx.db.doc(`orgs/${org}/jornadas/${colaboradorId}_${s}`))));
-    const coberturas = jornadas.filter(j => j.get('lojaBase') === loja).flatMap(j => (j.get('dias') as { data: string }[]).map(x => x.data))
+    const jornadas = await Promise.all(semanasDoPeriodo(inicio, fim).map(s => tx.get(ctx.db.doc(`orgs/${org}/jornadas/${idDaJornada(loja, colaboradorId, s)}`))));
+    const coberturas = jornadas.filter(j => j.get('lojaBase') === loja && j.get('colaboradorId') === colaboradorId).flatMap(j => (j.get('dias') as { data: string }[]).map(x => x.data))
       .filter(d => d >= inicio && d <= fim).sort();
     exigirOk(abertas, dados.reabrir);
 

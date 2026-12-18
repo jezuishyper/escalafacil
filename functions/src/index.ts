@@ -13,7 +13,7 @@ import type { Cobertura } from '@escalafacil/tipos';
 import type { Contexto } from './comum.js';
 import { acaoDoAdmin as acaoAdm, fichaDaEmpresa as fichaEmp, listarEmpresas as listarEmp, saudeDasFuncoes as saudeFn, visaoGeral as visaoGer } from './admin.js';
 import { correioDoFirebase, noEmulador, projetoAtual, saudePeloMonitoring } from './google.js';
-import { aprovarCobertura as aprovar, cancelarCobertura as cancelarCob, disponiveisParaCobrir as disponiveis, horasEmOutrasLojas as horasFora, pedirCobertura as pedir } from './coberturas.js';
+import { aoDesligarColaborador, aprovarCobertura as aprovar, cancelarCobertura as cancelarCob, disponiveisParaCobrir as disponiveis, horasEmOutrasLojas as horasFora, pedirCobertura as pedir } from './coberturas.js';
 import { alterarModoEquipe as alterarModo, criarEmpresa as criarEmp } from './empresa.js';
 import { registrarEnvio as registrarEnv } from './envios.js';
 import { cancelarFerias as cancelarFer, marcarFerias as marcarFer, semanasDoPeriodo } from './ferias.js';
@@ -39,7 +39,7 @@ const chaveDosLinks = defineSecret('CHAVE_LINKS_PDF');
 const FUNCOES = [
   'criarEmpresa', 'criarLoja', 'convidarMembro', 'aceitarConvite', 'recusarConvite', 'alterarAcesso', 'alterarModoEquipe', 'publicarSemana', 'reabrirSemana',
   'atualizarHorarios', 'marcarFerias', 'cancelarFerias', 'pedirCobertura', 'disponiveisParaCobrir', 'aprovarCobertura', 'cancelarCobertura',
-  'horasEmOutrasLojas', 'registrarEnvio', 'linkDoPdf', 'baixarPdf', 'gerarPdf', 'gerarPdfs', 'gerarResumoDaCobertura',
+  'horasEmOutrasLojas', 'registrarEnvio', 'linkDoPdf', 'baixarPdf', 'gerarPdf', 'gerarPdfs', 'gerarResumoDaCobertura', 'cancelarCoberturasDeQuemSaiu',
   'gerarResumoDasFerias', 'gerarResumo', 'gerarResumoDaLinha', 'adminVisaoGeral', 'adminEmpresas', 'adminFicha', 'adminAcao', 'adminSaude',
   'adminCodigos', 'recuperarDuasEtapas',
 ];
@@ -105,6 +105,13 @@ export const gerarResumoDaCobertura = onDocumentWritten('orgs/{org}/coberturas/{
   const c = (ev.data?.after.data() ?? ev.data?.before.data()) as Cobertura | undefined;
   if (!c) return;
   await Promise.all([c.lojaBase, c.lojaDestino].map(l => atualizarResumo(db, ev.params.org, l, segundaDaSemana(c.dia), new Date(), mudouEm(ev))));
+});
+
+/** Pessoa desligada: cancela as coberturas dela de hoje em diante, nas duas lojas (achado 2.4). */
+export const cancelarCoberturasDeQuemSaiu = onDocumentWritten('orgs/{org}/lojas/{loja}/colaboradores/{colab}', async ev => {
+  const canceladas = await aoDesligarColaborador(db, ev.params.org, ev.params.loja, ev.params.colab,
+    ev.data?.before.data(), ev.data?.after.data(), new Date());
+  if (canceladas.length) logger.info('coberturas canceladas de quem foi desligado', { org: ev.params.org, quantas: canceladas.length });
 });
 
 /** Férias marcadas ou canceladas: refaz os resumos das semanas do período. */

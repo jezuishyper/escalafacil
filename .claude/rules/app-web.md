@@ -10,6 +10,7 @@ Carrega ao abrir qualquer arquivo do app. Vite + TypeScript, sem framework; tela
 Manter a identidade do legado: cores `--pine #063729`, `--pine2 #0E4636`, `--lime #8EEB5B`, `--off #DDF8CB`, `--bg #F6F8F6`, `--line #DDE5E0`, `--warn #FFE6D1`, `--warnInk #5E2503`; fontes Plus Jakarta Sans (texto) e Urbanist 800 (títulos); logo de barras do legado.
 - Mobile first. Toda tela com estados vazio, carregando, erro e sucesso. Textos simples, sem jargão.
 - O Escaleto **explica**; quem decide se algo está certo é o motor. A IA (fase 2) nunca grava sozinha.
+- A janela de Corrigir lista o que fica resolvido e o que ainda falta pelo motor (`efeitoDaCorrecao`, 4.2). Com jornada em outra loja sem horário (o app só recebe os minutos) ou sem as horas de fora, a faixa, o painel e a janela de publicar avisam que o descanso entre lojas fica com o servidor (`CONFERENCIA_INCOMPLETA`, 4.1).
 - App web com todas as telas: Escala (grade por setor, Escaleto, montar, corrigir com antes e depois, publicar, reabrir), Equipe (cadastro, CPF à parte, importação CSV/XLSX), Loja (horários, turnos, setores e mínimos, feriados), Empresa (pessoas e acessos por convite, lojas, modo de equipe, grupos), Coberturas, Férias, Histórico e Painel do dono. Mobile first.
 - Semana publicada guarda o retrato da configuração e não muda mais. Reabrir mantém os horários guardados; atualizar para os de hoje é um botão à parte, com prévia.
 

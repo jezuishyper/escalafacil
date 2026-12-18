@@ -1,5 +1,6 @@
 // Caixa Pessoas e acessos: convidar e alterar acesso. Papéis e lojas só o servidor grava.
 import type { Empresa, Membro, Papel } from '@escalafacil/tipos';
+import { empresaGravavel } from './assinaturas.js';
 import { registrar } from './auditoria.js';
 import { contaPorEmail, convitePendente, erro, exigirEmail, exigirLogin, exigirPapel, exigirTexto, type Contexto } from './comum.js';
 
@@ -33,6 +34,8 @@ export async function convidarMembro(ctx: Contexto, dados: { org?: unknown; emai
   const nome = exigirTexto(dados.nome, 'o nome', 120);
   const papel = validarPapel(dados.papel);
   await exigirPapel(ctx, org, ['dono']);
+  // Antes de criar a conta: empresa suspensa ou cancelada não convida ninguém (achado 3.3).
+  await empresaGravavel(ctx.db, org);
   const usuario = await contaPorEmail(ctx, email, nome);
   await ctx.db.runTransaction(async tx => {
     await exigirPapel(ctx, org, ['dono'], undefined, tx);
@@ -102,6 +105,9 @@ export async function alterarAcesso(ctx: Contexto, dados: { org?: unknown; uid?:
     if (atual.convitePendente && dados.ativo === true) {
       throw erro('failed-precondition', 'Esta pessoa ainda não aceitou o convite. O acesso começa quando ela aceitar, com a conta dela.');
     }
+    // Empresa suspensa ou cancelada: o dono ainda tira acessos (desativar), mas não dá nem muda (achado 3.3).
+    const soDesativa = dados.ativo === false && dados.papel === undefined && dados.lojas === undefined;
+    if (!soDesativa) await empresaGravavel(ctx.db, org, tx);
     const novo: Membro = {
       ...atual,
       ...(dados.papel !== undefined ? { papel: validarPapel(dados.papel) } : {}),

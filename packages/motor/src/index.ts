@@ -31,7 +31,7 @@ export function validarSemana(entrada: EntradaMotor): SaidaValidacao {
     const linha = linhaDe(ctx, entrada.segunda, c.id);
     if (!linha) continue;
     const v = validar(ctx, c, linha, entrada.segunda);
-    v.ocorrencias.forEach(o => problemas.push(paraProblema(o, c.id)));
+    v.ocorrencias.forEach(o => problemas.push(paraProblema(o, c.id, pacote)));
     resumo.porColaborador[c.id] = {
       minutosTrabalhados: v.minutos,
       diasTrabalhados: v.diasTrabalhados,
@@ -89,15 +89,16 @@ export function simular(entrada: EntradaMotor, colaboradorId: string, candidata:
   const ctx = criarContexto(entrada);
   const c = colaborador(entrada, colaboradorId);
   const atual = linhaDe(ctx, entrada.segunda, c.id) ?? semanaVazia();
+  const pacote = pacoteDaSemana(ctx, entrada.segunda);
   return {
-    problemasNovos: novasOcorrencias(ctx, c, atual, candidata, entrada.segunda).map(o => paraProblema(o, c.id)),
-    problemas: validar(ctx, c, candidata, entrada.segunda).ocorrencias.map(o => paraProblema(o, c.id)),
+    problemasNovos: novasOcorrencias(ctx, c, atual, candidata, entrada.segunda).map(o => paraProblema(o, c.id, pacote)),
+    problemas: validar(ctx, c, candidata, entrada.segunda).ocorrencias.map(o => paraProblema(o, c.id, pacote)),
   };
 }
 
 /** Alertas do turno (limite diário e pausas) pelo pacote informado. */
 export function conferirTurno(turno: Turno, pacote: PacoteRegras): Problema[] {
-  return alertasDoTurno(turno, pacote).map(o => paraProblema(o, ''));
+  return alertasDoTurno(turno, pacote).map(o => paraProblema(o, '', pacote));
 }
 
 /** Deixa o turno no limite da lei vigente hoje. Devolve uma cópia. */

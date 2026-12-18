@@ -163,6 +163,7 @@ export type Ferias = { colaboradorId: string; inicio: DataIso; fim: DataIso; cri
  * orgs/{org}/lojas/{loja}/documentos/{colab} — CPF e celular da pessoa (só números), à parte do
  * cadastro para só o dono e o gerente da loja verem. O CPF reconhece a pessoa na importação; o
  * celular é para mandar a escala pelo WhatsApp (só com a autorização registrada no cadastro).
+ * CPF opcional; se vier, válido (packages/motor/src/cpf.ts; as regras do banco conferem os dígitos).
  */
 export type DocumentoColaborador = { cpf?: string; telefone?: string };
 

@@ -57,12 +57,12 @@ export function explicarProblemas(problemas: Problema[], nomes: Record<string, s
 
 const comQuantas = (n: number, nome: string, mensagem: string) => (n > 1 ? `${n} pessoas: ${mensagem.charAt(0).toLowerCase()}${mensagem.slice(1)}` : `${nome}: ${mensagem}`);
 
-/** O que a janela de publicar diz. Só afirma que está na regra quando não há nada a apontar. */
+/** O que a janela de publicar diz. Nunca afirma que a semana está na lei: diz o que foi conferido e o que não foi. */
 export function textoParaPublicar(o: { alertas: number; semExternas: boolean }): string {
   const trava = 'Depois de publicada, só muda reabrindo com um motivo.';
   if (o.alertas) return `Nada impede publicar, mas confira antes ${o.alertas === 1 ? 'este ponto' : 'estes pontos'} de atenção. ${trava}`;
-  if (o.semExternas) return `Não deu para conferir aqui as horas em outras lojas. O servidor confere tudo e recusa se algo passar do limite. ${trava}`;
-  return `A semana está dentro da regra e com os mínimos cobertos. ${trava}`;
+  if (o.semExternas) return `Não deu para conferir aqui as horas em outras lojas. O servidor confere de novo ao publicar. ${trava}`;
+  return `Não achei nada fora das regras que o EscalaFácil confere, e os mínimos estão cobertos. Confira férias e feriados da sua cidade. ${trava}`;
 }
 
 /** Faltas de gente por setor, como itens do Escaleto (com o botão de ver quem cobre). */
@@ -103,7 +103,7 @@ export function avisosDaSemana(o: {
       texto: `Neste feriado ${como}. Você muda isso em Loja, nos feriados.`,
     });
   });
-  // Pessoa dentro da regra, mas a 1 hora ou menos do limite semanal.
+  // Pessoa sem problema apontado, mas a 1 hora ou menos do limite semanal.
   const pacote = escolherPacote(entrada.pacotes, entrada.segunda, { antecipar: !!entrada.loja.anteciparFase40h });
   const perto = Object.entries(resumo.porColaborador).filter(([, r]) => {
     const sobra = pacote.limiteSemanalMin - r.minutosTrabalhados;

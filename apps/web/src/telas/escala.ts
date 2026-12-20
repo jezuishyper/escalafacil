@@ -1,7 +1,7 @@
 // Escala da semana: grade por setor, Escaleto ao lado, montagem automática e publicar.
 // Visual e lógica de tela portados do legado (seção 9). O motor decide o que está certo.
 import {
-  comFerias, diasDaSemana, diasDeFerias, escolherPacote, minutosLiquidos, temPacote, faltasDaSemana, formatarHoras, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraEntrada,
+  comFerias, configComRetrato, diasDaSemana, diasDeFerias, escolherPacote, minutosLiquidos, temPacote, faltasDaSemana, formatarHoras, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraEntrada,
   paraMinutos, segundaDaSemana, semanasParaLer, simular, somarDias, sugerirCorrecao, validarSemana,
   type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type HorasExternas, type Linhas, type PacoteRegras, type Problema, type SaidaValidacao, type Turno,
 } from '@escalafacil/motor';
@@ -143,7 +143,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   /** A configuração que vale nesta semana: na publicada e na reaberta, a que foi guardada ao publicar. */
   const configDaSemana = (): ConfigLoja | null | undefined => {
     const retrato = s.semana?.semana?.retrato;
-    return s.config && retrato ? { ...s.config, ...retrato } : s.config;
+    return s.config ? configComRetrato(s.config, retrato) : s.config;
   };
   /** Semana reaberta em que a loja mudou depois da publicação: o que ficaria diferente com a configuração de hoje. */
   const mudouDesdeAPublicacao = () => {

@@ -13,6 +13,17 @@ const S = '2027-01-04';
 
 describe('oQueMudou', () => {
   it('nada mudou: lista vazia', () => expect(oQueMudou(config(), config(), S)).toEqual([]));
+  it('mínimo por dia da semana e datas especiais da semana (retrato sem o campo = nenhuma); data de outra semana não aparece', () => {
+    const depois = config({
+      setores: [{ id: 'cx', nome: 'Caixa', minimo: 2, modoMinimo: 'dia', minimoPorDia: { sab: 3 } }],
+      datasEspeciais: [{ data: '2027-01-07', nome: 'Inventário', minimos: { cx: 4 } }, { data: '2027-02-10', nome: 'Fora', minimos: { cx: 1 } }],
+    });
+    expect(oQueMudou(config(), depois, S)).toEqual([
+      { item: 'Setor Caixa', antes: 'Caixa: 2 por dia', depois: 'Caixa: 2 por dia (Sáb 3)' },
+      { item: 'Data especial 07/01', antes: 'não existia', depois: 'Inventário: Caixa 4' },
+    ]);
+    expect(oQueMudou(depois, depois, S)).toEqual([]);
+  });
   it('turno com outro horário, turno que saiu e turno novo', () => {
     const t = config().turnos[0] as ConfigLoja['turnos'][number];
     expect(oQueMudou(config({ turnos: [t, { ...t, id: 'x', nome: 'Meio' }] }), config({ turnos: [{ ...t, inicio: '08:00', fim: '17:24' }, { ...t, id: 'n', nome: 'Noite' }] }), S)).toEqual([

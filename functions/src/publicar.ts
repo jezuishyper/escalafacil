@@ -1,7 +1,7 @@
 // Caixas Semanas e Publicações: publicar (motor no servidor) e reabrir com motivo.
 import { createHash } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
-import { escolherPacote, retratoDaConfig, temPacote, validarSemana, type EntradaMotor, type Linhas } from '@escalafacil/motor';
+import { configComRetrato, escolherPacote, retratoDaConfig, temPacote, validarSemana, type EntradaMotor, type Linhas } from '@escalafacil/motor';
 import type { RetratoDaConfig, Semana } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
 import { erro, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, lojaGravavel, type Contexto } from './comum.js';
@@ -84,7 +84,7 @@ export async function publicarSemana(ctx: Contexto, dados: Pedido) {
     }
     const pacoteUsado = escolherPacote(entrada.pacotes, semana, { antecipar: !!entrada.loja.anteciparFase40h });
     const pacote = pacoteUsado.id;
-    const retrato = retratoDaConfig({ ...daLoja.config, ...atual.retrato }, semana, entrada.semana);
+    const retrato = retratoDaConfig(configComRetrato(daLoja.config, atual.retrato), semana, entrada.semana);
     const hash = hashDaPublicacao(semana, entrada.semana, pacote, retrato);
     const folha = await lerFolha(ctx.db, tx, org, loja, semana, ctx.uid, lojaDoc, daLoja, entrada, pacoteUsado);
     const publicacaoId = `${semana}_v${atual.versao}`;

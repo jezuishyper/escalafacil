@@ -280,6 +280,25 @@ describe('publicarSemana e reabrirSemana', () => {
       expect(pub?.linhas).toEqual(pubRef?.linhas);
     }
   });
+  it('publicada antes de a loja ter datas especiais: reabrir e publicar de novo não pega as datas de hoje', async () => {
+    const L = `orgs/${org}/lojas/${loja1}`;
+    const pedido = { org, loja: loja1, semana: SEMANA };
+    await rascunho(loja1, SEMANA, { ana: cincoDias, bruno: [F, T(), T(), T(), T(), T(), F] });
+    await publicarSemana(ctx('g1'), pedido);
+    const v1 = (await db.doc(`${L}/publicacoes/${SEMANA}_v1`).get()).get('config') as Record<string, unknown>;
+    expect(v1).not.toHaveProperty('datasEspeciais');
+    // Depois de publicada, a loja cadastra uma data especial nesta semana.
+    await db.doc(`${L}/config/atual`).update({ datasEspeciais: [{ data: '2027-01-06', nome: 'Inventário', minimos: { geral: 5 } }] });
+    await reabrirSemana(ctx('g1'), { ...pedido, motivo: 'Ana trocou a folga' });
+    const r = await publicarSemana(ctx('g1'), pedido);
+    expect(r.publicacaoId).toBe(`${SEMANA}_v2`);
+    expect((await db.doc(`${L}/publicacoes/${SEMANA}_v2`).get()).get('config')).toEqual(v1);
+    // Para valer a data, o gestor usa a configuração de hoje (escolha à parte, como os turnos).
+    await reabrirSemana(ctx('g1'), { ...pedido, motivo: 'Inventário' });
+    await atualizarHorarios(ctx('g1'), pedido);
+    await publicarSemana(ctx('g1'), pedido);
+    expect((await db.doc(`${L}/publicacoes/${SEMANA}_v3`).get()).get('config.datasEspeciais')).toEqual([{ data: '2027-01-06', nome: 'Inventário', minimos: { geral: 5 } }]);
+  });
   it('recusa semana de 44h que vem do horário do turno (8h48 por dia), e aceita depois de ajustar', async () => {
     const config = db.doc(`orgs/${org}/lojas/${loja1}/config/atual`);
     const turno = (fim: string) => config.update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim, pausaMin: 60 }] });

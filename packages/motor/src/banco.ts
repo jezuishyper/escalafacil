@@ -37,6 +37,18 @@ export function paraPacote(r: DocRegras): PacoteRegras {
  * O que guardar ao publicar a semana, para ela nunca mais depender da loja de hoje: a configuração
  * e os dias de férias (linhas já com as férias marcadas, como saem de paraEntrada).
  */
+/**
+ * A configuração que vale numa semana com retrato (publicada ou reaberta): a de hoje com o retrato por cima.
+ * As datas especiais também ficam como foram guardadas: retrato sem o campo (publicado antes de a loja ter
+ * datas especiais, ou antes da etapa 7.5) quer dizer nenhuma, e não as de hoje. Sem retrato, a de hoje.
+ */
+export function configComRetrato(config: ConfigDoBanco, retrato: RetratoDaConfig | undefined): ConfigDoBanco {
+  if (!retrato) return config;
+  const semDatas: ConfigDoBanco = { ...config };
+  delete semDatas.datasEspeciais;
+  return { ...semDatas, ...retrato };
+}
+
 export function retratoDaConfig(config: ConfigDoBanco, semana: string, linhas: Linhas): RetratoDaConfig {
   const usados = new Set(Object.values(linhas).flatMap(dias => dias.map(c => c.turnoId)));
   const ferias = Object.fromEntries(Object.entries(linhas)
@@ -67,7 +79,7 @@ export function paraEntrada(
 ): EntradaMotor {
   const { loja, colaboradores, pacotes } = dados;
   const retrato = retratos.get(semana);
-  const config = retrato ? { ...dados.config, ...retrato } : dados.config;
+  const config = configComRetrato(dados.config, retrato);
   const ferias: Record<string, PeriodoDeFerias[]> = {};
   (dados.ferias ?? []).forEach(f => (ferias[f.colaboradorId] ??= []).push({ inicio: f.inicio, fim: f.fim }));
   // Na semana publicada valem as férias guardadas ao publicar; nas outras, as de agora.

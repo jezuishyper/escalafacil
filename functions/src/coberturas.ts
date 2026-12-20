@@ -2,7 +2,7 @@
 // em outra loja do mesmo grupo. A aprovação roda o motor nas duas lojas na mesma transação.
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import {
-  minutosLiquidos, segundaDaSemana, semanasParaLer, somarDias, validarSemana, type Celula, type EntradaMotor, type JornadaExterna, type Problema,
+  configComRetrato, minutosLiquidos, segundaDaSemana, semanasParaLer, somarDias, validarSemana, type Celula, type EntradaMotor, type JornadaExterna, type Problema,
 } from '@escalafacil/motor';
 import type { Cobertura, ConfigLoja, Empresa, Ferias, HorasEmOutrasLojas, Jornada, Loja, LojaParaCobrir, Semana } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
@@ -27,7 +27,7 @@ const indisponivel = () => erro('failed-precondition', INDISPONIVEL);
 /** Configuração da loja naquela semana: se ela está publicada, a que foi guardada ao publicar. */
 async function configNaSemana(ctx: Contexto, tx: Transaction, org: string, loja: string, semana: string, config: ConfigLoja): Promise<ConfigLoja> {
   const retrato = (await lerRetratos(ctx.db, tx, org, loja, [semana])).get(semana);
-  return retrato ? { ...config, ...retrato } : config;
+  return configComRetrato(config, retrato);
 }
 
 /** O turno como aparece para quem recebe a cobertura. */

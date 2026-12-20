@@ -1,7 +1,7 @@
 // Ponte banco → motor: o servidor e o app montam a mesma entrada a partir das caixas.
 import type { Colaborador, ConfigLoja, DocRegras, Loja } from '@escalafacil/tipos';
 import { describe, expect, it } from 'vitest';
-import { faltasDaSemana, paraEntrada, paraPacote, retratoDaConfig, semanasParaLer, temPacote, validarSemana, type Celula } from '../src/index.js';
+import { configComRetrato, diasDaSemana, faltasDaSemana, paraEntrada, paraPacote, retratoDaConfig, semanasParaLer, temPacote, validarSemana, type Celula } from '../src/index.js';
 import { PACOTE_FASE1 } from './caracterizacao/pacotes.js';
 
 const T: Celula = { tipo: 'TURNO', turnoId: 'm' };
@@ -83,5 +83,27 @@ describe('ponte banco → motor', () => {
     expect(retratoDaConfig(config, '2027-01-04', linhas)).not.toHaveProperty('datasEspeciais');
     const datas = [{ data: '2027-01-03', nome: 'Antes', minimos: {} }, { data: '2027-01-08', nome: 'Na semana', minimos: { geral: 2 } }, { data: '2027-01-11', nome: 'Depois', minimos: {} }];
     expect(retratoDaConfig({ ...config, datasEspeciais: datas }, '2027-01-04', linhas).datasEspeciais).toEqual([datas[1]]);
+  });
+
+  it('semana com retrato fica com as datas especiais guardadas nele: retrato sem o campo = nenhuma (e não as de hoje)', () => {
+    const semanas = new Map([['2027-01-04', { ana: [T, T, T, T, T, T, F] }]]);
+    const hoje: ConfigLoja = { ...config, datasEspeciais: [{ data: '2027-01-05', nome: 'Inventário', minimos: { geral: 3 } }] };
+    const ler = (retrato?: ReturnType<typeof retratoDaConfig>) => paraEntrada({ loja, config: hoje, colaboradores: { ana: colab('Ana') }, pacotes: [PACOTE_FASE1] },
+      'l1', '2027-01-04', '2027-01-04', semanas, {}, retrato ? new Map([['2027-01-04', retrato]]) : new Map());
+    // Sem retrato (rascunho): vale a data de hoje.
+    expect(diasDaSemana(ler())[1]).toMatchObject({ dataEspecial: 'Inventário', minimos: { geral: 3 } });
+    expect(faltasDaSemana(ler())).toHaveLength(1);
+    // Publicada quando a loja não tinha datas especiais (ou antes da 7.5): nenhuma, nem na tela nem nas faltas.
+    const antigo = retratoDaConfig(config, '2027-01-04', semanas.get('2027-01-04') ?? {});
+    expect(antigo).not.toHaveProperty('datasEspeciais');
+    expect(ler(antigo).loja).not.toHaveProperty('datasEspeciais');
+    expect(diasDaSemana(ler(antigo))[1]).toMatchObject({ dataEspecial: '', minimos: { geral: 1 } });
+    expect(faltasDaSemana(ler(antigo))).toEqual([]);
+    // Publicada com uma data guardada: vale a guardada, mesmo que a de hoje tenha mudado.
+    const guardado = { ...antigo, datasEspeciais: [{ data: '2027-01-05', nome: 'Balanço', minimos: { geral: 2 } }] };
+    expect(diasDaSemana(ler(guardado))[1]).toMatchObject({ dataEspecial: 'Balanço', minimos: { geral: 2 } });
+    // A junção em si: sem retrato, a configuração de hoje como está.
+    expect(configComRetrato(hoje, undefined)).toBe(hoje);
+    expect(configComRetrato(hoje, antigo)).not.toHaveProperty('datasEspeciais');
   });
 });

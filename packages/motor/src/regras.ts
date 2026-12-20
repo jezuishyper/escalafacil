@@ -193,6 +193,7 @@ export function ajustarTurnoNoContexto(ctx: Contexto, t: Turno): { turno: Turno;
  * e, no modo compartilhada, as jornadas em outras lojas.
  */
 export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segunda: string): Validacao {
+  if (c.folguista) return validarFolguista(ctx, c, celulas, segunda);
   const ocorrencias: Ocorrencia[] = [];
   const add = (chave: string, tamanho: number, texto: string, doTurno = false) => ocorrencias.push({ chave, tamanho, texto, doTurno });
   const usados = new Map<string, Turno>();
@@ -338,6 +339,39 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
     maxSeguidos,
     minutos,
   };
+}
+
+/**
+ * Folguista (autônomo, contrato por dia): vale só o limite de horas por dia, pelo turno em que foi
+ * escalado (e, no modo compartilhada, somando as outras lojas). A loja fechada no dia continua valendo.
+ * Não se aplicam 5x2, limite semanal, folgas, domingo, dias seguidos nem descanso entre jornadas.
+ */
+function validarFolguista(ctx: Contexto, c: Colaborador, celulas: Celula[], segunda: string): Validacao {
+  const ocorrencias: Ocorrencia[] = [];
+  const avisos: string[] = [];
+  const p = pacoteDaSemana(ctx, segunda);
+  const loja = lojaAtual(ctx);
+  let diasTrabalhados = 0, folgas = 0, minutos = 0;
+  for (let d = 0; d < 7; d++) {
+    const cel: Celula = celulas[d] ?? { tipo: 'FOLGA', turnoId: '' };
+    const data = somarDias(segunda, d);
+    const nomeDia = (NOMES_DIAS_COMPLETOS[d] ?? '').toLowerCase();
+    const externos = minutosExternos(ctx, c.id, data);
+    minutos += externos;
+    if (cel.tipo !== 'TURNO') { if (cel.tipo === 'FOLGA') folgas++; continue; }
+    diasTrabalhados++;
+    const feriado = feriadoNaData(ctx, loja, data);
+    if (!abreNo(ctx, segunda, d)) ocorrencias.push({ chave: `closed:${d}`, tamanho: 1, texto: `A loja não abre ${d > 4 ? 'no' : 'na'} ${nomeDia}.`, doTurno: false });
+    if (feriado?.regra === 'CLOSED') ocorrencias.push({ chave: `holiday:${d}`, tamanho: 1, texto: `A loja fecha no feriado de ${diaMesBr(data)} (${feriado.nome}).`, doTurno: false });
+    else if (feriado?.regra === 'OPEN_COMP') avisos.push(`${NOMES_DIAS_COMPLETOS[d] ?? ''}: Feriado "${feriado.nome}" (adicional/compensação 100%).`);
+    const liquido = minutosLiquidos(turnoDaSemana(ctx, loja, segunda, cel.turnoId));
+    minutos += liquido;
+    if (liquido + externos > p.limiteDiarioMin) {
+      ocorrencias.push({ chave: `daily:${d}`, tamanho: liquido + externos, doTurno: false,
+        texto: `Seriam ${formatarHoras(liquido + externos)} ${d > 4 ? 'no' : 'na'} ${nomeDia}${externos ? ', somando as lojas' : ''}. O limite é ${formatarHoras(p.limiteDiarioMin)} por dia.` });
+    }
+  }
+  return { valido: !ocorrencias.length, valido5x2: !ocorrencias.length, ocorrencias, avisos, diasTrabalhados, folgas, maxSeguidos: 0, minutos };
 }
 
 /**

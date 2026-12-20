@@ -1,6 +1,6 @@
 // Visão da semana para a tela: como a loja está em cada dia e onde falta gente.
 // Porta de listGaps e afins do legado. Pura: só lê a entrada.
-import { contaComoFeriado, criarContexto, diaFechado, feriadoNaData, linhaDe, lojaNoDia, turnosNoDia, vindosDeFora, type Contexto } from './contexto.js';
+import { contaComoFeriado, criarContexto, diaFechado, feriadoNaData, linhaDe, lojaNoDia, setorNoDia, turnosNoDia, vindosDeFora, type Contexto } from './contexto.js';
 import { somarDias } from './datas.js';
 import { modoMinimoEfetivo } from './montagem.js';
 import type { EntradaMotor, Feriado, Turno } from './tipos.js';
@@ -42,17 +42,19 @@ export type Falta = { setorId: string; dia: number; /** Quantas pessoas faltam. 
 /**
  * Dias abertos em que algum setor ficou abaixo do mínimo: no dia todo ou, quando o mínimo é por
  * turno, em cada turno do dia. Só conta setores com alguém na semana, da loja ou vindo de outra.
+ * O folguista conta no setor do dia em que foi escalado (setorNoDia).
  */
 export function faltasDaSemana(entrada: EntradaMotor): Falta[] {
   const ctx = criarContexto(entrada);
   const s = entrada.segunda;
   const faltas: Falta[] = [];
   for (const setor of ctx.loja.setores) {
-    const equipe = ctx.colaboradores.filter(c => c.setorId === setor.id && linhaDe(ctx, s, c.id));
+    const naSemana = ctx.colaboradores.filter(c => linhaDe(ctx, s, c.id));
+    const equipe = naSemana.filter(c => (c.folguista ? (linhaDe(ctx, s, c.id) ?? []).some(x => x.tipo === 'TURNO' && setorNoDia(c, x) === setor.id) : c.setorId === setor.id));
     if (!equipe.length && !ctx.quemVem.some(v => v.setorId === setor.id)) continue;
-    const trabalhando = (d: number, turnoId = '') => equipe.filter(c => {
+    const trabalhando = (d: number, turnoId = '') => naSemana.filter(c => {
       const cel = linhaDe(ctx, s, c.id)?.[d];
-      return cel?.tipo === 'TURNO' && (!turnoId || cel.turnoId === turnoId);
+      return cel?.tipo === 'TURNO' && setorNoDia(c, cel) === setor.id && (!turnoId || cel.turnoId === turnoId);
     }).length + vindosDeFora(ctx, setor.id, d, turnoId);
     for (let d = 0; d < 7; d++) {
       const dia = diaNoContexto(ctx, s, d);

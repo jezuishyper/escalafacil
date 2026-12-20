@@ -3,7 +3,7 @@
 // A importação lê a aba "Equipe" (ver lerXlsx). Gerada por: npm run modelo:importacao -w apps/web
 import type * as Xlsx from 'xlsx';
 
-export const TITULOS = ['Nome', 'Função', 'Setor', 'Turno', 'Sexo', 'Celular', 'CPF'] as const;
+export const TITULOS = ['Nome', 'Função', 'Setor', 'Turno', 'Sexo', 'Celular', 'CPF', 'Tipo'] as const;
 
 /**
  * Exemplo: pessoas inventadas, celular que não existe e CPF que não é de ninguém (000.000.000-00).
@@ -11,9 +11,9 @@ export const TITULOS = ['Nome', 'Função', 'Setor', 'Turno', 'Sexo', 'Celular',
  * recusa cada uma com "Linha de exemplo do modelo: apague esta linha antes de importar."
  */
 export const EXEMPLO: string[][] = [
-  ['EXEMPLO – Ana Souza Lima', 'Operadora de caixa', 'Frente de caixa', 'Abertura', 'F', '(81) 90000-0001', '000.000.000-00'],
-  ['EXEMPLO – Bruno Ferreira Alves', 'Açougueiro', 'Açougue', 'Fechamento', 'M', '', ''],
-  ['EXEMPLO – Carla Dias', 'Repositora', 'Reposição', '', '', '', ''],
+  ['EXEMPLO – Ana Souza Lima', 'Operadora de caixa', 'Frente de caixa', 'Abertura', 'F', '(81) 90000-0001', '000.000.000-00', 'Fixa'],
+  ['EXEMPLO – Bruno Ferreira Alves', 'Açougueiro', 'Açougue', 'Fechamento', 'M', '', '', ''],
+  ['EXEMPLO – Carla Dias', 'Repositora', 'Reposição', '', '', '', '', 'Folguista'],
 ];
 
 const INSTRUCOES: string[][] = [
@@ -36,6 +36,7 @@ const INSTRUCOES: string[][] = [
   ['Sexo', 'Não', 'M ou F. Serve para a regra do domingo das mulheres (folga a cada 15 dias). Em branco, o sistema usa a regra que mais protege.'],
   ['Celular', 'Não', 'Com DDD. Serve para mandar a escala pelo WhatsApp. Só o dono e o gerente da loja veem.'],
   ['CPF', 'Não', 'Ajuda a reconhecer a pessoa. Só o dono e o gerente da loja veem. Não vai no PDF da escala.'],
+  ['Tipo', 'Não', 'Fixa (em branco também é fixa) ou Folguista. Folguista é autônomo, contrato por dia: não entra na montagem automática, só quando o gestor escala para cobrir uma falta, e para ele vale só o limite de horas por dia. Para o folguista, Setor e Turno são os preferidos e podem ficar em branco.'],
   [],
   ['EXEMPLO – apague antes de importar. Pessoas inventadas: não copie estas linhas para a aba "Equipe".'],
   [...TITULOS],
@@ -54,7 +55,7 @@ export function planilhaModelo(XLSX: typeof Xlsx): Xlsx.WorkBook {
   instrucoes['!cols'] = [{ wch: 24 }, { wch: 22 }, { wch: 90 }, { wch: 12 }, { wch: 8 }, { wch: 18 }, { wch: 16 }];
   XLSX.utils.book_append_sheet(wb, instrucoes, 'Instruções');
   const equipe = XLSX.utils.aoa_to_sheet([[...TITULOS]]);
-  equipe['!cols'] = [{ wch: 34 }, { wch: 24 }, { wch: 20 }, { wch: 14 }, { wch: 8 }, { wch: 18 }, { wch: 16 }];
+  equipe['!cols'] = [{ wch: 34 }, { wch: 24 }, { wch: 20 }, { wch: 14 }, { wch: 8 }, { wch: 18 }, { wch: 16 }, { wch: 12 }];
   XLSX.utils.book_append_sheet(wb, equipe, 'Equipe');
   return wb;
 }

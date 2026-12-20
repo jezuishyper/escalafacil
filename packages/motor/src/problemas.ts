@@ -47,7 +47,7 @@ const FICHAS: Record<string, Ficha> = {
   },
   daily: {
     regra: 'limite-diario',
-    explicacao: 'A pessoa trabalha em duas lojas no mesmo dia, e a soma das horas passa do limite por dia.',
+    explicacao: 'As horas do dia passam do limite por dia: o turno escalado do folguista, ou a soma de duas lojas no mesmo dia.',
     baseLegal: 'EC 141/2026',
   },
   weekly: {

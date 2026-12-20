@@ -133,6 +133,12 @@ describe('OK: os números do título saem do pacote da semana, não do texto', (
     const aviso = avisosDaSemana({ entrada: e, resumo: r.resumo, dias: diasDaSemana(e), semana: null, temEscala: true, nomes }).find(i => i.chave === 'limite|ana');
     expect(aviso?.texto).toBe('40h de 40h. Qualquer hora a mais passa do limite.');
   });
+  it('folguista com as mesmas 40h não recebe o aviso de "perto do limite" (para ele não há limite da semana)', () => {
+    const e = entrada(cinco('o'), { segunda: '2027-12-20' });
+    e.colaboradores = e.colaboradores.map(c => (c.id === 'ana' ? { ...c, folguista: true } : c));
+    const r = validarSemana(e);
+    expect(avisosDaSemana({ entrada: e, resumo: r.resumo, dias: diasDaSemana(e), semana: null, temEscala: true, nomes }).find(i => i.chave.startsWith('limite'))).toBeUndefined();
+  });
   it('com um pacote de números diferentes, o título acompanha o pacote', () => {
     const outro: PacoteRegras = { ...BASE, limiteSemanalMin: 44 * 60, descansoMin: { semFolga: 720, umaFolga: 2160, duasFolgas: 3600 } };
     const titulo = itensDe(entrada([T('n'), T('m'), T(), T(), T(), F, F], { pacotes: [outro] }))[0]?.titulo;

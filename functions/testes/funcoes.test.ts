@@ -238,6 +238,27 @@ describe('publicarSemana e reabrirSemana', () => {
     expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(['regime-5x2', 'limite-semanal']);
     expect((await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}`).get()).get('status')).toBe('rascunho');
   });
+  it('folguista: 6 dias sem folga, 44h e noite seguida de manhã não bloqueiam; só o limite do dia (e a folha marca "folguista")', async () => {
+    const L = `orgs/${org}/lojas/${loja1}`;
+    await db.doc(`${L}/config/atual`).update({ turnos: [
+      { id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 },
+      { id: 'noite', nome: 'Noite', codigo: 'N', inicio: '14:00', fim: '22:20', pausaMin: 60 },
+      { id: 'longo', nome: 'Longo', codigo: 'L', inicio: '06:00', fim: '16:00', pausaMin: 60 },
+    ] });
+    await db.doc(`${L}/colaboradores/zeca`).set({
+      nome: 'Zeca Lima', funcao: 'Caixa', setor: '', turnoPadrao: '', sexo: 'M', consentimentoWhatsApp: false, ativo: true, historicoLojas: [], tipo: 'folguista',
+    });
+    const Z = (turnoId: string) => ({ tipo: 'TURNO', turnoId, setorId: 'geral' });
+    await rascunho(loja1, SEMANA, { ana: cincoDias, zeca: [Z('noite'), Z('manha'), Z('manha'), Z('manha'), Z('manha'), Z('manha'), F] }); // domingo a loja não abre
+    const r = await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA });
+    const pub = (await db.doc(`${L}/publicacoes/${r.publicacaoId}`).get()).data();
+    expect(pub?.folha.pessoas.zeca).toEqual({ nome: 'Zeca Lima', funcao: 'Caixa', setor: '', folguista: true });
+    expect(pub?.linhas.zeca[0]).toEqual(Z('noite'));
+    // Turno de 9h num dia: o limite do dia bloqueia também para o folguista.
+    await rascunho(loja1, '2027-01-11', { zeca: [Z('longo'), F, F, F, F, F, F] });
+    const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2027-01-11' }), 'failed-precondition', 'corrigir antes de publicar');
+    expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(['limite-diario']);
+  });
   it('recusa semana de 44h que vem do horário do turno (8h48 por dia), e aceita depois de ajustar', async () => {
     const config = db.doc(`orgs/${org}/lojas/${loja1}/config/atual`);
     const turno = (fim: string) => config.update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim, pausaMin: 60 }] });

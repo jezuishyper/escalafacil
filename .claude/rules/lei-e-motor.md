@@ -36,6 +36,7 @@ Esses valores vivem na caixa **Regras** (pacotes com vigência), nunca fixos no 
 - O servidor roda o mesmo motor para recusar publicar fora da lei (limite semanal e diário, intervalo, 11h entre jornadas) e para aprovar cobertura nas duas lojas.
 - O motor tem de ser compilado antes do typecheck dos outros pacotes (`npm run build -w packages/motor`): eles importam o `dist/`.
 - Férias só da caixa Férias (ou do retrato da semana publicada): `comFerias` tira a marca `ferias` que vier na linha gravada antes de marcar os dias (achado 2.1 da auditoria).
+- **Folguista** (`Colaborador.folguista`, vindo de `tipo: 'folguista'` no banco): autônomo, contrato por dia. `montar` não o escala (o que o gestor escalou fica) e a correção não o escala em outros dias. `validar` usa `validarFolguista` (`regras.ts`): só loja fechada/feriado fechado e o limite de horas do dia (somando outras lojas); sem 5x2, limite semanal, folgas, domingo, dias seguidos nem descanso entre jornadas. Conta no mínimo pelo setor do dia (`setorNoDia` em `contexto.ts`: `Celula.setorId` ou o setor do cadastro). Testes: `packages/motor/testes/folguista.test.ts`.
 - O validador único de CPF também mora aqui (`packages/motor/src/cpf.ts`); as regras do banco repetem a mesma conta (ver o módulo das regras do banco).
 
 ## Pendências da lei

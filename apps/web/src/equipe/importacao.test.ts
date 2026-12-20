@@ -372,3 +372,41 @@ describe('turno da planilha: pelo código, pelo nome, ou recusado quando é amb�
     expect(modeloCsv(cfg).split('\r\n')[1]).toContain(';Caixa;T1;');
   });
 });
+
+describe('coluna Tipo: fixa ou folguista', () => {
+  it('Folguista (ou Extra, Diarista) entra como folguista, sem setor nem turno obrigatórios; vazio é fixa', () => {
+    const r = interpretar(lerCsv([
+      'Nome;Função;Setor;Turno;Tipo',
+      'Zeca Lima;Operador de caixa;;;Folguista',
+      'Lia Souza;Repositora;Caixa;T;extra',
+      'Ana Fixa;Caixa;Caixa;;',
+      'Dora;Caixa;Caixa;;Temporária',
+    ].join('\n')), config);
+    expect(r.linhas.map(l => [l.nome, l.tipo, l.setor, l.turnoPadrao])).toEqual([
+      ['Zeca Lima', 'folguista', '', ''], ['Lia Souza', 'folguista', 'cx', 't'], ['Ana Fixa', undefined, 'cx', 'm'],
+    ]);
+    expect(r.erros).toEqual([{ linha: 5, mensagem: 'Tipo "Temporária" não reconhecido. Use Fixa ou Folguista (ou deixe em branco para fixa).' }]);
+    const { gravacoes } = importar(lerCsv('Nome;Função;Setor;Tipo\nZeca Lima;Operador de caixa;;Folguista\nAna Fixa;Caixa;Caixa;\n'), []);
+    expect(gravacoes.map(g => [g.dados.nome, g.dados.tipo, g.dados.setor])).toEqual([['Zeca Lima', 'folguista', ''], ['Ana Fixa', 'fixa', 'cx']]);
+  });
+
+  it('fixa sem setor continua recusada (só o folguista pode ficar sem setor)', () => {
+    const r = interpretar(lerCsv('Nome;Função;Setor;Tipo\nAna;Caixa;;Fixa\n'), config);
+    expect(r.erros).toEqual([{ linha: 2, mensagem: 'Falta o setor. (Só o folguista pode ficar sem setor: escreva Folguista na coluna Tipo.)' }]);
+  });
+
+  it('atualizar: a coluna muda o tipo; vazia ou ausente, o tipo de antes fica', () => {
+    const zeca: Existente = { id: 'z', dados: { nome: 'Zeca Lima', funcao: 'Operador de caixa', setor: 'cx', turnoPadrao: 'm', sexo: 'M', consentimentoWhatsApp: false, ativo: true, historicoLojas: [], tipo: 'folguista' } };
+    const ana: Existente = { id: 'a', dados: { nome: 'Ana Souza', funcao: 'Caixa', setor: 'cx', turnoPadrao: 'm', sexo: 'F', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] } };
+    const r = planejar(interpretar(lerCsv('Nome;Função;Setor;Turno;Sexo;Tipo\nZeca Lima;Operador de caixa;Caixa;M;M;\nAna Souza;Caixa;Caixa;M;F;Folguista\n'), config).linhas, [zeca, ana]);
+    expect(r.map(i => [i.tipo, 'mudancas' in i ? i.mudancas : []])).toEqual([['igual', []], ['atualizar', ['passa a folguista']]]);
+    const { gravacoes } = gravacoesDaImportacao(r, [zeca, ana], {});
+    expect(gravacoes.map(g => [g.id, g.dados.tipo])).toEqual([['a', 'folguista']]);
+    const semColuna = planejar(interpretar(lerCsv('Nome;Função;Setor;Turno;Sexo\nZeca Lima;Operador de caixa;Caixa;M;M\n'), config).linhas, [zeca]);
+    expect(semColuna[0]?.tipo).toBe('igual');
+  });
+
+  it('o modelo tem a coluna Tipo no fim (os títulos antigos não mudam de lugar)', () => {
+    expect(TITULOS).toEqual(['Nome', 'Função', 'Setor', 'Turno', 'Sexo', 'Celular', 'CPF', 'Tipo']);
+  });
+});

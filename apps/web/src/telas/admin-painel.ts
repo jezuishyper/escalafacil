@@ -127,7 +127,7 @@ export function telaEmpresasAdmin(): Tela {
       return `${topo}
         <div class="stack">
           <label class="field busca">${ICONE.busca}<span class="sr">Buscar empresa</span>
-            <input id="buscaEmpresa" class="in" type="search" placeholder="Buscar pelo nome" value="${esc(f.busca)}" data-mudar="buscar" autocomplete="off" /></label>
+            <input id="buscaEmpresa" data-ao-vivo class="in" type="search" placeholder="Buscar pelo nome" value="${esc(f.busca)}" data-mudar="buscar" autocomplete="off" /></label>
           <div class="filtros" role="group" aria-label="Filtrar por situação">
             <button type="button" class="chip" aria-pressed="${!f.status}" data-acao="status" data-status="">Todas <small>${todas.length}</small></button>
             ${ORDEM.filter(x => conta(x)).map(x => `<button type="button" class="chip" aria-pressed="${f.status === x}" data-acao="status" data-status="${x}">${STATUS[x].rotulo} <small>${conta(x)}</small></button>`).join('')}

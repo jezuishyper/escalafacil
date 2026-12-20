@@ -40,4 +40,4 @@ Manter a identidade do legado: cores `--pine #063729`, `--pine2 #0E4636`, `--lim
 
 ## Conexão e testes
 - `src/dados/firebase.ts`: nenhuma chave no código. No ar, a configuração vem de `/__/firebase/init.json` (Hosting); na máquina (`npm run dev`), o app usa os emuladores com o projeto `demo-escalafacil`.
-- Testes do app: `npm test -w apps/web` (vitest, só funções puras, sem emulador).
+- Testes do app: `npm test -w apps/web` (vitest, funções puras e, com `// @vitest-environment jsdom`, o núcleo da tela em `src/app/digitacao.test.ts`; sem emulador).

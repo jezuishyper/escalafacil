@@ -132,11 +132,15 @@ service cloud.firestore {
             && lojaAtiva(org, loja)
             && request.resource.data.keys().hasOnly([
               'dias', 'turnos', 'modo', 'setores', 'feriados', 'turnosArquivados',
-              'pacoteRegras', 'anteciparFase40h', 'convencao', 'historico'])
+              'pacoteRegras', 'anteciparFase40h', 'convencao', 'historico', 'datasEspeciais'])
             && request.resource.data.dias is list && request.resource.data.dias.size() == 7
             && request.resource.data.turnos is list && request.resource.data.turnos.size() <= 20
             && request.resource.data.setores is list && request.resource.data.setores.size() <= 50
-            && request.resource.data.modo in ['unico', 'turnos'];
+            && request.resource.data.modo in ['unico', 'turnos']
+            // Datas especiais (mínimo de cada setor num dia): opcional, lista de até 60. Como nos setores, as
+            // regras não percorrem os itens da lista: o app confere cada um (mínimos de 0 a 50).
+            && (!('datasEspeciais' in request.resource.data)
+              || (request.resource.data.datasEspeciais is list && request.resource.data.datasEspeciais.size() <= 60));
         }
 
         match /colaboradores/{colab} {

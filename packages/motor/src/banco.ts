@@ -49,6 +49,8 @@ export function retratoDaConfig(config: ConfigDoBanco, semana: string, linhas: L
     turnosArquivados: (config.turnosArquivados ?? []).filter(t => usados.has(t.id)),
     anteciparFase40h: !!config.anteciparFase40h,
     historico: (config.historico ?? []).filter(v => v.ate > semana),
+    // Só as datas especiais da semana, e só se a loja tiver o campo (sem ele, o retrato fica como antes).
+    ...(config.datasEspeciais ? { datasEspeciais: config.datasEspeciais.filter(x => x.data >= semana && x.data <= somarDias(semana, 6)) } : {}),
     ferias,
   };
 }
@@ -89,6 +91,7 @@ export function paraEntrada(
       turnosArquivados: config.turnosArquivados ?? [],
       versoes: (config.historico ?? []).map(v => ({ ate: v.ate, dias: v.dias, turnos: v.turnos, modo: v.modo })),
       anteciparFase40h: !!config.anteciparFase40h,
+      ...(config.datasEspeciais?.length ? { datasEspeciais: config.datasEspeciais } : {}),
     },
     // Os feriados da configuração já são os da loja, com a regra escolhida para cada um.
     feriados: (config.feriados ?? []).map(f => ({ id: f.id, data: f.data, nome: f.nome, abrangencia: f.abrangencia, regra: f.regra })),

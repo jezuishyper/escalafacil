@@ -134,7 +134,18 @@ export type Loja = {
 
 export type DiaFuncionamento = { dia: number; aberto: boolean; inicio: Horario; fim: Horario };
 export type Turno = { id: string; nome: string; codigo: string; inicio: Horario; fim: Horario; pausaMin: number; cor?: string; base?: string };
-export type Setor = { id: string; nome: string; minimo: number; modoMinimo: 'dia' | 'turno' };
+/** Dia da semana pela sigla, de segunda (`seg`) a domingo (`dom`). */
+export type DiaSigla = 'seg' | 'ter' | 'qua' | 'qui' | 'sex' | 'sab' | 'dom';
+/**
+ * `minimoPorDia`: mínimo diferente em alguns dias da semana (ex.: { sab: 3, ter: 0 }); dia sem valor
+ * usa o `minimo`. Sem o campo, todos os dias usam o `minimo` (como antes).
+ */
+export type Setor = { id: string; nome: string; minimo: number; modoMinimo: 'dia' | 'turno'; minimoPorDia?: Partial<Record<DiaSigla, number>> };
+/**
+ * Data especial (ex.: véspera de Natal): o mínimo de cada setor naquele dia. Setor sem valor segue a
+ * regra normal (dia da semana, depois o mínimo). Não muda feriado nem horário de funcionamento.
+ */
+export type DataEspecial = { data: DataIso; nome: string; minimos: Record<string, number> };
 export type RegraFeriado = 'CLOSED' | 'OPEN_COMP' | 'OPEN_NORMAL';
 export type FeriadoDaLoja = { id: string; data: DataIso; nome: string; regra: RegraFeriado; abrangencia: 'NACIONAL' | 'ESTADUAL' | 'MUNICIPAL' };
 
@@ -152,6 +163,8 @@ export type ConfigLoja = {
   convencao?: string;
   /** Versões anteriores de dias, turnos e modo (até a data `ate`). */
   historico: { ate: DataIso; dias: DiaFuncionamento[]; turnos: Turno[]; modo: 'unico' | 'turnos' }[];
+  /** Datas com mínimos próprios por setor (até 60). Sem o campo = nenhuma. */
+  datasEspeciais?: DataEspecial[];
 };
 
 export type Sexo = 'M' | 'F' | '';
@@ -195,7 +208,7 @@ export type DocumentoColaborador = { cpf?: string; telefone?: string };
  * turno, horário, mínimo ou feriado em Loja depois não mexe no que já foi publicado.
  * turnosArquivados: só os que a semana usa. historico: só as versões que tocam a semana.
  */
-export type RetratoDaConfig = Pick<ConfigLoja, 'dias' | 'turnos' | 'modo' | 'setores' | 'feriados' | 'turnosArquivados' | 'anteciparFase40h' | 'historico'> & {
+export type RetratoDaConfig = Pick<ConfigLoja, 'dias' | 'turnos' | 'modo' | 'setores' | 'feriados' | 'turnosArquivados' | 'anteciparFase40h' | 'historico' | 'datasEspeciais'> & {
   /** colaboradorId → dias (0 a 6) de férias na semana, como estavam ao publicar. Só enquanto está publicada. */
   ferias?: Record<string, number[]>;
 };

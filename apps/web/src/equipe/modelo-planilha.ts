@@ -56,7 +56,16 @@ const COMO_PREENCHER: string[][] = [
   [CABECALHOS.setores[0], 'Sim', 'Nome do setor (ex.: Frente de caixa). É reconhecido pelo nome.'],
   [CABECALHOS.setores[1], 'Sim', 'Quantas pessoas o setor precisa, no mínimo (0 a 50).'],
   [CABECALHOS.setores[2], 'Não', '"por dia" (conta quem trabalha no dia) ou "por turno" (cada turno precisa de gente; só com 2 turnos ou mais). Em branco = por dia.'],
+  [CABECALHOS.diasDoSetor.join(', '), 'Não', 'Mínimo do setor naquele dia da semana (0 a 50), quando é diferente do Mínimo (ex.: Sáb 3, Ter 0). Em branco = vale o Mínimo. Sem essas colunas, o mínimo por dia da semana fica como está.'],
   ['', '', 'Setor que sair da planilha: sem ninguém, sai; com pessoas, fica como está (mude as pessoas de setor antes).'],
+  [],
+  ['Aba Loja – datas especiais (opcional; ex.: véspera de Natal)'],
+  ['Coluna', 'Precisa?', 'Como preencher'],
+  [CABECALHOS.datas[0], 'Sim', 'O dia (ex.: 24/12/2026). Repita a data numa linha para cada setor.'],
+  [CABECALHOS.datas[1], 'Sim', 'Nome da data (ex.: Véspera de Natal). Basta numa das linhas da data.'],
+  [CABECALHOS.datas[2], 'Sim*', 'Setor da aba Loja (pelo nome). *Setor que não estiver nas linhas da data segue a regra normal.'],
+  [CABECALHOS.datas[3], 'Sim*', 'Quantas pessoas o setor precisa nesse dia (0 a 50). Vale mais que o mínimo do dia da semana e que o Mínimo.'],
+  ['', '', 'A data especial não muda feriado nem horário de funcionamento. Com esta parte na planilha, ela é a lista inteira: a data que não estiver aqui sai. Sem a parte (títulos apagados), as datas ficam como estão.'],
   [],
   ['Aba Equipe'],
   ['Coluna', 'Precisa?', 'Como preencher'],
@@ -80,13 +89,13 @@ const COMO_PREENCHER: string[][] = [
   ['• Não mande esta planilha por grupos abertos: ela tem dados pessoais da equipe.'],
 ];
 
-export type DadosDoModelo = { nomeLoja?: string; config?: Pick<ConfigLoja, 'dias' | 'turnos' | 'setores' | 'modo'> | null };
+export type DadosDoModelo = { nomeLoja?: string; config?: Pick<ConfigLoja, 'dias' | 'turnos' | 'setores' | 'modo' | 'datasEspeciais'> | null };
 
 /** Monta a planilha (recebe a biblioteca para não carregá-la no app sem precisar). Sem loja: a versão em branco. */
 export function planilhaModelo(XLSX: typeof Xlsx, dados: DadosDoModelo = {}): Xlsx.WorkBook {
   const wb = XLSX.utils.book_new();
   const loja = XLSX.utils.aoa_to_sheet(abaLoja(dados.nomeLoja ?? '', dados.config ?? null));
-  loja['!cols'] = [{ wch: 22 }, { wch: 22 }, { wch: 12 }, { wch: 12 }, { wch: 12 }];
+  loja['!cols'] = [{ wch: 22 }, { wch: 22 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }];
   XLSX.utils.book_append_sheet(wb, loja, ABAS[0]);
   const equipe = XLSX.utils.aoa_to_sheet([[...TITULOS]]);
   equipe['!cols'] = [{ wch: 34 }, { wch: 24 }, { wch: 20 }, { wch: 10 }, { wch: 8 }, { wch: 18 }, { wch: 16 }, { wch: 12 }];

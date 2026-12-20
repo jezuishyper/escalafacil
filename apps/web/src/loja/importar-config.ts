@@ -1,15 +1,17 @@
-// Importar a CONFIGURAÇÃO da loja por planilha (aba "Loja"): horário de funcionamento, turnos e setores.
+// Importar a CONFIGURAÇÃO da loja por planilha (aba "Loja"): horário de funcionamento, turnos, setores
+// (com o mínimo por dia da semana, opcional) e as datas especiais (mínimo de cada setor num dia).
 // Tudo puro: ler a aba, conferir, reconhecer o que já existe e montar a configuração nova com a prévia.
 // A tela Loja mostra a prévia e só grava ao confirmar (passando por configParaSalvar e configParaGravar).
 // - Turno é reconhecido pelo código e, se não achar, pelo nome (também entre os arquivados, que voltam).
 // - Setor é reconhecido pelo nome.
 // - Importar de novo nunca apaga turno nem setor com pessoas: o turno que sai vai para os arquivados
 //   (as escalas antigas continuam com ele) e o setor com pessoas fica como está.
-import { conferirTurno, NOMES_DIAS_COMPLETOS, type PacoteRegras } from '@escalafacil/motor';
-import type { ConfigLoja, DiaFuncionamento, Setor, Turno } from '@escalafacil/tipos';
+import { conferirTurno, NOMES_DIAS_COMPLETOS, type DiaSigla, type PacoteRegras } from '@escalafacil/motor';
+import type { ConfigLoja, DataEspecial, DiaFuncionamento, Setor, Turno } from '@escalafacil/tipos';
 import { normalizar } from '../equipe/importacao.js';
 import { CODIGO_MAX, conferirCodigos, normalizarCodigo } from './codigo-turno.js';
 import { horarioSugerido } from './horario-loja.js';
+import { MAX_DATAS_ESPECIAIS, MAX_MINIMO, resumoDosDias, ROTULOS_DOS_DIAS, SIGLAS } from './minimos-do-dia.js';
 
 export const MAX_TURNOS = 4;
 const MAX_SETORES = 30;
@@ -20,8 +22,13 @@ export const CABECALHOS = {
   horario: ['Dia', 'Abre', 'Fecha', 'Fechado'],
   turnos: ['Código', 'Nome', 'Entrada', 'Saída', 'Pausa (min)'],
   setores: ['Setor', 'Mínimo', 'Tipo de mínimo'],
+  /** Colunas opcionais da parte SETORES, depois das três acima: o mínimo em cada dia da semana (em branco = o Mínimo). */
+  diasDoSetor: SIGLAS.map(d => ROTULOS_DOS_DIAS[d]),
+  datas: ['Data', 'Nome', 'Setor', 'Mínimo'],
 } as const;
-export const TITULOS_DAS_PARTES = { horario: 'HORÁRIO DE FUNCIONAMENTO', turnos: `TURNOS (de 1 a ${MAX_TURNOS})`, setores: 'SETORES' } as const;
+export const TITULOS_DAS_PARTES = {
+  horario: 'HORÁRIO DE FUNCIONAMENTO', turnos: `TURNOS (de 1 a ${MAX_TURNOS})`, setores: 'SETORES', datas: 'DATAS ESPECIAIS',
+} as const;
 export const LINHA_TODOS = 'Todos os dias';
 
 /**
@@ -32,6 +39,8 @@ export const POSICOES = {
   horarioCab: 5, todos: 6, primeiroDia: 7,
   turnosTitulo: 15, turnosCab: 16, turnos: [17, 17 + MAX_TURNOS - 1] as const,
   setoresTitulo: 22, setoresCab: 23, setores: [24, 24 + MAX_SETORES - 1] as const,
+  /** Datas especiais: depois dos setores (uma linha por data e setor; a lista não tem tamanho fixo). */
+  datasTitulo: 24 + MAX_SETORES + 1, datasCab: 24 + MAX_SETORES + 2,
 };
 
 const SINONIMOS = {
@@ -47,7 +56,28 @@ const SINONIMOS = {
   setor: ['setor', 'nome do setor'],
   minimo: ['minimo', 'minimo de pessoas', 'minimo (pessoas)'],
   tipoMinimo: ['tipo de minimo', 'tipo do minimo', 'contar', 'minimo por'],
+  data: ['data', 'data especial'],
 };
+
+/** Título de coluna de dia da semana na parte SETORES ("Sáb", "sabado", "Sábado", "Segunda-feira") → sigla. */
+function diaDoTitulo(texto: string): DiaSigla | null {
+  const v = normalizar(texto).replace(/-feira$/, '').replace(/\.$/, '');
+  const nomes: Record<string, DiaSigla> = { segunda: 'seg', terca: 'ter', quarta: 'qua', quinta: 'qui', sexta: 'sex', sabado: 'sab', domingo: 'dom' };
+  return SIGLAS.find(d => d === v) ?? nomes[v] ?? null;
+}
+
+/** "24/12/2026", "24/12/26", "2026-12-24", "24-12-2026" → "2026-12-24". Data que não existe → null. */
+export function lerData(texto: string): string | null {
+  const v = texto.trim();
+  const br = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/.exec(v);
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v);
+  const [a, m, d] = iso ? [Number(iso[1]), Number(iso[2]), Number(iso[3])] : br ? [Number(br[3]) + (br[3]?.length === 2 ? 2000 : 0), Number(br[2]), Number(br[1])] : [0, 0, 0];
+  if (!a) return null;
+  const data = `${a}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const t = Date.parse(`${data}T12:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === data ? data : null;
+}
+const dataBr = (iso: string) => iso.split('-').reverse().join('/');
 
 /** "07:00", "7:00", "7h", "7h30", "0700", "07:00:00" → "07:00". Inválido → null. */
 export function lerHora(texto: string): string | null {
@@ -72,34 +102,45 @@ const ehLinhaTodos = (texto: string) => ['todos os dias', 'todos', 'mesmo horari
 
 // ---------- leitura ----------
 export type LinhaTurno = { linha: number; codigo: string; nome: string; inicio: string; fim: string; pausaMin: number };
-export type LinhaSetor = { linha: number; nome: string; minimo: number; modoMinimo: Setor['modoMinimo'] };
+/**
+ * `dias`: só os dias cuja coluna está na planilha; número = mínimo do dia, null = em branco (vale o
+ * Mínimo). Coluna de dia ausente = esse dia fica como está no setor.
+ */
+export type LinhaSetor = { linha: number; nome: string; minimo: number; modoMinimo: Setor['modoMinimo']; dias: Partial<Record<DiaSigla, number | null>> };
+/** Uma data especial lida: o setor pelo nome, como veio da planilha. */
+export type DataLida = { linha: number; data: string; nome: string; minimos: { linha: number; setor: string; minimo: number }[] };
 /** O que a aba traz. Parte ausente (undefined) = fica como está na loja. */
-export type ConfigLida = { dias?: DiaFuncionamento[]; turnos?: LinhaTurno[]; setores?: LinhaSetor[] };
+export type ConfigLida = { dias?: DiaFuncionamento[]; turnos?: LinhaTurno[]; setores?: LinhaSetor[]; datas?: DataLida[] };
 
-type Parte = 'horario' | 'turnos' | 'setores';
+type Parte = 'horario' | 'turnos' | 'setores' | 'datas';
+const CHAVE_DA_PARTE = { horario: 'dias', turnos: 'turnos', setores: 'setores', datas: 'datas' } as const;
+const NOME_DA_PARTE = { horario: 'horário', turnos: 'turnos', setores: 'setores', datas: 'datas especiais' } as const;
 const colunasDe = (cab: string[]) => {
   const achar = (nomes: string[]) => cab.findIndex(c => nomes.includes(c));
   return {
     dia: achar(SINONIMOS.dia), abre: achar(SINONIMOS.abre), fecha: achar(SINONIMOS.fecha), fechado: achar(SINONIMOS.fechado),
     codigo: achar(SINONIMOS.codigo), nome: achar(SINONIMOS.nome), entrada: achar(SINONIMOS.entrada), saida: achar(SINONIMOS.saida), pausa: achar(SINONIMOS.pausa),
     setor: achar(SINONIMOS.setor), minimo: achar(SINONIMOS.minimo), tipoMinimo: achar(SINONIMOS.tipoMinimo),
+    data: achar(SINONIMOS.data),
+    diasDoSetor: cab.flatMap((c, i) => { const d = diaDoTitulo(c); return d ? [{ dia: d, i }] : []; }),
   };
 };
 function parteDoCabecalho(cels: string[]): Parte | null {
   const c = colunasDe(cels.map(normalizar));
   if (c.dia === 0 && c.abre >= 0 && c.fecha >= 0) return 'horario';
   if (c.codigo >= 0 && c.entrada >= 0 && c.saida >= 0) return 'turnos';
+  if (c.data === 0 && c.setor >= 0 && c.minimo >= 0) return 'datas';
   if (c.setor === 0 && c.minimo >= 0) return 'setores';
   return null;
 }
 const ehTitulo = (cels: string[]) => {
   const v = normalizar(cels[0] ?? '');
-  return cels.slice(1).every(x => !x.trim()) && (v.startsWith('horario de funcionamento') || v === 'turnos' || v.startsWith('turnos (') || v === 'setores');
+  return cels.slice(1).every(x => !x.trim()) && (v.startsWith('horario de funcionamento') || v === 'turnos' || v.startsWith('turnos (') || v === 'setores' || v.startsWith('datas especiais'));
 };
 
 /**
  * Lê a aba "Loja": cada parte começa na linha dos títulos dela (Dia/Abre/Fecha, Código/Entrada/Saída,
- * Setor/Mínimo) e vai até a próxima parte. Linhas em branco são puladas. Os erros dizem a linha.
+ * Setor/Mínimo, Data/Nome/Setor/Mínimo) e vai até a próxima parte. Linhas em branco são puladas. Os erros dizem a linha.
  */
 export function lerAbaLoja(tabela: string[][]): { lida: ConfigLida; erros: string[] } {
   const erros: string[] = [];
@@ -107,14 +148,14 @@ export function lerAbaLoja(tabela: string[][]): { lida: ConfigLida; erros: strin
   tabela.forEach((cels, i) => { const p = parteDoCabecalho(cels); if (p) cabecalhos.push({ parte: p, i }); });
   const lida: ConfigLida = {};
   if (!cabecalhos.length) {
-    return { lida, erros: ['A aba "Loja" precisa de pelo menos uma das partes: horário (títulos Dia, Abre, Fecha, Fechado), turnos (Código, Nome, Entrada, Saída, Pausa (min)) ou setores (Setor, Mínimo, Tipo de mínimo). Baixe o modelo na tela Equipe para ver o formato.'] };
+    return { lida, erros: ['A aba "Loja" precisa de pelo menos uma das partes: horário (títulos Dia, Abre, Fecha, Fechado), turnos (Código, Nome, Entrada, Saída, Pausa (min)), setores (Setor, Mínimo, Tipo de mínimo) ou datas especiais (Data, Nome, Setor, Mínimo). Baixe o modelo na tela Equipe para ver o formato.'] };
   }
   cabecalhos.forEach(({ parte, i }, k) => {
     const fim = cabecalhos[k + 1]?.i ?? tabela.length;
     const col = colunasDe((tabela[i] ?? []).map(normalizar));
     const linhas = tabela.slice(i + 1, fim).map((cels, j) => ({ cels, linha: i + j + 2 })).filter(({ cels }) => cels.some(c => c.trim()) && !ehTitulo(cels));
     const v = (cels: string[], c: number) => (c >= 0 ? (cels[c] ?? '').trim() : '');
-    if (lida[parte === 'horario' ? 'dias' : parte]) { erros.push(`Linha ${i + 1}: a parte de ${parte === 'horario' ? 'horário' : parte} aparece duas vezes. Deixe só uma.`); return; }
+    if (lida[CHAVE_DA_PARTE[parte]]) { erros.push(`Linha ${i + 1}: a parte de ${NOME_DA_PARTE[parte]} aparece duas vezes. Deixe só uma.`); return; }
 
     if (parte === 'horario') {
       let todos: { inicio: string; fim: string } | null = null;
@@ -189,6 +230,36 @@ export function lerAbaLoja(tabela: string[][]): { lida: ConfigLida; erros: strin
       return;
     }
 
+    if (parte === 'datas') {
+      // Uma linha por data e setor. A mesma data em várias linhas (uma por setor); o nome basta numa delas.
+      const datas: DataLida[] = [];
+      for (const { cels, linha } of linhas) {
+        const dataTexto = v(cels, col.data), nome = v(cels, col.nome).replace(/\s+/g, ' '), setor = v(cels, col.setor).replace(/\s+/g, ' '), minimoTexto = v(cels, col.minimo);
+        const p: string[] = [];
+        const data = lerData(dataTexto);
+        if (!dataTexto) p.push('preencha a data (ex.: 24/12/2026)');
+        else if (!data) p.push(`a data "${dataTexto}" não existe ou não está no formato 24/12/2026`);
+        if (nome.length > 60) p.push('nome com mais de 60 letras');
+        const minimo = minimoTexto === '' ? null : Number(minimoTexto.replace(',', '.'));
+        if (minimo !== null && (!Number.isInteger(minimo) || minimo < 0 || minimo > MAX_MINIMO)) p.push(`mínimo "${minimoTexto}" inválido: escreva quantas pessoas, de 0 a ${MAX_MINIMO}, ou deixe em branco`);
+        if (minimo !== null && !setor) p.push('preencha o setor desse mínimo');
+        if (p.length || !data) { erros.push(`Linha ${linha} (data especial ${nome || dataTexto || 'sem data'}): ${p.join('; ')}.`); continue; }
+        let x = datas.find(y => y.data === data);
+        if (!x) { x = { linha, data, nome, minimos: [] }; datas.push(x); }
+        if (nome && x.nome && normalizar(nome) !== normalizar(x.nome)) { erros.push(`Linha ${linha}: a data ${dataBr(data)} já tem o nome "${x.nome}" (linha ${x.linha}). Use o mesmo nome ou deixe em branco.`); continue; }
+        if (nome && !x.nome) x.nome = nome;
+        if (setor && minimo !== null) {
+          const repetida = x.minimos.find(m => normalizar(m.setor) === normalizar(setor));
+          if (repetida) { erros.push(`Linha ${linha}: o setor "${setor}" já tem mínimo na data ${dataBr(data)} (linha ${repetida.linha}).`); continue; }
+          x.minimos.push({ linha, setor, minimo });
+        }
+      }
+      datas.filter(x => !x.nome).forEach(x => erros.push(`Data especial ${dataBr(x.data)} (linha ${x.linha}): escreva o nome (ex.: Véspera de Natal).`));
+      if (datas.length > MAX_DATAS_ESPECIAIS) erros.push(`Datas especiais: no máximo ${MAX_DATAS_ESPECIAIS} (veio ${datas.length}). Tire as que já passaram.`);
+      lida.datas = datas;
+      return;
+    }
+
     const setores: LinhaSetor[] = [];
     for (const { cels, linha } of linhas) {
       const nome = v(cels, col.setor).replace(/\s+/g, ' '), minimoTexto = v(cels, col.minimo), tipo = normalizar(v(cels, col.tipoMinimo));
@@ -199,8 +270,15 @@ export function lerAbaLoja(tabela: string[][]): { lida: ConfigLida; erros: strin
       if (!Number.isInteger(minimo) || minimo < 0 || minimo > 50) p.push(`mínimo "${minimoTexto}" inválido: escreva quantas pessoas, de 0 a 50`);
       const modoMinimo = ['', 'dia', 'por dia'].includes(tipo) ? 'dia' : ['turno', 'por turno'].includes(tipo) ? 'turno' : null;
       if (!modoMinimo) p.push('no tipo de mínimo, escreva "por dia" ou "por turno"');
+      const dias: LinhaSetor['dias'] = {};
+      for (const { dia, i: c } of col.diasDoSetor) {
+        const t = v(cels, c);
+        const n = t === '' ? null : Number(t.replace(',', '.'));
+        if (n !== null && (!Number.isInteger(n) || n < 0 || n > MAX_MINIMO)) p.push(`mínimo de ${ROTULOS_DOS_DIAS[dia]} "${t}" inválido: de 0 a ${MAX_MINIMO}, ou em branco (vale o Mínimo)`);
+        dias[dia] = n;
+      }
       if (p.length) { erros.push(`Linha ${linha} (setor ${nome || 'sem nome'}): ${p.join('; ')}.`); continue; }
-      setores.push({ linha, nome, minimo, modoMinimo: modoMinimo ?? 'dia' });
+      setores.push({ linha, nome, minimo, modoMinimo: modoMinimo ?? 'dia', dias });
     }
     if (!setores.length && !erros.some(e => e.includes('(setor '))) erros.push('Setores: a parte de setores está vazia. Preencha pelo menos um setor, ou apague os títulos dessa parte para deixar os setores como estão.');
     lida.setores = setores;
@@ -240,6 +318,12 @@ export type MudancaDeSetor =
   | { tipo: 'tirado'; setor: Setor }
   /** Não está na planilha, mas tem pessoas: fica como está (nunca se apaga setor com gente). */
   | { tipo: 'mantido'; setor: Setor; pessoas: number };
+export type MudancaDeData =
+  | { tipo: 'novo'; data: DataEspecial }
+  | { tipo: 'igual'; data: DataEspecial }
+  | { tipo: 'alterado'; data: DataEspecial; mudancas: string[] }
+  /** Estava na loja e não está na planilha: sai. */
+  | { tipo: 'apagada'; data: DataEspecial };
 export type PlanoDaConfig = {
   /** A configuração como fica (antes do histórico e dos arquivados, que o configParaSalvar põe). */
   nova: ConfigLoja;
@@ -247,6 +331,8 @@ export type PlanoDaConfig = {
   dias: { dia: number; antes: string; depois: string }[];
   turnos: MudancaDeTurno[] | null;
   setores: MudancaDeSetor[] | null;
+  /** null = a planilha não traz a parte DATAS ESPECIAIS (ficam como estão). */
+  datas: MudancaDeData[] | null;
   modo: { antes: ConfigLoja['modo']; depois: ConfigLoja['modo'] } | null;
   nada: boolean;
 };
@@ -267,7 +353,27 @@ function mudancasDoSetor(antes: Setor, depois: Setor): string[] {
   if (antes.nome !== depois.nome) m.push(`nome ${antes.nome} → ${depois.nome}`);
   if (antes.minimo !== depois.minimo) m.push(`mínimo ${antes.minimo} → ${depois.minimo}`);
   if (antes.modoMinimo !== depois.modoMinimo) m.push(`conta ${antes.modoMinimo === 'turno' ? 'por turno' : 'por dia'} → ${depois.modoMinimo === 'turno' ? 'por turno' : 'por dia'}`);
+  if (resumoDosDias(antes) !== resumoDosDias(depois)) m.push(`por dia da semana ${resumoDosDias(antes) || '—'} → ${resumoDosDias(depois) || '—'}`);
   return m;
+}
+/** Mínimos da data por nome de setor (ex.: "Caixa 4, Açougue 2"). */
+export const textoDosMinimos = (x: DataEspecial, setores: Setor[]): string =>
+  Object.entries(x.minimos).map(([id, n]) => `${setores.find(s => s.id === id)?.nome ?? 'setor'} ${n}`).join(', ') || 'nenhum setor';
+function mudancasDaData(antes: DataEspecial, depois: DataEspecial, setoresAntes: Setor[], setoresDepois: Setor[]): string[] {
+  const m: string[] = [];
+  if (antes.nome !== depois.nome) m.push(`nome ${antes.nome} → ${depois.nome}`);
+  const a = textoDosMinimos(antes, setoresAntes), d = textoDosMinimos(depois, setoresDepois);
+  if (a !== d) m.push(`mínimos ${a} → ${d}`);
+  return m;
+}
+/** O mínimo por dia da semana do setor depois da planilha: só os dias com coluna mudam. Sem nenhum dia, sem o campo. */
+function diasDoSetorDepois(antes: Setor['minimoPorDia'], lidos: LinhaSetor['dias']): Setor['minimoPorDia'] {
+  const r: Partial<Record<DiaSigla, number>> = {};
+  for (const d of SIGLAS) {
+    const n = d in lidos ? lidos[d] : antes?.[d];
+    if (n !== null && n !== undefined) r[d] = n;
+  }
+  return Object.keys(r).length ? r : undefined;
 }
 
 /**
@@ -341,6 +447,8 @@ export function planejarConfig(
       vistos.set(k, l.linha);
       const achado = atual.setores.find(x => normalizar(x.nome) === k && !usados.has(x.id));
       const x: Setor = { id: achado?.id ?? opcoes.novoId('s'), nome: l.nome, minimo: l.minimo, modoMinimo: l.modoMinimo };
+      const porDia = diasDoSetorDepois(achado?.minimoPorDia, l.dias);
+      if (porDia) x.minimoPorDia = porDia;
       if (achado) usados.add(achado.id);
       novos.push(x);
       if (!achado) setores.push({ tipo: 'novo', setor: x });
@@ -349,9 +457,37 @@ export function planejarConfig(
     for (const x of atual.setores) {
       if (usados.has(x.id)) continue;
       const pessoas = ativos.filter(p => p.setor === x.id).length;
-      if (pessoas) { novos.push({ id: x.id, nome: x.nome, minimo: x.minimo, modoMinimo: x.modoMinimo }); setores.push({ tipo: 'mantido', setor: x, pessoas }); } else setores.push({ tipo: 'tirado', setor: x });
+      if (pessoas) { novos.push(JSON.parse(JSON.stringify(x)) as Setor); setores.push({ tipo: 'mantido', setor: x, pessoas }); } else setores.push({ tipo: 'tirado', setor: x });
     }
     nova.setores = novos;
+    // Setor que saiu também sai das datas especiais que ficam.
+    const ficam = new Set(novos.map(x => x.id));
+    nova.datasEspeciais?.forEach(x => { x.minimos = Object.fromEntries(Object.entries(x.minimos).filter(([id]) => ficam.has(id))); });
+  }
+
+  // Datas especiais: a parte da planilha é a lista inteira (a data que não estiver nela sai). O setor
+  // é achado pelo nome entre os setores como ficam.
+  let datas: MudancaDeData[] | null = null;
+  if (lida.datas) {
+    datas = [];
+    const novas: DataEspecial[] = [];
+    for (const l of lida.datas) {
+      const minimos: Record<string, number> = {};
+      for (const m of l.minimos) {
+        const setor = nova.setores.find(x => normalizar(x.nome) === normalizar(m.setor));
+        if (!setor) { erros.push(`Linha ${m.linha}: o setor "${m.setor}" não existe na loja (nem na parte SETORES da planilha).`); continue; }
+        minimos[setor.id] = m.minimo;
+      }
+      const x: DataEspecial = { data: l.data, nome: l.nome, minimos };
+      novas.push(x);
+      const antes = atual.datasEspeciais?.find(y => y.data === l.data);
+      if (!antes) datas.push({ tipo: 'novo', data: x });
+      else { const m = mudancasDaData(antes, x, atual.setores, nova.setores); datas.push(m.length ? { tipo: 'alterado', data: x, mudancas: m } : { tipo: 'igual', data: x }); }
+    }
+    for (const y of atual.datasEspeciais ?? []) if (!novas.some(x => x.data === y.data)) datas.push({ tipo: 'apagada', data: y });
+    novas.sort((a, b) => a.data.localeCompare(b.data));
+    if (novas.length) nova.datasEspeciais = novas;
+    else delete nova.datasEspeciais;
   }
 
   // Mínimo por turno só vale com 2 turnos ou mais (modoMinimoEfetivo no motor).
@@ -366,9 +502,10 @@ export function planejarConfig(
   const nada = !dias.length && !modo
     && (turnos ?? []).every(t => t.tipo === 'igual')
     && (setores ?? []).every(x => x.tipo === 'igual')
+    && (datas ?? []).every(x => x.tipo === 'igual')
     && JSON.stringify(nova.turnos.map(t => t.id)) === JSON.stringify(atual.turnos.map(t => t.id))
     && JSON.stringify(nova.setores.map(x => x.id)) === JSON.stringify(atual.setores.map(x => x.id));
-  return { plano: { nova, dias, turnos, setores, modo, nada }, erros: [] };
+  return { plano: { nova, dias, turnos, setores, datas, modo, nada }, erros: [] };
 }
 
 // ---------- modelo ----------
@@ -378,8 +515,8 @@ const SIM_NAO = (b: boolean) => (b ? 'Sim' : 'Não');
  * Aba "Loja" do modelo, já com a configuração atual da loja. As linhas seguem POSICOES (as listas da
  * aba Equipe apontam para elas). Sem configuração, vem um exemplo neutro para preencher.
  */
-export function abaLoja(nomeLoja: string, config: Pick<ConfigLoja, 'dias' | 'turnos' | 'setores' | 'modo'> | null): string[][] {
-  const linhas: string[][] = Array.from({ length: POSICOES.setores[1] }, () => []);
+export function abaLoja(nomeLoja: string, config: Pick<ConfigLoja, 'dias' | 'turnos' | 'setores' | 'modo' | 'datasEspeciais'> | null): string[][] {
+  const linhas: string[][] = Array.from({ length: POSICOES.datasCab }, () => []);
   const por = (n: number, l: string[]) => { linhas[n - 1] = l; };
   por(1, [`Configuração da loja${nomeLoja ? ` – ${nomeLoja}` : ''}`]);
   por(2, ['Preencha e importe na tela Loja > Importar configuração. O sistema mostra tudo antes de gravar. Veja a aba "Como preencher".']);
@@ -401,7 +538,17 @@ export function abaLoja(nomeLoja: string, config: Pick<ConfigLoja, 'dias' | 'tur
   por(POSICOES.turnosCab, [...CABECALHOS.turnos]);
   (config?.turnos ?? []).slice(0, MAX_TURNOS).forEach((t, i) => por(POSICOES.turnos[0] + i, [t.codigo, t.nome, t.inicio, t.fim, String(t.pausaMin)]));
   por(POSICOES.setoresTitulo, [TITULOS_DAS_PARTES.setores]);
-  por(POSICOES.setoresCab, [...CABECALHOS.setores]);
-  (config?.setores ?? []).slice(0, MAX_SETORES).forEach((x, i) => por(POSICOES.setores[0] + i, [x.nome, String(x.minimo), config?.modo === 'turnos' && x.modoMinimo === 'turno' ? 'por turno' : 'por dia']));
+  por(POSICOES.setoresCab, [...CABECALHOS.setores, ...CABECALHOS.diasDoSetor]);
+  (config?.setores ?? []).slice(0, MAX_SETORES).forEach((x, i) => por(POSICOES.setores[0] + i, [
+    x.nome, String(x.minimo), config?.modo === 'turnos' && x.modoMinimo === 'turno' ? 'por turno' : 'por dia',
+    ...SIGLAS.map(d => (x.minimoPorDia?.[d] === undefined ? '' : String(x.minimoPorDia[d]))),
+  ]));
+  por(POSICOES.datasTitulo, [`${TITULOS_DAS_PARTES.datas} (opcional: dia com mínimo diferente, uma linha por setor; setor fora da lista segue a regra normal)`]);
+  por(POSICOES.datasCab, [...CABECALHOS.datas]);
+  for (const x of [...(config?.datasEspeciais ?? [])].sort((a, b) => a.data.localeCompare(b.data))) {
+    const minimos = Object.entries(x.minimos).map(([id, n]) => [config?.setores.find(s => s.id === id)?.nome ?? '', n] as const).filter(([nome]) => nome);
+    if (!minimos.length) linhas.push([dataBr(x.data), x.nome, '', '']);
+    minimos.forEach(([nome, n]) => linhas.push([dataBr(x.data), x.nome, nome, String(n)]));
+  }
   return linhas;
 }

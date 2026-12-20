@@ -7,7 +7,7 @@ const copiar = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 /** Os campos que o banco aceita na configuração (firestore.rules, config/atual). Um teste confere as duas listas. */
 export const CAMPOS_DA_CONFIG = [
   'dias', 'turnos', 'modo', 'setores', 'feriados', 'turnosArquivados',
-  'pacoteRegras', 'anteciparFase40h', 'convencao', 'historico',
+  'pacoteRegras', 'anteciparFase40h', 'convencao', 'historico', 'datasEspeciais',
 ] as const satisfies readonly (keyof ConfigLoja)[];
 // Se um campo novo entrar em ConfigLoja sem entrar na lista (e nas regras), isto deixa de compilar.
 type Faltando = Exclude<keyof ConfigLoja, (typeof CAMPOS_DA_CONFIG)[number]>;
@@ -31,6 +31,8 @@ export function configParaGravar(c: ConfigLoja): ConfigLoja {
     anteciparFase40h: c.anteciparFase40h,
     convencao: c.convencao,
     historico: c.historico,
+    // Sem datas especiais, o campo não vai (a configuração fica como antes).
+    datasEspeciais: c.datasEspeciais?.length ? c.datasEspeciais : undefined,
   });
 }
 

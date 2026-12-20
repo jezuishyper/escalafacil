@@ -47,6 +47,14 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/;
 /** As linhas sem a versão, que muda a cada gravação confirmada e não aparece na tela. */
 const conteudo = (linhas: EstadoSemana['linhas']) => Object.entries(linhas).map(([id, l]) => [id, l.dias, l.ausencias]);
 const lista = (xs: string[]) => xs.join(', ').replace(/, ([^,]*)$/, ' e $1');
+/** Mínimo do setor que muda em algum dia aberto da semana (dia da semana ou data especial): " · sáb 3, qui 4". */
+function minimoQueMuda(dias: DiaDaLoja[], setor: Setor): string {
+  const outros = dias.flatMap((d, i) => (!d.fechado && (d.minimos[setor.id] ?? setor.minimo) !== setor.minimo ? [`${(NOMES_DIAS[i] ?? '').toLowerCase()} ${d.minimos[setor.id]}`] : []));
+  return outros.length ? ` · ${outros.join(', ')}` : '';
+}
+/** Mínimos do dia por setor, para a data especial (ex.: "Caixa 4, Açougue 2"). */
+const minimosDoDiaTexto = (dia: DiaDaLoja, nomes: Record<string, string>) =>
+  Object.entries(dia.minimos).map(([id, n]) => `${nomes[id] ?? 'setor'} ${n}`).join(', ');
 
 export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   const org = estado.org;
@@ -343,7 +351,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
           <thead><tr>
             <th scope="col">${legendaNoTopo ? `<span class="key">${turnosDaSemana.map(t => `<span><strong>${esc(t.nome)}</strong> ${t.inicio} às ${t.fim}</span>`).join('')}</span>` : '<span class="sr">Nome</span>'}</th>
             ${c.dias.map((d, i) => {
-              const tag = d.feriado && !d.fechado ? (d.feriadoQueConta ? '<small>Feriado</small>' : '<small class="muted">Feriado (normal)</small>') : '';
+              const tag = d.feriado && !d.fechado ? (d.feriadoQueConta ? '<small>Feriado</small>' : '<small class="muted">Feriado (normal)</small>')
+                : d.dataEspecial && !d.fechado ? `<small title="${esc(d.dataEspecial)}: mínimo próprio">${esc(d.dataEspecial)}</small>` : '';
               const fechado = estreito[i] ? ` title="${esc(`${d.feriado?.nome ?? NOMES_DIAS_COMPLETOS[i] ?? ''}: loja fechada`)}"` : '';
               return `<th scope="col" class="${se(d.data === estado.hoje, 'today')} ${se(estreito[i], 'fechado')}"${fechado}><span>${NOMES_DIAS[i] ?? ''}<b>${Number(d.data.slice(8))}</b></span>${tag}${estreito[i] ? `<small class="sr">${esc(d.feriado?.nome ?? '')} loja fechada</small>` : ''}</th>`;
             }).join('')}
@@ -352,7 +361,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
           ${setores.map(({ setor, equipe, extra }) => `
             <tbody>
               <tr class="sector">
-                <th scope="rowgroup"><h2>${esc(setor.nome)}</h2>${setor.id ? `${setor.minimo > 1 ? `${setor.minimo} pessoas` : '1 pessoa'} por ${c.dias[0]?.modoMinimo[setor.id] === 'turno' ? 'turno' : 'dia'}` : extra ? 'Autônomos, por dia. Só entram quando escalados' : ''}</th>
+                <th scope="rowgroup"><h2>${esc(setor.nome)}</h2>${setor.id ? `${setor.minimo > 1 ? `${setor.minimo} pessoas` : '1 pessoa'} por ${c.dias[0]?.modoMinimo[setor.id] === 'turno' ? 'turno' : 'dia'}${minimoQueMuda(c.dias, setor)}` : extra ? 'Autônomos, por dia. Só entram quando escalados' : ''}</th>
                 ${c.dias.map((dia, d) => {
                   const faltas = c.faltas.filter(f => f.setorId === setor.id && f.dia === d);
                   if (faltas.length) {
@@ -480,6 +489,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const o = opcoesDoDia(c, colab, d);
     const trabalhar = o.tituloTroca.startsWith('Trabalhar');
     return moldura(pessoa.nome, `${NOMES_DIAS_COMPLETOS[d] ?? ''}, ${diaMes(dia?.data ?? '')}: ${agora}`, `
+      ${dia?.dataEspecial && !dia.fechado ? `<div class="good">${esc(dia.dataEspecial)}: mínimo próprio do dia (${esc(minimosDoDiaTexto(dia, nomesDosSetores()))}).</div>` : ''}
       ${dia?.feriado?.regra === 'OPEN_COMP' ? `<div class="good">${esc(dia.feriado.nome)}. A loja abre, com adicional ou folga de compensação.</div>` : ''}
       ${dia?.fechado ? `<div class="alert">A loja está fechada neste dia${dia.feriado ? ` (${esc(dia.feriado.nome)})` : ''}. Marque folga para tirar o turno.</div>` : ''}
       ${o.trocas.length ? `<h3>${esc(o.tituloTroca)}</h3><div class="swap">${NOMES_DIAS.map((nome, x) => {

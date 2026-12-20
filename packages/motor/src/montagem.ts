@@ -4,7 +4,7 @@ import { abreNo, diaFechado, lojaNoDia, pacoteDaSemana, semanaVazia, setorNoDia,
 import { numeroDaSemana, somarDias } from './datas.js';
 import { comFerias, diasDeFerias } from './ferias.js';
 import { novasOcorrencias, semanasDesdeDomingo, validar } from './regras.js';
-import type { Celula, Colaborador, ConfigLoja, Linhas, Setor } from './tipos.js';
+import { SIGLAS_DOS_DIAS, type Celula, type Colaborador, type ConfigLoja, type DataEspecial, type Linhas, type Setor } from './tipos.js';
 
 /** Decide se um dia já escalado fica como está. */
 export type ManterDia = (cel: Celula, d: number) => boolean;
@@ -15,6 +15,34 @@ const manterPadrao: ManterDia = c => !!c.manual || c.tipo === 'AUSENCIA';
 export function modoMinimoEfetivo(loja: ConfigLoja, setor: Setor | undefined): 'turno' | 'dia' {
   return setor?.modoMinimo === 'turno' && loja.modo === 'turnos' && loja.turnos.length > 1 ? 'turno' : 'dia';
 }
+
+/** A data especial do dia, se houver. */
+export const dataEspecialNoDia = (loja: Pick<ConfigLoja, 'datasEspeciais'>, data: string): DataEspecial | undefined =>
+  loja.datasEspeciais?.find(x => x.data === data);
+
+/**
+ * Mínimo próprio do setor no dia, quando há um: data especial > dia da semana. Sem nenhum dos dois,
+ * undefined (vale o mínimo normal). `d`: 0 = segunda ... 6 = domingo.
+ */
+export function minimoProprioDoDia(loja: Pick<ConfigLoja, 'datasEspeciais'>, setor: Setor, data: string, d: number): number | undefined {
+  const especial = dataEspecialNoDia(loja, data)?.minimos[setor.id];
+  if (typeof especial === 'number') return especial;
+  const sigla = SIGLAS_DOS_DIAS[d];
+  const doDia = sigla ? setor.minimoPorDia?.[sigla] : undefined;
+  return typeof doDia === 'number' ? doDia : undefined;
+}
+
+/** Mínimo do setor no dia: data especial > dia da semana > mínimo normal. */
+export const minimoDoDia = (loja: Pick<ConfigLoja, 'datasEspeciais'>, setor: Setor, data: string, d: number): number =>
+  minimoProprioDoDia(loja, setor, data, d) ?? setor.minimo;
+
+/**
+ * Mínimo que a montagem persegue no dia. O mínimo normal zero vale 1 (como sempre foi: espalha a
+ * equipe pela semana); o mínimo próprio do dia (data especial ou dia da semana) vale como está, e zero
+ * diz que o dia não precisa de ninguém.
+ */
+const minimoNaMontagem = (loja: ConfigLoja, setor: Setor | undefined, segunda: string, d: number): number =>
+  (setor ? minimoProprioDoDia(loja, setor, somarDias(segunda, d), d) : undefined) ?? (setor?.minimo || 1);
 
 function semanaNoContexto(ctx: Contexto, segunda: string): Linhas {
   let semana = ctx.semanas.get(segunda);
@@ -68,7 +96,9 @@ export function montar(ctx: Contexto, segunda: string, todas: Colaborador[], man
   grupos.forEach(membros => {
     const setorId = membros[0]?.setorId ?? '';
     const setor = loja.setores.find(s => s.id === setorId);
-    const minimo = setor?.minimo || 1;
+    const minimo = (d: number) => minimoNaMontagem(loja, setor, segunda, d);
+    // Quanto o mínimo do dia passa do normal (sábado 3 com o normal 1 = 2). Sem mínimo próprio, 0 em todo dia.
+    const acimaDoNormal = (d: number) => minimo(d) - (setor?.minimo || 1);
     const porTurno = modoMinimoEfetivo(loja, setor) === 'turno';
     // Conta quem está no setor no dia: a equipe do setor e o folguista escalado para ele.
     const colegas = ctx.colaboradores;
@@ -81,7 +111,7 @@ export function montar(ctx: Contexto, segunda: string, todas: Colaborador[], man
     }).length + foraNoDia(d, turnoId);
     // O turno cadastrado manda: a montagem nunca põe a pessoa em outro turno.
     const cabeNoDia = (d: number, proprio: string) => !porTurno || turnosNoDia(lojaNoDia(ctx, segunda, d), d).some(t => t.id === proprio);
-    const falta = (d: number, proprio: string) => (porTurno ? cabeNoDia(d, proprio) && contar(d, proprio) < minimo : contar(d) < minimo);
+    const falta = (d: number, proprio: string) => (porTurno ? cabeNoDia(d, proprio) && contar(d, proprio) < minimo(d) : contar(d) < minimo(d));
     // Dia em outra loja (modo compartilhada) também ocupa um dos dias de trabalho da pessoa.
     const ocupados = (c: Colaborador) => linhaObrigatoria(semana, c.id)
       .filter((x, d) => x.tipo !== 'FOLGA' || temExterna(ctx, c.id, segunda, d)).length;
@@ -110,7 +140,12 @@ export function montar(ctx: Contexto, segunda: string, todas: Colaborador[], man
         // Primeiro o dia em que falta gente no turno da pessoa; por último o dia cujo horário não comporta esse turno.
         const proprio = turnoDe(c);
         const precisa = (d: number) => (!cabeNoDia(d, proprio) ? 2 : falta(d, proprio) ? 0 : 1);
-        const nota = (d: number) => [precisa(d), contar(d, proprio), contar(d), (d + idx + nSemana) % 7];
+        // Entre os dias em que falta gente, primeiro o de mínimo do dia mais alto que o normal (e por último
+        // o mais baixo); sem mínimo próprio do dia, a ordem é a de sempre.
+        const nota = (d: number) => {
+          const p = precisa(d);
+          return [p, p === 0 ? -acimaDoNormal(d) : 0, contar(d, proprio), contar(d), (d + idx + nSemana) % 7];
+        };
         const ordenados = [...pendentes].map(d => ({ d, s: nota(d) }))
           .sort((a, b) => a.s.reduce((acc, v, i) => acc || v - (b.s[i] ?? 0), 0));
         const melhor = ordenados[0]?.d ?? 0;
@@ -147,7 +182,6 @@ export function buscar(ctx: Contexto, c: Colaborador, segunda: string, manterDia
   // Dia em que a pessoa já está em outra loja não entra na busca.
   const livres = [0, 1, 2, 3, 4, 5, 6].filter(d => !fechado(d) && !fixo(d) && !temExterna(ctx, c.id, segunda, d));
   const setor = loja.setores.find(s => s.id === c.setorId);
-  const minimo = setor?.minimo || 1;
   const porTurno = modoMinimoEfetivo(loja, setor) === 'turno';
   const colegas = ctx.colaboradores.filter(e => e.id !== c.id);
   // Quantos colegas já estão no dia (por dia) ou no mesmo turno do dia (por turno), folguista escalado no setor incluído.
@@ -167,7 +201,7 @@ export function buscar(ctx: Contexto, c: Colaborador, segunda: string, manterDia
       candidata[d] = { tipo: 'TURNO', turnoId: proprio.id };
       const n = outros[i]?.[indice] ?? 0;
       const conta = !porTurno || turnosNoDia(lojaNoDia(ctx, segunda, d), d).some(x => x.id === proprio.id);
-      nota += (conta && n < minimo ? 10 : 0) - n;
+      nota += (conta && n < minimoNaMontagem(loja, setor, segunda, d) ? 10 : 0) - n;
     });
     // Vale a regra da 5x2; alerta do próprio turno (ex.: turno de 9h) não impede a montagem.
     if ((!melhor || nota > melhor.nota) && validar(ctx, c, candidata, segunda).valido5x2) melhor = { candidata, nota };

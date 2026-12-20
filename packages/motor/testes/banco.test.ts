@@ -1,7 +1,7 @@
 // Ponte banco → motor: o servidor e o app montam a mesma entrada a partir das caixas.
 import type { Colaborador, ConfigLoja, DocRegras, Loja } from '@escalafacil/tipos';
 import { describe, expect, it } from 'vitest';
-import { paraEntrada, paraPacote, semanasParaLer, temPacote, validarSemana, type Celula } from '../src/index.js';
+import { faltasDaSemana, paraEntrada, paraPacote, retratoDaConfig, semanasParaLer, temPacote, validarSemana, type Celula } from '../src/index.js';
 import { PACOTE_FASE1 } from './caracterizacao/pacotes.js';
 
 const T: Celula = { tipo: 'TURNO', turnoId: 'm' };
@@ -59,5 +59,29 @@ describe('ponte banco → motor', () => {
     expect(e.maisSemanasSeguintes).toHaveLength(2);
     expect(e.feriados[0]?.regra).toBe('CLOSED');
     expect(validarSemana(e).problemas).toEqual([]);
+  });
+
+  it('mínimos do dia: a entrada leva as datas especiais e o mínimo por dia da semana; sem eles, nada muda', () => {
+    // Ana todos os dias abertos (a conferência das faltas não olha a 5x2).
+    const semanas = new Map([['2027-01-04', { ana: [T, T, T, T, T, T, F] }]]);
+    const ler = (c: ConfigLoja) => paraEntrada({ loja, config: c, colaboradores: { ana: colab('Ana') }, pacotes: [PACOTE_FASE1] }, 'l1', '2027-01-04', '2027-01-04', semanas, {});
+    expect(ler(config).loja).not.toHaveProperty('datasEspeciais');
+    expect(faltasDaSemana(ler(config))).toEqual([]);
+    const com: ConfigLoja = {
+      ...config,
+      setores: [{ id: 'geral', nome: 'Geral', minimo: 1, modoMinimo: 'dia', minimoPorDia: { seg: 2 } }],
+      datasEspeciais: [{ data: '2027-01-05', nome: 'Inventário', minimos: { geral: 3 } }],
+    };
+    expect(faltasDaSemana(ler(com))).toEqual([
+      { setorId: 'geral', dia: 0, falta: 1, turnoId: '' },
+      { setorId: 'geral', dia: 1, falta: 2, turnoId: '' },
+    ]);
+  });
+
+  it('retrato da semana publicada: só as datas especiais da semana; loja sem o campo, retrato como antes', () => {
+    const linhas = { ana: [T, T, T, T, T, F, F] };
+    expect(retratoDaConfig(config, '2027-01-04', linhas)).not.toHaveProperty('datasEspeciais');
+    const datas = [{ data: '2027-01-03', nome: 'Antes', minimos: {} }, { data: '2027-01-08', nome: 'Na semana', minimos: { geral: 2 } }, { data: '2027-01-11', nome: 'Depois', minimos: {} }];
+    expect(retratoDaConfig({ ...config, datasEspeciais: datas }, '2027-01-04', linhas).datasEspeciais).toEqual([datas[1]]);
   });
 });

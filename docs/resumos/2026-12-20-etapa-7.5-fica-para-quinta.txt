@@ -1,0 +1,30 @@
+ETAPA 7.5 NO PROD: FICA PARA QUINTA (24/12/2026)
+20/12/2026, 23h58 de Brasília
+
+O PEDIDO
+- #47 juntado. "7.4 = 7.5 nos mesmos dados" vale como simulação idêntica.
+- Dev com o #47 (semana publicada sem "Véspera de Natal", reabrir com a prévia das datas, publicar e PDF),
+  simulação do Santana com sha256 idênticos, tag etapa-7.5, prod, conferir.sh e sha256 do Santana antes e
+  depois. Limite: no prod até as 23h30 de Brasília; se não, parar num ponto seguro e ficar para quinta.
+
+O QUE FOI FEITO
+- main local atualizada pelo GitHub: 4a779d8 (merge do #47), igual à do GitHub.
+- Hora conferida: 23h58 de Brasília, depois do limite. PAREI AQUI.
+
+O QUE NÃO FOI FEITO (NADA PELA METADE)
+- Nenhum deploy (nem dev nem prod), nenhuma tag, nenhuma leitura nem escrita no Santana.
+- O prod continua na etapa-7.4; o dev continua em 4ab9dbe (sem o #47).
+- O backup manual de 20/12 (manual-2026-12-20-antes-etapa-7.5) continua valendo; na quinta, se os dados do
+  Santana tiverem mudado, vale fazer outro antes do deploy.
+
+PARA QUINTA (registrado em docs/estado-atual.md, pendência 1)
+1. Dev com o #47 e os testes no app, com prints.
+2. Simulação da semana de 28/12 do Santana com os motores 7.4 e main: sha256 idênticos aos de 20/12
+   (linhas 24170e9f…, faltas e problemas 4f53cda1…, resumo 3c7a7797…). Atenção: se o Santana mexer nos
+   dados até lá (rascunhos, horário, equipe), os sha256 mudam nos DOIS motores; aí comparo 7.4 com 7.5 e te
+   aviso antes de seguir.
+3. sha256 do Santana antes, tag etapa-7.5 na main, deploy no prod, conferir.sh, sha256 depois.
+4. Resumo com o comando de volta para a 7.4 (o do item 6 de docs/resumos/2026-12-20-etapa-7.5-dev-segurado.txt).
+
+COMMIT
+- Branch contexto-7-5-quinta (estado atual e este resumo). Sem dados pessoais.

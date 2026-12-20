@@ -1,4 +1,4 @@
-Última atualização: 9f1bba5
+Última atualização: 0e7a1b6
 
 # Estado atual do EscalaFácil
 
@@ -106,7 +106,7 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 
    Detalhes de férias e feriados em `.claude/rules/lei-e-motor.md`.
 7. Etapa 8 (pagamento pelo Asaas): lugar reservado em `functions/src/asaas.ts`.
-8. **Auditoria do celular (18/12/2026):** nenhum problema bloqueia; 8 atrapalham e 9 são detalhes. Relatório e prints fora do repositório, em `C:\Users\jezui\Documents\prints-mobile\` (`relatorio-auditoria-celular.md`). Próximo passo combinado: ajustar a direção B com o que a auditoria achou (janelas com os botões presos no pé, edição de pessoa em uma coluna, fonte 130%, topo compacto em telas baixas e na horizontal). Depois do início do piloto: app instalável e que abre sem internet (manifesto, ícones e service worker, junto com a frente 5) e o aviso de "sem internet" ao publicar.
+8. **Auditoria do celular (18/12/2026):** nenhum problema bloqueia; 8 atrapalham e 9 são detalhes. Relatório e prints fora do repositório, em `C:\Users\jezui\Documents\prints-mobile\` (`relatorio-auditoria-celular.md`). Os achados de CSS já entraram na B (`0e7a1b6`, só na `visual-realce`): janelas com os botões presos no pé, formulários em uma coluna, dias com 44 px, topo compacto em telas baixas e na horizontal, Entrar compacto. Ficou: com fonte 130% no iPhone SE a lista do dia ainda começa abaixo da dobra e o nome muito longo ainda corta no campo; o teclado (A7) só dá para conferir num celular de verdade. Depois do início do piloto: app instalável e que abre sem internet (manifesto, ícones e service worker, junto com a frente 5) e o aviso de "sem internet" ao publicar.
 9. **Realce visual "Quadro de turno"** (branch `visual-realce`, enviada, **sem PR**, a pedido do Jezuis; ainda **não publicado**): `apps/web/src/realce.css`, carregado depois do `estilo.css`. Antes de seguir:
    - **publicar no dev** só quando o Jezuis pedir, testar no app e guardar prints (regra "Mudou tela" do `CLAUDE.md`); os prints de 18/12 foram tirados no emulador com a semente, não no dev;
    - **animação dos dias acendendo** (folgas por último): pronta no CSS, desligada até o app pôr a classe `acende` no quadro uma vez por semana aberta (uma linha em `telas/escala.ts`, como o `play` do Entrar). É lógica: precisa do ok do Jezuis;

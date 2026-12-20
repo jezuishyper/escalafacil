@@ -1,0 +1,181 @@
+RESUMO DA TAREFA - MÍNIMOS DE SETOR EM DIAS ATÍPICOS (BRANCH minimos-dia-atipico)
+Data: 20/12/2026 (domingo, véspera do treino com os gerentes)
+Feito por: Claude (Claude Code), a pedido do Jezuis
+Situação: PR aberto, NÃO juntado. Nada publicado (nem no dev). Nada mexido no prod.
+
+======================================================================
+1. O PEDIDO
+======================================================================
+Mínimos de setor diferentes em dias atípicos, sem mudar NADA quando não há
+configuração (o treino é amanhã cedo):
+1. Tela Loja > Setores: "Mínimo por dia da semana", opcional, por setor
+   (ex.: sábado 3, terça 0). Em branco = vale o mínimo normal.
+2. Seção "Datas especiais": data, nome e o mínimo de cada setor naquele dia
+   (setor sem valor = regra normal). Prioridade: data especial > dia da
+   semana > mínimo normal. Dá para apagar. Não muda feriado nem horário.
+3. Motor: o mínimo do dia na montagem (montar e buscar), nas faltas, no
+   Escalar/quem cobre e no Escaleto; o mínimo "por turno" com o valor do dia.
+4. Regras do banco: aceitar os campos novos com limites.
+5. Importação da configuração: colunas por dia da semana em SETORES e a
+   parte DATAS ESPECIAIS (Data | Nome | Setor | Mínimo). Modelo com o que a
+   loja tem. Parte ausente = fica como está.
+
+======================================================================
+2. COMO FICOU NO BANCO (caixa Configuração, L/config/atual)
+======================================================================
+- Em cada setor, o campo opcional minimoPorDia, pela sigla do dia:
+  { "sab": 3, "ter": 0 }  (seg, ter, qua, qui, sex, sab, dom).
+  Sem nenhum dia preenchido, o campo não existe (fica como antes).
+- Na configuração, o campo opcional datasEspeciais (até 60):
+  [ { "data": "2026-12-24", "nome": "Véspera de Natal", "minimos": { "<id do setor>": 4 } } ]
+  Sem nenhuma data, o campo não existe (fica como antes).
+- O retrato da semana publicada guarda as datas especiais daquela semana
+  (só se a loja tiver o campo; sem ele, o retrato fica exatamente como antes).
+
+======================================================================
+3. O QUE MUDOU (arquivo:linha)
+======================================================================
+Motor (packages/motor):
+- src/tipos.ts: DiaSigla, SIGLAS_DOS_DIAS, Setor.minimoPorDia, DataEspecial,
+  ConfigLoja.datasEspeciais.
+- src/montagem.ts:20-49: dataEspecialNoDia, minimoProprioDoDia (data
+  especial > dia da semana), minimoDoDia (> mínimo normal) e
+  minimoNaMontagem.
+- src/montagem.ts:99-101 e 145-148 (montar): o mínimo de cada dia; entre os
+  dias em que falta gente, primeiro o de mínimo do dia acima do normal
+  (acimaDoNormal). Sem mínimo próprio, essa chave vale 0 em todo dia e a
+  ordem é a de sempre.
+- src/montagem.ts (buscar): a nota usa o mínimo do dia.
+- src/visao.ts: DiaDaLoja ganha "minimos" (por setor) e "dataEspecial"
+  (nome); faltasDaSemana usa o mínimo do dia, também por turno.
+- src/banco.ts: a entrada do motor leva as datas especiais; o retrato da
+  semana leva as da semana.
+- src/index.ts: exporta minimoDoDia, minimoProprioDoDia, dataEspecialNoDia.
+Tipos (packages/tipos/src/index.ts): DiaSigla, Setor.minimoPorDia,
+  DataEspecial, ConfigLoja.datasEspeciais, RetratoDaConfig.datasEspeciais.
+Regras do banco (firestore.rules:135 e 140-143): 'datasEspeciais' na lista
+  de campos da configuração; opcional; se vier, lista de até 60.
+App (apps/web):
+- src/loja/minimos-do-dia.ts (novo): mudar o mínimo por dia e por data,
+  conferir (0 a 50, data válida e única, nome, até 60), tirar setor das
+  datas, tirar o campo vazio, resumo "Ter 0 · Sáb 3".
+- src/telas/loja.ts: em cada setor, o botão "+ Mínimo diferente em algum dia
+  da semana" abre 7 campos (Seg a Dom; já aberto quando o setor tem algum);
+  seção nova "Datas especiais" (data, nome, um campo por setor com "normal"
+  de exemplo, apagar com confirmação, "Adicionar data especial"); conferência
+  antes de salvar; a prévia da importação mostra as datas (Nova, Igual,
+  Alterada, Sai) e o mínimo por dia de cada setor.
+- src/telas/escala.ts: o cabeçalho do dia mostra o nome da data especial; ao
+  lado do setor, o mínimo que muda na semana ("1 pessoa por turno · qui 4,
+  sáb 3"); o painel do dia diz "Véspera de Natal: mínimo próprio do dia".
+- src/loja/salvar-config.ts: 'datasEspeciais' na lista de campos gravados
+  (só vai se houver alguma).
+- src/loja/importar-config.ts: lê as colunas Seg..Dom da parte SETORES
+  (coluna ausente = o dia fica como está; em branco = vale o Mínimo) e a
+  parte DATAS ESPECIAIS (uma linha por data e setor, o nome basta numa
+  linha, data 24/12/2026 ou 2026-12-24); confere e mostra a linha do erro;
+  setor pelo nome; o modelo vem com o mínimo por dia e as datas da loja.
+- src/equipe/modelo-planilha.ts: "Como preencher" explica as colunas novas.
+- src/estilo.css: blocos do mínimo por dia e das datas (celular: 4 por linha).
+- docs/piloto/modelo-importacao.xlsx: modelo em branco gerado de novo.
+Contexto: CLAUDE.md (mapa: minimos-do-dia.ts na Configuração),
+  .claude/rules/caixas.md, lei-e-motor.md, regras-do-banco.md, app-web.md.
+
+======================================================================
+4. TESTES
+======================================================================
+Bateria completa (a mesma do CI), saída 0:
+- build do motor ok, typecheck ok, lint ok (0 problemas);
+- motor 196 (eram 156; +40), servidor 189, app 179 (eram 167; +12),
+  scripts 64, regras 141 (eram 137; +4).
+Testes novos:
+- packages/motor/testes/minimos-do-dia.test.ts (38): prioridade (data >
+  dia da semana > normal; data sem o setor = regra normal; zero vale como
+  está); a tela recebe o mínimo e o nome da data; faltas com sábado 3, data
+  especial 4, segunda 0 e mínimo por turno com o valor do dia; montagem com
+  sábado 4 (4 pessoas: todas no sábado; sem a regra, 3), data especial no
+  sábado ganhando do dia da semana, terça 0 com o normal 3 (terça com menos
+  gente), 5 pessoas com sábado 5; e "SEM NADA CONFIGURADO, A MONTAGEM É A DE
+  ANTES": os 27 cenários de caracterização (motor = legado, __dourados__)
+  rodados com a configuração vazia dos campos novos dão exatamente o mesmo.
+- packages/motor/testes/banco.test.ts (+2): a entrada leva os mínimos; o
+  retrato só com as datas da semana e, sem o campo, igual ao de antes.
+- apps/web/src/loja/minimos-do-dia.test.ts (5) e importar-config.test.ts
+  (+7): leitura das partes novas, plano e prévia, parte ausente fica como
+  está, parte de datas vazia apaga todas, erros com a linha, modelo com o
+  que a loja tem e de volta sem mudança, loja sem nada = como antes.
+- tests/regras/regras.test.ts (+3): dono e supervisor gravam até 60 datas;
+  61 e formato errado recusados; gerente, leitura e loja suspensa não gravam.
+- tests/regras/app-edicoes.test.ts (+1): pela função da tela, com um campo a
+  mais no banco: grava sábado 3 e a data 24/12 com 4; apagar a última data e
+  o dia tira os dois campos.
+PROVA DE QUE FALHAM SEM A MUDANÇA (desfeita, rodada e restaurada):
+- motor sem o mínimo do dia: 11 testes falham (os 27 cenários de "sem nada
+  configurado" continuam passando, como devem);
+- montagem sem a prioridade do dia de mínimo mais alto: 3 falham (sábado 4,
+  data especial no sábado, sábado 5);
+- importação sem as partes novas e tela sem gravar: 11 falham no app;
+- regras sem o campo datasEspeciais: o teste de gravar falha.
+TESTE LOCAL (emulador com a semente do piloto, Delicatessen Gravatá,
+computador e celular; prints em C:\Users\jezui\Documents\prints-minimos-local):
+- Atendimento com sábado 3 e a data 24/12 "Véspera de Natal" com 4; salvo.
+- Montar a semana de 21/12: quinta 24 com "Véspera de Natal" no cabeçalho,
+  Atendimento com 8 pessoas na quinta (4 por turno) e 7 no sábado, "1 pessoa
+  por turno · qui 4, sáb 3"; "Semana pronta".
+- Caixa com 4 na data especial (sem montar de novo): "Faltam 2 pessoas em
+  Caixa no turno Abertura na quinta, e mais 1"; sugestões em ordem (1. Da
+  equipe da loja, 2. De outra loja do grupo, 3. Folguistas, Não podem).
+- Nenhum erro de página.
+
+======================================================================
+5. DECISÕES TOMADAS SEM PERGUNTAR
+======================================================================
+- Zero na montagem: o mínimo normal 0 continua valendo 1 na montagem (como
+  sempre foi, para espalhar a equipe); o mínimo PRÓPRIO do dia (dia da
+  semana ou data especial) vale como está: 0 = o dia não precisa de
+  ninguém. Nas faltas, 0 nunca dá falta (como antes).
+- Montagem: para o mínimo do dia valer de verdade (sem isso, sábado 4 com
+  4 pessoas saía com 3), os dias com mínimo do dia acima do normal vêm
+  primeiro entre os que faltam gente. Sem configuração, a chave é 0 e nada
+  muda (provado pelos 27 cenários).
+- Regras do banco: as regras não conseguem olhar item por item de uma lista
+  (é o mesmo hoje com os setores e o mínimo normal). Então conferem o campo
+  (lista, até 60 datas) e a lista de setores já era até 50; o mínimo de 0 a
+  50 por dia e por data é conferido pela tela e pela importação.
+- Importação: com a parte DATAS ESPECIAIS na planilha, ela é a lista
+  inteira (data fora sai; parte vazia apaga todas). Sem a parte, ficam como
+  estão. Nas colunas de dia, coluna ausente = o dia fica como está.
+- Datas que já passaram não somem sozinhas (o limite de 60 avisa para
+  tirar as velhas).
+- O estado (docs/estado-atual.md) vai no PR #43 (o de contexto, ainda
+  aberto), para os dois PRs não brigarem no mesmo arquivo.
+
+======================================================================
+6. O QUE FICOU NÃO TESTADO
+======================================================================
+- Nada no dev nem no prod (só depois de juntar, como combinado).
+- O modelo com as colunas novas não foi aberto no Excel nem no Google
+  Planilhas (conferido lendo o arquivo).
+- A tela no celular foi vista no emulador (412 px), não num aparelho.
+
+======================================================================
+7. DEPOIS QUE O JEZUIS JUNTAR (o combinado)
+======================================================================
+1. Backup manual (exportação) do prod e confirmar.
+2. DEV: sábado 3 no Caixa, data 24/12 com 4 no Caixa, montar, ver faltas e
+   sugestões; importar uma configuração com as partes novas; prints.
+3. Simular (sem gravar) a semana de 28/12 do Santana com o motor novo e
+   comparar com a de hoje (0 problemas, 0 faltas, 13/21/20/18/0/16/0).
+4. Tag etapa-7.5, deploy no prod, conferências, impressão sha256 dos 77+
+   documentos do Santana antes e depois.
+5. Comando para voltar o prod para a etapa-7.4 (a escrever e conferir no
+   resumo do prod). Rascunho: o deploy.sh só publica no prod da branch
+   main num commit com tag; numa cópia separada do repositório:
+     git clone https://github.com/jezuishyper/escalafacil.git escalafacil-volta
+     cd escalafacil-volta
+     git checkout -B main etapa-7.4
+     npm ci
+     bash scripts/producao/deploy.sh prod --confirmo-producao
+   Os dados gravados com a 7.5 continuam válidos na 7.4: a 7.4 ignora
+   minimoPorDia e datasEspeciais, e o "Salvar" da tela Loja da 7.4 grava a
+   configuração sem datasEspeciais (as regras da 7.4 não aceitam o campo).

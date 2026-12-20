@@ -237,21 +237,24 @@ service cloud.firestore {
     function colaboradorValido(d) {
       return d.keys().hasOnly([
           'nome', 'funcao', 'setor', 'turnoPadrao', 'sexo', 'consentimentoWhatsApp',
-          'ativo', 'historicoLojas', 'diasSeguidosAntes', 'domingosSeguidosAntes', 'semanaDoHistorico'])
+          'ativo', 'historicoLojas', 'diasSeguidosAntes', 'domingosSeguidosAntes', 'semanaDoHistorico', 'tipo'])
         && d.keys().hasAll(['nome', 'setor', 'turnoPadrao', 'sexo', 'ativo'])
         && texto(d.nome, 120) && d.nome.size() > 0
         && d.sexo in ['M', 'F', '']
+        && (!('tipo' in d) || d.tipo in ['fixa', 'folguista'])
         && d.ativo is bool
         && (!('consentimentoWhatsApp' in d) || d.consentimentoWhatsApp is bool)
         && (!('historicoLojas' in d) || (d.historicoLojas is list && d.historicoLojas.size() <= 50));
     }
 
-    // O dia só tem tipo, turno e a marca de mudança à mão. A marca `ferias` não entra: as férias vêm da
-    // caixa Férias, gravada pelo servidor (achado 2.1 da auditoria; o servidor também tira a marca).
+    // O dia só tem tipo, turno, a marca de mudança à mão e o setor do dia (folguista escalado para um
+    // setor). A marca `ferias` não entra: as férias vêm da caixa Férias, gravada pelo servidor
+    // (achado 2.1 da auditoria; o servidor também tira a marca).
     function celulaValida(c) {
-      return c is map && c.keys().hasOnly(['tipo', 'turnoId', 'manual'])
+      return c is map && c.keys().hasOnly(['tipo', 'turnoId', 'manual', 'setorId'])
         && c.tipo in ['TURNO', 'FOLGA', 'AUSENCIA'] && c.turnoId is string
-        && (!('manual' in c) || c.manual is bool);
+        && (!('manual' in c) || c.manual is bool)
+        && (!('setorId' in c) || texto(c.setorId, 60));
     }
 
     function linhaValida(d) {

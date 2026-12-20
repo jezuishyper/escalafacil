@@ -49,6 +49,7 @@ const { CAMPOS_DO_CADASTRO, cadastroParaGravar } = await import('../../apps/web/
 const { linhaNova } = await import('../../apps/web/src/escala/gravacoes.js');
 const { CAMPOS_DA_CONFIG, configParaSalvar } = await import('../../apps/web/src/loja/salvar-config.js');
 const { gravacoesDaImportacao, planejar } = await import('../../apps/web/src/equipe/importacao.js');
+const { lerAbaLoja, planejarConfig } = await import('../../apps/web/src/loja/importar-config.js');
 
 const HOST_DB = process.env.FIRESTORE_EMULATOR_HOST ?? '';
 const AGORA = new Date('2026-12-16T15:00:00Z'); // quarta, meio-dia em São Paulo
@@ -156,7 +157,7 @@ async function semear(): Promise<void> {
 const lerNoBanco = async (caminho: string) => (await db.doc(caminho).get()).data();
 
 /** O que a tela Equipe põe no formulário ao abrir "Editar" (telas/equipe.ts, abrirForm). */
-const formularioDe = (c: Colaborador) => ({ nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, consentimentoWhatsApp: c.consentimentoWhatsApp });
+const formularioDe = (c: Colaborador) => ({ nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, consentimentoWhatsApp: c.consentimentoWhatsApp, tipo: c.tipo ?? 'fixa' as const });
 
 beforeAll(() => {
   if (!/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(HOST_DB)) throw new Error('Rode com o emulador: npm test -w tests/regras');
@@ -188,7 +189,7 @@ describe('Equipe: editar e desligar', () => {
     await salvarColaborador(ORG, L1, antes.id, dados, { cpf: '', telefone });
     expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/bruno`)).toEqual({
       nome: 'Bruno Lima', funcao: 'Fiscal de caixa', setor: 'geral', turnoPadrao: 'manha', sexo: 'M', consentimentoWhatsApp: true, ativo: true,
-      historicoLojas: [{ ate: '2026-11-30', lojaId: 'antiga' }], diasSeguidosAntes: 2, domingosSeguidosAntes: 1, semanaDoHistorico: '2026-12-28',
+      historicoLojas: [{ ate: '2026-11-30', lojaId: 'antiga' }], diasSeguidosAntes: 2, domingosSeguidosAntes: 1, semanaDoHistorico: '2026-12-28', tipo: 'fixa',
     });
     expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/documentos/bruno`)).toEqual({ telefone: '81990000002' });
   });
@@ -244,7 +245,7 @@ describe('Equipe: atualizar pela planilha', () => {
     }));
   }
   // Bruno na planilha com o celular novo: a importação reconhece por nome + função e atualiza.
-  const linha: LinhaLida = { linha: 2, nome: 'Bruno Lima', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: undefined, telefone: '81990000009', cpf: '' };
+  const linha: LinhaLida = { linha: 2, nome: 'Bruno Lima', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: undefined, telefone: '81990000009', cpf: '', tipo: undefined };
 
   it('pessoa com um campo a mais no banco: grava sem erro, o campo sai e o resto fica', async () => {
     await db.doc(`orgs/${ORG}/lojas/${L1}/colaboradores/bruno`).update({ apelido: 'Bruninho' });
@@ -291,6 +292,26 @@ describe('Escala: editar e republicar', () => {
   });
 });
 
+describe('Folguista: cadastrar, escalar pela falta e publicar', () => {
+  it('cadastro sem setor nem turno, escalado no setor da falta por 6 dias seguidos: o banco aceita e a publicação passa', async () => {
+    await entrar('g1');
+    const form = { nome: 'Zeca Lima', funcao: 'Operador de caixa', setor: '', turnoPadrao: '', sexo: 'M' as const, consentimentoWhatsApp: false, tipo: 'folguista' as const };
+    const id = await salvarColaborador(ORG, L1, undefined, cadastroParaGravar(undefined, form, { temTelefone: false }), { cpf: '', telefone: '' });
+    expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/${id}`)).toEqual({
+      nome: 'Zeca Lima', funcao: 'Operador de caixa', setor: '', turnoPadrao: '', sexo: 'M', consentimentoWhatsApp: false, ativo: true, historicoLojas: [], tipo: 'folguista',
+    });
+    await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
+    const tela = await primeira<EstadoSemana>((ok, erro) => observarSemana(ORG, L1, SEMANA, ok, erro), e => e.carregada);
+    const Z = { tipo: 'TURNO' as const, turnoId: 'manha', manual: true, setorId: 'geral' };
+    const dias = [Z, Z, Z, Z, Z, Z, F];
+    await gravarLinha(ORG, L1, linhaNova(SEMANA, id, dias, tela.linhas[id]));
+    expect((await lerNoBanco(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/linhas/${id}`))?.dias).toEqual(dias);
+    expect(await funcoesDoApp.publicarSemana(ORG, L1, SEMANA)).toMatchObject({ publicacaoId: `${SEMANA}_v1` });
+    const pub = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/publicacoes/${SEMANA}_v1`);
+    expect(pub?.folha.pessoas[id]).toMatchObject({ nome: 'Zeca Lima', folguista: true });
+  });
+});
+
 describe('Coberturas: aprovar', () => {
   it('o gerente pede pela tela, o supervisor lê o pedido do banco e aprova', async () => {
     await db.doc(`orgs/${ORG}`).update({ modoEquipe: 'compartilhada' });
@@ -331,6 +352,37 @@ describe('Loja: editar a configuração', () => {
     const salva = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`);
     expect(salva).not.toHaveProperty('campoAntigo');
     expect((salva as ConfigLoja).setores[0]?.minimo).toBe(3);
+  });
+
+  it('importar a configuração pela planilha: lê do banco (com um campo a mais), grava T1 a T4 e arquiva o turno antigo', async () => {
+    await db.doc(`orgs/${ORG}/lojas/${L1}/config/atual`).update({ campoAntigo: true });
+    await entrar('sup');
+    const antes = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro), c => !!c && 'campoAntigo' in c);
+    if (!antes) throw new Error('sem configuração');
+    const lida = lerAbaLoja([
+      ['Dia', 'Abre', 'Fecha', 'Fechado'], ['Todos os dias', '07:00', '20:00'], ['Domingo', '', '', 'Sim'],
+      ['Código', 'Nome', 'Entrada', 'Saída', 'Pausa (min)'],
+      ['T1', 'Fechamento', '09:36', '20:00', '120'], ['T2', 'Intermediário', '08:36', '19:00', '120'],
+      ['T3', 'Atendimento', '08:00', '18:24', '120'], ['T4', 'Abertura', '07:00', '17:24', '120'],
+      ['Setor', 'Mínimo', 'Tipo de mínimo'], ...antes.setores.map(x => [x.nome, '0', 'por dia']),
+    ]);
+    expect(lida.erros).toEqual([]);
+    const pacote = {
+      id: '2026-12-42h', versao: 1, inicio: '2026-12-16', limiteSemanalMin: 2520, limiteDiarioMin: 504, divisorSalarioHora: 210, folgasPorSemana: 2, maxDiasSeguidos: 6,
+      descansoMin: { semFolga: 660, umaFolga: 2100, duasFolgas: 3540 }, domingosSeguidos: { homemComercio: 2, homemServicos: 3, mulher: 1, naoInformado: 1 },
+      pausa: { acimaDeMinCurta: 240, pausaCurtaMin: 15, acimaDeMinLonga: 360, pausaLongaMin: 60, pausaMaximaMin: 120 },
+    };
+    let n = 0;
+    const r = planejarConfig(antes, lida.lida, { pacote, equipe: [], novoId: p => `${p}_imp${++n}` });
+    if (!r.plano) throw new Error(r.erros.join('; '));
+    await salvarConfig(ORG, L1, configParaSalvar(antes, r.plano.nova, HOJE));
+    const salva = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`) as ConfigLoja;
+    expect(salva).not.toHaveProperty('campoAntigo');
+    expect(salva.turnos.map(t => [t.codigo, t.inicio, t.fim, t.pausaMin])).toEqual([['T1', '09:36', '20:00', 120], ['T2', '08:36', '19:00', 120], ['T3', '08:00', '18:24', 120], ['T4', '07:00', '17:24', 120]]);
+    expect(salva.turnosArquivados.map(t => t.id)).toEqual(antes.turnos.map(t => t.id));
+    expect(salva.dias[6]?.aberto).toBe(false);
+    expect(salva.setores.map(x => x.id)).toEqual(antes.setores.map(x => x.id));
+    expect(salva.feriados).toEqual(antes.feriados);
   });
 
   it('o supervisor lê a configuração do banco, muda turno e mínimo e salva com o histórico', async () => {

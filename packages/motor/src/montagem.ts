@@ -1,6 +1,6 @@
 // Montagem automática, busca de combinação e correção de uma pessoa (portadas do legado:
 // planWeek, searchWeek e fixPerson). Trabalham sobre o contexto da execução.
-import { abreNo, diaFechado, lojaNoDia, pacoteDaSemana, semanaVazia, temExterna, turnosNoDia, vindosDeFora, type Contexto } from './contexto.js';
+import { abreNo, diaFechado, lojaNoDia, pacoteDaSemana, semanaVazia, setorNoDia, temExterna, turnosNoDia, vindosDeFora, type Contexto } from './contexto.js';
 import { numeroDaSemana, somarDias } from './datas.js';
 import { comFerias, diasDeFerias } from './ferias.js';
 import { novasOcorrencias, semanasDesdeDomingo, validar } from './regras.js';
@@ -35,8 +35,10 @@ const linhaObrigatoria = (semana: Linhas, id: string): Celula[] => {
  * Monta a semana das pessoas indicadas, por setor:
  * 1º cobre o mínimo do domingo, em rodízio; 2º completa os dias de trabalho de cada pessoa,
  * sempre no dia com menos gente no setor e no turno.
+ * Folguista não é montado: fica fora da semana até o gestor escalar (e o que foi escalado fica).
  */
-export function montar(ctx: Contexto, segunda: string, pessoas: Colaborador[], manterManual = false, manterDia: ManterDia = manterPadrao): void {
+export function montar(ctx: Contexto, segunda: string, todas: Colaborador[], manterManual = false, manterDia: ManterDia = manterPadrao): void {
+  const pessoas = todas.filter(c => !c.folguista);
   const semana = semanaNoContexto(ctx, segunda);
   const nSemana = numeroDaSemana(segunda);
   const diasDeTrabalho = 7 - pacoteDaSemana(ctx, segunda).folgasPorSemana;
@@ -68,13 +70,14 @@ export function montar(ctx: Contexto, segunda: string, pessoas: Colaborador[], m
     const setor = loja.setores.find(s => s.id === setorId);
     const minimo = setor?.minimo || 1;
     const porTurno = modoMinimoEfetivo(loja, setor) === 'turno';
-    const colegas = ctx.colaboradores.filter(e => e.setorId === setorId);
+    // Conta quem está no setor no dia: a equipe do setor e o folguista escalado para ele.
+    const colegas = ctx.colaboradores;
     const turnoDe = (c: Colaborador) => (loja.turnos.find(t => t.id === c.turnoPadraoId) ?? loja.turnos[0])?.id ?? '';
     // `quemVem` é da semana em foco; a seguinte, refeita na correção, segue sem ele.
     const foraNoDia = (d: number, turnoId?: string) => (segunda === ctx.segunda ? vindosDeFora(ctx, setorId, d, turnoId) : 0);
     const contar = (d: number, turnoId?: string) => colegas.filter(e => {
       const x = semana[e.id]?.[d];
-      return x?.tipo === 'TURNO' && (!turnoId || x.turnoId === turnoId);
+      return x?.tipo === 'TURNO' && setorNoDia(e, x) === setorId && (!turnoId || x.turnoId === turnoId);
     }).length + foraNoDia(d, turnoId);
     // O turno cadastrado manda: a montagem nunca põe a pessoa em outro turno.
     const cabeNoDia = (d: number, proprio: string) => !porTurno || turnosNoDia(lojaNoDia(ctx, segunda, d), d).some(t => t.id === proprio);
@@ -146,11 +149,11 @@ export function buscar(ctx: Contexto, c: Colaborador, segunda: string, manterDia
   const setor = loja.setores.find(s => s.id === c.setorId);
   const minimo = setor?.minimo || 1;
   const porTurno = modoMinimoEfetivo(loja, setor) === 'turno';
-  const colegas = ctx.colaboradores.filter(e => e.id !== c.id && e.setorId === c.setorId);
-  // Quantos colegas já estão no dia (por dia) ou no mesmo turno do dia (por turno).
+  const colegas = ctx.colaboradores.filter(e => e.id !== c.id);
+  // Quantos colegas já estão no dia (por dia) ou no mesmo turno do dia (por turno), folguista escalado no setor incluído.
   const outros = livres.map(d => loja.turnos.map(t => colegas.filter(e => {
     const x = semana[e.id]?.[d];
-    return x?.tipo === 'TURNO' && (!porTurno || x.turnoId === t.id);
+    return x?.tipo === 'TURNO' && setorNoDia(e, x) === c.setorId && (!porTurno || x.turnoId === t.id);
   }).length + (segunda === ctx.segunda ? vindosDeFora(ctx, c.setorId, d, porTurno ? t.id : '') : 0)));
   const proprio = loja.turnos.find(t => t.id === c.turnoPadraoId) ?? loja.turnos[0];
   if (!proprio) return null;
@@ -193,6 +196,8 @@ export function corrigir(ctx: Contexto, c: Colaborador, segunda: string): boolea
 function passosDaCorrecao(ctx: Contexto, c: Colaborador, segunda: string): boolean {
   const semana = semanaNoContexto(ctx, segunda);
   const velha = linhaObrigatoria(semana, c.id);
+  // Folguista não é montado: a correção não o escala em outros dias. Só diz se a semana dele está certa.
+  if (c.folguista) return validar(ctx, c, velha, segunda).valido5x2;
   const passou = (d: number) => somarDias(segunda, d) < ctx.hoje;
   const tentativas: ManterDia[] = [
     (x, d) => passou(d) || !!x.manual || x.tipo === 'AUSENCIA',

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   acharTurno, ehLinhaDeExemplo, formatarCpf, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, modeloCsv, planejar, type Existente, type GravacaoDePessoa,
 } from './importacao.js';
-import { EXEMPLO, TITULOS, planilhaModelo } from './modelo-planilha.js';
+import { ABAS, EXEMPLO, TITULOS, arquivoDoModelo, planilhaModelo } from './modelo-planilha.js';
 import { readFileSync } from 'node:fs';
 
 /**
@@ -87,13 +87,13 @@ describe('planilha com várias abas', () => {
 describe('planilha modelo (docs/piloto/modelo-importacao.xlsx)', () => {
   const configDoExemplo: Pick<ConfigLoja, 'setores' | 'turnos'> = {
     setores: ['Frente de caixa', 'Açougue', 'Reposição'].map((nome, i) => ({ id: `s${i}`, nome, minimo: 1, modoMinimo: 'dia' as const })),
-    turnos: [{ id: 'a', nome: 'Abertura', codigo: 'A', inicio: '07:00', fim: '16:24', pausaMin: 60 }, { id: 'f', nome: 'Fechamento', codigo: 'F', inicio: '11:36', fim: '21:00', pausaMin: 60 }],
+    turnos: [{ id: 'a', nome: 'Abertura', codigo: 'T1', inicio: '07:00', fim: '16:24', pausaMin: 60 }, { id: 'f', nome: 'Fechamento', codigo: 'T2', inicio: '11:36', fim: '21:00', pausaMin: 60 }],
   };
   const ler = (wb: XLSX.WorkBook) => lerXlsx(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
 
-  it('instruções na primeira aba; a importação lê a aba Equipe, que vem só com os títulos', async () => {
+  it('abas Loja, Equipe e Como preencher; a importação lê a aba Equipe, que vem só com os títulos', async () => {
     const wb = planilhaModelo(XLSX);
-    expect(wb.SheetNames).toEqual(['Instruções', 'Equipe']);
+    expect(wb.SheetNames).toEqual(['Loja', 'Equipe', 'Como preencher']);
     const tabela = await ler(wb);
     expect(tabela).toEqual([[...TITULOS]]);
     expect(interpretar(tabela, configDoExemplo)).toEqual({ linhas: [], erros: [] });
@@ -141,8 +141,14 @@ describe('planilha modelo (docs/piloto/modelo-importacao.xlsx)', () => {
   it('o arquivo em docs/piloto é o modelo atual', async () => {
     const arquivo = readFileSync(new URL('../../../../docs/piloto/modelo-importacao.xlsx', import.meta.url));
     const wb = XLSX.read(arquivo, { type: 'buffer' });
-    expect(wb.SheetNames).toEqual(['Instruções', 'Equipe']);
-    expect(XLSX.utils.sheet_to_json(wb.Sheets['Instruções'] as XLSX.WorkSheet, { header: 1 })).toEqual(XLSX.utils.sheet_to_json(planilhaModelo(XLSX).Sheets['Instruções'] as XLSX.WorkSheet, { header: 1 }));
+    expect(wb.SheetNames).toEqual([...ABAS]);
+    const doCodigo = XLSX.read(arquivoDoModelo(XLSX, planilhaModelo(XLSX)), { type: 'array' });
+    for (const aba of ABAS) {
+      expect(XLSX.utils.sheet_to_json(wb.Sheets[aba] as XLSX.WorkSheet, { header: 1 })).toEqual(XLSX.utils.sheet_to_json(doCodigo.Sheets[aba] as XLSX.WorkSheet, { header: 1 }));
+    }
+    const cfb = XLSX.CFB.read(new Uint8Array(arquivo), { type: 'array' });
+    const equipe = cfb.FileIndex[cfb.FullPaths.indexOf('Root Entry/xl/worksheets/sheet2.xml')];
+    expect(new TextDecoder().decode(equipe?.content as Uint8Array)).toContain('<dataValidations count="4">');
     expect(await lerXlsx(arquivo.buffer.slice(arquivo.byteOffset, arquivo.byteOffset + arquivo.byteLength) as ArrayBuffer)).toEqual([[...TITULOS]]);
   });
 });
@@ -370,5 +376,43 @@ describe('turno da planilha: pelo código, pelo nome, ou recusado quando é amb�
 
   it('o modelo CSV traz o código do primeiro turno no exemplo', () => {
     expect(modeloCsv(cfg).split('\r\n')[1]).toContain(';Caixa;T1;');
+  });
+});
+
+describe('coluna Tipo: fixa ou folguista', () => {
+  it('Folguista (ou Extra, Diarista) entra como folguista, sem setor nem turno obrigatórios; vazio é fixa', () => {
+    const r = interpretar(lerCsv([
+      'Nome;Função;Setor;Turno;Tipo',
+      'Zeca Lima;Operador de caixa;;;Folguista',
+      'Lia Souza;Repositora;Caixa;T;extra',
+      'Ana Fixa;Caixa;Caixa;;',
+      'Dora;Caixa;Caixa;;Temporária',
+    ].join('\n')), config);
+    expect(r.linhas.map(l => [l.nome, l.tipo, l.setor, l.turnoPadrao])).toEqual([
+      ['Zeca Lima', 'folguista', '', ''], ['Lia Souza', 'folguista', 'cx', 't'], ['Ana Fixa', undefined, 'cx', 'm'],
+    ]);
+    expect(r.erros).toEqual([{ linha: 5, mensagem: 'Tipo "Temporária" não reconhecido. Use Fixa ou Folguista (ou deixe em branco para fixa).' }]);
+    const { gravacoes } = importar(lerCsv('Nome;Função;Setor;Tipo\nZeca Lima;Operador de caixa;;Folguista\nAna Fixa;Caixa;Caixa;\n'), []);
+    expect(gravacoes.map(g => [g.dados.nome, g.dados.tipo, g.dados.setor])).toEqual([['Zeca Lima', 'folguista', ''], ['Ana Fixa', 'fixa', 'cx']]);
+  });
+
+  it('fixa sem setor continua recusada (só o folguista pode ficar sem setor)', () => {
+    const r = interpretar(lerCsv('Nome;Função;Setor;Tipo\nAna;Caixa;;Fixa\n'), config);
+    expect(r.erros).toEqual([{ linha: 2, mensagem: 'Falta o setor. (Só o folguista pode ficar sem setor: escreva Folguista na coluna Tipo.)' }]);
+  });
+
+  it('atualizar: a coluna muda o tipo; vazia ou ausente, o tipo de antes fica', () => {
+    const zeca: Existente = { id: 'z', dados: { nome: 'Zeca Lima', funcao: 'Operador de caixa', setor: 'cx', turnoPadrao: 'm', sexo: 'M', consentimentoWhatsApp: false, ativo: true, historicoLojas: [], tipo: 'folguista' } };
+    const ana: Existente = { id: 'a', dados: { nome: 'Ana Souza', funcao: 'Caixa', setor: 'cx', turnoPadrao: 'm', sexo: 'F', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] } };
+    const r = planejar(interpretar(lerCsv('Nome;Função;Setor;Turno;Sexo;Tipo\nZeca Lima;Operador de caixa;Caixa;M;M;\nAna Souza;Caixa;Caixa;M;F;Folguista\n'), config).linhas, [zeca, ana]);
+    expect(r.map(i => [i.tipo, 'mudancas' in i ? i.mudancas : []])).toEqual([['igual', []], ['atualizar', ['passa a folguista']]]);
+    const { gravacoes } = gravacoesDaImportacao(r, [zeca, ana], {});
+    expect(gravacoes.map(g => [g.id, g.dados.tipo])).toEqual([['a', 'folguista']]);
+    const semColuna = planejar(interpretar(lerCsv('Nome;Função;Setor;Turno;Sexo\nZeca Lima;Operador de caixa;Caixa;M;M\n'), config).linhas, [zeca]);
+    expect(semColuna[0]?.tipo).toBe('igual');
+  });
+
+  it('o modelo tem a coluna Tipo no fim (os títulos antigos não mudam de lugar)', () => {
+    expect(TITULOS).toEqual(['Nome', 'Função', 'Setor', 'Turno', 'Sexo', 'Celular', 'CPF', 'Tipo']);
   });
 });

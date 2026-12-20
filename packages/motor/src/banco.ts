@@ -94,6 +94,7 @@ export function paraEntrada(
     feriados: (config.feriados ?? []).map(f => ({ id: f.id, data: f.data, nome: f.nome, abrangencia: f.abrangencia, regra: f.regra })),
     colaboradores: Object.entries(colaboradores).filter(([id, c]) => c.ativo || (retrato?.ferias && em(0)[id])).map(([id, c]) => ({
       id, nome: c.nome, setorId: c.setor, turnoPadraoId: c.turnoPadrao, sexo: c.sexo,
+      ...(c.tipo === 'folguista' ? { folguista: true } : {}),
       ...(c.diasSeguidosAntes !== undefined ? { diasSeguidosAntes: c.diasSeguidosAntes } : {}),
       ...(c.domingosSeguidosAntes !== undefined ? { domingosSeguidosAntes: c.domingosSeguidosAntes } : {}),
       ...(c.semanaDoHistorico ? { semanaDoHistorico: c.semanaDoHistorico } : {}),

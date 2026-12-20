@@ -1,0 +1,366 @@
+RESUMO DA TAREFA - PR 2: NOVO TIPO DE COLABORADOR, FOLGUISTA (AUTÔNOMO, CONTRATO POR DIA)
+Data: 20/12/2026 (domingo, véspera do piloto)
+Feito por: Claude (Claude Code), a pedido do Jezuis
+Branch: folguista (a partir da main em 09166db)
+
+======================================================================
+1. O PEDIDO
+======================================================================
+- Cadastro, edição e planilha com o campo/coluna "Tipo": Fixa (padrão) ou
+  Folguista. Folguista tem setor e turno preferidos, opcionais.
+- Montagem automática: o folguista NÃO entra; fica fora da semana até ser
+  escalado.
+- Escalar / sugestões para uma falta: equipe da loja primeiro, depois
+  cobertura de outra loja do grupo, por último o folguista.
+- Regras: para o folguista vale SÓ o limite de horas por dia (8h24 na fase
+  atual, pelo turno em que foi escalado). 5x2, 42h semanais, 2 folgas,
+  domingo e descanso entre jornadas não se aplicam e não podem bloquear a
+  publicação por causa dele.
+- Escala e PDF identificam o folguista ("Extra").
+- Mostrar o que mudou no motor (montagem.ts, visao.ts, regras) e nas regras
+  do banco. Testes que falham sem a mudança, bateria, resumo, PR com CI.
+  NÃO juntar.
+
+======================================================================
+2. O QUE FOI FEITO (arquivos)
+======================================================================
+DADOS
+- packages/tipos/src/index.ts: TipoColaborador ('fixa' | 'folguista');
+  Colaborador.tipo (opcional: sem o campo = fixa); Celula.setorId (setor em
+  que o folguista trabalha no dia); FolhaDaPublicacao.pessoas[].folguista.
+- packages/motor/src/tipos.ts: Colaborador.folguista e Celula.setorId.
+- packages/motor/src/banco.ts: tipo 'folguista' do banco vira folguista: true
+  na entrada do motor (o servidor e a tela usam a mesma ponte).
+
+MOTOR
+- contexto.ts: setorNoDia(colaborador, célula) = o setorId da célula, se é
+  folguista escalado num setor; senão, o setor do cadastro.
+- montagem.ts:
+  - montar() tira os folguistas da lista: não cria nem mexe na linha deles
+    (o que o gestor escalou fica, mesmo no "Refazer");
+  - a contagem do mínimo (montar e buscar) conta quem está no setor no dia
+    por setorNoDia: o folguista escalado no caixa conta no caixa;
+  - a correção de um folguista não o escala em outros dias.
+- visao.ts (faltasDaSemana): o folguista conta no setor do dia.
+- regras.ts: validar() desvia o folguista para validarFolguista(): só "a
+  loja não abre", "a loja fecha no feriado" e o limite de horas do dia
+  (turno escalado + horas em outra loja, se houver). Não se aplicam: 5x2,
+  limite semanal, folgas, domingo, dias seguidos, descanso entre jornadas,
+  nem os alertas do turno (pausa). O limite do dia é "bloqueia".
+- problemas.ts: a explicação do limite diário cita o folguista.
+  (O diff completo do motor e das regras está no fim deste resumo.)
+
+REGRAS DO BANCO (firestore.rules)
+- Colaborador aceita "tipo", só 'fixa' ou 'folguista' (sem o campo, passa).
+- O dia da linha aceita "setorId" (texto de até 60).
+  Nada mais muda nas regras.
+
+SERVIDOR
+- functions/src/folha.ts: a folha da publicação marca folguista: true.
+- functions/src/modelos/modelo.ts (PDF): grupo "Folguistas (Extra)" no fim,
+  "Extra · função" no nome, o turno mostra o setor do dia ("Tarde · Frente
+  de caixa"), dia sem escala mostra "—" (não "Folga"); feriado continua
+  "Feriado". A publicação usa o mesmo motor: a semana do folguista só é
+  recusada pelo limite do dia.
+
+APP
+- equipe/cadastro.ts: campo tipo na lista de campos (a mesma das regras).
+- telas/equipe.ts: campo "Tipo" (Fixa / Folguista); para o folguista,
+  "Setor preferido" e "Turno preferido" com "Qualquer setor" / "Sem
+  preferência"; lista com o grupo "Folguistas (Extra)" e a marca "Extra".
+- equipe/importacao.ts e modelo-planilha.ts: coluna "Tipo" no fim da aba
+  Equipe (Fixa, Folguista; aceita também Extra, Diarista, Autônomo, CLT,
+  Efetivo). Vazia: pessoa nova = fixa; pessoa que já existe = fica como
+  está. Folguista pode vir sem setor e sem turno. A prévia diz "passa a
+  folguista" / "passa a fixa". docs/piloto/modelo-importacao.xlsx refeito.
+  Cabeçalhos da aba Equipe neste PR:
+  Nome | Função | Setor | Turno | Sexo | Celular | CPF | Tipo
+- escala/quem-cobre.ts (novo, puro): quem cobre a falta, em ordem:
+  1) equipe fixa do setor (quem entra direto, depois quem troca a folga);
+  2) (na tela, modo compartilhada) outra loja do grupo: botão "Pedir
+     cobertura de outra loja", que leva à tela Coberturas;
+  3) folguistas: primeiro quem prefere o setor da falta, depois quem não
+     tem setor, depois os de outro setor; escalado só no dia da falta, no
+     turno preferido quando cabe, com o setorId da falta. Folguista já
+     escalado no dia vai para "Não podem".
+- telas/escala.ts: painel da falta com as 3 seções numeradas; grade com o
+  grupo "Folguistas (Extra)" no fim (contagem por dia) e a marca "Extra";
+  folguista escalado num setor conta na linha de contagem desse setor; dia
+  sem escala do folguista mostra "—"; painel da pessoa explica o folguista
+  (sem "de 42h", sem folgas/dias seguidos/domingo); a mensagem para enviar
+  lista só os dias escalados, com o setor; celular mostra "Extra · setor".
+- escaleto/escaleto.ts: o aviso "perto do limite da semana" não conta o
+  folguista.
+
+CONTEXTO
+- .claude/rules: caixas.md (campos novos), lei-e-motor.md, regras-do-banco.md
+  e app-web.md.
+
+======================================================================
+3. TESTES
+======================================================================
+Novos:
+- motor (packages/motor/testes/folguista.test.ts, 13): montar não cria
+  linha do folguista; montar só ele não escala nada; refazer mantém o que
+  foi escalado e conta no mínimo; corrigir não escala mais dias; 7 dias e
+  51h20 sem nenhum problema (e a mesma semana numa fixa quebra 5x2, 42h e
+  dias seguidos); noite seguida de manhã passa (na fixa, não); turno de 9h
+  bloqueia ("Seriam 9h na quarta. O limite é 8h24 por dia."); simular
+  mostra só o limite do dia; feriado fechado continua valendo; falta do
+  caixa tapada pelo folguista no setor do dia, sem setorId conta no
+  cadastro, no açougue não conta no caixa.
+- app (9): coluna Tipo (4), sugestões em ordem (4: equipe antes, ordem dos
+  folguistas, setorId e turno preferido, já escalado = não pode, tapa a
+  falta, não troca folga) e 1 no Escaleto.
+- servidor (2): PDF com o grupo Extra; publicar com o folguista em 6 dias
+  seguidos, 44h e noite seguida de manhã passa, e o turno de 9h é recusado
+  só por "limite-diario" (emulador).
+- regras do banco (3, emulador): tipo fixa/folguista, setorId no dia, e o
+  caminho do app (cadastrar folguista sem setor, escalar 6 dias com o setor
+  do dia, publicar).
+Prova de que falham sem a mudança (código da main de volta, testes novos
+ficando): motor 10 falham; app 6 falham + o arquivo de sugestões não
+existe; PDF 1; publicar 1 ("A semana tem 3 problemas"); regras 4 falham.
+Depois tudo restaurado e conferido igual (patch idêntico).
+
+Bateria completa (a do CI), saída 0: build do motor, typecheck e lint sem erro;
+  motor ..... 156 testes (eram 143)
+  servidor .. 189 testes (eram 187)
+  app ....... 148 testes (eram 139)
+  scripts ...  64 testes
+  regras .... 136 testes (eram 133)
+
+Teste no app LOCAL (emulador, semente do piloto, Delicatessen Gravatá,
+login de teste da semente; nada no dev nem no prod), no computador:
+- Equipe > Adicionar pessoa > Tipo Folguista, sem setor e sem turno: salvo,
+  aparece em "Folguistas (Extra)" com a marca Extra;
+- Escala 11 a 17/01/2027 > Montar: o folguista ficou fora (linha "—");
+- 2 ausências no caixa na quarta, turno Fechamento: "Falta 1";
+- painel da falta: "1. Da equipe da loja" (Rafael, trocando a folga),
+  "2. De outra loja do grupo", "3. Folguistas (extra, por dia)" (Zeca), e
+  "Não podem" com os motivos;
+- "Escalar Zeca": a falta sumiu;
+- Zeca escalado de segunda a sábado (50h24, noite de quarta seguida da
+  manhã de quinta): nenhum "Fora da regra"; painel explica o folguista;
+- tela de celular (412 px) no dia da falta;
+- nenhum erro de página. Prints: C:\Users\jezui\Documents\prints-pr2-local\
+
+======================================================================
+4. O QUE NÃO FOI TESTADO
+======================================================================
+- Nada publicado (nem dev nem prod). O PDF de verdade (arquivo) com um
+  folguista não foi aberto: o conteúdo do PDF foi conferido pelo modelo
+  (teste), e o desenho usa o mesmo código das outras linhas.
+- Cobertura de outra loja (modo compartilhada) com folguista: o folguista
+  pode ser pedido em Coberturas como qualquer pessoa; esse caminho não foi
+  mudado nem testado com ele.
+- Importar a planilha com a coluna Tipo pela tela (testado pela função, não
+  pela tela).
+
+======================================================================
+5. DECISÕES TOMADAS SEM PERGUNTAR
+======================================================================
+- "Só o limite de horas por dia": a pausa da CLT do turno também NÃO é
+  conferida para o folguista (ela é do turno, e a tela Loja e a importação
+  da configuração já conferem a pausa de cada turno). Loja fechada e
+  feriado com a loja fechada continuam valendo.
+- O dia do folguista leva o setor da falta (Celula.setorId) para contar no
+  mínimo certo; sem ele, conta no setor preferido. Isso pediu o campo novo
+  no dia da linha (regras do banco).
+- Folguista sem setor e sem turno é aceito; fixa continua exigindo setor.
+- Coluna Tipo vazia não muda quem já existe (só pessoa nova vira fixa).
+- O cadastro passa a gravar tipo: 'fixa' de quem é editado pela tela.
+- "Outra loja do grupo" é um botão para a tela Coberturas (o pedido
+  continua lá, com aprovação), só no modo compartilhada.
+- O Escaleto não dá o aviso de "perto do limite da semana" ao folguista.
+
+======================================================================
+6. EFEITOS COLATERAIS E PENDÊNCIAS
+======================================================================
+- CONFLITO ESPERADO com o PR #44 (importar configuração): os dois mexem em
+  modelo-planilha.ts, importacao.test.ts, telas/equipe.ts, app-edicoes.test.ts,
+  app-web.md e no modelo-importacao.xlsx. Juntar o #44 primeiro; depois o
+  Claude junta a main nesta branch (merge, sem force push), resolve, refaz o
+  modelo e roda a bateria de novo.
+- O seletor "Tipo" e o painel do folguista são telas novas: conferir no dev
+  com prints (pedido do Jezuis, depois de juntar).
+- Depois de juntar os dois: backup manual do prod, publicar no dev, testar
+  com prints, tag etapa-7.4 e prod (pedido do Jezuis).
+
+======================================================================
+6b. MERGE DA MAIN DEPOIS DE JUNTAR O #44 (20/12/2026)
+======================================================================
+- O Jezuis juntou o #44 (main em dc4ee5c). A main entrou nesta branch por
+  merge (commit cce9024), sem rebase e sem force push.
+- Conflitos resolvidos:
+  - apps/web/src/equipe/modelo-planilha.ts: ficam as 3 abas do #44 (Loja,
+    Equipe, Como preencher) com a coluna Tipo NO FIM da aba Equipe:
+    Nome | Função | Setor | Turno | Sexo | Celular | CPF | Tipo
+    Exemplo com os códigos T1/T2 do #44 e Fixa/Folguista na coluna Tipo.
+    Lista nova na coluna H (Tipo): "Fixa,Folguista" (avisa, não impede),
+    além de Setor (C), Turno (D) e Sexo (E). Na aba "Como preencher",
+    Setor diz que é opcional para o folguista e Tipo explica a coluna vazia.
+  - .claude/rules/app-web.md: ficam as três partes (importar configuração,
+    planilha modelo e folguista).
+  - docs/piloto/modelo-importacao.xlsx: refeito pelo npm run
+    modelo:importacao (aba Equipe com Tipo e 4 listas).
+  - telas/equipe.ts, importacao.test.ts e app-edicoes.test.ts: o git juntou
+    sozinho; os testes do modelo passam a contar 4 listas (C, D, E e H).
+- Bateria completa depois do merge, saída 0: build, typecheck e lint sem
+  erro; motor 156, servidor 189, app 167 (158 do #44 + 9), scripts 64,
+  regras 137 (134 do #44 + 3).
+
+======================================================================
+7. O QUE MUDOU NO MOTOR E NAS REGRAS DO BANCO (diff)
+======================================================================
+diff --git a/firestore.rules b/firestore.rules
+index 3820685..09e5144 100644
+--- a/firestore.rules
++++ b/firestore.rules
+@@ -239,3 +239,3 @@ service cloud.firestore {
+           'nome', 'funcao', 'setor', 'turnoPadrao', 'sexo', 'consentimentoWhatsApp',
+-          'ativo', 'historicoLojas', 'diasSeguidosAntes', 'domingosSeguidosAntes', 'semanaDoHistorico'])
++          'ativo', 'historicoLojas', 'diasSeguidosAntes', 'domingosSeguidosAntes', 'semanaDoHistorico', 'tipo'])
+         && d.keys().hasAll(['nome', 'setor', 'turnoPadrao', 'sexo', 'ativo'])
+@@ -243,2 +243,3 @@ service cloud.firestore {
+         && d.sexo in ['M', 'F', '']
++        && (!('tipo' in d) || d.tipo in ['fixa', 'folguista'])
+         && d.ativo is bool
+@@ -248,8 +249,10 @@ service cloud.firestore {
+ 
+-    // O dia só tem tipo, turno e a marca de mudança à mão. A marca `ferias` não entra: as férias vêm da
+-    // caixa Férias, gravada pelo servidor (achado 2.1 da auditoria; o servidor também tira a marca).
++    // O dia só tem tipo, turno, a marca de mudança à mão e o setor do dia (folguista escalado para um
++    // setor). A marca `ferias` não entra: as férias vêm da caixa Férias, gravada pelo servidor
++    // (achado 2.1 da auditoria; o servidor também tira a marca).
+     function celulaValida(c) {
+-      return c is map && c.keys().hasOnly(['tipo', 'turnoId', 'manual'])
++      return c is map && c.keys().hasOnly(['tipo', 'turnoId', 'manual', 'setorId'])
+         && c.tipo in ['TURNO', 'FOLGA', 'AUSENCIA'] && c.turnoId is string
+-        && (!('manual' in c) || c.manual is bool);
++        && (!('manual' in c) || c.manual is bool)
++        && (!('setorId' in c) || texto(c.setorId, 60));
+     }
+diff --git a/packages/motor/src/contexto.ts b/packages/motor/src/contexto.ts
+index 2323eb6..4e4930f 100644
+--- a/packages/motor/src/contexto.ts
++++ b/packages/motor/src/contexto.ts
+@@ -55,2 +55,5 @@ export const linhaDe = (ctx: Contexto, semana: string, colaboradorId: string): C
+ 
++/** Setor em que a pessoa conta no dia: o do dia, se é folguista escalado para um setor; senão, o do cadastro. */
++export const setorNoDia = (c: Colaborador, cel: Celula | undefined): string => (c.folguista && cel?.setorId) || c.setorId;
++
+ export const semanaVazia = (): Celula[] => Array.from({ length: 7 }, () => ({ tipo: 'FOLGA', turnoId: '' }));
+diff --git a/packages/motor/src/montagem.ts b/packages/motor/src/montagem.ts
+index 95563f9..2234151 100644
+--- a/packages/motor/src/montagem.ts
++++ b/packages/motor/src/montagem.ts
+@@ -2,3 +2,3 @@
+ // planWeek, searchWeek e fixPerson). Trabalham sobre o contexto da execução.
+-import { abreNo, diaFechado, lojaNoDia, pacoteDaSemana, semanaVazia, temExterna, turnosNoDia, vindosDeFora, type Contexto } from './contexto.js';
++import { abreNo, diaFechado, lojaNoDia, pacoteDaSemana, semanaVazia, setorNoDia, temExterna, turnosNoDia, vindosDeFora, type Contexto } from './contexto.js';
+ import { numeroDaSemana, somarDias } from './datas.js';
+@@ -37,4 +37,6 @@ const linhaObrigatoria = (semana: Linhas, id: string): Celula[] => {
+  * sempre no dia com menos gente no setor e no turno.
++ * Folguista não é montado: fica fora da semana até o gestor escalar (e o que foi escalado fica).
+  */
+-export function montar(ctx: Contexto, segunda: string, pessoas: Colaborador[], manterManual = false, manterDia: ManterDia = manterPadrao): void {
++export function montar(ctx: Contexto, segunda: string, todas: Colaborador[], manterManual = false, manterDia: ManterDia = manterPadrao): void {
++  const pessoas = todas.filter(c => !c.folguista);
+   const semana = semanaNoContexto(ctx, segunda);
+@@ -70,3 +72,4 @@ export function montar(ctx: Contexto, segunda: string, pessoas: Colaborador[], m
+     const porTurno = modoMinimoEfetivo(loja, setor) === 'turno';
+-    const colegas = ctx.colaboradores.filter(e => e.setorId === setorId);
++    // Conta quem está no setor no dia: a equipe do setor e o folguista escalado para ele.
++    const colegas = ctx.colaboradores;
+     const turnoDe = (c: Colaborador) => (loja.turnos.find(t => t.id === c.turnoPadraoId) ?? loja.turnos[0])?.id ?? '';
+@@ -76,3 +79,3 @@ export function montar(ctx: Contexto, segunda: string, pessoas: Colaborador[], m
+       const x = semana[e.id]?.[d];
+-      return x?.tipo === 'TURNO' && (!turnoId || x.turnoId === turnoId);
++      return x?.tipo === 'TURNO' && setorNoDia(e, x) === setorId && (!turnoId || x.turnoId === turnoId);
+     }).length + foraNoDia(d, turnoId);
+@@ -148,7 +151,7 @@ export function buscar(ctx: Contexto, c: Colaborador, segunda: string, manterDia
+   const porTurno = modoMinimoEfetivo(loja, setor) === 'turno';
+-  const colegas = ctx.colaboradores.filter(e => e.id !== c.id && e.setorId === c.setorId);
+-  // Quantos colegas já estão no dia (por dia) ou no mesmo turno do dia (por turno).
++  const colegas = ctx.colaboradores.filter(e => e.id !== c.id);
++  // Quantos colegas já estão no dia (por dia) ou no mesmo turno do dia (por turno), folguista escalado no setor incluído.
+   const outros = livres.map(d => loja.turnos.map(t => colegas.filter(e => {
+     const x = semana[e.id]?.[d];
+-    return x?.tipo === 'TURNO' && (!porTurno || x.turnoId === t.id);
++    return x?.tipo === 'TURNO' && setorNoDia(e, x) === c.setorId && (!porTurno || x.turnoId === t.id);
+   }).length + (segunda === ctx.segunda ? vindosDeFora(ctx, c.setorId, d, porTurno ? t.id : '') : 0)));
+@@ -195,2 +198,4 @@ function passosDaCorrecao(ctx: Contexto, c: Colaborador, segunda: string): boole
+   const velha = linhaObrigatoria(semana, c.id);
++  // Folguista não é montado: a correção não o escala em outros dias. Só diz se a semana dele está certa.
++  if (c.folguista) return validar(ctx, c, velha, segunda).valido5x2;
+   const passou = (d: number) => somarDias(segunda, d) < ctx.hoje;
+diff --git a/packages/motor/src/regras.ts b/packages/motor/src/regras.ts
+index b6eaf10..42d02e6 100644
+--- a/packages/motor/src/regras.ts
++++ b/packages/motor/src/regras.ts
+@@ -195,2 +195,3 @@ export function ajustarTurnoNoContexto(ctx: Contexto, t: Turno): { turno: Turno;
+ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segunda: string): Validacao {
++  if (c.folguista) return validarFolguista(ctx, c, celulas, segunda);
+   const ocorrencias: Ocorrencia[] = [];
+@@ -342,2 +343,35 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
+ 
++/**
++ * Folguista (autônomo, contrato por dia): vale só o limite de horas por dia, pelo turno em que foi
++ * escalado (e, no modo compartilhada, somando as outras lojas). A loja fechada no dia continua valendo.
++ * Não se aplicam 5x2, limite semanal, folgas, domingo, dias seguidos nem descanso entre jornadas.
++ */
++function validarFolguista(ctx: Contexto, c: Colaborador, celulas: Celula[], segunda: string): Validacao {
++  const ocorrencias: Ocorrencia[] = [];
++  const avisos: string[] = [];
++  const p = pacoteDaSemana(ctx, segunda);
++  const loja = lojaAtual(ctx);
++  let diasTrabalhados = 0, folgas = 0, minutos = 0;
++  for (let d = 0; d < 7; d++) {
++    const cel: Celula = celulas[d] ?? { tipo: 'FOLGA', turnoId: '' };
++    const data = somarDias(segunda, d);
++    const nomeDia = (NOMES_DIAS_COMPLETOS[d] ?? '').toLowerCase();
++    const externos = minutosExternos(ctx, c.id, data);
++    minutos += externos;
++    if (cel.tipo !== 'TURNO') { if (cel.tipo === 'FOLGA') folgas++; continue; }
++    diasTrabalhados++;
++    const feriado = feriadoNaData(ctx, loja, data);
++    if (!abreNo(ctx, segunda, d)) ocorrencias.push({ chave: `closed:${d}`, tamanho: 1, texto: `A loja não abre ${d > 4 ? 'no' : 'na'} ${nomeDia}.`, doTurno: false });
++    if (feriado?.regra === 'CLOSED') ocorrencias.push({ chave: `holiday:${d}`, tamanho: 1, texto: `A loja fecha no feriado de ${diaMesBr(data)} (${feriado.nome}).`, doTurno: false });
++    else if (feriado?.regra === 'OPEN_COMP') avisos.push(`${NOMES_DIAS_COMPLETOS[d] ?? ''}: Feriado "${feriado.nome}" (adicional/compensação 100%).`);
++    const liquido = minutosLiquidos(turnoDaSemana(ctx, loja, segunda, cel.turnoId));
++    minutos += liquido;
++    if (liquido + externos > p.limiteDiarioMin) {
++      ocorrencias.push({ chave: `daily:${d}`, tamanho: liquido + externos, doTurno: false,
++        texto: `Seriam ${formatarHoras(liquido + externos)} ${d > 4 ? 'no' : 'na'} ${nomeDia}${externos ? ', somando as lojas' : ''}. O limite é ${formatarHoras(p.limiteDiarioMin)} por dia.` });
++    }
++  }
++  return { valido: !ocorrencias.length, valido5x2: !ocorrencias.length, ocorrencias, avisos, diasTrabalhados, folgas, maxSeguidos: 0, minutos };
++}
++
+ /**
+diff --git a/packages/motor/src/visao.ts b/packages/motor/src/visao.ts
+index 7497f5d..eeb7b6f 100644
+--- a/packages/motor/src/visao.ts
++++ b/packages/motor/src/visao.ts
+@@ -2,3 +2,3 @@
+ // Porta de listGaps e afins do legado. Pura: só lê a entrada.
+-import { contaComoFeriado, criarContexto, diaFechado, feriadoNaData, linhaDe, lojaNoDia, turnosNoDia, vindosDeFora, type Contexto } from './contexto.js';
++import { contaComoFeriado, criarContexto, diaFechado, feriadoNaData, linhaDe, lojaNoDia, setorNoDia, turnosNoDia, vindosDeFora, type Contexto } from './contexto.js';
+ import { somarDias } from './datas.js';
+@@ -44,2 +44,3 @@ export type Falta = { setorId: string; dia: number; /** Quantas pessoas faltam.
+  * turno, em cada turno do dia. Só conta setores com alguém na semana, da loja ou vindo de outra.
++ * O folguista conta no setor do dia em que foi escalado (setorNoDia).
+  */
+@@ -50,7 +51,8 @@ export function faltasDaSemana(entrada: EntradaMotor): Falta[] {
+   for (const setor of ctx.loja.setores) {
+-    const equipe = ctx.colaboradores.filter(c => c.setorId === setor.id && linhaDe(ctx, s, c.id));
++    const naSemana = ctx.colaboradores.filter(c => linhaDe(ctx, s, c.id));
++    const equipe = naSemana.filter(c => (c.folguista ? (linhaDe(ctx, s, c.id) ?? []).some(x => x.tipo === 'TURNO' && setorNoDia(c, x) === setor.id) : c.setorId === setor.id));
+     if (!equipe.length && !ctx.quemVem.some(v => v.setorId === setor.id)) continue;
+-    const trabalhando = (d: number, turnoId = '') => equipe.filter(c => {
++    const trabalhando = (d: number, turnoId = '') => naSemana.filter(c => {
+       const cel = linhaDe(ctx, s, c.id)?.[d];
+-      return cel?.tipo === 'TURNO' && (!turnoId || cel.turnoId === turnoId);
++      return cel?.tipo === 'TURNO' && setorNoDia(c, cel) === setor.id && (!turnoId || cel.turnoId === turnoId);
+     }).length + vindosDeFora(ctx, setor.id, d, turnoId);

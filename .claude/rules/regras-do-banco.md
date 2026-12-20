@@ -33,6 +33,7 @@ Carrega ao abrir `firestore.rules`, `storage.rules`, os índices ou os testes em
 - `app-edicoes.test.ts`: os caminhos de edição do app (editar e desligar pessoa, escala, cobertura, loja) com a função real da tela, o documento lido do banco e as regras de verdade; as chamadas ao servidor rodam o código real das functions. Caminho de edição novo no app = teste novo aqui.
 - `duas-empresas.test.ts`: uma conta **ativa** em duas empresas (o dono de duas empresas, uma por CNPJ). A consulta do login acha as duas; o papel e a lista de lojas de uma empresa não valem na outra, nem com lojas de mesmo id; desligado ou com convite pendente numa empresa não vê nada dela.
 - `auditoria-isolamento.test.ts` (frente 1) e `auditoria-gravacoes.test.ts` (frente 2): achados da auditoria antes do prod. Os blocos "ACHADO" passam hoje porque mostram o acesso ou a gravação errada; ao corrigir, inverta-os. Relatório em `docs/auditoria-pre-prod/relatorio.md`.
-- O dia da linha aceita só `tipo`, `turnoId` e `manual` (booleano): a marca `ferias` não entra (achado 2.1, PR #11; o servidor também tira a marca).
+- O dia da linha aceita só `tipo`, `turnoId`, `manual` (booleano) e `setorId` (texto até 60: setor do dia do folguista): a marca `ferias` não entra (achado 2.1, PR #11; o servidor também tira a marca).
+- Colaborador: `tipo` só `fixa` ou `folguista` (sem o campo, fixa).
 - Achados da frente 2 que ainda valem: a linha não confere se a pessoa existe e está ativa (por desenho: o servidor recusa ao publicar, achado 2.2); o cadastro e a configuração não conferem tipo e tamanho da maior parte dos campos, e `pacoteRegras` pode ser trocado pelo navegador.
 - Nos testes, nenhum CPF válido escrito no código: calcule com `digitosVerificadoresCpf` (`cpfDeTeste` em `ambiente.ts`).

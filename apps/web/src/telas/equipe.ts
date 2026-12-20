@@ -1,7 +1,7 @@
 // Equipe da loja: lista por setor, cadastro e importação por planilha (CSV ou XLSX) com prévia.
 // Gravam: dono e gerente. CPF: só dono e gerente veem (caixa Documentos).
 import { cpfValido, MENSAGEM_CPF_INVALIDO, normalizarCpf } from '@escalafacil/motor';
-import type { ConfigLoja, DocumentoColaborador, Sexo } from '@escalafacil/tipos';
+import type { ConfigLoja, DocumentoColaborador, Sexo, TipoColaborador } from '@escalafacil/tipos';
 import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
 import { importarColaboradores, observarDocumentos, observarEquipe, salvarColaborador, type ColaboradorComId } from '../dados/equipe.js';
 import { observarFerias, type FeriasComId } from '../dados/ferias.js';
@@ -9,16 +9,18 @@ import { cadastroParaGravar } from '../equipe/cadastro.js';
 import { mensagemDeErro } from '../dados/erros.js';
 import { lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
 import {
-  formatarCpf, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, modeloCsv, normalizar, planejar,
+  formatarCpf, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, normalizar, planejar,
   type ErroDeLinha, type Escolhas, type Existente, type ItemDoPlano,
 } from '../equipe/importacao.js';
 import { abrirMarcarFerias, periodo } from './ferias.js';
 import { avisar, confirmar } from '../ui/avisos.js';
+import { baixarArquivo, nomeDeArquivo } from '../ui/baixar.js';
 import { ICONE, carregando, esc, falhou, se, vazio } from '../ui/html.js';
 
 type Formulario = {
   id?: string;
   nome: string; funcao: string; setor: string; turnoPadrao: string; sexo: Sexo; telefone: string; cpf: string; consentimentoWhatsApp: boolean;
+  tipo: TipoColaborador;
   erro: string;
 };
 type Importacao = {
@@ -68,8 +70,8 @@ export function telaEquipe(lojaId: string): Tela {
     const cfg = s.config;
     s.imp = null;
     s.form = c
-      ? { id: c.id, nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, telefone: s.docs[c.id]?.telefone ?? '', cpf: cpfDe(c.id) ? formatarCpf(cpfDe(c.id)) : '', consentimentoWhatsApp: c.consentimentoWhatsApp, erro: '' }
-      : { nome: '', funcao: '', setor: cfg?.setores[0]?.id ?? '', turnoPadrao: cfg?.turnos[0]?.id ?? '', sexo: '', telefone: '', cpf: '', consentimentoWhatsApp: false, erro: '' };
+      ? { id: c.id, nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, telefone: s.docs[c.id]?.telefone ?? '', cpf: cpfDe(c.id) ? formatarCpf(cpfDe(c.id)) : '', consentimentoWhatsApp: c.consentimentoWhatsApp, tipo: c.tipo ?? 'fixa', erro: '' }
+      : { nome: '', funcao: '', setor: cfg?.setores[0]?.id ?? '', turnoPadrao: cfg?.turnos[0]?.id ?? '', sexo: '', telefone: '', cpf: '', consentimentoWhatsApp: false, tipo: 'fixa', erro: '' };
     redesenhar();
     document.getElementById('f-nome')?.focus();
   }
@@ -107,10 +109,16 @@ export function telaEquipe(lojaId: string): Tela {
           <button type="button" class="link" data-acao="fechar">Fechar</button></div>
         ${f.erro ? `<div class="alert" role="alert">${esc(f.erro)}</div>` : ''}
         <div class="two">${campo('nome', 'Nome', 'required maxlength="120" autocomplete="off"')}${campo('funcao', 'Função', 'required maxlength="60"', 'Ex.: Operadora de caixa')}</div>
+        <label class="field">Tipo<select id="f-tipo" class="in" data-mudar="campo" data-campo="tipo">
+            <option value="fixa" ${se(f.tipo !== 'folguista', 'selected')}>Fixa: entra na montagem da escala (5x2)</option>
+            <option value="folguista" ${se(f.tipo === 'folguista', 'selected')}>Folguista: autônomo, contrato por dia (Extra)</option></select>
+          ${f.tipo === 'folguista' ? '<small>Não entra na montagem automática: fica fora da semana até ser escalado para cobrir uma falta. Para ele vale só o limite de horas por dia. Setor e turno abaixo são os preferidos (opcionais).</small>' : ''}</label>
         <div class="two">
-          <label class="field">Setor<select id="f-setor" class="in" data-mudar="campo" data-campo="setor" required>
+          <label class="field">${f.tipo === 'folguista' ? 'Setor preferido' : 'Setor'}<select id="f-setor" class="in" data-mudar="campo" data-campo="setor" ${f.tipo === 'folguista' ? '' : 'required'}>
+            ${f.tipo === 'folguista' ? `<option value="" ${se(!f.setor, 'selected')}>Qualquer setor</option>` : ''}
             ${(cfg?.setores ?? []).map(x => `<option value="${esc(x.id)}" ${se(x.id === f.setor, 'selected')}>${esc(x.nome)}</option>`).join('')}</select></label>
-          <label class="field">Turno de costume<select id="f-turnoPadrao" class="in" data-mudar="campo" data-campo="turnoPadrao">
+          <label class="field">${f.tipo === 'folguista' ? 'Turno preferido' : 'Turno de costume'}<select id="f-turnoPadrao" class="in" data-mudar="campo" data-campo="turnoPadrao">
+            ${f.tipo === 'folguista' ? `<option value="" ${se(!f.turnoPadrao, 'selected')}>Sem preferência</option>` : ''}
             ${(cfg?.turnos ?? []).map(x => `<option value="${esc(x.id)}" ${se(x.id === f.turnoPadrao, 'selected')}>${esc(x.nome)} (${x.inicio} às ${x.fim})</option>`).join('')}</select></label>
         </div>
         <div class="two">
@@ -174,20 +182,30 @@ export function telaEquipe(lojaId: string): Tela {
     redesenhar();
   }
 
+  /** Planilha modelo (abas Loja, Equipe e Como preencher) com a configuração atual da loja. */
+  async function baixarModelo(): Promise<void> {
+    try {
+      const XLSX = await import('xlsx');
+      const { arquivoDoModelo, planilhaModelo } = await import('../equipe/modelo-planilha.js');
+      const nome = s.loja?.nome ?? '';
+      const bytes = arquivoDoModelo(XLSX, planilhaModelo(XLSX, { nomeLoja: nome, config: s.config ?? null }));
+      baixarArquivo(bytes, `modelo-${nomeDeArquivo(nome || 'loja')}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    } catch { avisar('Não deu para gerar o modelo. Tente de novo.'); }
+  }
+
   function painelImportacao(imp: Importacao): string {
-    const cfg = s.config;
-    const modelo = `data:text/csv;charset=utf-8,${encodeURIComponent(modeloCsv(cfg ?? { setores: [], turnos: [] }))}`;
     const cab = `<div class="between"><h2 id="impTitulo">Importar planilha</h2><button type="button" class="link" data-acao="fechar">Fechar</button></div>`;
     if (imp.etapa === 'escolher' || imp.etapa === 'lendo') {
       return `<section class="card pad stack" aria-labelledby="impTitulo">${cab}
         ${imp.geral ? `<div class="alert" role="alert">${esc(imp.geral)}</div>` : ''}
         <p class="text">Uma linha por pessoa, com títulos na primeira linha: <b>Nome</b> e <b>Função</b> (obrigatórios), <b>Setor</b>, <b>Turno</b>, <b>Sexo</b>, <b>Telefone</b> e <b>CPF</b>.
           Nada é gravado antes de você ver a prévia.</p>
+        <p class="text">O modelo é uma planilha só, com as abas <b>Loja</b> (horário, turnos e setores, já com os desta loja), <b>Equipe</b> (setor e turno em listas) e <b>Como preencher</b>. A aba Loja é importada na tela Loja, em "Importar configuração".</p>
         <p class="text">Quem já está cadastrado é reconhecido pelo CPF, ou por nome e função quando não há CPF. Importar a mesma planilha de novo não duplica ninguém.</p>
         <div class="row">
           <label class="btn main" for="arquivo">${imp.etapa === 'lendo' ? 'Lendo...' : 'Escolher arquivo (CSV ou XLSX)'}</label>
           <input id="arquivo" type="file" class="sr" accept=".csv,.xlsx,.xls,.ods,text/csv" data-mudar="arquivo" ${se(imp.etapa === 'lendo', 'disabled')}/>
-          <a class="link" href="${modelo}" download="modelo-equipe.csv">Baixar modelo</a>
+          <button type="button" class="link" data-acao="baixar-modelo">Baixar modelo (XLSX)</button>
         </div>
       </section>`;
     }
@@ -235,7 +253,12 @@ export function telaEquipe(lojaId: string): Tela {
     const termo = normalizar(s.busca);
     const visiveis = eq.filter(c => (s.desligados || c.ativo) && (!termo || normalizar(`${c.nome} ${c.funcao}`).includes(termo)));
     const setores = [...(s.config?.setores ?? []).map(x => x.id), ''];
-    const grupos = setores.map(id => ({ id, gente: visiveis.filter(c => (id ? c.setor === id : !s.config?.setores.some(x => x.id === c.setor))) })).filter(g => g.gente.length);
+    // Folguistas num grupo à parte ("Extra"): o setor deles é só o preferido.
+    const fixas = visiveis.filter(c => c.tipo !== 'folguista');
+    const grupos = [
+      ...setores.map(id => ({ id, nome: id ? nomeSetor(id) : 'Sem setor', gente: fixas.filter(c => (id ? c.setor === id : !s.config?.setores.some(x => x.id === c.setor))) })),
+      { id: '__extra', nome: 'Folguistas (Extra)', gente: visiveis.filter(c => c.tipo === 'folguista') },
+    ].filter(g => g.gente.length);
     const desligados = eq.filter(c => !c.ativo).length;
     return `
       <div class="row">
@@ -246,13 +269,13 @@ export function telaEquipe(lojaId: string): Tela {
       ${grupos.length ? `<div class="card scroll"><table class="people equipe-lista">
         <thead><tr><th scope="col" class="c-nome">Nome</th><th scope="col" class="c-turno">Turno</th><th scope="col" class="c-zap">WhatsApp</th>${veCpf() ? '<th scope="col" class="c-cpf">CPF</th>' : ''}<th scope="col" class="c-acoes"><span class="sr">Ações</span></th></tr></thead>
         ${grupos.map(g => `<tbody>
-          <tr class="group"><th colspan="${veCpf() ? 5 : 4}" scope="rowgroup"><h2>${esc(g.id ? nomeSetor(g.id) : 'Sem setor')}</h2>${g.gente.length} ${g.gente.length === 1 ? 'pessoa' : 'pessoas'}</th></tr>
+          <tr class="group"><th colspan="${veCpf() ? 5 : 4}" scope="rowgroup"><h2>${esc(g.nome)}</h2>${g.gente.length} ${g.gente.length === 1 ? 'pessoa' : 'pessoas'}</th></tr>
           ${g.gente.map(c => {
             const ferias = proximasFerias(c.id);
             const zap = c.consentimentoWhatsApp ? '<span class="tag ok">Autorizou</span>' : '<span class="tag neutro">Não autorizou</span>';
             return `<tr>
-            <th scope="row"><span class="nome-linha"><span class="who-name">${esc(c.nome)}</span>${c.ativo ? '' : '<span class="tag warn">Desligada</span>'}${ferias ? `<span class="tag ferias">Férias: ${esc(periodo(ferias))}</span>` : ''}${c.consentimentoWhatsApp ? '<span class="tag ok so-cel">WhatsApp</span>' : ''}</span>
-              <span class="sub">${esc(c.funcao)}${c.sexo ? ` · ${c.sexo === 'F' ? 'Feminino' : 'Masculino'}` : ''}<span class="so-cel">${nomeTurno(c.turnoPadrao) ? ` · ${esc(nomeTurno(c.turnoPadrao))}` : ''}</span></span></th>
+            <th scope="row"><span class="nome-linha"><span class="who-name">${esc(c.nome)}</span>${c.tipo === 'folguista' ? '<span class="tag">Extra</span>' : ''}${c.ativo ? '' : '<span class="tag warn">Desligada</span>'}${ferias ? `<span class="tag ferias">Férias: ${esc(periodo(ferias))}</span>` : ''}${c.consentimentoWhatsApp ? '<span class="tag ok so-cel">WhatsApp</span>' : ''}</span>
+              <span class="sub">${esc(c.funcao)}${c.tipo === 'folguista' && c.setor ? ` · prefere ${esc(nomeSetor(c.setor))}` : ''}${c.sexo ? ` · ${c.sexo === 'F' ? 'Feminino' : 'Masculino'}` : ''}<span class="so-cel">${nomeTurno(c.turnoPadrao) ? ` · ${esc(nomeTurno(c.turnoPadrao))}` : ''}</span></span></th>
             <td class="c-turno">${esc(nomeTurno(c.turnoPadrao))}</td>
             <td class="c-zap">${zap}</td>
             ${veCpf() ? `<td class="c-cpf">${cpfDe(c.id) ? esc(formatarCpf(cpfDe(c.id))) : '<span class="muted">—</span>'}</td>` : ''}
@@ -305,8 +328,16 @@ export function telaEquipe(lojaId: string): Tela {
       fechar: () => { s.form = null; s.imp = null; redesenhar(); },
       campo: el => {
         if (!s.form) return;
-        const k = el.dataset.campo as 'nome' | 'funcao' | 'setor' | 'turnoPadrao' | 'sexo' | 'telefone' | 'cpf';
-        (s.form as Record<typeof k, string>)[k] = (el as HTMLInputElement).value;
+        const k = el.dataset.campo as 'nome' | 'funcao' | 'setor' | 'turnoPadrao' | 'sexo' | 'telefone' | 'cpf' | 'tipo';
+        const v = (el as HTMLInputElement).value;
+        if (k === 'tipo') {
+          s.form.tipo = v === 'folguista' ? 'folguista' : 'fixa';
+          // Fixa precisa de setor e turno: volta para o primeiro da loja se estavam em "qualquer".
+          if (s.form.tipo === 'fixa') { s.form.setor ||= s.config?.setores[0]?.id ?? ''; s.form.turnoPadrao ||= s.config?.turnos[0]?.id ?? ''; }
+          redesenhar();
+          return;
+        }
+        (s.form as Record<typeof k, string>)[k] = v;
         if (k === 'telefone') redesenhar(); // liga ou desliga a autorização de WhatsApp
       },
       consentimento: el => { if (s.form) s.form.consentimentoWhatsApp = (el as HTMLInputElement).checked; },
@@ -327,6 +358,7 @@ export function telaEquipe(lojaId: string): Tela {
       arquivo: el => { const a = (el as HTMLInputElement).files?.[0]; if (a) void lerArquivo(a); },
       escolha: el => { if (s.imp) { s.imp.escolhas[Number(el.dataset.linha)] = (el as HTMLInputElement).value; redesenhar(); } },
       'gravar-importacao': () => gravarImportacao(),
+      'baixar-modelo': () => void baixarModelo(),
     },
   };
 }

@@ -23,7 +23,7 @@ export async function lerFolha(
   const ids = Object.keys(entrada.semana);
   const pessoas = Object.fromEntries(ids.map(id => {
     const c = dados.colaboradores[id];
-    return [id, { nome: c?.nome ?? 'Sem nome', funcao: c?.funcao ?? '', setor: c?.setor ?? '' }];
+    return [id, { nome: c?.nome ?? 'Sem nome', funcao: c?.funcao ?? '', setor: c?.setor ?? '', ...(c?.tipo === 'folguista' ? { folguista: true } : {}) }];
   }));
   const ausencias: FolhaDaPublicacao['ausencias'] = {};
   linhasSnap.docs.forEach(d => {

@@ -93,6 +93,22 @@ describe('PDF da loja: o que vai escrito', () => {
     expect(m.dias[4]).toEqual({ nome: 'Sexta', data: '25/12', feriado: 'Natal' });
   });
 
+  it('folguista: grupo "Folguistas (Extra)" no fim, "Extra" na função, setor do dia no turno e "—" nos dias fora', () => {
+    const p = publicacaoDeExemplo();
+    const comExtra = modeloDaEscala({
+      ...p,
+      linhas: { ...p.linhas, zeca: [F, F, F, { tipo: 'TURNO', turnoId: 't', setorId: 'caixa' }, F, F, T('m')] },
+      folha: { ...folha(p), pessoas: { ...folha(p).pessoas, zeca: { nome: 'Zeca Lima', funcao: 'Operador de caixa', setor: 'estoque', folguista: true } } },
+    });
+    expect(comExtra.grupos.map(g => g.setor)).toEqual(['Frente de caixa', 'Estoque', 'Folguistas (Extra)']);
+    const zeca = comExtra.grupos[2]?.linhas[0];
+    expect(zeca?.funcao).toBe('Extra · Operador de caixa');
+    expect(zeca?.celulas.map(c => c.principal)).toEqual(['—', '—', '—', '12:36–22:00', 'Feriado', '—', '07:00–16:24']);
+    expect(zeca?.celulas[3]?.detalhe).toBe('Tarde · Frente de caixa');
+    expect(zeca?.celulas[6]?.detalhe).toBe('Manhã · Estoque');
+    expect(zeca?.total).toBe('16h48');
+  });
+
   it('total de horas por pessoa, sem contar férias', () => {
     const total = Object.fromEntries(m.grupos.flatMap(g => g.linhas).map(l => [l.nome, l.total]));
     expect(total).toEqual({ 'Ana Souza': '42h', 'Bruno Lima': '25h12', 'Carla Dias': '0h', 'Davi Rocha': '33h36' });

@@ -1,0 +1,137 @@
+ETAPA 7.5 (mínimos de setor em dias atípicos): BACKUP, DEV, SIMULAÇÃO DO SANTANA E VOLTA PARA A 7.4
+20/12/2026 — PROD NÃO PUBLICADO (segurado pela regra de parada)
+
+======================================================================
+0. RESUMO
+======================================================================
+- Backup manual do prod: feito e conferido.
+- Dev: publicado e testado no app; tudo funcionou. No teste apareceu um defeito do #46: uma semana
+  publicada ANTES de a loja ter datas especiais pegava as datas cadastradas depois. Corrigido no PR #47
+  (aberto, não juntado).
+- Simulação do Santana (28/12): os motores 7.4 e 7.5 dão EXATAMENTE o mesmo resultado nos dados de hoje,
+  mas os números por dia não são os combinados (os dados mudaram desde a simulação anterior).
+- Pela regra de parada: NÃO criei a tag etapa-7.5 e NÃO publiquei no prod. O prod segue na etapa-7.4.
+- Volta para a 7.4: provada no emulador; comando no item 6.
+- Nada configurado no Santana. Nenhum dado pessoal neste resumo.
+
+======================================================================
+1. MAIN
+======================================================================
+- main local = GitHub: 4ab9dbe (merge do #43), antes 7c75e06 (merge do #46).
+
+======================================================================
+2. BACKUP MANUAL DO PROD (PRONTO)
+======================================================================
+- Comando: gcloud firestore export gs://escalafacil-prod-83fed-backups/manual-2026-12-20-antes-etapa-7.5
+  --project escalafacil-prod-83fed --database="(default)"
+- Resultado: SUCCESSFUL, de 23:30:10 a 23:31:01 UTC (20:30 a 20:31 de Brasília), 121 documentos,
+  195.067 bytes de dados; 196.143 bytes no bucket (8 objetos).
+- Restaurar, se precisar: gcloud firestore import
+  gs://escalafacil-prod-83fed-backups/manual-2026-12-20-antes-etapa-7.5 --project escalafacil-prod-83fed
+  (de preferência num banco novo, para conferir antes).
+- Impressão sha256 do Santana ANTES (só leitura): 114 documentos na empresa (eram 77 na 7.4; você configurou
+  mais desde então). Arquivo: santana-antes-75.json no rascunho da sessão (não vai para o git).
+- Configuração do Santana: sem minimoPorDia e sem datasEspeciais (9 setores).
+
+======================================================================
+3. DEV (PUBLICADO E TESTADO)
+======================================================================
+- bash scripts/producao/deploy.sh dev, da main 4ab9dbe (etapa-7.4-13-g4ab9dbe): bateria do deploy ok,
+  "ok: tudo certo em escalafacil-dev-44012".
+- Loja Ensaio B (conta de ensaio), prints em C:\Users\jezui\Documents\prints-etapa-7.5-dev:
+  a) Loja: Caixa com sábado 3; datas especiais 24/12 "Véspera de Natal" e 31/12 "Véspera de Ano-Novo",
+     as duas com Caixa 4. Salvo e relido (computador-loja-*.png).
+  b) A semana de 21/12 (com o 24/12) já estava PUBLICADA no dev desde um ensaio anterior, então a
+     montagem foi feita na de 28/12 (livre), que tem a mesma forma: quinta 31/12 antes do feriado fechado
+     01/01, e sábado 02/01.
+     - Montar: Caixa 3/3/3/4/0/3/0 (seg a dom): 4 na data especial e 3 no sábado. Cabeçalho do setor:
+       "Caixa 1 pessoa por dia · qui 4, sáb 3"; cabeçalho da quinta: "Véspera de Ano-Novo".
+     - Ausência de uma pessoa do Caixa na quinta: 1 falta. Escaleto: "Falta 1 pessoa em Caixa na quinta —
+       Véspera de Ano-Novo: nesse dia o mínimo de Caixa é 4 pessoas (data especial em Loja)."
+     - Sugestões: 1. Da equipe da loja (ninguém sem sair da regra), 2. Folguistas (o folguista no turno T1),
+       Não podem (a pessoa ausente).
+     (computador-escala-montada.png, computador-escala-falta-24-12.png [é a quinta 31/12],
+      computador-escala-sugestoes.png)
+  c) Importar: o modelo baixado já veio com Seg..Dom em SETORES (Caixa Sáb 3) e a parte DATAS ESPECIAIS
+     (linha 55) com 24/12 e 31/12. Listas da aba Equipe: C2:C600=Loja!$A$24:$A$53, D2:D600=Loja!$A$17:$A$20,
+     E2:E600="M,F", H2:H600="Fixa,Folguista". Mudei Geral Sáb 3 e acrescentei 07/01/2027 "Teste da
+     importação" Caixa 2. Prévia: "Alterado Geral (Sáb 3)", as 2 datas "Igual", 1 "Nova". Gravado; no banco:
+     Geral {sab:3}, Caixa {sab:3}, 3 datas. (computador-importar-previa.png, computador-importar-gravada.png)
+  d) Celular (412 px): escala, painel da quinta e Loja (celular-ver-*.png). Com o Geral pedindo 3 no
+     sábado, apareceu a falta do Geral no sábado também (esperado).
+  e) Nenhum erro de página em nenhuma fase.
+- O que ficou no dev: a configuração da Loja Ensaio B com esses mínimos e datas, e o rascunho de 28/12.
+
+======================================================================
+4. DEFEITO ACHADO NO DEV E CORREÇÃO (PR #47, ABERTO)
+======================================================================
+- Na semana de 21/12 do dev (publicada antes da 7.5), o cabeçalho mostrou "Véspera de Natal". Causa: a
+  configuração da semana é { ...configuração de hoje, ...retrato }; o retrato antigo não tem o campo
+  datasEspeciais, então valiam as de hoje.
+- Efeitos: na tela, falta nova numa semana publicada; ao publicar de novo uma semana reaberta, o retrato
+  novo herdava as datas de hoje. O mínimo por dia da semana não vazava (setores vêm do retrato). Os resumos
+  do painel do dono não contam faltas: não mudavam.
+- Correção: configComRetrato (packages/motor/src/banco.ts), usada em paraEntrada, na tela Escala, em
+  publicar.ts e em coberturas.ts: com retrato, só as datas guardadas nele (sem o campo = nenhuma). A prévia
+  de "usar a configuração de hoje" (apps/web/src/escala/atualizacao.ts) passa a listar mínimo por dia e
+  datas especiais da semana.
+- Branch retrato-datas-especiais, commit 80469c3, PR https://github.com/jezuishyper/escalafacil/pull/47.
+- Bateria completa: motor 214, servidor 191, app 183, scripts 64, regras 141. Os 3 testes novos falham sem a
+  correção (motor, app, servidor) e passam com ela.
+- No Santana, hoje, isso não aparece: a loja não tem datas especiais. Apareceria quando cadastrar uma data
+  numa semana já publicada.
+
+======================================================================
+5. SIMULAÇÃO DO SANTANA, SEMANA DE 28/12 (SÓ LEITURA, NADA GRAVADO)
+======================================================================
+- Rodei a mesma simulação com o motor da etapa-7.4 (compilado da tag numa cópia separada) e com o da main:
+  RESULTADO IDÊNTICO nos dois (sha256 das linhas montadas 24170e9f…, das faltas e dos problemas 4f53cda1…,
+  do resumo 3c7a7797…): 0 problemas, 0 alertas, 0 faltas, 22 pessoas com 4 dias e 33h36, feriado 01/01.
+- Mas por dia (seg a dom): 13/20/18/15/0/13/9, e não 13/21/20/18/0/16/0. Os dados mudaram desde a conta
+  anterior (lido do banco, sem nomes):
+  - horário: a loja agora abre de domingo (07:00 às 20:00 todos os dias); antes o domingo era fechado;
+  - semana de 28/12: já existe um rascunho, criado hoje às 19:29 de Brasília pelo Montar (0 dias manuais),
+    com exatamente 13/20/18/15/0/13/9;
+  - semana de 14/12 republicada (versão 4, última linha às 19:02); 21/12 em rascunho mexida às 19:28.
+- Pela regra ("se não sair idêntica (… 13/21/20/18/0/16/0) NÃO publique"): segurei o prod.
+
+======================================================================
+6. VOLTA PARA A 7.4 (CONFERIDA)
+======================================================================
+- Prova no emulador (cópia da tag etapa-7.4, regras da 7.4, tela Loja da 7.4: configParaSalvar + salvarConfig):
+  configuração com datasEspeciais e minimoPorDia gravada no banco; o Salvar da 7.4 FUNCIONA para o
+  supervisor e para o dono (teste "VOLTA PARA A 7.4" junto dos 4 testes da Loja da 7.4: 5 passaram).
+  Efeito: no primeiro Salvar, datasEspeciais sai; minimoPorDia fica gravado no setor, e a 7.4 o ignora.
+- Comando (numa cópia separada; não mexe na main do GitHub, não cria nem move tag):
+    cd C:\Users\jezui\Documents
+    git clone https://github.com/jezuishyper/escalafacil.git escalafacil-volta
+    cd escalafacil-volta
+    git checkout -B main etapa-7.4
+    npm ci
+    bash scripts/producao/deploy.sh prod --confirmo-producao
+  O deploy.sh exige branch main, commit com tag (etapa-7.4 = e74b97f) e árvore limpa: os três valem nessa
+  cópia. Ele roda a bateria da 7.4 antes e o conferir.sh depois.
+- Dados: não precisa restaurar. Os campos novos ficam no banco e a 7.4 os ignora. Se precisar voltar os
+  dados, o backup é o do item 2.
+
+======================================================================
+7. NÃO FEITO / NÃO TESTADO
+======================================================================
+- Tag etapa-7.5, deploy no prod, conferências do prod e sha256 do Santana DEPOIS: não feitos (segurado).
+- O PR #47 não está no dev.
+- A volta não foi executada de verdade (só provada no emulador); o comando não foi rodado.
+
+======================================================================
+8. DECISÕES SEM PERGUNTAR
+======================================================================
+- Testei a montagem na semana de 28/12 do dev (a de 21/12 estava publicada) com uma 2ª data, 31/12.
+- Comparei os motores 7.4 e 7.5 nos dados de hoje, além dos números anotados.
+- Abri o PR #47 com a correção (mesma regra de sempre: não juntei).
+
+======================================================================
+9. PRÓXIMO PASSO (VOCÊ DECIDE)
+======================================================================
+1. Juntar o #47.
+2. Dizer se a comparação 7.4 = 7.5 nos dados de hoje vale como "idêntica" (os números mudaram pelos dados,
+   não pelo motor) ou se fica para quinta.
+Com os dois, eu sigo: dev com o #47, tag etapa-7.5, deploy no prod, conferências e sha256 do Santana.

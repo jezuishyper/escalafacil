@@ -188,6 +188,29 @@ login de teste da semente; nada no dev nem no prod), no computador:
   com prints, tag etapa-7.4 e prod (pedido do Jezuis).
 
 ======================================================================
+6b. MERGE DA MAIN DEPOIS DE JUNTAR O #44 (20/12/2026)
+======================================================================
+- O Jezuis juntou o #44 (main em dc4ee5c). A main entrou nesta branch por
+  merge (commit cce9024), sem rebase e sem force push.
+- Conflitos resolvidos:
+  - apps/web/src/equipe/modelo-planilha.ts: ficam as 3 abas do #44 (Loja,
+    Equipe, Como preencher) com a coluna Tipo NO FIM da aba Equipe:
+    Nome | Função | Setor | Turno | Sexo | Celular | CPF | Tipo
+    Exemplo com os códigos T1/T2 do #44 e Fixa/Folguista na coluna Tipo.
+    Lista nova na coluna H (Tipo): "Fixa,Folguista" (avisa, não impede),
+    além de Setor (C), Turno (D) e Sexo (E). Na aba "Como preencher",
+    Setor diz que é opcional para o folguista e Tipo explica a coluna vazia.
+  - .claude/rules/app-web.md: ficam as três partes (importar configuração,
+    planilha modelo e folguista).
+  - docs/piloto/modelo-importacao.xlsx: refeito pelo npm run
+    modelo:importacao (aba Equipe com Tipo e 4 listas).
+  - telas/equipe.ts, importacao.test.ts e app-edicoes.test.ts: o git juntou
+    sozinho; os testes do modelo passam a contar 4 listas (C, D, E e H).
+- Bateria completa depois do merge, saída 0: build, typecheck e lint sem
+  erro; motor 156, servidor 189, app 167 (158 do #44 + 9), scripts 64,
+  regras 137 (134 do #44 + 3).
+
+======================================================================
 7. O QUE MUDOU NO MOTOR E NAS REGRAS DO BANCO (diff)
 ======================================================================
 diff --git a/firestore.rules b/firestore.rules

@@ -438,3 +438,28 @@ describe('10. admin da plataforma: não vê dados de funcionários nem de empres
     }
   });
 });
+
+describe('configuração: mínimos de setor em dias atípicos', () => {
+  const dias = [0, 1, 2, 3, 4, 5, 6].map(dia => ({ dia, aberto: dia < 6, inicio: '08:00', fim: '20:00' }));
+  const setores = [{ id: 'cx', nome: 'Caixa', minimo: 1, modoMinimo: 'dia', minimoPorDia: { sab: 3, ter: 0 } }];
+  const config = { dias, turnos: [], modo: 'unico', setores };
+  const data = (i: number) => ({ data: `2027-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`, nome: `Data ${i}`, minimos: { cx: 4 } });
+  const datas = (n: number) => Array.from({ length: n }, (_, i) => data(i));
+
+  it('dono e supervisor gravam o mínimo por dia da semana e até 60 datas especiais', async () => {
+    await assertSucceeds(setDoc(doc(db('sup_a'), L('loja1', '/config/atual')), config));
+    await assertSucceeds(setDoc(doc(db('sup_a'), L('loja1', '/config/atual')), { ...config, datasEspeciais: datas(1) }));
+    await assertSucceeds(setDoc(doc(db('dono_a'), L('loja1', '/config/atual')), { ...config, datasEspeciais: datas(60) }));
+    await assertSucceeds(setDoc(doc(db('dono_a'), L('loja1', '/config/atual')), { ...config, datasEspeciais: [] }));
+  });
+  it('recusa mais de 60 datas especiais e datas especiais que não são lista', async () => {
+    await assertFails(setDoc(doc(db('dono_a'), L('loja1', '/config/atual')), { ...config, datasEspeciais: datas(61) }));
+    await assertFails(setDoc(doc(db('dono_a'), L('loja1', '/config/atual')), { ...config, datasEspeciais: { '2027-01-01': 4 } }));
+    await assertFails(setDoc(doc(db('dono_a'), L('loja1', '/config/atual')), { ...config, datasEspeciais: 'véspera' }));
+  });
+  it('gerente, leitura e loja suspensa não gravam datas especiais', async () => {
+    await assertFails(setDoc(doc(db('ger1'), L('loja1', '/config/atual')), { ...config, datasEspeciais: datas(1) }));
+    await assertFails(setDoc(doc(db('leit1'), L('loja1', '/config/atual')), { ...config, datasEspeciais: datas(1) }));
+    await assertFails(setDoc(doc(db('dono_a'), L('loja3', '/config/atual')), { ...config, datasEspeciais: datas(1) }));
+  });
+});

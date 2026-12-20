@@ -1,5 +1,6 @@
 // Escaleto: explica os problemas do motor e avisa o que vem pela frente.
-import { diasDaSemana, validarSemana, type Celula, type EntradaMotor, type PacoteRegras } from '@escalafacil/motor';
+import { diasDaSemana, faltasDaSemana, paraEntrada, validarSemana, type Celula, type EntradaMotor, type PacoteRegras } from '@escalafacil/motor';
+import type { Colaborador, ConfigLoja, Loja } from '@escalafacil/tipos';
 import { describe, expect, it } from 'vitest';
 import { avisosDaSemana, explicarFaltas, explicarProblemas, textoParaPublicar } from './escaleto.js';
 
@@ -97,5 +98,40 @@ describe('camada 3: avisos', () => {
     e.colaboradores = ids.map(id => ({ id, nome: id, setorId: 'cx', turnoPadraoId: 'm', sexo: 'F' as const }));
     const itens = avisosDaSemana({ entrada: e, resumo: validarSemana(e).resumo, dias: diasDaSemana(e), nomes, temEscala: true, semana: null });
     expect(itens.filter(i => i.chave.startsWith('limite')).map(i => i.titulo)).toEqual(['4 pessoas estão perto do limite da semana']);
+  });
+});
+
+describe('mínimo do dia (data especial) no Escaleto, com a entrada montada do banco', () => {
+  // Como a tela monta: configuração e equipe do banco → paraEntrada (motor) → faltas e dias → Escaleto.
+  const loja: Loja = { nome: 'Loja 1', cidade: 'Gravatá', cidadeId: 'gravatá', uf: 'PE', segmento: 'comercio', cnpj: '', fuso: 'America/Recife', assinatura: { status: 'teste', plano: '' } };
+  const config = (datasEspeciais?: unknown): ConfigLoja => ({
+    dias: [0, 1, 2, 3, 4, 5, 6].map(dia => ({ dia, aberto: dia < 6, inicio: '07:00', fim: '20:00' })),
+    turnos: [{ id: 'm', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:24', pausaMin: 60 }],
+    modo: 'unico', setores: [{ id: 'cx', nome: 'Caixa', minimo: 1, modoMinimo: 'dia' }],
+    feriados: [{ id: 'n', data: '2026-12-25', nome: 'Natal', regra: 'CLOSED', abrangencia: 'NACIONAL' }],
+    turnosArquivados: [], pacoteRegras: '2026-12', anteciparFase40h: false, historico: [],
+    ...(datasEspeciais === undefined ? {} : { datasEspeciais: datasEspeciais as NonNullable<ConfigLoja['datasEspeciais']> }),
+  });
+  const pessoa = (nome: string): Colaborador => ({ nome, funcao: 'Caixa', setor: 'cx', turnoPadrao: 'm', sexo: 'F', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] });
+  // Três no Caixa de segunda a quinta e no sábado (sexta 25/12 a loja fecha).
+  const linhas = { a: [T, T, T, T, F, T, F], b: [T, T, T, T, F, T, F], c: [T, T, T, T, F, T, F] };
+  const escaleto = (datas?: unknown) => {
+    const e = paraEntrada({ loja, config: config(datas), colaboradores: { a: pessoa('A'), b: pessoa('B'), c: pessoa('C') }, pacotes: [PACOTE] },
+      'l1', '2026-12-21', '2026-12-21', new Map([['2026-12-21', linhas]]), {});
+    return { itens: explicarFaltas(faltasDaSemana(e), { cx: 'Caixa' }, { m: 'Manhã' }, diasDaSemana(e)), dias: diasDaSemana(e) };
+  };
+
+  it('24/12 com Caixa 4: o Escaleto traz a falta da quinta e o nome da data', () => {
+    const { itens, dias } = escaleto([{ data: '2026-12-24', nome: 'Véspera de Natal', minimos: { cx: 4 } }]);
+    expect(dias[3]).toMatchObject({ dataEspecial: 'Véspera de Natal', minimos: { cx: 4 } });
+    expect(itens).toHaveLength(1);
+    expect(itens[0]).toMatchObject({ chave: 'falta|cx|3|', titulo: 'Falta 1 pessoa em Caixa na quinta', acao: { tipo: 'cobrir', dia: 3 } });
+    expect(itens[0]?.texto).toContain('Véspera de Natal: nesse dia o mínimo de Caixa é 4 pessoas');
+  });
+  it('sem a data especial, ou com ela fora do formato no banco, nenhuma falta (o mesmo de sem o campo)', () => {
+    expect(escaleto().itens).toEqual([]);
+    for (const ruim of [{ '2026-12-24': { cx: 4 } }, 'véspera', [{ data: '24/12/2026', nome: 'Véspera', minimos: { cx: 4 } }], [{ data: '2026-12-24', nome: 'Véspera', minimos: { cx: 4.5 } }]]) {
+      expect(escaleto(ruim).itens).toEqual([]);
+    }
   });
 });

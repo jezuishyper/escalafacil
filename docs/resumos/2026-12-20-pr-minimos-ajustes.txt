@@ -1,0 +1,69 @@
+AJUSTES NO PR #46 (mínimos de setor em dias atípicos) — 20/12/2026
+Branch: minimos-dia-atipico (a mesma do PR). Nada publicado, nada juntado.
+
+1. ESCALETO
+- De onde vêm as faltas e os mínimos: o Escaleto roda no app, não no servidor (por isso os testes do servidor
+  não mudavam).
+  apps/web/src/telas/escala.ts:106  dias = diasDaSemana(entrada)   (motor: mínimo de cada setor no dia e o nome da data)
+  apps/web/src/telas/escala.ts:115  faltas = faltasDaSemana(entrada) (motor: falta com o mínimo do dia)
+  apps/web/src/telas/escala.ts:120 e :424  explicarFaltas(..., dias)
+  packages/motor/src/visao.ts:41-42 (minimos e dataEspecial do dia) e :70/:75 (falta = mínimo do dia - trabalhando)
+- Já usava o mínimo do dia. O que faltava: o texto da falta não dizia o mínimo nem a data. Agora diz
+  ("Véspera de Natal: nesse dia o mínimo de Caixa é 4 pessoas...") — apps/web/src/escaleto/escaleto.ts:73.
+- Teste (app, porque o Escaleto é do app): configuração e equipe como vêm do banco -> paraEntrada do motor ->
+  faltas -> Escaleto. 24/12 com Caixa 4 e 3 pessoas: 1 falta na quinta, com o nome da data.
+  apps/web/src/escaleto/escaleto.test.ts:104
+- Teste do servidor (+1): publicar com os campos fora do formato (abaixo).
+
+2. DADO INVÁLIDO NO BANCO
+- Motor (packages/motor/src/montagem.ts): minimoValido :23 (inteiro de 0 a 50), datasEspeciaisValidas :38
+  (só lista; data que existe no calendário; mínimos válidos), usados em dataEspecialNoDia :48 e
+  minimoProprioDoDia :55. Sigla desconhecida e setor que não existe mais não contam. Tudo vira
+  "sem mínimo próprio", sem erro.
+- Retrato e entrada do servidor (packages/motor/src/banco.ts:54 e :96) passam pelo mesmo filtro.
+- Tela Loja e importação: datasDaConfig (apps/web/src/loja/minimos-do-dia.ts:34) tratam como nenhuma data.
+- Testes: 15 casos (vírgula, negativo, 51, texto, sigla errada, mapa em vez de lista, data 30/02, data em
+  dd/mm/aaaa, setor apagado, item nulo...): montar, faltas e conferência iguais a sem o campo
+  (packages/motor/testes/minimos-do-dia.test.ts:120). Publicar no servidor com eles: publica e as linhas
+  saem iguais às de sem o campo (functions/testes/funcoes.test.ts:262).
+
+3. DATA ESPECIAL EM DIA FECHADO
+- 25/12 (Natal, feriado fechado) com Caixa 4 e domingo fechado com dom 3: nenhuma falta, ninguém escalado,
+  montagem igual à de sem a data (packages/motor/testes/minimos-do-dia.test.ts:161). Já funcionava; agora
+  tem teste.
+
+4. CELULAR
+- Datas especiais: lista com o nome do setor inteiro à esquerda (quebra a linha, sem reticências) e o campo
+  à direita (apps/web/src/telas/loja.ts:287; apps/web/src/estilo.css:259-261).
+- Prints (emulador local, setores "Frente de Caixa", "Hortifruti e Frios" e "Padaria e Confeitaria Artesanal"),
+  em C:\Users\jezui\Documents\prints-minimos-local:
+  celular-360-datas-nomes-longos.png, celular-412-datas-nomes-longos.png, computador-datas-nomes-longos.png.
+  Conferido por medida: nenhum nome cortado a 360 e 412 px. Nenhum erro de página.
+
+5. PLANILHA MODELO — listas da aba Equipe (lidas do arquivo gerado, com Seg..Dom e DATAS ESPECIAIS)
+- Setor: C2:C600 -> Loja!$A$24:$A$53 (nomes dos setores; Seg..Dom ficam nas colunas D a J)
+- Turno: D2:D600 -> Loja!$A$17:$A$20 (códigos dos turnos)
+- Sexo: E2:E600 -> "M,F"   Tipo: H2:H600 -> "Fixa,Folguista"
+- DATAS ESPECIAIS começa na linha 55 (título) e 56 (cabeçalhos), abaixo da faixa dos setores.
+- Teste: apps/web/src/loja/importar-config.test.ts:390. O modelo em branco (docs/piloto) não mudou.
+
+6. CONFLITO COM O #43
+- Arquivos em comum: CLAUDE.md e .claude/rules/app-web.md, em trechos diferentes.
+- Simulação da junção dos dois (git merge-tree, nada gravado): sem conflito.
+- Ordem: qualquer uma funciona. Sugestão: #43 primeiro (só documentos), depois #46.
+
+TESTES
+- Bateria completa (build, typecheck, lint, testes): verde.
+  motor 213 (+17), servidor 190 (+1), app 182 (+3), scripts 64, regras 141.
+- Prova de que falham sem a mudança: com a validação do motor desfeita, 8 testes do motor falham; com o
+  texto do Escaleto desfeito, 2 do app falham. Restaurado depois.
+
+NÃO TESTADO
+- Nada no dev nem no prod (esperando você juntar).
+
+DECISÕES SEM PERGUNTAR
+- O teste do Escaleto ficou no app (é lá que o Escaleto roda); no servidor entrou o teste de publicar com
+  dado inválido.
+- Campo do mínimo nas datas com 100 px no computador, para "normal" caber inteiro.
+
+PRÓXIMO PASSO: você junta o #46 (e o #43). Depois: backup do prod, dev, simulação do Santana, tag etapa-7.5, prod.

@@ -259,6 +259,27 @@ describe('publicarSemana e reabrirSemana', () => {
     const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2027-01-11' }), 'failed-precondition', 'corrigir antes de publicar');
     expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(['limite-diario']);
   });
+  it('mínimos do dia fora do formato no banco não impedem publicar e dão o mesmo resultado de sem o campo', async () => {
+    const L = `orgs/${org}/lojas/${loja1}`;
+    const linhas = { ana: cincoDias, bruno: [F, T(), T(), T(), T(), T(), F] };
+    // Sem os campos novos: a referência.
+    await rascunho(loja1, SEMANA, linhas);
+    const ref = await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA });
+    const pubRef = (await db.doc(`${L}/publicacoes/${ref.publicacaoId}`).get()).data();
+    // As regras não conferem item por item: valores errados gravados direto no banco.
+    const setores = (await db.doc(`${L}/config/atual`).get()).get('setores') as Record<string, unknown>[];
+    for (const [semana, datasEspeciais] of [
+      ['2027-01-11', { '2027-01-15': { geral: 4 } }],
+      ['2027-01-18', [null, 'texto', { data: '2027-02-30', nome: 'X', minimos: { geral: 4 } }, { data: '2027-01-22', nome: 9, minimos: { geral: 'quatro', apagado: 4 } }]],
+    ] as const) {
+      await db.doc(`${L}/config/atual`).update({ setores: setores.map(x => ({ ...x, minimoPorDia: { sab: 3.5, dom: -1, sabado: 3, seg: '2' } })), datasEspeciais });
+      await rascunho(loja1, semana, linhas);
+      const r = await publicarSemana(ctx('g1'), { org, loja: loja1, semana });
+      expect(r).toMatchObject({ alertas: ref.alertas, pacote: ref.pacote });
+      const pub = (await db.doc(`${L}/publicacoes/${r.publicacaoId}`).get()).data();
+      expect(pub?.linhas).toEqual(pubRef?.linhas);
+    }
+  });
   it('recusa semana de 44h que vem do horário do turno (8h48 por dia), e aceita depois de ajustar', async () => {
     const config = db.doc(`orgs/${org}/lojas/${loja1}/config/atual`);
     const turno = (fim: string) => config.update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim, pausaMin: 60 }] });

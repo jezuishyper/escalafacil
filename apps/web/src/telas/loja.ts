@@ -8,7 +8,10 @@ import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, salvarConfig, type LojaComId } from '../dados/lojas.js';
 import { codigoAoMudarNome, conferirCodigos, normalizarCodigo } from '../loja/codigo-turno.js';
 import { aplicarAosDiasAbertos, horarioSugerido } from '../loja/horario-loja.js';
-import { lerAbaLoja, lerXlsxLoja, MAX_TURNOS, planejarConfig, type PlanoDaConfig } from '../loja/importar-config.js';
+import { lerAbaLoja, lerXlsxLoja, MAX_TURNOS, planejarConfig, textoDosMinimos, type PlanoDaConfig } from '../loja/importar-config.js';
+import {
+  arrumarDatasEspeciais, conferirMinimosDoDia, datasDaConfig, MAX_DATAS_ESPECIAIS, mudarMinimoDaData, mudarMinimoDoDia, novaDataEspecial, resumoDosDias, ROTULOS_DOS_DIAS, SIGLAS, tirarSetorDasDatas,
+} from '../loja/minimos-do-dia.js';
 import { configParaSalvar } from '../loja/salvar-config.js';
 import { lerCsv } from '../equipe/importacao.js';
 import { avisar, confirmar } from '../ui/avisos.js';
@@ -45,6 +48,8 @@ export function telaLoja(lojaId: string): Tela {
     mesmo: null as { inicio: string; fim: string } | null,
     novoFeriado: { data: '', nome: '', abrangencia: 'MUNICIPAL' as FeriadoDaLoja['abrangencia'], regra: 'CLOSED' as RegraFeriado },
     imp: null as ImportacaoDaConfig | null,
+    /** Setores com o "Mínimo por dia da semana" aberto (os que já têm algum dia preenchido abrem sozinhos). */
+    diasAbertos: new Set<string>(),
   };
   const pode = () => ['dono', 'supervisor'].includes(estado.membro?.papel ?? '') && lojaGravavel(s.loja);
   const sujo = () => !!s.rascunho && JSON.stringify(s.rascunho) !== JSON.stringify(s.salva);
@@ -65,6 +70,7 @@ export function telaLoja(lojaId: string): Tela {
       if (!x.nome.trim()) p.push(`Setor ${i + 1}: preencha o nome.`);
       if (!Number.isInteger(x.minimo) || x.minimo < 0 || x.minimo > 50) p.push(`Setor ${x.nome || i + 1}: mínimo entre 0 e 50 pessoas.`);
     });
+    p.push(...conferirMinimosDoDia(c));
     return p;
   }
 
@@ -75,6 +81,7 @@ export function telaLoja(lojaId: string): Tela {
     s.problemas = validar(c);
     if (s.problemas.length) { redesenhar(); return; }
     // Histórico de horários e turnos arquivados: ver loja/salvar-config.ts.
+    arrumarDatasEspeciais(c);
     const nova = configParaSalvar(antes, c, estado.hoje);
     s.salvando = true; redesenhar();
     try {
@@ -133,8 +140,8 @@ export function telaLoja(lojaId: string): Tela {
     const erros = imp.erros.length ? `<div class="alert" role="alert"><b>Corrija na planilha e escolha o arquivo de novo${imp.arquivo ? ` (${esc(imp.arquivo)})` : ''}:</b><br>${imp.erros.map(esc).join('<br>')}</div>` : '';
     if (imp.etapa === 'escolher' || imp.etapa === 'lendo' || !imp.plano) {
       return `<section class="card pad stack" aria-labelledby="impTitulo">${cab}${erros}
-        <p class="text">Use a aba <b>Loja</b> da planilha modelo (tela Equipe &gt; Importar planilha &gt; Baixar modelo): horário de funcionamento, de 1 a ${MAX_TURNOS} turnos e os setores com o mínimo de pessoas.
-          Nada é gravado antes de você ver a prévia.</p>
+        <p class="text">Use a aba <b>Loja</b> da planilha modelo (tela Equipe &gt; Importar planilha &gt; Baixar modelo): horário de funcionamento, de 1 a ${MAX_TURNOS} turnos, os setores com o mínimo de pessoas (e, se quiser, o mínimo por dia da semana) e as datas especiais.
+          Nada é gravado antes de você ver a prévia. Parte que não estiver na planilha fica como está.</p>
         <p class="text">Turnos e setores que já existem são reconhecidos pelo código ou pelo nome. Importar de novo nunca apaga turno nem setor com pessoas: o turno que sair vai para os arquivados, e o setor com pessoas fica.</p>
         <div class="row">
           <label class="btn main" for="arquivoConfig">${imp.etapa === 'lendo' ? 'Lendo...' : 'Escolher arquivo (XLSX ou CSV)'}</label>
@@ -154,13 +161,23 @@ export function telaLoja(lojaId: string): Tela {
       return `<span class="tag">${t.tipo === 'volta' ? 'Volta dos arquivados' : 'Alterado'}</span> ${n}${t.mudancas.length ? `: ${esc(t.mudancas.join('; '))}` : ''}`;
     })) : '<p class="muted">A planilha não traz turnos: ficam como estão.</p>';
     const setores = p.setores ? lista(p.setores.map(x => {
-      const n = `${esc(x.setor.nome)}, mínimo ${x.setor.minimo} ${x.setor.modoMinimo === 'turno' ? 'por turno' : 'por dia'}`;
+      const dias = resumoDosDias(x.setor);
+      const n = `${esc(x.setor.nome)}, mínimo ${x.setor.minimo} ${x.setor.modoMinimo === 'turno' ? 'por turno' : 'por dia'}${dias ? ` (${esc(dias)})` : ''}`;
       if (x.tipo === 'novo') return `<span class="tag ok">Novo</span> ${n}`;
       if (x.tipo === 'igual') return `<span class="tag neutro">Igual</span> ${n}`;
       if (x.tipo === 'tirado') return `<span class="tag warn">Sai</span> ${esc(x.setor.nome)} (ninguém está nele)`;
       if (x.tipo === 'mantido') return `<span class="tag">Fica</span> ${esc(x.setor.nome)} — não está na planilha, mas tem ${pessoas(x.pessoas)}: mude o setor delas na Equipe antes de tirar`;
       return `<span class="tag">Alterado</span> ${n}: ${esc(x.mudancas.join('; '))}`;
     })) : '<p class="muted">A planilha não traz setores: ficam como estão.</p>';
+    const setoresDepois = p.nova.setores;
+    const datas = p.datas ? lista(p.datas.map(x => {
+      const n = `${esc(diaMes(x.data.data))}/${x.data.data.slice(0, 4)} ${esc(x.data.nome)}`;
+      if (x.tipo === 'apagada') return `<span class="tag warn">Sai</span> ${n}`;
+      const m = `: ${esc(textoDosMinimos(x.data, setoresDepois))}`;
+      if (x.tipo === 'novo') return `<span class="tag ok">Nova</span> ${n}${m}`;
+      if (x.tipo === 'igual') return `<span class="tag neutro">Igual</span> ${n}${m}`;
+      return `<span class="tag">Alterada</span> ${n}: ${esc(x.mudancas.join('; '))}`;
+    })) : '<p class="muted">A planilha não traz datas especiais: ficam como estão.</p>';
     const modo = p.modo ? `<p class="text"><b>Mínimo de pessoas:</b> ${p.modo.antes === 'turnos' ? 'por turno' : 'por dia'} → ${p.modo.depois === 'turnos' ? 'por turno (algum setor conta por turno)' : 'por dia'}.</p>` : '';
     return `<section class="card pad stack" aria-labelledby="impTitulo">${cab}
       <p class="muted">Arquivo: ${esc(imp.arquivo)}</p>
@@ -169,6 +186,7 @@ export function telaLoja(lojaId: string): Tela {
       <h3>Turnos</h3>${turnos}
       <h3>Setores e mínimos</h3>${setores}
       ${modo}
+      <h3>Datas especiais</h3>${datas}
       <p class="muted">Feriados e regras de trabalho não mudam. As semanas já publicadas ficam com os horários delas.</p>
       <div class="row">
         <button type="button" class="btn main" data-acao="gravar-config" ${se(p.nada || imp.etapa === 'gravando', 'disabled')}>${imp.etapa === 'gravando' ? 'Gravando...' : 'Confirmar e gravar'}</button>
@@ -240,15 +258,35 @@ export function telaLoja(lojaId: string): Tela {
     return secao('sSetores', 'Setores e mínimos', '<span>Quantas pessoas cada setor precisa. A escala avisa quando falta gente.</span>', `
       <div class="lines">${c.setores.map((x, i) => {
         const gente = s.equipe.filter(p => p.ativo && p.setor === x.id).length;
-        return `<div class="ln sector ${se(porTurno, 'per')}">
+        const resumo = resumoDosDias(x);
+        const aberto = s.diasAbertos.has(x.id) || !!resumo;
+        return `<div class="setor-bloco"><div class="ln sector ${se(porTurno, 'per')}">
           <label class="field"><span>Setor</span><input id="sn${i}" class="in" value="${esc(x.nome)}" maxlength="40" data-mudar="setor" data-i="${i}" data-campo="nome" ${ro()}/></label>
           <label class="field"><span>Mínimo</span><input id="sm${i}" class="in" type="number" min="0" max="50" value="${x.minimo}" data-mudar="setor" data-i="${i}" data-campo="minimo" ${ro()}/></label>
           ${porTurno ? `<label class="field"><span>Contar</span><select id="so${i}" class="in" data-mudar="setor" data-i="${i}" data-campo="modoMinimo" ${ro()}>
             <option value="dia" ${se(x.modoMinimo === 'dia', 'selected')}>por dia</option><option value="turno" ${se(x.modoMinimo === 'turno', 'selected')}>por turno</option></select></label>` : ''}
           ${pode() ? `<button type="button" class="btn icon" aria-label="Tirar o setor ${esc(x.nome)}${gente ? ` (${gente} pessoas)` : ''}" data-acao="tirar-setor" data-i="${i}">✕</button>` : '<span></span>'}
-        </div>`;
+        </div>
+        ${aberto ? `<div class="dias-minimo" id="sd${i}" role="group" aria-labelledby="sd${i}-titulo">
+          <p class="dias-minimo-titulo" id="sd${i}-titulo">Mínimo por dia da semana <span class="muted">(opcional; em branco = ${x.minimo})</span></p>
+          <div class="dias-minimo-grade">${SIGLAS.map(d => `<label class="field"><span>${ROTULOS_DOS_DIAS[d]}</span><input id="sd${i}-${d}" class="in" type="number" min="0" max="50" inputmode="numeric" value="${x.minimoPorDia?.[d] ?? ''}" data-mudar="setor-dia" data-i="${i}" data-dia="${d}" ${ro()}/></label>`).join('')}</div>
+        </div>` : pode() ? `<button type="button" class="btn bare dias-abrir" data-acao="abrir-dias" data-id="${esc(x.id)}">+ Mínimo diferente em algum dia da semana</button>` : ''}</div>`;
       }).join('')}</div>
       ${pode() ? '<button type="button" class="btn" style="align-self:flex-start" data-acao="mais-setor">Adicionar setor</button>' : ''}`);
+  }
+
+  function datasEspeciais(c: ConfigLoja): string {
+    const datas = datasDaConfig(c);
+    return secao('sDatas', 'Datas especiais', '<span>Dias com mínimo diferente, como a véspera de Natal. Setor em branco segue a regra normal (dia da semana, depois o mínimo). Não muda feriado nem horário.</span>', `
+      <div class="lines">${datas.map((x, i) => `<div class="data-especial">
+        <div class="ln data-cab">
+          <label class="field"><span>Data</span><input id="de${i}-data" class="in" type="date" value="${esc(x.data)}" data-mudar="data-especial" data-i="${i}" data-campo="data" ${ro()}/></label>
+          <label class="field"><span>Nome</span><input id="de${i}-nome" class="in" maxlength="60" value="${esc(x.nome)}" placeholder="Ex.: Véspera de Natal" data-mudar="data-especial" data-i="${i}" data-campo="nome" ${ro()}/></label>
+          ${pode() ? `<button type="button" class="btn icon" aria-label="Apagar a data especial ${esc(x.nome)}" data-acao="tirar-data" data-i="${i}">✕</button>` : '<span></span>'}
+        </div>
+        <div class="minimos-setores">${c.setores.map(st => `<label class="minimo-setor"><span>${esc(st.nome)}</span><input id="de${i}-${esc(st.id)}" class="in" type="number" min="0" max="50" inputmode="numeric" placeholder="normal" value="${x.minimos[st.id] ?? ''}" data-mudar="data-especial" data-i="${i}" data-campo="minimo" data-setor="${esc(st.id)}" ${ro()}/></label>`).join('')}</div>
+      </div>`).join('') || '<p class="muted">Nenhuma data especial.</p>'}</div>
+      ${pode() && datas.length < MAX_DATAS_ESPECIAIS ? '<button type="button" class="btn" style="align-self:flex-start" data-acao="mais-data">Adicionar data especial</button>' : ''}`);
   }
 
   function feriados(c: ConfigLoja): string {
@@ -316,7 +354,7 @@ export function telaLoja(lojaId: string): Tela {
         ${pode() && !s.imp ? '<div class="row"><button type="button" class="btn" data-acao="importar-config">Importar configuração</button></div>' : ''}
         ${s.imp ? painelImportacao(s.imp) : ''}
         ${s.problemas.length ? `<div class="alert" role="alert"><b>Antes de salvar:</b><br>${s.problemas.map(esc).join('<br>')}</div>` : ''}
-        ${s.imp ? '' : `${horario(c)}${turnos(c)}${setores(c)}${feriados(c)}${regras(c)}`}
+        ${s.imp ? '' : `${horario(c)}${turnos(c)}${setores(c)}${datasEspeciais(c)}${feriados(c)}${regras(c)}`}
         ${pode() && !s.imp ? (sujo() || s.salvando ? `<div class="barra-salvar" role="region" aria-label="Mudanças não salvas">
           <span>Há mudanças não salvas.</span>
           <div class="row"><button type="button" class="btn bare" data-acao="desfazer" ${se(s.salvando, 'disabled')}>Desfazer</button>
@@ -397,13 +435,37 @@ export function telaLoja(lojaId: string): Tela {
         else if (el.dataset.campo === 'modoMinimo') x.modoMinimo = v as Setor['modoMinimo'];
         else x.nome = v;
       }),
+      'setor-dia': el => mexer(c => {
+        const x = c.setores[Number(el.dataset.i)];
+        const d = SIGLAS.find(y => y === el.dataset.dia);
+        if (x && d) { mudarMinimoDoDia(x, d, (el as HTMLInputElement).value); s.diasAbertos.add(x.id); }
+      }),
+      'abrir-dias': el => { s.diasAbertos.add(el.dataset.id ?? ''); redesenhar(); },
+      'data-especial': el => mexer(c => {
+        const x = datasDaConfig(c)[Number(el.dataset.i)];
+        if (!x) return;
+        const v = (el as HTMLInputElement).value;
+        if (el.dataset.campo === 'minimo') mudarMinimoDaData(x, el.dataset.setor ?? '', v);
+        else if (el.dataset.campo === 'data') x.data = v;
+        else x.nome = v;
+      }),
+      'mais-data': () => mexer(c => { c.datasEspeciais = [...datasDaConfig(c), novaDataEspecial()]; }),
+      'tirar-data': el => {
+        const x = datasDaConfig(s.rascunho)[Number(el.dataset.i)];
+        if (!x) return;
+        confirmar({
+          titulo: `Apagar a data especial${x.nome ? ` ${x.nome}` : ''}?`,
+          texto: 'Nesse dia volta a valer o mínimo normal (ou o do dia da semana). Salve para valer.',
+          acoes: [{ rotulo: 'Apagar', executar: () => mexer(c => { c.datasEspeciais = datasDaConfig(c).filter(y => y !== x); arrumarDatasEspeciais(c); }) }],
+        });
+      },
       'mais-setor': () => mexer(c => { c.setores.push({ id: novoId('s'), nome: '', minimo: 1, modoMinimo: 'dia' }); }),
       'tirar-setor': el => {
         const x = s.rascunho?.setores[Number(el.dataset.i)];
         if (!x) return;
         const gente = s.equipe.filter(p => p.ativo && p.setor === x.id).length;
         if (gente) { avisar(`${gente} ${gente === 1 ? 'pessoa está' : 'pessoas estão'} em ${x.nome}. Mude o setor delas na Equipe antes de tirar.`); return; }
-        mexer(c => { c.setores = c.setores.filter(y => y.id !== x.id); });
+        mexer(c => { c.setores = c.setores.filter(y => y.id !== x.id); tirarSetorDasDatas(c, x.id); });
       },
       'feriado-regra': el => mexer(c => { const f = c.feriados.find(x => x.id === el.dataset.id); if (f) f.regra = (el as HTMLSelectElement).value as RegraFeriado; }),
       'tirar-feriado': el => mexer(c => { c.feriados = c.feriados.filter(x => x.id !== el.dataset.id); }),

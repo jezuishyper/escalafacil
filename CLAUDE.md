@@ -98,7 +98,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 | Disponibilidade | E/disponibilidade/{loja_semana} | servidor | `functions/src/coberturas.ts` |
 | Auditoria | E/auditoria/{id} | servidor | `functions/src/auditoria.ts` · `telas/historico.ts` |
 | Loja | L | servidor | `functions/src/lojas.ts` · `telas/loja.ts` |
-| Configuração | L/config/atual | dono, supervisor | `telas/loja.ts` · `apps/web/src/loja/salvar-config.ts` |
+| Configuração | L/config/atual | dono, supervisor | `telas/loja.ts` · `apps/web/src/loja/salvar-config.ts` · `apps/web/src/loja/minimos-do-dia.ts` |
 | Colaboradores | L/colaboradores/{colab} | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/cadastro.ts` (o que a tela grava: lista explícita, a mesma das regras) |
 | Documentos | L/documentos/{colab} | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/importacao.ts` · `packages/motor/src/cpf.ts` · `firestore.rules` |
 | Férias | L/ferias/{id} | servidor | `functions/src/ferias.ts` · `packages/motor/src/ferias.ts` · `apps/web/src/telas/ferias.ts` |

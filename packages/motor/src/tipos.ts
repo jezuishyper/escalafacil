@@ -53,13 +53,22 @@ export type VersaoLoja = {
   modo: ModoLoja;
 };
 
+/** Dia da semana pela sigla, de segunda (`seg`, dia 0) a domingo (`dom`, dia 6). */
+export type DiaSigla = 'seg' | 'ter' | 'qua' | 'qui' | 'sex' | 'sab' | 'dom';
+export const SIGLAS_DOS_DIAS: readonly DiaSigla[] = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'];
+
 export type Setor = {
   id: string;
   nome: string;
-  /** Mínimo de pessoas (por dia ou por turno). Zero vale 1. */
+  /** Mínimo de pessoas (por dia ou por turno). Na montagem, zero vale 1. */
   minimo: number;
   modoMinimo: 'dia' | 'turno';
+  /** Mínimo diferente em alguns dias da semana (ex.: { sab: 3, ter: 0 }). Dia sem valor usa `minimo`. */
+  minimoPorDia?: Partial<Record<DiaSigla, number>>;
 };
+
+/** Data com mínimo próprio por setor (setor sem valor segue a regra normal). Não muda feriado nem horário. */
+export type DataEspecial = { data: string; nome: string; minimos: Record<string, number> };
 
 export type ConfigLoja = {
   id: string;
@@ -75,6 +84,8 @@ export type ConfigLoja = {
   versoes?: VersaoLoja[];
   /** Adiantar a fase seguinte da lei (ex.: 40h antes de 16/12/2027). Padrão: desligado. */
   anteciparFase40h?: boolean;
+  /** Datas com mínimos próprios por setor. */
+  datasEspeciais?: DataEspecial[];
 };
 
 export type RegraFeriado = 'CLOSED' | 'OPEN_COMP' | 'OPEN_NORMAL';

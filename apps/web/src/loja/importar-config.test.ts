@@ -272,3 +272,154 @@ describe('modelo: uma planilha com as abas Loja, Equipe e Como preencher', () =>
     expect(lerAbaLoja(tabela).lida.turnos?.map(t => [t.inicio, t.fim])).toEqual([['07:00', '17:24']]);
   });
 });
+
+describe('importar configuração: mínimo por dia da semana e datas especiais', () => {
+  const SETORES_DIAS: string[][] = [
+    ['SETORES'],
+    [...CABECALHOS.setores, ...CABECALHOS.diasDoSetor],
+    ['Caixa', '2', 'por dia', '', '0', '', '', '', '3', ''],
+    ['Fiscal', '1', '', '', '', '', '', '', '', ''],
+    ['Administrativo', '1', 'por dia', '', '', '', '', '', '', ''],
+  ];
+  const DATAS: string[][] = [
+    [],
+    ['DATAS ESPECIAIS (opcional)'],
+    [...CABECALHOS.datas],
+    ['24/12/2026', 'Véspera de Natal', 'Caixa', '4'],
+    ['24/12/2026', '', 'Fiscal', '2'],
+    ['2026-12-31', 'Véspera de Ano-Novo', 'Caixa', '3'],
+  ];
+  const bytesDe = (b: Uint8Array) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+
+  it('lê as colunas de dia nos setores (em branco = vale o Mínimo) e as datas por setor', () => {
+    const { lida, erros } = lerAbaLoja([...SETORES_DIAS, ...DATAS]);
+    expect(erros).toEqual([]);
+    expect(lida.setores?.[0]?.dias).toEqual({ seg: null, ter: 0, qua: null, qui: null, sex: null, sab: 3, dom: null });
+    expect(lida.datas).toEqual([
+      { linha: 9, data: '2026-12-24', nome: 'Véspera de Natal', minimos: [{ linha: 9, setor: 'Caixa', minimo: 4 }, { linha: 10, setor: 'Fiscal', minimo: 2 }] },
+      { linha: 11, data: '2026-12-31', nome: 'Véspera de Ano-Novo', minimos: [{ linha: 11, setor: 'Caixa', minimo: 3 }] },
+    ]);
+    expect(lida.dias).toBeUndefined();
+    expect(lida.turnos).toBeUndefined();
+  });
+
+  it('grava o mínimo por dia da semana e as datas especiais; a prévia mostra o que muda', () => {
+    const r = planejar(santana(), [...SETORES_DIAS, ...DATAS], equipe(2, 'ad', 'm'));
+    expect(r.erros).toEqual([]);
+    expect(r.plano?.nova.setores.find(x => x.id === 'cx')).toEqual({ id: 'cx', nome: 'Caixa', minimo: 2, modoMinimo: 'dia', minimoPorDia: { ter: 0, sab: 3 } });
+    expect(r.plano?.nova.setores.find(x => x.id === 'fi')).not.toHaveProperty('minimoPorDia');
+    expect(r.plano?.setores?.find(x => x.setor.id === 'cx')).toMatchObject({ tipo: 'alterado', mudancas: ['mínimo 1 → 2', 'por dia da semana — → Ter 0 · Sáb 3'] });
+    expect(r.plano?.nova.datasEspeciais).toEqual([
+      { data: '2026-12-24', nome: 'Véspera de Natal', minimos: { cx: 4, fi: 2 } },
+      { data: '2026-12-31', nome: 'Véspera de Ano-Novo', minimos: { cx: 3 } },
+    ]);
+    expect(r.plano?.datas?.map(x => x.tipo)).toEqual(['novo', 'novo']);
+  });
+
+  it('parte ausente fica como está: sem as colunas de dia, o mínimo por dia continua; sem a parte de datas, as datas continuam', () => {
+    const atual = santana();
+    const [cx] = atual.setores;
+    if (!cx) throw new Error('sem setor');
+    cx.minimoPorDia = { sab: 3 };
+    atual.datasEspeciais = [{ data: '2026-12-24', nome: 'Véspera de Natal', minimos: { cx: 4 } }];
+    const r = planejar(atual, [['SETORES'], [...CABECALHOS.setores], ['Caixa', '1', ''], ['Fiscal', '1', ''], ['Administrativo', '1', '']]);
+    expect(r.plano?.nova.setores[0]?.minimoPorDia).toEqual({ sab: 3 });
+    expect(r.plano?.nova.datasEspeciais).toEqual(atual.datasEspeciais);
+    expect(r.plano?.datas).toBeNull();
+    expect(r.plano?.nada).toBe(true);
+  });
+
+  it('com a parte de datas, ela é a lista inteira: data fora sai, data mudada aparece alterada; parte vazia apaga todas', () => {
+    const atual = santana();
+    atual.datasEspeciais = [
+      { data: '2026-12-24', nome: 'Véspera de Natal', minimos: { cx: 3 } },
+      { data: '2026-12-26', nome: 'Pós-Natal', minimos: { cx: 1 } },
+    ];
+    const r = planejar(atual, [[...CABECALHOS.datas], ['24/12/2026', 'Véspera de Natal', 'Caixa', '4']]);
+    expect(r.plano?.datas).toEqual([
+      { tipo: 'alterado', data: { data: '2026-12-24', nome: 'Véspera de Natal', minimos: { cx: 4 } }, mudancas: ['mínimos Caixa 3 → Caixa 4'] },
+      { tipo: 'apagada', data: atual.datasEspeciais[1] },
+    ]);
+    const vazia = planejar(atual, [['DATAS ESPECIAIS'], [...CABECALHOS.datas]]);
+    expect(vazia.plano?.nova).not.toHaveProperty('datasEspeciais');
+    expect(vazia.plano?.datas?.map(x => x.tipo)).toEqual(['apagada', 'apagada']);
+  });
+
+  it('erros com a linha: data que não existe, mínimo inválido, setor desconhecido, nome diferente na mesma data, dia inválido', () => {
+    const lidas = lerAbaLoja([
+      [...CABECALHOS.setores, ...CABECALHOS.diasDoSetor],
+      ['Caixa', '1', '', '', '', '', '', '', '51', ''],
+      [...CABECALHOS.datas],
+      ['31/02/2027', 'Não existe', 'Caixa', '2'],
+      ['24/12/2026', 'Véspera', 'Caixa', 'muitos'],
+      ['24/12/2026', 'Véspera', 'Caixa', '2'],
+      ['24/12/2026', 'Natal antes', 'Fiscal', '1'],
+      ['25/12/2026', '', 'Caixa', '1'],
+    ]);
+    expect(lidas.erros).toEqual([
+      'Linha 2 (setor Caixa): mínimo de Sáb "51" inválido: de 0 a 50, ou em branco (vale o Mínimo).',
+      'Linha 4 (data especial Não existe): a data "31/02/2027" não existe ou não está no formato 24/12/2026.',
+      'Linha 5 (data especial Véspera): mínimo "muitos" inválido: escreva quantas pessoas, de 0 a 50, ou deixe em branco.',
+      'Linha 7: a data 24/12/2026 já tem o nome "Véspera" (linha 6). Use o mesmo nome ou deixe em branco.',
+      'Data especial 25/12/2026 (linha 8): escreva o nome (ex.: Véspera de Natal).',
+    ]);
+    const r = planejarConfig(santana(), lerAbaLoja([[...CABECALHOS.datas], ['24/12/2026', 'Véspera', 'Padaria', '2']]).lida, { pacote: PACOTE, equipe: [], novoId });
+    expect(r).toEqual({ plano: null, erros: ['Linha 2: o setor "Padaria" não existe na loja (nem na parte SETORES da planilha).'] });
+  });
+
+  it('o modelo baixado vem com o mínimo por dia e as datas da loja e importa de volta sem mudança', async () => {
+    const atual = santana();
+    const [cx] = atual.setores;
+    if (!cx) throw new Error('sem setor');
+    cx.minimoPorDia = { sab: 3, ter: 0 };
+    atual.datasEspeciais = [{ data: '2026-12-24', nome: 'Véspera de Natal', minimos: { cx: 4, fi: 2 } }, { data: '2026-12-31', nome: 'Réveillon', minimos: {} }];
+    const bytes = arquivoDoModelo(XLSX, planilhaModelo(XLSX, { nomeLoja: 'Loja 1', config: atual }));
+    const loja = XLSX.read(bytes, { type: 'array' }).Sheets.Loja as XLSX.WorkSheet;
+    expect(loja[`I${POSICOES.setoresCab}`]?.v).toBe('Sáb');
+    expect(loja[`I${POSICOES.setores[0]}`]?.v).toBe('3');
+    expect(loja[`A${POSICOES.datasCab}`]?.v).toBe('Data');
+    expect(loja[`A${POSICOES.datasCab + 1}`]?.v).toBe('24/12/2026');
+    const r = planejar(atual, await lerXlsxLoja(bytesDe(bytes)));
+    expect(r.plano?.nada).toBe(true);
+    expect(r.plano?.nova.datasEspeciais).toEqual(atual.datasEspeciais);
+    // As listas da aba Equipe continuam apontando para os setores (as datas ficam abaixo deles).
+    expect(listasDaEquipe()[0]?.formula).toBe(`Loja!$A$${POSICOES.setores[0]}:$A$${POSICOES.setores[1]}`);
+    expect(POSICOES.datasTitulo).toBeGreaterThan(POSICOES.setores[1]);
+  });
+
+  it('com Seg..Dom e DATAS ESPECIAIS, as listas da aba Equipe apontam para os setores (A24:A53) e os turnos (A17:A20) da aba Loja', () => {
+    const atual = santana();
+    atual.turnos = ['T1', 'T2', 'T3', 'T4'].map((codigo, i) => ({ id: `t${i}`, nome: `Turno ${i + 1}`, codigo, inicio: '07:00', fim: '15:24', pausaMin: 60 }));
+    const [cx] = atual.setores;
+    if (!cx) throw new Error('sem setor');
+    cx.minimoPorDia = { sab: 3 };
+    atual.datasEspeciais = [{ data: '2026-12-24', nome: 'Véspera de Natal', minimos: { cx: 4, fi: 2, ad: 1 } }];
+    const bytes = arquivoDoModelo(XLSX, planilhaModelo(XLSX, { config: atual }));
+    // As listas, lidas do XML do arquivo gerado (faixas escritas aqui por extenso).
+    const cfb = XLSX.CFB.read(bytes, { type: 'array' });
+    const xml = new TextDecoder().decode(cfb.FileIndex[cfb.FullPaths.indexOf('Root Entry/xl/worksheets/sheet2.xml')]?.content as Uint8Array);
+    expect(xml).toContain('sqref="C2:C600"><formula1>Loja!$A$24:$A$53</formula1>');
+    expect(xml).toContain('sqref="D2:D600"><formula1>Loja!$A$17:$A$20</formula1>');
+    // O que está nessas células da aba Loja: só os códigos dos turnos e só os nomes dos setores.
+    const loja = XLSX.read(bytes, { type: 'array' }).Sheets.Loja as XLSX.WorkSheet;
+    const a = (n: number) => (loja[`A${n}`] as XLSX.CellObject | undefined)?.v;
+    expect([17, 18, 19, 20].map(a)).toEqual(['T1', 'T2', 'T3', 'T4']);
+    expect(a(16)).toBe('Código');
+    expect(a(23)).toBe('Setor');
+    expect([24, 25, 26].map(a)).toEqual(['Caixa', 'Fiscal', 'Administrativo']);
+    expect(Array.from({ length: 27 }, (_, i) => a(27 + i)).filter(v => v !== undefined && v !== '')).toEqual([]);
+    // As colunas dos dias ficam à direita (D a J da linha 23), e as datas especiais começam abaixo da faixa dos setores.
+    expect(['D', 'E', 'F', 'G', 'H', 'I', 'J'].map(c => (loja[`${c}23`] as XLSX.CellObject | undefined)?.v)).toEqual(['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']);
+    expect(String(a(55))).toMatch(/^DATAS ESPECIAIS/);
+    expect(a(56)).toBe('Data');
+    expect([57, 58, 59].map(a)).toEqual(['24/12/2026', '24/12/2026', '24/12/2026']);
+  });
+
+  it('loja sem nada configurado: o modelo e a importação ficam como antes (sem minimoPorDia e sem datasEspeciais)', async () => {
+    const atual = santana();
+    const bytes = arquivoDoModelo(XLSX, planilhaModelo(XLSX, { config: atual }));
+    const r = planejar(atual, await lerXlsxLoja(bytesDe(bytes)));
+    expect(r.plano?.nada).toBe(true);
+    expect(r.plano?.nova).toEqual(atual);
+  });
+});

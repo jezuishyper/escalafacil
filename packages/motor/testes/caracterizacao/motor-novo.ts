@@ -78,8 +78,9 @@ const resumoValidacao = (v: Validacao) => ({
 
 const copiarSemanas = (m: Map<string, Linhas>) => new Map([...m].map(([k, v]) => [k, structuredClone(v)]));
 
-export function executarNoMotor(c: Cenario) {
-  const entrada = paraEntrada(c.estado, c.semana, c.hoje);
+/** `ajustar`: muda a entrada antes de rodar (ex.: configuração vazia de mínimos do dia, que não pode mudar nada). */
+export function executarNoMotor(c: Cenario, ajustar: (e: EntradaMotor) => EntradaMotor = e => e) {
+  const entrada = ajustar(paraEntrada(c.estado, c.semana, c.hoje));
   const novo = (): Contexto => criarContexto(entrada);
   const sem = c.semana;
   const pessoa = (ctx: Contexto, id: string) => {

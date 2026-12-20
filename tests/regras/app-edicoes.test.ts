@@ -50,6 +50,7 @@ const { linhaNova } = await import('../../apps/web/src/escala/gravacoes.js');
 const { CAMPOS_DA_CONFIG, configParaSalvar } = await import('../../apps/web/src/loja/salvar-config.js');
 const { gravacoesDaImportacao, planejar } = await import('../../apps/web/src/equipe/importacao.js');
 const { lerAbaLoja, planejarConfig } = await import('../../apps/web/src/loja/importar-config.js');
+const { arrumarDatasEspeciais, conferirMinimosDoDia, mudarMinimoDaData, mudarMinimoDoDia, novaDataEspecial } = await import('../../apps/web/src/loja/minimos-do-dia.js');
 
 const HOST_DB = process.env.FIRESTORE_EMULATOR_HOST ?? '';
 const AGORA = new Date('2026-12-16T15:00:00Z'); // quarta, meio-dia em São Paulo
@@ -352,6 +353,40 @@ describe('Loja: editar a configuração', () => {
     const salva = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`);
     expect(salva).not.toHaveProperty('campoAntigo');
     expect((salva as ConfigLoja).setores[0]?.minimo).toBe(3);
+  });
+
+  it('mínimo por dia da semana e data especial: grava pela tela; apagar a última data tira o campo', async () => {
+    await db.doc(`orgs/${ORG}/lojas/${L1}/config/atual`).update({ campoAntigo: true });
+    await entrar('sup');
+    const antes = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro), c => !!c && 'campoAntigo' in c);
+    if (!antes) throw new Error('sem configuração');
+    const rascunho: ConfigLoja = JSON.parse(JSON.stringify(antes)) as ConfigLoja;
+    const [setor] = rascunho.setores;
+    if (!setor) throw new Error('configuração sem setor');
+    mudarMinimoDoDia(setor, 'sab', '3');
+    const data = novaDataEspecial();
+    data.data = '2026-12-24';
+    data.nome = 'Véspera de Natal';
+    mudarMinimoDaData(data, setor.id, '4');
+    rascunho.datasEspeciais = [data];
+    expect(conferirMinimosDoDia(rascunho)).toEqual([]);
+    await salvarConfig(ORG, L1, configParaSalvar(antes, rascunho, HOJE));
+    const salva = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`) as ConfigLoja;
+    expect(salva).not.toHaveProperty('campoAntigo');
+    expect(salva.setores[0]?.minimoPorDia).toEqual({ sab: 3 });
+    expect(salva.datasEspeciais).toEqual([{ data: '2026-12-24', nome: 'Véspera de Natal', minimos: { [setor.id]: 4 } }]);
+
+    const depois = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro), c => !!c?.datasEspeciais?.length);
+    if (!depois) throw new Error('sem configuração');
+    const sem: ConfigLoja = JSON.parse(JSON.stringify(depois)) as ConfigLoja;
+    sem.datasEspeciais = [];
+    arrumarDatasEspeciais(sem);
+    const [s0] = sem.setores;
+    if (s0) mudarMinimoDoDia(s0, 'sab', '');
+    await salvarConfig(ORG, L1, configParaSalvar(depois, sem, HOJE));
+    const limpa = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`) as ConfigLoja;
+    expect(limpa).not.toHaveProperty('datasEspeciais');
+    expect(limpa.setores[0]).not.toHaveProperty('minimoPorDia');
   });
 
   it('importar a configuração pela planilha: lê do banco (com um campo a mais), grava T1 a T4 e arquiva o turno antigo', async () => {

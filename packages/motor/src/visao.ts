@@ -2,7 +2,7 @@
 // Porta de listGaps e afins do legado. Pura: só lê a entrada.
 import { contaComoFeriado, criarContexto, diaFechado, feriadoNaData, linhaDe, lojaNoDia, setorNoDia, turnosNoDia, vindosDeFora, type Contexto } from './contexto.js';
 import { somarDias } from './datas.js';
-import { modoMinimoEfetivo } from './montagem.js';
+import { dataEspecialNoDia, minimoDoDia, modoMinimoEfetivo } from './montagem.js';
 import type { EntradaMotor, Feriado, Turno } from './tipos.js';
 
 export type DiaDaLoja = {
@@ -16,6 +16,10 @@ export type DiaDaLoja = {
   turnos: Turno[];
   /** Como o mínimo do setor é contado no dia, por setor. */
   modoMinimo: Record<string, 'turno' | 'dia'>;
+  /** Mínimo de cada setor no dia (data especial > dia da semana > mínimo normal). */
+  minimos: Record<string, number>;
+  /** Nome da data especial do dia (ex.: "Véspera de Natal"); vazio quando não há. */
+  dataEspecial: string;
 };
 
 export function diasDaSemana(entrada: EntradaMotor): DiaDaLoja[] {
@@ -34,13 +38,15 @@ function diaNoContexto(ctx: Contexto, segunda: string, d: number): DiaDaLoja {
     feriadoQueConta: !fechado && contaComoFeriado(feriado),
     turnos: turnosNoDia(loja, d),
     modoMinimo: Object.fromEntries(ctx.loja.setores.map(s => [s.id, modoMinimoEfetivo(configDoDia, s)])),
+    minimos: Object.fromEntries(ctx.loja.setores.map(s => [s.id, minimoDoDia(ctx.loja, s, data, d)])),
+    dataEspecial: dataEspecialNoDia(ctx.loja, data)?.nome ?? '',
   };
 }
 
 export type Falta = { setorId: string; dia: number; /** Quantas pessoas faltam. */ falta: number; /** Vazio = mínimo do dia todo. */ turnoId: string };
 
 /**
- * Dias abertos em que algum setor ficou abaixo do mínimo: no dia todo ou, quando o mínimo é por
+ * Dias abertos em que algum setor ficou abaixo do mínimo do dia (data especial > dia da semana > normal): no dia todo ou, quando o mínimo é por
  * turno, em cada turno do dia. Só conta setores com alguém na semana, da loja ou vindo de outra.
  * O folguista conta no setor do dia em que foi escalado (setorNoDia).
  */
@@ -61,12 +67,12 @@ export function faltasDaSemana(entrada: EntradaMotor): Falta[] {
       if (dia.fechado) continue;
       if (dia.modoMinimo[setor.id] === 'turno') {
         dia.turnos.forEach(t => {
-          const falta = setor.minimo - trabalhando(d, t.id);
+          const falta = (dia.minimos[setor.id] ?? setor.minimo) - trabalhando(d, t.id);
           if (falta > 0) faltas.push({ setorId: setor.id, dia: d, falta, turnoId: t.id });
         });
         continue;
       }
-      const falta = setor.minimo - trabalhando(d);
+      const falta = (dia.minimos[setor.id] ?? setor.minimo) - trabalhando(d);
       if (falta > 0) faltas.push({ setorId: setor.id, dia: d, falta, turnoId: '' });
     }
   }

@@ -248,8 +248,8 @@ input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .
 /* Mínimo por dia da semana e datas especiais (tela Loja): 7 campos pequenos, em branco = regra normal. */
 .setor-bloco { display: grid; gap: 8px; }
 .setor-bloco .dias-abrir { justify-self: start; min-height: 36px; padding: 6px 10px; font-size: 14px; }
-.dias-minimo { border: 0; padding: 10px 12px 12px; margin: 0; border-radius: 14px; background: var(--bg); }
-.dias-minimo legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.dias-minimo { padding: 10px 12px 12px; border-radius: 14px; background: var(--bg); }
+.dias-minimo-titulo { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
 .dias-minimo-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
 .dias-minimo-grade .field > span { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dias-minimo-grade .in { min-width: 0; padding-left: 8px; padding-right: 8px; text-align: center; }

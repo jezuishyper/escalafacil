@@ -267,10 +267,10 @@ export function telaLoja(lojaId: string): Tela {
             <option value="dia" ${se(x.modoMinimo === 'dia', 'selected')}>por dia</option><option value="turno" ${se(x.modoMinimo === 'turno', 'selected')}>por turno</option></select></label>` : ''}
           ${pode() ? `<button type="button" class="btn icon" aria-label="Tirar o setor ${esc(x.nome)}${gente ? ` (${gente} pessoas)` : ''}" data-acao="tirar-setor" data-i="${i}">✕</button>` : '<span></span>'}
         </div>
-        ${aberto ? `<fieldset class="dias-minimo" id="sd${i}">
-          <legend>Mínimo por dia da semana <span class="muted">(opcional; em branco = ${x.minimo})</span></legend>
-          <div class="dias-minimo-grade">${SIGLAS.map(d => `<label class="field"><span>${ROTULOS_DOS_DIAS[d]}</span><input id="sd${i}-${d}" class="in" type="number" min="0" max="50" inputmode="numeric" placeholder="${x.minimo}" value="${x.minimoPorDia?.[d] ?? ''}" data-mudar="setor-dia" data-i="${i}" data-dia="${d}" ${ro()}/></label>`).join('')}</div>
-        </fieldset>` : pode() ? `<button type="button" class="btn bare dias-abrir" data-acao="abrir-dias" data-id="${esc(x.id)}">Mínimo por dia da semana</button>` : ''}</div>`;
+        ${aberto ? `<div class="dias-minimo" id="sd${i}" role="group" aria-labelledby="sd${i}-titulo">
+          <p class="dias-minimo-titulo" id="sd${i}-titulo">Mínimo por dia da semana <span class="muted">(opcional; em branco = ${x.minimo})</span></p>
+          <div class="dias-minimo-grade">${SIGLAS.map(d => `<label class="field"><span>${ROTULOS_DOS_DIAS[d]}</span><input id="sd${i}-${d}" class="in" type="number" min="0" max="50" inputmode="numeric" value="${x.minimoPorDia?.[d] ?? ''}" data-mudar="setor-dia" data-i="${i}" data-dia="${d}" ${ro()}/></label>`).join('')}</div>
+        </div>` : pode() ? `<button type="button" class="btn bare dias-abrir" data-acao="abrir-dias" data-id="${esc(x.id)}">+ Mínimo diferente em algum dia da semana</button>` : ''}</div>`;
       }).join('')}</div>
       ${pode() ? '<button type="button" class="btn" style="align-self:flex-start" data-acao="mais-setor">Adicionar setor</button>' : ''}`);
   }
@@ -284,7 +284,7 @@ export function telaLoja(lojaId: string): Tela {
           <label class="field"><span>Nome</span><input id="de${i}-nome" class="in" maxlength="60" value="${esc(x.nome)}" placeholder="Ex.: Véspera de Natal" data-mudar="data-especial" data-i="${i}" data-campo="nome" ${ro()}/></label>
           ${pode() ? `<button type="button" class="btn icon" aria-label="Apagar a data especial ${esc(x.nome)}" data-acao="tirar-data" data-i="${i}">✕</button>` : '<span></span>'}
         </div>
-        <div class="dias-minimo-grade">${c.setores.map(st => `<label class="field"><span>${esc(st.nome)}</span><input id="de${i}-${esc(st.id)}" class="in" type="number" min="0" max="50" inputmode="numeric" placeholder="normal" value="${x.minimos[st.id] ?? ''}" data-mudar="data-especial" data-i="${i}" data-campo="minimo" data-setor="${esc(st.id)}" ${ro()}/></label>`).join('')}</div>
+        <div class="dias-minimo-grade">${c.setores.map(st => `<label class="field"><span title="${esc(st.nome)}">${esc(st.nome)}</span><input id="de${i}-${esc(st.id)}" class="in" type="number" min="0" max="50" inputmode="numeric" placeholder="normal" value="${x.minimos[st.id] ?? ''}" data-mudar="data-especial" data-i="${i}" data-campo="minimo" data-setor="${esc(st.id)}" ${ro()}/></label>`).join('')}</div>
       </div>`).join('') || '<p class="muted">Nenhuma data especial.</p>'}</div>
       ${pode() && datas.length < MAX_DATAS_ESPECIAIS ? '<button type="button" class="btn" style="align-self:flex-start" data-acao="mais-data">Adicionar data especial</button>' : ''}`);
   }

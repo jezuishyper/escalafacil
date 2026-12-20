@@ -164,3 +164,73 @@ h2 { font-size: 22px; letter-spacing: -.015em; color: var(--pine); }
 /* Alvos de toque de pelo menos 44 px (o menu do topo tinha 40 e as notas, 36). */
 .nav .navlink { min-height: 44px; }
 details.nota > summary { min-height: 44px; }
+
+/* ---------- Celular: ajustes da auditoria de 18/12/2026 (relatório fora do repositório, prints-mobile) ---------- */
+
+/* A5: janela mais alta que a tela (antes e depois, Publicar): os botões ficam presos no pé e o conteúdo rola por cima. */
+.modal > .card:has(> .acts) { padding-bottom: 0; }
+.modal > .card .acts { position: sticky; bottom: 0; z-index: 1; margin: 0 -28px; padding: 14px 28px 22px; background: #fff; border-top: 1.5px solid var(--hair); }
+
+/* A8 e A6: formulários em uma coluna no celular (o nome inteiro à vista ao editar uma pessoa). */
+@media (max-width: 520px) { .two { grid-template-columns: minmax(0, 1fr); } }
+
+/* D1, D2 e A6: dias da semana com pelo menos 44 px; se a tela não comporta os 7 (fonte grande), a faixa rola de lado. */
+.days { grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 2px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+.days button { scroll-snap-align: start; }
+.swap { grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 2px; overflow-x: auto; scrollbar-width: none; }
+@media (max-width: 767px) { .panel { padding-inline: 18px; } }
+
+/* D3: "Fech." e "Folga" não quebram dentro dos quadradinhos do antes e depois. */
+.mine small { white-space: nowrap; font-size: 11px; }
+
+/* A6: horário da loja sem rolar de lado quando a tela é estreita (fonte grande). */
+@media (max-width: 400px) {
+  .hour .row { flex-wrap: nowrap; gap: 6px; }
+  .hour input[type=time].in { flex: 1 1 0; width: auto; min-width: 0; padding-inline: 8px; }
+}
+
+/* Entrar no celular: faixa verde e cartão mais enxutos, para o botão Entrar ficar à vista. */
+@media (max-width: 900px) {
+  .hero { padding: 20px 24px 22px; gap: 16px; }
+  .enter main { padding: 20px 16px 40px; }
+  .enter form { gap: 16px; padding: 22px 18px; }
+  .enter h1 { font-size: 34px; }
+}
+
+/* A4: escala no celular com o topo mais compacto, para a lista do dia aparecer sem rolar. */
+@media (max-width: 767px) {
+  .wrap { gap: 14px; padding-top: 14px; }
+  .week h1 { font-size: 23px; letter-spacing: -.02em; }
+  .state { min-height: 0; padding: 12px 14px; gap: 10px; }
+  .state > strong { font-size: 15px; gap: 10px; flex-basis: 100%; }
+  .state.bad { border-left-width: 6px; }
+  .alert, .good { padding: 12px 14px; font-size: 14px; }
+}
+/* Telas baixas (iPhone SE): menu de baixo mais baixo, ainda com 44 px de toque. */
+@media (max-width: 1023px) and (max-height: 700px) {
+  .nav { padding-block: 4px max(4px, env(safe-area-inset-bottom)); }
+  .nav .navlink, .nav .navlink:hover { min-height: 48px; gap: 1px; }
+  body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+}
+/* Celular deitado: topo, menu e título enxutos; a entrada sem a faixa verde alta. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .top > div { min-height: 48px; padding-block: 2px; }
+  .nav { padding-block: 2px max(2px, env(safe-area-inset-bottom)); }
+  .nav .navlink, .nav .navlink:hover { flex-direction: row; min-height: 44px; gap: 8px; font-size: 13px; }
+  body { padding-bottom: calc(50px + env(safe-area-inset-bottom)); }
+  .wrap { gap: 12px; padding-top: 12px; }
+  .week h1 { font-size: 26px; }
+  .state { min-height: 0; padding: 10px 14px; }
+  .state > strong { font-size: 15px; }
+  .modal { padding: 8px; }
+  .modal > .card { max-height: 96vh; padding: 20px 24px; }
+  .modal > .card .acts { margin: 0 -24px; padding: 10px 24px 14px; flex-direction: row-reverse; }
+  .modal > .card .acts .btn { flex: 1 1 0; }
+  .enter main { padding: 24px 32px; }
+  .enter form { gap: 14px; padding: 22px 24px; }
+  .enter h1 { font-size: 32px; }
+  .hero { gap: 20px; }
+  .hero b { font-size: 34px; }
+}
+/* Fonte grande em tela estreita: um pouco menos de margem dentro dos campos, para o nome caber. */
+@media (max-width: 320px) { .in { padding-inline: 12px; } }

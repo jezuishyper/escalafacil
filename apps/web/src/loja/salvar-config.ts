@@ -32,7 +32,7 @@ export function configParaGravar(c: ConfigLoja): ConfigLoja {
     convencao: c.convencao,
     historico: c.historico,
     // Sem datas especiais, o campo não vai (a configuração fica como antes).
-    datasEspeciais: c.datasEspeciais?.length ? c.datasEspeciais : undefined,
+    datasEspeciais: Array.isArray(c.datasEspeciais) && c.datasEspeciais.length ? c.datasEspeciais : undefined,
   });
 }
 

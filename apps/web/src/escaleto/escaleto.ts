@@ -65,13 +65,25 @@ export function textoParaPublicar(o: { alertas: number; semExternas: boolean }):
   return `Não achei nada fora das regras que o EscalaFácil confere, e os mínimos estão cobertos. Confira férias e feriados da sua cidade. ${trava}`;
 }
 
-/** Faltas de gente por setor, como itens do Escaleto (com o botão de ver quem cobre). */
-export function explicarFaltas(faltas: Falta[], setores: Record<string, string>, turnos: Record<string, string>): ItemDoEscaleto[] {
+/**
+ * Faltas de gente por setor, como itens do Escaleto (com o botão de ver quem cobre). As faltas já vêm do
+ * motor com o mínimo do dia (faltasDaSemana); com `dias` (diasDaSemana), o texto diz o mínimo do dia e,
+ * quando é uma data especial, o nome dela.
+ */
+export function explicarFaltas(faltas: Falta[], setores: Record<string, string>, turnos: Record<string, string>, dias: DiaDaLoja[] = []): ItemDoEscaleto[] {
+  const texto = (f: Falta) => {
+    const dia = dias[f.dia];
+    const minimo = dia?.minimos[f.setorId];
+    if (dia?.dataEspecial && minimo !== undefined) {
+      return `${dia.dataEspecial}: nesse dia o mínimo de ${setores[f.setorId] ?? 'o setor'} é ${minimo} ${minimo === 1 ? 'pessoa' : 'pessoas'}${f.turnoId ? ' por turno' : ''} (data especial em Loja). Veja quem pode cobrir sem sair da regra.`;
+    }
+    return 'O setor ficou abaixo do mínimo que você definiu em Loja. Veja quem pode cobrir sem sair da regra.';
+  };
   return faltas.map(f => ({
     chave: `falta|${f.setorId}|${f.dia}|${f.turnoId}`,
     gravidade: 'alerta' as const,
     titulo: `${f.falta > 1 ? `Faltam ${f.falta} pessoas` : 'Falta 1 pessoa'} em ${setores[f.setorId] ?? 'um setor'}${f.turnoId ? ` no turno ${turnos[f.turnoId] ?? ''}` : ''} ${noDia(f.dia)}`,
-    texto: 'O setor ficou abaixo do mínimo que você definiu em Loja. Veja quem pode cobrir sem sair da regra.',
+    texto: texto(f),
     acao: { tipo: 'cobrir', setorId: f.setorId, dia: f.dia, turnoId: f.turnoId, rotulo: 'Ver quem pode cobrir' },
   }));
 }

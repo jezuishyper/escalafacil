@@ -2,7 +2,7 @@
 // especial (ConfigLoja.datasEspeciais). Prioridade: data especial > dia da semana > mínimo normal.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { diasDaSemana, faltasDaSemana, minimoDoDia, montarSemana, type Celula, type ConfigLoja, type EntradaMotor, type Setor } from '../src/index.js';
+import { datasEspeciaisValidas, diasDaSemana, faltasDaSemana, minimoDoDia, montarSemana, validarSemana, type Celula, type ConfigLoja, type EntradaMotor, type Setor } from '../src/index.js';
 import { CENARIOS } from './caracterizacao/cenarios.js';
 import { executarNoMotor } from './caracterizacao/motor-novo.js';
 import { PACOTE_FASE1 } from './caracterizacao/pacotes.js';
@@ -114,6 +114,64 @@ describe('montagem com o mínimo do dia', () => {
   it('5 pessoas e sábado 5: todas no sábado', () => {
     const e = montada(entrada({ minimoPorDia: { sab: 5 } }, undefined, 5));
     expect(porDia(e)[5]).toBe(5);
+  });
+});
+
+describe('dado fora do formato no banco: tratado como sem mínimo próprio, sem erro', () => {
+  // As regras do banco não conferem item por item: o motor ignora o que vier errado.
+  const semana = { p0: [T(), T(), T(), F, T(), T(), F], p1: [T(), T(), T(), T(), T(), F, F], p2: [T(), T(), T(), T(), T(), T(), F] };
+  const ruins: { caso: string; setor?: unknown; datas?: unknown }[] = [
+    { caso: 'mínimo com vírgula', setor: { sab: 3.5 } },
+    { caso: 'mínimo negativo', setor: { sab: -1 } },
+    { caso: 'mínimo acima de 50', setor: { sab: 51 } },
+    { caso: 'mínimo em texto', setor: { sab: '3' } },
+    { caso: 'sigla de dia desconhecida', setor: { sabado: 3, SAB: 3, '5': 3 } },
+    { caso: 'mínimo por dia que não é mapa', setor: 'sab=3' },
+    { caso: 'mínimo por dia nulo', setor: null },
+    { caso: 'mínimo por dia em lista', setor: [0, 0, 0, 0, 0, 5, 0] },
+    { caso: 'datas que não são lista (mapa)', datas: { '2027-01-09': { cx: 4 } } },
+    { caso: 'datas em texto', datas: '2027-01-09' },
+    { caso: 'data inválida', datas: [{ data: '2027-02-30', nome: 'X', minimos: { cx: 4 } }, { data: '2027-1-9', nome: 'X', minimos: { cx: 4 } }] },
+    { caso: 'data no formato brasileiro', datas: [{ data: '09/01/2027', nome: 'X', minimos: { cx: 4 } }] },
+    { caso: 'setor que não existe mais', datas: [{ data: '2027-01-09', nome: 'X', minimos: { apagado: 4 } }] },
+    { caso: 'mínimo da data fora do formato', datas: [{ data: '2027-01-09', nome: 'X', minimos: { cx: 'quatro' } }, { data: '2027-01-08', nome: 'Y', minimos: { cx: 99 } }] },
+    { caso: 'item nulo e mínimos nulos', datas: [null, { data: '2027-01-09', nome: 7, minimos: null }, 'texto'] },
+  ];
+  const com = (o: { setor?: unknown; datas?: unknown }, n = 3, s: EntradaMotor['semana'] = semana) => {
+    const e = entrada({ minimo: 2 }, undefined, n, { semana: s });
+    const setores = e.loja.setores.map(x => ('setor' in o ? { ...x, minimoPorDia: o.setor } : x)) as Setor[];
+    return { ...e, loja: { ...e.loja, setores, ...('datas' in o ? { datasEspeciais: o.datas as ConfigLoja['datasEspeciais'] } : {}) } };
+  };
+  const tudo = (e: EntradaMotor) => {
+    const m = montarSemana({ ...e, semana: {} });
+    return { montada: m, faltas: faltasDaSemana(e), problemas: validarSemana(e).problemas, minimos: diasDaSemana(e).map(d => d.minimos), faltasMontada: faltasDaSemana({ ...e, semana: m }) };
+  };
+  it.each(ruins.map(r => [r.caso, r] as const))('%s: montar, faltas e conferência iguais a sem o campo', (_caso, r) => {
+    expect(() => tudo(com(r))).not.toThrow();
+    expect(tudo(com(r))).toEqual(tudo(com({})));
+    expect(tudo(com(r, 4))).toEqual(tudo(com({}, 4)));
+  });
+  it('a limpeza guarda só o que está em bom estado', () => {
+    expect(datasEspeciaisValidas('x')).toEqual([]);
+    expect(datasEspeciaisValidas([null, { data: '2027-02-29', nome: 'X', minimos: {} }, { data: '2028-02-29', nome: 3, minimos: { cx: 4, ac: 4.5, fr: '2' } }]))
+      .toEqual([{ data: '2028-02-29', nome: '', minimos: { cx: 4 } }]);
+  });
+});
+
+describe('data especial em dia fechado', () => {
+  it('25/12 (Natal, loja fechada) com Caixa 4: nenhuma falta e ninguém escalado; domingo fechado com dom 3: igual', () => {
+    // Semana de 21/12/2026: sexta 25/12 é feriado com a loja fechada; domingo a loja não abre.
+    const base = entrada({ minimoPorDia: { dom: 3 } }, [{ data: '2026-12-25', nome: 'Natal', minimos: { cx: 4 } }], 4, {
+      segunda: '2026-12-21', hoje: '2026-12-21',
+      feriados: [{ id: 'n', data: '2026-12-25', nome: 'Natal', abrangencia: 'NACIONAL', regra: 'CLOSED' }],
+    });
+    const e = montada(base);
+    expect(porDia(e)[4]).toBe(0);
+    expect(porDia(e)[6]).toBe(0);
+    expect(faltasDaSemana(e)).toEqual([]);
+    // E a montagem fica como sem a data especial.
+    const sem = montada({ ...base, loja: { ...base.loja, setores: [{ id: 'cx', nome: 'Caixa', minimo: 1, modoMinimo: 'dia' }], datasEspeciais: [] } });
+    expect(e.semana).toEqual(sem.semana);
   });
 });
 

@@ -21,13 +21,18 @@ function numero(texto: string): number | undefined {
 /** Muda o mínimo do setor num dia da semana. Em branco tira; sem nenhum dia, o campo sai do setor. */
 export function mudarMinimoDoDia(setor: Setor, sigla: DiaSigla, texto: string): void {
   const n = numero(texto);
-  const outros = Object.entries(setor.minimoPorDia ?? {}).filter(([d]) => d !== sigla);
+  const atual: unknown = setor.minimoPorDia;
+  const outros = Object.entries(atual && typeof atual === 'object' && !Array.isArray(atual) ? atual : {}).filter(([d]) => d !== sigla);
   const dias = Object.fromEntries(n === undefined ? outros : [...outros, [sigla, n]]) as Partial<Record<DiaSigla, number>>;
   if (Object.keys(dias).length) setor.minimoPorDia = dias;
   else delete setor.minimoPorDia;
 }
 
 export const novaDataEspecial = (): DataEspecial => ({ data: '', nome: '', minimos: {} });
+
+/** As datas especiais da configuração como lista (as regras do banco não conferem o formato; fora dele, nenhuma). */
+export const datasDaConfig = (c: Pick<ConfigLoja, 'datasEspeciais'> | null | undefined): DataEspecial[] =>
+  (Array.isArray(c?.datasEspeciais) ? c.datasEspeciais : []).filter(x => !!x && typeof x === 'object' && typeof x.data === 'string' && !!x.minimos && typeof x.minimos === 'object');
 
 /** Muda o mínimo de um setor numa data especial (em branco = o setor segue a regra normal). */
 export function mudarMinimoDaData(data: DataEspecial, setorId: string, texto: string): void {
@@ -38,12 +43,12 @@ export function mudarMinimoDaData(data: DataEspecial, setorId: string, texto: st
 
 /** Tira um setor das datas especiais (ao tirar o setor da loja). */
 export function tirarSetorDasDatas(c: ConfigLoja, setorId: string): void {
-  c.datasEspeciais?.forEach(x => { if (setorId in x.minimos) mudarMinimoDaData(x, setorId, ''); });
+  datasDaConfig(c).forEach(x => { if (setorId in x.minimos) mudarMinimoDaData(x, setorId, ''); });
 }
 
 /** Sem datas especiais, o campo sai (a configuração fica como antes). */
 export function arrumarDatasEspeciais(c: ConfigLoja): void {
-  if (c.datasEspeciais && !c.datasEspeciais.length) delete c.datasEspeciais;
+  if (c.datasEspeciais && !datasDaConfig(c).length) delete c.datasEspeciais;
 }
 
 const valido = (n: number) => Number.isInteger(n) && n >= 0 && n <= MAX_MINIMO;
@@ -58,7 +63,7 @@ export function conferirMinimosDoDia(c: ConfigLoja): string[] {
       if (n !== undefined && !valido(n)) p.push(`Setor ${x.nome || i + 1}, ${NOMES_DOS_DIAS[sigla]}: mínimo entre 0 e ${MAX_MINIMO} pessoas (ou em branco).`);
     }
   });
-  const datas = c.datasEspeciais ?? [];
+  const datas = datasDaConfig(c);
   if (datas.length > MAX_DATAS_ESPECIAIS) p.push(`No máximo ${MAX_DATAS_ESPECIAIS} datas especiais. Tire as que já passaram.`);
   const vistas = new Set<string>();
   datas.forEach((x, i) => {

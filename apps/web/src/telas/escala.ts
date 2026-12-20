@@ -117,7 +117,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const nomes = Object.fromEntries(equipe.map(c => [c.id, c.nome]));
     const itens = [
       ...explicarProblemas(validacao.problemas, nomes),
-      ...explicarFaltas(faltas, nomesDosSetores(), nomesDosTurnos()),
+      ...explicarFaltas(faltas, nomesDosSetores(), nomesDosTurnos(), dias),
       ...avisosDaSemana({ entrada, resumo: validacao.resumo, dias, semana: semana.semana, temEscala: temEscala(), nomes }),
     ];
     const calc = { entrada, validacao, faltas, dias, pacote, itens, pessoas };
@@ -421,7 +421,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       else if (x.ferias) por('FERIAS', { titulo: 'De férias', hora: '', ordem: 'x', classe: 'gone' }, p);
       else por('AUS', { titulo: 'Ausente', hora: '', ordem: 'x', classe: 'gone' }, p);
     });
-    const faltas = explicarFaltas(c.faltas.filter(f => f.dia === d), nomesDosSetores(), nomesDosTurnos());
+    const faltas = explicarFaltas(c.faltas.filter(f => f.dia === d), nomesDosSetores(), nomesDosTurnos(), c.dias);
     const vem = quemVemCobrir(s.coberturas, segunda).flatMap(p => { const x = p.dias[d]; return x ? [{ p, x }] : []; });
     return `
       <div class="phone stack" style="gap:12px">

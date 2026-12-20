@@ -4,6 +4,7 @@
 import type { Cobertura, Colaborador as ColaboradorDoBanco, ConfigLoja as ConfigDoBanco, DocRegras, Ferias, Loja, RetratoDaConfig } from '@escalafacil/tipos';
 import { somarDias } from './datas.js';
 import { comFerias, diasDeFerias } from './ferias.js';
+import { datasEspeciaisValidas } from './montagem.js';
 import type { PacoteRegras } from './pacote.js';
 import type { EntradaMotor, HorasExternas, Linhas, PeriodoDeFerias } from './tipos.js';
 
@@ -49,8 +50,8 @@ export function retratoDaConfig(config: ConfigDoBanco, semana: string, linhas: L
     turnosArquivados: (config.turnosArquivados ?? []).filter(t => usados.has(t.id)),
     anteciparFase40h: !!config.anteciparFase40h,
     historico: (config.historico ?? []).filter(v => v.ate > semana),
-    // Só as datas especiais da semana, e só se a loja tiver o campo (sem ele, o retrato fica como antes).
-    ...(config.datasEspeciais ? { datasEspeciais: config.datasEspeciais.filter(x => x.data >= semana && x.data <= somarDias(semana, 6)) } : {}),
+    // Só as datas especiais da semana, em bom estado, e só se a loja tiver o campo como lista (sem ele, o retrato fica como antes).
+    ...(Array.isArray(config.datasEspeciais) ? { datasEspeciais: datasEspeciaisValidas(config.datasEspeciais).filter(x => x.data >= semana && x.data <= somarDias(semana, 6)) } : {}),
     ferias,
   };
 }
@@ -91,7 +92,8 @@ export function paraEntrada(
       turnosArquivados: config.turnosArquivados ?? [],
       versoes: (config.historico ?? []).map(v => ({ ate: v.ate, dias: v.dias, turnos: v.turnos, modo: v.modo })),
       anteciparFase40h: !!config.anteciparFase40h,
-      ...(config.datasEspeciais?.length ? { datasEspeciais: config.datasEspeciais } : {}),
+      // Só as datas em bom estado (as regras do banco não conferem item por item).
+      ...(datasEspeciaisValidas(config.datasEspeciais).length ? { datasEspeciais: datasEspeciaisValidas(config.datasEspeciais) } : {}),
     },
     // Os feriados da configuração já são os da loja, com a regra escolhida para cada um.
     feriados: (config.feriados ?? []).map(f => ({ id: f.id, data: f.data, nome: f.nome, abrangencia: f.abrangencia, regra: f.regra })),

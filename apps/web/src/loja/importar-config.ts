@@ -11,7 +11,7 @@ import type { ConfigLoja, DataEspecial, DiaFuncionamento, Setor, Turno } from '@
 import { normalizar } from '../equipe/importacao.js';
 import { CODIGO_MAX, conferirCodigos, normalizarCodigo } from './codigo-turno.js';
 import { horarioSugerido } from './horario-loja.js';
-import { MAX_DATAS_ESPECIAIS, MAX_MINIMO, resumoDosDias, ROTULOS_DOS_DIAS, SIGLAS } from './minimos-do-dia.js';
+import { datasDaConfig, MAX_DATAS_ESPECIAIS, MAX_MINIMO, resumoDosDias, ROTULOS_DOS_DIAS, SIGLAS } from './minimos-do-dia.js';
 
 export const MAX_TURNOS = 4;
 const MAX_SETORES = 30;
@@ -462,7 +462,7 @@ export function planejarConfig(
     nova.setores = novos;
     // Setor que saiu também sai das datas especiais que ficam.
     const ficam = new Set(novos.map(x => x.id));
-    nova.datasEspeciais?.forEach(x => { x.minimos = Object.fromEntries(Object.entries(x.minimos).filter(([id]) => ficam.has(id))); });
+    datasDaConfig(nova).forEach(x => { x.minimos = Object.fromEntries(Object.entries(x.minimos).filter(([id]) => ficam.has(id))); });
   }
 
   // Datas especiais: a parte da planilha é a lista inteira (a data que não estiver nela sai). O setor
@@ -480,11 +480,11 @@ export function planejarConfig(
       }
       const x: DataEspecial = { data: l.data, nome: l.nome, minimos };
       novas.push(x);
-      const antes = atual.datasEspeciais?.find(y => y.data === l.data);
+      const antes = datasDaConfig(atual).find(y => y.data === l.data);
       if (!antes) datas.push({ tipo: 'novo', data: x });
       else { const m = mudancasDaData(antes, x, atual.setores, nova.setores); datas.push(m.length ? { tipo: 'alterado', data: x, mudancas: m } : { tipo: 'igual', data: x }); }
     }
-    for (const y of atual.datasEspeciais ?? []) if (!novas.some(x => x.data === y.data)) datas.push({ tipo: 'apagada', data: y });
+    for (const y of datasDaConfig(atual)) if (!novas.some(x => x.data === y.data)) datas.push({ tipo: 'apagada', data: y });
     novas.sort((a, b) => a.data.localeCompare(b.data));
     if (novas.length) nova.datasEspeciais = novas;
     else delete nova.datasEspeciais;
@@ -545,7 +545,7 @@ export function abaLoja(nomeLoja: string, config: Pick<ConfigLoja, 'dias' | 'tur
   ]));
   por(POSICOES.datasTitulo, [`${TITULOS_DAS_PARTES.datas} (opcional: dia com mínimo diferente, uma linha por setor; setor fora da lista segue a regra normal)`]);
   por(POSICOES.datasCab, [...CABECALHOS.datas]);
-  for (const x of [...(config?.datasEspeciais ?? [])].sort((a, b) => a.data.localeCompare(b.data))) {
+  for (const x of [...datasDaConfig(config)].sort((a, b) => a.data.localeCompare(b.data))) {
     const minimos = Object.entries(x.minimos).map(([id, n]) => [config?.setores.find(s => s.id === id)?.nome ?? '', n] as const).filter(([nome]) => nome);
     if (!minimos.length) linhas.push([dataBr(x.data), x.nome, '', '']);
     minimos.forEach(([nome, n]) => linhas.push([dataBr(x.data), x.nome, nome, String(n)]));

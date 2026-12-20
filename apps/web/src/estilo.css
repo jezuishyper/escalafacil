@@ -251,10 +251,15 @@ input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .
 .dias-minimo { padding: 10px 12px 12px; border-radius: 14px; background: var(--bg); }
 .dias-minimo-titulo { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
 .dias-minimo-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
-.dias-minimo-grade .field > span { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dias-minimo-grade .field > span { font-size: 13px; }
 .dias-minimo-grade .in { min-width: 0; padding-left: 8px; padding-right: 8px; text-align: center; }
 .data-especial { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; }
 .ln.data-cab { grid-template-columns: 170px minmax(0, 1fr) 44px; }
+/* Mínimo de cada setor na data: nome inteiro à esquerda (quebra a linha se precisar), campo à direita. */
+.minimos-setores { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 16px; }
+.minimo-setor { display: grid; grid-template-columns: minmax(0, 1fr) 100px; align-items: center; gap: 10px; min-height: 48px; }
+.minimo-setor > span { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.minimo-setor .in { min-width: 0; padding-left: 8px; padding-right: 8px; text-align: center; }
 @media (max-width: 520px) {
   .dias-minimo-grade { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ln.data-cab { grid-template-columns: minmax(0, 1fr) 44px; }

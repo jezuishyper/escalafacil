@@ -16,20 +16,49 @@ export function modoMinimoEfetivo(loja: ConfigLoja, setor: Setor | undefined): '
   return setor?.modoMinimo === 'turno' && loja.modo === 'turnos' && loja.turnos.length > 1 ? 'turno' : 'dia';
 }
 
-/** A data especial do dia, se houver. */
-export const dataEspecialNoDia = (loja: Pick<ConfigLoja, 'datasEspeciais'>, data: string): DataEspecial | undefined =>
-  loja.datasEspeciais?.find(x => x.data === data);
+// As regras do banco não conferem item por item das listas: o que vier fora do formato é tratado como
+// "sem mínimo próprio" (ignorado, sem erro), e a escala fica como se o campo não existisse.
+export const MINIMO_MAXIMO = 50;
+/** Mínimo de pessoas válido: inteiro de 0 a 50. */
+export const minimoValido = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= MINIMO_MAXIMO;
+const ehMapa = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+/** "2026-12-24" que existe no calendário. */
+function dataIsoValida(x: unknown): x is string {
+  if (typeof x !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x)) return false;
+  const [a, m, d] = x.split('-').map(Number);
+  if (!a || !m || !d || m > 12) return false;
+  const dias = [31, a % 4 === 0 && (a % 100 !== 0 || a % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1] ?? 0;
+  return d <= dias;
+}
 
 /**
- * Mínimo próprio do setor no dia, quando há um: data especial > dia da semana. Sem nenhum dos dois,
- * undefined (vale o mínimo normal). `d`: 0 = segunda ... 6 = domingo.
+ * As datas especiais em bom estado: lista de { data válida, nome (texto), mínimos inteiros de 0 a 50 }.
+ * Campo que não é lista, item sem data válida e mínimo fora do formato ficam de fora.
+ */
+export function datasEspeciaisValidas(x: unknown): DataEspecial[] {
+  if (!Array.isArray(x)) return [];
+  return x.flatMap((y: unknown) => {
+    if (!ehMapa(y) || !dataIsoValida(y.data)) return [];
+    const minimos = ehMapa(y.minimos) ? Object.fromEntries(Object.entries(y.minimos).filter(([, n]) => minimoValido(n))) as Record<string, number> : {};
+    return [{ data: y.data, nome: typeof y.nome === 'string' ? y.nome : '', minimos }];
+  });
+}
+
+/** A data especial do dia, se houver (só as em bom estado). */
+export const dataEspecialNoDia = (loja: Pick<ConfigLoja, 'datasEspeciais'>, data: string): DataEspecial | undefined =>
+  datasEspeciaisValidas(loja.datasEspeciais).find(x => x.data === data);
+
+/**
+ * Mínimo próprio do setor no dia, quando há um: data especial > dia da semana. Sem nenhum dos dois (ou
+ * com valor fora do formato), undefined: vale o mínimo normal. `d`: 0 = segunda ... 6 = domingo.
  */
 export function minimoProprioDoDia(loja: Pick<ConfigLoja, 'datasEspeciais'>, setor: Setor, data: string, d: number): number | undefined {
   const especial = dataEspecialNoDia(loja, data)?.minimos[setor.id];
-  if (typeof especial === 'number') return especial;
+  if (minimoValido(especial)) return especial;
   const sigla = SIGLAS_DOS_DIAS[d];
-  const doDia = sigla ? setor.minimoPorDia?.[sigla] : undefined;
-  return typeof doDia === 'number' ? doDia : undefined;
+  const porDia: unknown = setor.minimoPorDia;
+  const doDia = sigla && ehMapa(porDia) ? porDia[sigla] : undefined;
+  return minimoValido(doDia) ? doDia : undefined;
 }
 
 /** Mínimo do setor no dia: data especial > dia da semana > mínimo normal. */

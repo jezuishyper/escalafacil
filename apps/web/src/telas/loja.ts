@@ -10,7 +10,7 @@ import { codigoAoMudarNome, conferirCodigos, normalizarCodigo } from '../loja/co
 import { aplicarAosDiasAbertos, horarioSugerido } from '../loja/horario-loja.js';
 import { lerAbaLoja, lerXlsxLoja, MAX_TURNOS, planejarConfig, textoDosMinimos, type PlanoDaConfig } from '../loja/importar-config.js';
 import {
-  arrumarDatasEspeciais, conferirMinimosDoDia, MAX_DATAS_ESPECIAIS, mudarMinimoDaData, mudarMinimoDoDia, novaDataEspecial, resumoDosDias, ROTULOS_DOS_DIAS, SIGLAS, tirarSetorDasDatas,
+  arrumarDatasEspeciais, conferirMinimosDoDia, datasDaConfig, MAX_DATAS_ESPECIAIS, mudarMinimoDaData, mudarMinimoDoDia, novaDataEspecial, resumoDosDias, ROTULOS_DOS_DIAS, SIGLAS, tirarSetorDasDatas,
 } from '../loja/minimos-do-dia.js';
 import { configParaSalvar } from '../loja/salvar-config.js';
 import { lerCsv } from '../equipe/importacao.js';
@@ -276,7 +276,7 @@ export function telaLoja(lojaId: string): Tela {
   }
 
   function datasEspeciais(c: ConfigLoja): string {
-    const datas = c.datasEspeciais ?? [];
+    const datas = datasDaConfig(c);
     return secao('sDatas', 'Datas especiais', '<span>Dias com mínimo diferente, como a véspera de Natal. Setor em branco segue a regra normal (dia da semana, depois o mínimo). Não muda feriado nem horário.</span>', `
       <div class="lines">${datas.map((x, i) => `<div class="data-especial">
         <div class="ln data-cab">
@@ -284,7 +284,7 @@ export function telaLoja(lojaId: string): Tela {
           <label class="field"><span>Nome</span><input id="de${i}-nome" class="in" maxlength="60" value="${esc(x.nome)}" placeholder="Ex.: Véspera de Natal" data-mudar="data-especial" data-i="${i}" data-campo="nome" ${ro()}/></label>
           ${pode() ? `<button type="button" class="btn icon" aria-label="Apagar a data especial ${esc(x.nome)}" data-acao="tirar-data" data-i="${i}">✕</button>` : '<span></span>'}
         </div>
-        <div class="dias-minimo-grade">${c.setores.map(st => `<label class="field"><span title="${esc(st.nome)}">${esc(st.nome)}</span><input id="de${i}-${esc(st.id)}" class="in" type="number" min="0" max="50" inputmode="numeric" placeholder="normal" value="${x.minimos[st.id] ?? ''}" data-mudar="data-especial" data-i="${i}" data-campo="minimo" data-setor="${esc(st.id)}" ${ro()}/></label>`).join('')}</div>
+        <div class="minimos-setores">${c.setores.map(st => `<label class="minimo-setor"><span>${esc(st.nome)}</span><input id="de${i}-${esc(st.id)}" class="in" type="number" min="0" max="50" inputmode="numeric" placeholder="normal" value="${x.minimos[st.id] ?? ''}" data-mudar="data-especial" data-i="${i}" data-campo="minimo" data-setor="${esc(st.id)}" ${ro()}/></label>`).join('')}</div>
       </div>`).join('') || '<p class="muted">Nenhuma data especial.</p>'}</div>
       ${pode() && datas.length < MAX_DATAS_ESPECIAIS ? '<button type="button" class="btn" style="align-self:flex-start" data-acao="mais-data">Adicionar data especial</button>' : ''}`);
   }
@@ -442,21 +442,21 @@ export function telaLoja(lojaId: string): Tela {
       }),
       'abrir-dias': el => { s.diasAbertos.add(el.dataset.id ?? ''); redesenhar(); },
       'data-especial': el => mexer(c => {
-        const x = c.datasEspeciais?.[Number(el.dataset.i)];
+        const x = datasDaConfig(c)[Number(el.dataset.i)];
         if (!x) return;
         const v = (el as HTMLInputElement).value;
         if (el.dataset.campo === 'minimo') mudarMinimoDaData(x, el.dataset.setor ?? '', v);
         else if (el.dataset.campo === 'data') x.data = v;
         else x.nome = v;
       }),
-      'mais-data': () => mexer(c => { c.datasEspeciais = [...(c.datasEspeciais ?? []), novaDataEspecial()]; }),
+      'mais-data': () => mexer(c => { c.datasEspeciais = [...datasDaConfig(c), novaDataEspecial()]; }),
       'tirar-data': el => {
-        const x = s.rascunho?.datasEspeciais?.[Number(el.dataset.i)];
+        const x = datasDaConfig(s.rascunho)[Number(el.dataset.i)];
         if (!x) return;
         confirmar({
           titulo: `Apagar a data especial${x.nome ? ` ${x.nome}` : ''}?`,
           texto: 'Nesse dia volta a valer o mínimo normal (ou o do dia da semana). Salve para valer.',
-          acoes: [{ rotulo: 'Apagar', executar: () => mexer(c => { c.datasEspeciais = (c.datasEspeciais ?? []).filter(y => y !== x); arrumarDatasEspeciais(c); }) }],
+          acoes: [{ rotulo: 'Apagar', executar: () => mexer(c => { c.datasEspeciais = datasDaConfig(c).filter(y => y !== x); arrumarDatasEspeciais(c); }) }],
         });
       },
       'mais-setor': () => mexer(c => { c.setores.push({ id: novoId('s'), nome: '', minimo: 1, modoMinimo: 'dia' }); }),

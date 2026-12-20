@@ -6,6 +6,8 @@ import { estado, redesenhar, type Tela } from '../app/nucleo.js';
 import { mensagemDeErro } from '../dados/erros.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, salvarConfig, type LojaComId } from '../dados/lojas.js';
+import { codigoAoMudarNome, conferirCodigos, normalizarCodigo } from '../loja/codigo-turno.js';
+import { aplicarAosDiasAbertos, horarioSugerido } from '../loja/horario-loja.js';
 import { configParaSalvar } from '../loja/salvar-config.js';
 import { avisar, confirmar } from '../ui/avisos.js';
 import { ICONE, carregando, diaMes, esc, falhou, se } from '../ui/html.js';
@@ -30,6 +32,8 @@ export function telaLoja(lojaId: string): Tela {
     erro: '',
     salvando: false,
     problemas: [] as string[],
+    /** "Mesmo horário todos os dias": o que a pessoa digitou (null = sugerir pelos dias abertos). */
+    mesmo: null as { inicio: string; fim: string } | null,
     novoFeriado: { data: '', nome: '', abrangencia: 'MUNICIPAL' as FeriadoDaLoja['abrangencia'], regra: 'CLOSED' as RegraFeriado },
   };
   const pode = () => ['dono', 'supervisor'].includes(estado.membro?.papel ?? '') && lojaGravavel(s.loja);
@@ -45,8 +49,7 @@ export function telaLoja(lojaId: string): Tela {
       if (!t.nome.trim() || !t.inicio || !t.fim) p.push(`Turno ${i + 1}: preencha nome, início e fim.`);
       if (t.pausaMin < 0 || t.pausaMin > 180) p.push(`Turno ${t.nome || i + 1}: pausa entre 0 e 180 minutos.`);
     });
-    const codigos = c.turnos.map(t => t.codigo.trim().toUpperCase()).filter(Boolean);
-    if (new Set(codigos).size !== codigos.length) p.push('Dois turnos começam com a mesma letra: mude o nome de um deles.');
+    p.push(...conferirCodigos(c.turnos));
     if (!c.setores.length) p.push('Cadastre pelo menos um setor.');
     c.setores.forEach((x, i) => {
       if (!x.nome.trim()) p.push(`Setor ${i + 1}: preencha o nome.`);
@@ -83,7 +86,18 @@ export function telaLoja(lojaId: string): Tela {
   const ro = () => se(!pode(), 'disabled');
 
   function horario(c: ConfigLoja): string {
-    return secao('sHorario', 'Horário de funcionamento', '<span>Dias fechados não entram na escala.</span>', c.dias.map(d => `
+    const m = s.mesmo ?? horarioSugerido(c.dias);
+    const todos = pode() ? `
+      <div class="mesmo" role="group" aria-labelledby="mesmoTitulo">
+        <div><b id="mesmoTitulo">Mesmo horário todos os dias</b><small>Digite uma vez e aplique aos dias abertos. Depois ajuste um dia abaixo, se precisar.</small></div>
+        <div class="row" style="flex-wrap:nowrap">
+          <label class="sr" for="abTodos">Abre</label><input id="abTodos" class="in" type="time" value="${esc(m.inicio)}" data-mudar="mesmo-hora" data-campo="inicio"/>
+          <span aria-hidden="true">às</span>
+          <label class="sr" for="feTodos">Fecha</label><input id="feTodos" class="in" type="time" value="${esc(m.fim)}" data-mudar="mesmo-hora" data-campo="fim"/>
+        </div>
+        <button type="button" class="btn" data-acao="aplicar-horario">Aplicar aos dias abertos</button>
+      </div>` : '';
+    return secao('sHorario', 'Horário de funcionamento', '<span>Dias fechados não entram na escala.</span>', todos + c.dias.map(d => `
       <div class="hour">
         <label class="check"><input type="checkbox" data-mudar="dia-aberto" data-dia="${d.dia}" ${se(d.aberto, 'checked')} ${ro()}/><span>${NOMES_DIAS_COMPLETOS[d.dia] ?? ''}</span></label>
         ${d.aberto ? `<div class="row" style="flex-wrap:nowrap">
@@ -96,7 +110,7 @@ export function telaLoja(lojaId: string): Tela {
 
   function turnos(c: ConfigLoja): string {
     const pacote = pacoteDeHoje();
-    return secao('sTurnos', 'Turnos', `<span>Horários de trabalho. A pausa é descontada das horas.</span>
+    return secao('sTurnos', 'Turnos', `<span>Horários de trabalho. A pausa é descontada das horas. O código (até 3 letras ou números) aparece na escala e serve para a planilha.</span>
       <span>Mudanças valem para os rascunhos e as próximas semanas. Semanas já publicadas ficam com os horários delas.</span>
       ${pacote ? `<span>Limite de hoje: ${formatarHoras(pacote.limiteDiarioMin)} por dia e ${formatarHoras(pacote.limiteSemanalMin)} por semana.</span>` : ''}`, `
       <div class="seg" role="radiogroup" aria-label="Mínimo de pessoas">
@@ -108,6 +122,7 @@ export function telaLoja(lojaId: string): Tela {
         return `<div class="stack" style="gap:6px">
           <div class="ln shift">
             <label class="field"><span>Nome</span><input id="tn${i}" class="in" value="${esc(t.nome)}" maxlength="30" data-mudar="turno" data-i="${i}" data-campo="nome" ${ro()}/></label>
+            <label class="field codigo"><span>Código</span><input id="tc${i}" class="in" value="${esc(t.codigo)}" maxlength="3" autocapitalize="characters" autocomplete="off" spellcheck="false" data-mudar="turno" data-i="${i}" data-campo="codigo" ${ro()}/></label>
             <label class="field"><span>Início</span><input id="ti${i}" class="in" type="time" value="${esc(t.inicio)}" data-mudar="turno" data-i="${i}" data-campo="inicio" ${ro()}/></label>
             <label class="field"><span>Fim</span><input id="tf${i}" class="in" type="time" value="${esc(t.fim)}" data-mudar="turno" data-i="${i}" data-campo="fim" ${ro()}/></label>
             <label class="field"><span>Pausa (min)</span><input id="tp${i}" class="in" type="number" min="0" max="180" step="5" value="${t.pausaMin}" data-mudar="turno" data-i="${i}" data-campo="pausaMin" ${ro()}/></label>
@@ -224,6 +239,21 @@ export function telaLoja(lojaId: string): Tela {
     },
     acoes: {
       'dia-aberto': el => mexer(c => { const d = c.dias[Number(el.dataset.dia)]; if (d) d.aberto = (el as HTMLInputElement).checked; }),
+      'mesmo-hora': el => {
+        const m = s.mesmo ?? (s.rascunho ? horarioSugerido(s.rascunho.dias) : { inicio: '', fim: '' });
+        m[el.dataset.campo as 'inicio' | 'fim'] = (el as HTMLInputElement).value;
+        s.mesmo = m;
+      },
+      'aplicar-horario': () => {
+        const c = s.rascunho;
+        if (!c || !pode()) return;
+        const m = s.mesmo ?? horarioSugerido(c.dias);
+        if (!m.inicio || !m.fim) { avisar('Preencha a abertura e o fechamento para aplicar a todos os dias.'); return; }
+        const r = aplicarAosDiasAbertos(c.dias, m.inicio, m.fim);
+        if (!r.quantos) { avisar('Nenhum dia está aberto: marque abaixo os dias em que a loja abre.'); return; }
+        mexer(x => { x.dias = r.dias; });
+        avisar(`Horário das ${m.inicio} às ${m.fim} aplicado a ${r.quantos} ${r.quantos === 1 ? 'dia aberto' : 'dias abertos'}. Ajuste um dia abaixo, se precisar, e salve.`);
+      },
       'dia-hora': el => mexer(c => { const d = c.dias[Number(el.dataset.dia)]; if (d) d[el.dataset.campo as 'inicio' | 'fim'] = (el as HTMLInputElement).value; }),
       modo: el => mexer(c => { c.modo = (el as HTMLInputElement).value as ConfigLoja['modo']; }),
       turno: el => mexer(c => {
@@ -231,7 +261,12 @@ export function telaLoja(lojaId: string): Tela {
         if (!t) return;
         const v = (el as HTMLInputElement).value;
         if (el.dataset.campo === 'pausaMin') t.pausaMin = Math.max(0, Math.round(Number(v) || 0));
-        else if (el.dataset.campo === 'nome') { t.nome = v; t.codigo = v.trim().slice(0, 1).toUpperCase(); } else t[el.dataset.campo as 'inicio' | 'fim'] = v;
+        else if (el.dataset.campo === 'nome') {
+          // O código acompanha o nome até a pessoa mexer nele (ver loja/codigo-turno.ts).
+          t.codigo = codigoAoMudarNome(t, v, c.turnos.filter(x => x !== t).map(x => x.codigo));
+          t.nome = v;
+        } else if (el.dataset.campo === 'codigo') t.codigo = normalizarCodigo(v);
+        else t[el.dataset.campo as 'inicio' | 'fim'] = v;
       }),
       'mais-turno': () => mexer(c => { c.turnos.push({ id: novoId('t'), nome: '', codigo: '', inicio: '', fim: '', pausaMin: 60 } satisfies Turno); }),
       'tirar-turno': el => {
@@ -282,7 +317,7 @@ export function telaLoja(lojaId: string): Tela {
         redesenhar();
       },
       antecipar: el => mexer(c => { c.anteciparFase40h = (el as HTMLInputElement).checked; }),
-      desfazer: () => { s.rascunho = s.salva ? copiar(s.salva) : null; s.problemas = []; s.mudouFora = false; redesenhar(); },
+      desfazer: () => { s.rascunho = s.salva ? copiar(s.salva) : null; s.problemas = []; s.mudouFora = false; s.mesmo = null; redesenhar(); },
       salvar: () => salvar(),
     },
   };

@@ -1,0 +1,204 @@
+RESUMO DA TAREFA - PR 1: IMPORTAR A CONFIGURAÇÃO DA LOJA POR PLANILHA
+Data: 20/12/2026 (domingo, véspera do piloto)
+Feito por: Claude (Claude Code), a pedido do Jezuis
+Branch: importar-config-loja (a partir da main em 09166db)
+
+======================================================================
+1. O PEDIDO
+======================================================================
+- Tela Loja: "Importar configuração", com prévia do que será criado,
+  alterado ou arquivado, e só grava ao confirmar.
+- Planilha com aba "Loja": horário de funcionamento por dia (abre, fecha,
+  fechado), com opção "mesmo horário todos os dias"; turnos (código até 3,
+  nome, entrada, saída, pausa em minutos), de 1 a 4 ou um turno único;
+  setores com mínimo e tipo de mínimo (por dia ou por turno).
+- Conferir antes de gravar: códigos únicos, horas por dia dentro do limite
+  da fase, pausa válida, horários válidos.
+- Importar de novo nunca apaga turno ou setor com pessoas: arquiva. Turnos e
+  setores existentes reconhecidos pelo código ou pelo nome.
+- "Baixar modelo" na Equipe gera UMA planilha com as abas Loja, Equipe e
+  Como preencher; setor e turno da aba Equipe são listas que vêm da aba Loja
+  (e da configuração atual da loja). Mostrar os cabeçalhos exatos.
+- Testes que falham sem a mudança, bateria completa, resumo TXT, PR com CI.
+  NÃO juntar.
+
+======================================================================
+2. CABEÇALHOS EXATOS DA PLANILHA
+======================================================================
+Arquivo: modelo-<nome-da-loja>.xlsx, abas nesta ordem: Loja | Equipe | Como preencher
+
+ABA "Loja" (linhas da planilha):
+  1   Configuração da loja – <nome da loja>
+  2   Preencha e importe na tela Loja > Importar configuração. (...)
+  4   HORÁRIO DE FUNCIONAMENTO
+  5   Dia | Abre | Fecha | Fechado
+  6   Todos os dias | 07:00 | 20:00 |            <- "mesmo horário todos os dias"
+  7   Segunda | | | Não                          (Abre/Fecha em branco = vale a linha 6)
+  8   Terça | | | Não
+  9   Quarta | | | Não
+  10  Quinta | | | Não
+  11  Sexta | | | Não
+  12  Sábado | | | Não
+  13  Domingo | | | Sim                          (Sim = a loja não abre)
+  15  TURNOS (de 1 a 4)
+  16  Código | Nome | Entrada | Saída | Pausa (min)
+  17-20  até 4 turnos (ex.: T1 | Fechamento | 09:36 | 20:00 | 120)
+  22  SETORES
+  23  Setor | Mínimo | Tipo de mínimo
+  24-53  até 30 setores (ex.: Caixa | 2 | por dia)   Tipo: "por dia" ou "por turno"
+  O modelo baixado na tela já vem com o horário, os turnos e os setores da loja.
+  Um dia com Abre/Fecha próprio passa por cima da linha "Todos os dias".
+  Parte que não vier na planilha (sem a linha de títulos) fica como está na loja.
+  A leitura acha cada parte pela linha de títulos, não pelo número da linha;
+  aceita sinônimos (Abertura, Fechamento, Início, Fim, Intervalo, Contar...).
+  Horas aceitas: 07:00, 7:00, 7h, 7h30, 0700, e hora gravada pelo Excel.
+
+ABA "Equipe":
+  Nome | Função | Setor | Turno | Sexo | Celular | CPF
+  Setor (C2:C600) = lista da aba Loja, A24:A53 (nomes dos setores)
+  Turno (D2:D600) = lista da aba Loja, A17:A20 (códigos dos turnos)
+  Sexo  (E2:E600) = lista M, F
+  A lista AVISA quando o valor não está nela (não impede); a importação
+  confere tudo de novo.
+
+ABA "Como preencher": ordem (Loja primeiro, depois Equipe), o que vai em
+  cada coluna das duas abas, o exemplo da Equipe (linhas "EXEMPLO", que a
+  importação recusa) e os cuidados (dados pessoais).
+
+======================================================================
+3. O QUE FOI FEITO (arquivos)
+======================================================================
+- apps/web/src/loja/importar-config.ts (novo, puro):
+  - lerHora: formatos de hora aceitos.
+  - lerAbaLoja: lê as 3 partes pela linha de títulos; erros com o número da
+    linha (hora inválida, fechamento antes da abertura, dia faltando, dia
+    repetido, Fechado que não é Sim/Não, código vazio ou com mais de 3,
+    nome vazio, pausa fora de 0-180, mínimo fora de 0-50, tipo de mínimo,
+    parte vazia, mais de 4 turnos).
+  - lerXlsxLoja: acha a aba "Loja" (ou a primeira com uma parte reconhecida).
+  - planejarConfig: monta a configuração nova e a prévia. Confere o limite
+    diário da fase e a pausa da CLT pelo conferirTurno do MOTOR (o mesmo da
+    tela Loja: nada de regra repetida), códigos únicos (conferirCodigos),
+    nomes de turno e de setor repetidos. Com erro, não há plano.
+    Reconhece turno pelo código e depois pelo nome, também entre os
+    arquivados (volta com o mesmo id); setor pelo nome. Turno fora da
+    planilha vai para os arquivados (com a contagem de pessoas que o têm de
+    costume). Setor fora da planilha: sem ninguém, sai; com pessoas, FICA.
+    "Por turno" só liga o modo por turno com 2 turnos ou mais.
+    Feriados, regras, pacote e convenção não mudam.
+  - abaLoja: a aba Loja do modelo, com a configuração atual (POSICOES fixa as
+    linhas que as listas da aba Equipe usam). Loja com mais de 4 turnos: o
+    título avisa que os de fora vão para os arquivados ao importar.
+- apps/web/src/telas/loja.ts: botão "Importar configuração" (dono e
+  supervisor; pede para salvar ou desfazer antes, se houver mudança na
+  tela), escolha do arquivo (XLSX, XLS, ODS ou CSV), prévia por parte
+  (Horário: só os dias que mudam; Turnos: Novo, Igual, Alterado com o que
+  muda, Volta dos arquivados, Arquivado com quantas pessoas; Setores: Novo,
+  Igual, Alterado, Sai, Fica), "Confirmar e gravar" e "Escolher outro
+  arquivo". Grava pelo mesmo caminho do "Salvar mudanças"
+  (configParaSalvar + salvarConfig/configParaGravar): histórico de horários
+  e turnos arquivados como sempre.
+- apps/web/src/equipe/modelo-planilha.ts: o modelo com as 3 abas; listas da
+  aba Equipe (listasDaEquipe) e arquivoDoModelo, que põe as listas no
+  arquivo (a biblioteca de planilhas não grava listas: o arquivo, que é um
+  zip, é aberto e as "dataValidations" entram no XML da aba Equipe).
+- apps/web/src/telas/equipe.ts: "Baixar modelo (XLSX)" no lugar do link do
+  CSV, com o nome e a configuração da loja; texto explicando as 3 abas.
+- apps/web/src/ui/baixar.ts (novo): baixar arquivo gerado no aparelho.
+- apps/web/scripts/gerar-modelo.mjs e resolver-ts.mjs (novo) e
+  apps/web/package.json: o modelo em branco (docs/piloto/modelo-importacao.xlsx)
+  sai do mesmo código; o Node roda os .ts do app com um resolvedor.
+- docs/piloto/modelo-importacao.xlsx: regenerado (3 abas, com as listas).
+- .claude/rules/app-web.md: o módulo do app explica a importação e o modelo.
+- Testes: apps/web/src/loja/importar-config.test.ts (novo, 19 testes),
+  apps/web/src/equipe/importacao.test.ts (modelo com 3 abas e listas) e
+  tests/regras/app-edicoes.test.ts (1 teste novo no emulador).
+
+======================================================================
+4. TESTES
+======================================================================
+Novos (19 no app + 1 no emulador), entre eles:
+- o caso da Loja 1 do Santana: M e T (22 pessoas na Manhã) vão para os
+  arquivados, T1 a T4 entram com 120 min, setores reconhecidos pelo nome,
+  feriados intactos, histórico gravado;
+- importar a mesma planilha de novo: "nada para gravar";
+- reconhecimento pelo código, pelo nome e volta de um arquivado com o mesmo id;
+- turno de 9h30 (limite 8h24), pausa abaixo da CLT, pausa acima de 2h,
+  código repetido, setor repetido: recusados com a linha;
+- setor com pessoas fora da planilha fica; sem ninguém sai;
+- modelo: abas Loja/Equipe/Como preencher, aba Loja com a configuração da
+  loja, importa de volta sem mudança, listas no XML na ordem certa, equipe
+  com os códigos da lista importa; hora gravada pelo Excel como hora;
+- no emulador: a configuração lida do banco com um campo a mais grava T1 a
+  T4, arquiva o turno antigo e o campo a mais sai (regras de verdade).
+Prova de que falham sem a mudança: com o importar-config.ts tirado e o
+modelo-planilha.ts da main, os testes falham (módulo não existe; abas
+['Instruções','Equipe'] em vez de ['Loja','Equipe','Como preencher']).
+Depois tudo restaurado.
+
+Bateria completa (a do CI): build do motor, typecheck e lint sem erro;
+  motor ..... 143 testes
+  servidor .. 187 testes
+  app ....... 158 testes (eram 139)
+  scripts ...  64 testes
+  regras .... 134 testes (eram 133)
+
+Teste no app LOCAL (emulador, semente do piloto, Delicatessen Gravatá,
+login dono@piloto.test da semente; nada no dev nem no prod), com Playwright
+no computador (1280x900) e no celular (412x915):
+- Equipe > Importar planilha > Baixar modelo: veio
+  "modelo-delicatessen-gravata.xlsx" com as abas Loja, Equipe, Como
+  preencher, e a aba Loja com os turnos (A, F) e setores da loja;
+- a mesma planilha, mudada para T1 a T4 com 120 min, 07:00 às 20:00 e
+  domingo fechado, importada na tela Loja: prévia certa (dias que mudam,
+  Fechamento e Abertura reconhecidos pelo nome e alterados, T2 e T3
+  novos, setores iguais); "Confirmar e gravar" gravou T1 a T4;
+- importar de novo o mesmo arquivo: "nada para gravar";
+- turno de 10h: recusado com "Linha 17: O turno Fechamento tem 10h de
+  trabalho. O limite é 8h24 por dia.";
+- nenhum erro de página. Prints: C:\Users\jezui\Documents\prints-pr1-local\
+
+======================================================================
+5. O QUE NÃO FOI TESTADO
+======================================================================
+- Abrir o modelo no Excel de verdade (Windows/celular) e ver as listas
+  aparecerem: o arquivo foi conferido por leitura do XML (formato do
+  Office), não num Excel. Fica para o teste no dev, com prints.
+- Nada foi publicado: nem dev nem prod (só depois que o Jezuis juntar).
+- Planilha do Google Planilhas ou LibreOffice exportada como XLSX: a leitura
+  é a mesma, mas não foi testada com um arquivo desses.
+
+======================================================================
+6. DECISÕES TOMADAS SEM PERGUNTAR
+======================================================================
+- SETOR NÃO TEM "ARQUIVADO" no sistema (só turno tem). Para "nunca apagar
+  setor com pessoas", o setor com pessoas que não está na planilha FICA como
+  está (a prévia diz "Fica" e quantas pessoas); sem ninguém, sai. Criar um
+  arquivo de setores mudaria tipos, regras do banco, motor e retrato da
+  semana: não cabia hoje.
+- Turno que sai da planilha vai para os arquivados mesmo sem pessoas (é o
+  que a tela Loja já faz ao tirar um turno). Quem tinha esse turno de
+  costume: até mudar na Equipe (ou importar a equipe), a montagem usa o 1º
+  turno da loja (comportamento que já existia); a prévia avisa.
+- Mais de 4 turnos na planilha é recusado (o pedido diz "de 1 a 4"); a tela
+  Loja continua aceitando até 20.
+- Parte que não vem na planilha fica como está (dá para importar só os
+  turnos, por exemplo).
+- Turno acima do limite diário e pausa fora da CLT BLOQUEIAM a importação
+  (na tela Loja são só alerta com "Ajustar ao limite da lei").
+- A lista da aba Equipe avisa e não impede (o Excel deixa escrever o nome
+  do turno, que a importação também aceita).
+- A atualização do docs/estado-atual.md vai no PR de contexto (#43), não
+  neste PR, para os PRs não brigarem no mesmo arquivo.
+
+======================================================================
+7. EFEITOS COLATERAIS E PENDÊNCIAS
+======================================================================
+- O link "Baixar modelo" (CSV) da Equipe virou o botão "Baixar modelo
+  (XLSX)". A função modeloCsv continua no código (e nos testes), sem uso
+  na tela.
+- O PR 2 (folguista) mexe na planilha da Equipe (coluna Tipo): depois de
+  juntar este PR, o PR 2 vai precisar de um merge da main na branch dele
+  (sem force push), que o Claude resolve.
+- Depois de juntar os dois: backup manual do prod, publicar no dev, testar
+  com prints, tag etapa-7.4 e prod (pedido do Jezuis).

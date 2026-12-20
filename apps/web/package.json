@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "modelo:importacao": "node scripts/gerar-modelo.mjs"
+    "modelo:importacao": "node --import ./scripts/resolver-ts.mjs scripts/gerar-modelo.mjs"
   },
   "devDependencies": {
     "jsdom": "^31.3.0",

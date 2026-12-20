@@ -9,11 +9,12 @@ import { cadastroParaGravar } from '../equipe/cadastro.js';
 import { mensagemDeErro } from '../dados/erros.js';
 import { lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
 import {
-  formatarCpf, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, modeloCsv, normalizar, planejar,
+  formatarCpf, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, normalizar, planejar,
   type ErroDeLinha, type Escolhas, type Existente, type ItemDoPlano,
 } from '../equipe/importacao.js';
 import { abrirMarcarFerias, periodo } from './ferias.js';
 import { avisar, confirmar } from '../ui/avisos.js';
+import { baixarArquivo, nomeDeArquivo } from '../ui/baixar.js';
 import { ICONE, carregando, esc, falhou, se, vazio } from '../ui/html.js';
 
 type Formulario = {
@@ -174,20 +175,30 @@ export function telaEquipe(lojaId: string): Tela {
     redesenhar();
   }
 
+  /** Planilha modelo (abas Loja, Equipe e Como preencher) com a configuração atual da loja. */
+  async function baixarModelo(): Promise<void> {
+    try {
+      const XLSX = await import('xlsx');
+      const { arquivoDoModelo, planilhaModelo } = await import('../equipe/modelo-planilha.js');
+      const nome = s.loja?.nome ?? '';
+      const bytes = arquivoDoModelo(XLSX, planilhaModelo(XLSX, { nomeLoja: nome, config: s.config ?? null }));
+      baixarArquivo(bytes, `modelo-${nomeDeArquivo(nome || 'loja')}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    } catch { avisar('Não deu para gerar o modelo. Tente de novo.'); }
+  }
+
   function painelImportacao(imp: Importacao): string {
-    const cfg = s.config;
-    const modelo = `data:text/csv;charset=utf-8,${encodeURIComponent(modeloCsv(cfg ?? { setores: [], turnos: [] }))}`;
     const cab = `<div class="between"><h2 id="impTitulo">Importar planilha</h2><button type="button" class="link" data-acao="fechar">Fechar</button></div>`;
     if (imp.etapa === 'escolher' || imp.etapa === 'lendo') {
       return `<section class="card pad stack" aria-labelledby="impTitulo">${cab}
         ${imp.geral ? `<div class="alert" role="alert">${esc(imp.geral)}</div>` : ''}
         <p class="text">Uma linha por pessoa, com títulos na primeira linha: <b>Nome</b> e <b>Função</b> (obrigatórios), <b>Setor</b>, <b>Turno</b>, <b>Sexo</b>, <b>Telefone</b> e <b>CPF</b>.
           Nada é gravado antes de você ver a prévia.</p>
+        <p class="text">O modelo é uma planilha só, com as abas <b>Loja</b> (horário, turnos e setores, já com os desta loja), <b>Equipe</b> (setor e turno em listas) e <b>Como preencher</b>. A aba Loja é importada na tela Loja, em "Importar configuração".</p>
         <p class="text">Quem já está cadastrado é reconhecido pelo CPF, ou por nome e função quando não há CPF. Importar a mesma planilha de novo não duplica ninguém.</p>
         <div class="row">
           <label class="btn main" for="arquivo">${imp.etapa === 'lendo' ? 'Lendo...' : 'Escolher arquivo (CSV ou XLSX)'}</label>
           <input id="arquivo" type="file" class="sr" accept=".csv,.xlsx,.xls,.ods,text/csv" data-mudar="arquivo" ${se(imp.etapa === 'lendo', 'disabled')}/>
-          <a class="link" href="${modelo}" download="modelo-equipe.csv">Baixar modelo</a>
+          <button type="button" class="link" data-acao="baixar-modelo">Baixar modelo (XLSX)</button>
         </div>
       </section>`;
     }
@@ -327,6 +338,7 @@ export function telaEquipe(lojaId: string): Tela {
       arquivo: el => { const a = (el as HTMLInputElement).files?.[0]; if (a) void lerArquivo(a); },
       escolha: el => { if (s.imp) { s.imp.escolhas[Number(el.dataset.linha)] = (el as HTMLInputElement).value; redesenhar(); } },
       'gravar-importacao': () => gravarImportacao(),
+      'baixar-modelo': () => void baixarModelo(),
     },
   };
 }

@@ -240,7 +240,7 @@ export function telaEquipe(lojaId: string): Tela {
     return `
       <div class="row">
         <label class="field busca" style="flex:1;min-width:220px"><span class="sr">Buscar</span>${ICONE.busca}
-          <input id="busca" class="in" type="search" placeholder="Buscar por nome ou função" value="${esc(s.busca)}" data-mudar="busca" autocomplete="off"/></label>
+          <input id="busca" class="in" type="search" placeholder="Buscar por nome ou função" value="${esc(s.busca)}" data-mudar="busca" data-ao-vivo autocomplete="off"/></label>
         ${desligados ? `<label class="check"><input type="checkbox" data-mudar="desligados" ${se(s.desligados, 'checked')}/><span>Mostrar desligados (${desligados})</span></label>` : ''}
       </div>
       ${grupos.length ? `<div class="card scroll"><table class="people equipe-lista">

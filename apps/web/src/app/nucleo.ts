@@ -6,6 +6,7 @@ import type { Convite, Vinculo } from '../dados/empresas.js';
 import type { LojaComId } from '../dados/lojas.js';
 import type { Usuario } from '../dados/sessao.js';
 import { acaoDaJanela } from '../ui/avisos.js';
+import { atualizarTela } from './dom.js';
 
 export type Acao = (el: HTMLElement, ev: Event) => unknown;
 export type Tela = {
@@ -80,6 +81,10 @@ export function mostrar(tela: Tela): void {
 
 let agendado: ReturnType<typeof setTimeout> | undefined;
 let livreEm = 0;
+/** Dentro do tratamento de uma tecla digitada: o desenho espera a pessoa sair do campo. */
+let digitando = 0;
+/** Um desenho ficou para depois da digitação. */
+let pendente = false;
 /**
  * Pede para refazer a tela, juntando os pedidos que chegam juntos num desenho só. Para avisos do banco e
  * das mudanças guardadas: montar a semana gera centenas deles. Entre dois desenhos, deixa o dobro do
@@ -89,24 +94,32 @@ export function redesenharLogo(): void {
   agendado ??= setTimeout(redesenhar, Math.max(0, livreEm - performance.now()));
 }
 
-/** Refaz a tela atual, devolvendo o foco e a rolagem para quem usa teclado ou leitor de tela. */
+/**
+ * Refaz a tela atual. Os elementos que continuam na tela são aproveitados (ver app/dom.ts): o campo em
+ * que a pessoa está não é recriado, então foco, cursor e valor ficam onde ela deixou. Durante a digitação
+ * o desenho espera ela sair do campo (ver ligarEventos).
+ */
 export function redesenhar(): void {
   clearTimeout(agendado);
   agendado = undefined;
+  if (digitando) { pendente = true; return; }
+  pendente = false;
   const raiz = document.getElementById('app');
   if (!raiz || !telaAtual) return;
   const inicio = performance.now();
   const ativo = document.activeElement as HTMLInputElement | null;
-  const id = ativo?.id;
-  const cursor = id && typeof ativo.selectionStart === 'number' ? [ativo.selectionStart, ativo.selectionEnd] : null;
+  const id = ativo && ativo !== document.body ? ativo.id : '';
+  let cursor: [number | null, number | null] | null = null;
+  try { cursor = typeof ativo?.selectionStart === 'number' ? [ativo.selectionStart, ativo.selectionEnd] : null; } catch { /* campo sem cursor */ }
   const rolagem = window.scrollY;
-  raiz.innerHTML = moldura(telaAtual);
-  if (id) {
+  atualizarTela(raiz, moldura(telaAtual));
+  // Só devolve o foco se o elemento em foco saiu da tela (ex.: a linha mudou de lugar); senão ele já está lá.
+  if (id && ativo && !ativo.isConnected) {
     const el = document.getElementById(id) as HTMLInputElement | null;
     el?.focus({ preventScroll: true });
-    if (el && cursor) try { el.setSelectionRange(cursor[0] ?? null, cursor[1] ?? null); } catch { /* campo sem cursor */ }
+    if (el && cursor) try { el.setSelectionRange(cursor[0], cursor[1]); } catch { /* campo sem cursor */ }
   }
-  window.scrollTo(0, rolagem);
+  if (window.scrollY !== rolagem) window.scrollTo(0, rolagem);
   const fim = performance.now();
   livreEm = fim + 2 * (fim - inicio);
 }
@@ -125,8 +138,19 @@ async function despachar(ev: Event, atributo: 'acao' | 'mudar'): Promise<void> {
   const f = telaAtual?.acoes?.[nome] ?? acoesGlobais[nome];
   if (!f) return;
   if (ev.type === 'click' && el.tagName === 'A') ev.preventDefault();
-  await f(el, ev);
+  // Tecla digitada num campo: a tela guarda o valor, mas só se redesenha quando a pessoa sai do campo
+  // (change ou foco em outro lugar). Campos de busca (data-ao-vivo) filtram enquanto se digita.
+  const tecla = atributo === 'mudar' && ev.type === 'input' && !el.hasAttribute('data-ao-vivo');
+  // Conta como digitação só o que a tela faz na hora; o que ela fizer depois de esperar (ex.: o banco)
+  // desenha normalmente, e o campo em foco continua intacto (ver app/dom.ts).
+  if (tecla) digitando++;
+  let resultado: unknown;
+  try { resultado = f(el, ev); } finally { if (tecla) digitando--; }
+  await resultado;
 }
+
+/** Desenha o que ficou esperando a digitação. */
+function aplicarPendente(): void { if (pendente && !digitando) redesenhar(); }
 
 export function ligarEventos(): void {
   document.addEventListener('click', ev => { void despachar(ev, 'acao'); });
@@ -135,5 +159,10 @@ export function ligarEventos(): void {
   // neles, e o arquivo seria lido duas vezes); campos de texto mudam no "input".
   const noChange = 'select, input[type=checkbox], input[type=radio], input[type=file]';
   document.addEventListener('input', ev => { if (!(ev.target as HTMLElement).matches(noChange)) void despachar(ev, 'mudar'); });
-  document.addEventListener('change', ev => { if ((ev.target as HTMLElement).matches(noChange)) void despachar(ev, 'mudar'); });
+  document.addEventListener('change', ev => {
+    if ((ev.target as HTMLElement).matches(noChange)) void despachar(ev, 'mudar');
+    aplicarPendente();
+  });
+  // Saiu do campo sem mudar o valor (o change não vem): desenha depois que o foco chegar ao próximo lugar.
+  document.addEventListener('focusout', () => { setTimeout(aplicarPendente, 0); });
 }

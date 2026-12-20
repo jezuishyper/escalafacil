@@ -25,6 +25,11 @@ Manter a identidade do legado: cores `--pine #063729`, `--pine2 #0E4636`, `--lim
 - Linhas da semana gravam por pessoa com `versao` = vista + 1 (`src/dados/escala.ts`).
 - Mudanças recusadas por conflito ou sem internet ficam guardadas no aparelho e aparecem ao lado da versão do banco.
 
+## Desenho da tela e digitação
+- `redesenhar` (`src/app/nucleo.ts`) não troca mais o `innerHTML`: `atualizarTela` (`src/app/dom.ts`) aproveita os elementos que já estão na tela e muda só atributos, textos e filhos que mudaram. O campo em foco nunca tem o valor reescrito nem é movido (mover tira o foco). Assim o cursor fica onde a pessoa deixou, também nos campos de hora e de número, que não deixam devolver o cursor (bug do piloto de 20/12/2026: "1015" virava "05:00" e "95" virava "59").
+- Tecla digitada (`input` num `data-mudar`): a tela atualiza o estado, mas o desenho espera a pessoa sair do campo (`change` ou `focusout`). Validação, sugestão do código do turno e a barra "Há mudanças não salvas" aparecem ao sair do campo. Campo que precisa redesenhar a cada tecla (busca) leva `data-ao-vivo`.
+- Teste: `src/app/digitacao.test.ts` (jsdom) digita tecla por tecla. Tela nova com campo: siga `data-mudar` com `id` único em cada campo; nada de `innerHTML` fora do núcleo e da janela de confirmação.
+
 ## Escala e desempenho
 - Firestore com cache offline (`persistentLocalCache`): a escala abre sem internet e as mudanças sobem quando a conexão volta.
 - Montar e refazer rodam o motor num Web Worker (`apps/web/src/escala/montagem.ts`), com "Montando a escala...", e a tela junta as gravações num desenho só. Medições em `docs/etapa-4/desempenho.md`.

@@ -13,6 +13,7 @@
     "modelo:importacao": "node scripts/gerar-modelo.mjs"
   },
   "devDependencies": {
+    "jsdom": "^31.3.0",
     "vite": "^8.4.4"
   },
   "dependencies": {

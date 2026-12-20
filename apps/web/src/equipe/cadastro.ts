@@ -2,12 +2,12 @@
 // Monta o objeto campo por campo, com a mesma lista que firestore.rules aceita em colaboradorValido
 // (keys().hasOnly). Nunca espalha o documento lido: o que vem do banco pela tela traz o id e pode
 // trazer outros campos, e qualquer campo fora da lista faz o banco recusar a gravação inteira.
-import type { Colaborador, Sexo } from '@escalafacil/tipos';
+import type { Colaborador, Sexo, TipoColaborador } from '@escalafacil/tipos';
 
 /** Os campos que o banco aceita no cadastro (firestore.rules, colaboradorValido). Um teste confere as duas listas. */
 export const CAMPOS_DO_CADASTRO = [
   'nome', 'funcao', 'setor', 'turnoPadrao', 'sexo', 'consentimentoWhatsApp',
-  'ativo', 'historicoLojas', 'diasSeguidosAntes', 'domingosSeguidosAntes', 'semanaDoHistorico',
+  'ativo', 'historicoLojas', 'diasSeguidosAntes', 'domingosSeguidosAntes', 'semanaDoHistorico', 'tipo',
 ] as const satisfies readonly (keyof Colaborador)[];
 // Se um campo novo entrar em Colaborador sem entrar na lista (e nas regras), isto deixa de compilar.
 type Faltando = Exclude<keyof Colaborador, (typeof CAMPOS_DO_CADASTRO)[number]>;
@@ -22,6 +22,8 @@ export type CamposDoFormulario = {
   turnoPadrao: string;
   sexo: Sexo;
   consentimentoWhatsApp: boolean;
+  /** Fixa (padrão) ou folguista (autônomo, contrato por dia: setor e turno preferidos, opcionais). */
+  tipo: TipoColaborador;
 };
 
 /**
@@ -42,6 +44,7 @@ export function cadastroParaGravar(
     consentimentoWhatsApp: f.consentimentoWhatsApp && opcoes.temTelefone,
     ativo: opcoes.ativo ?? antes?.ativo ?? true,
     historicoLojas: antes?.historicoLojas ?? [],
+    tipo: f.tipo,
   };
   if (antes?.diasSeguidosAntes !== undefined) c.diasSeguidosAntes = antes.diasSeguidosAntes;
   if (antes?.domingosSeguidosAntes !== undefined) c.domingosSeguidosAntes = antes.domingosSeguidosAntes;

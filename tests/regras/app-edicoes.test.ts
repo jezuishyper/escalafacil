@@ -157,7 +157,7 @@ async function semear(): Promise<void> {
 const lerNoBanco = async (caminho: string) => (await db.doc(caminho).get()).data();
 
 /** O que a tela Equipe põe no formulário ao abrir "Editar" (telas/equipe.ts, abrirForm). */
-const formularioDe = (c: Colaborador) => ({ nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, consentimentoWhatsApp: c.consentimentoWhatsApp });
+const formularioDe = (c: Colaborador) => ({ nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, consentimentoWhatsApp: c.consentimentoWhatsApp, tipo: c.tipo ?? 'fixa' as const });
 
 beforeAll(() => {
   if (!/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(HOST_DB)) throw new Error('Rode com o emulador: npm test -w tests/regras');
@@ -189,7 +189,7 @@ describe('Equipe: editar e desligar', () => {
     await salvarColaborador(ORG, L1, antes.id, dados, { cpf: '', telefone });
     expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/bruno`)).toEqual({
       nome: 'Bruno Lima', funcao: 'Fiscal de caixa', setor: 'geral', turnoPadrao: 'manha', sexo: 'M', consentimentoWhatsApp: true, ativo: true,
-      historicoLojas: [{ ate: '2026-11-30', lojaId: 'antiga' }], diasSeguidosAntes: 2, domingosSeguidosAntes: 1, semanaDoHistorico: '2026-12-28',
+      historicoLojas: [{ ate: '2026-11-30', lojaId: 'antiga' }], diasSeguidosAntes: 2, domingosSeguidosAntes: 1, semanaDoHistorico: '2026-12-28', tipo: 'fixa',
     });
     expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/documentos/bruno`)).toEqual({ telefone: '81990000002' });
   });
@@ -245,7 +245,7 @@ describe('Equipe: atualizar pela planilha', () => {
     }));
   }
   // Bruno na planilha com o celular novo: a importação reconhece por nome + função e atualiza.
-  const linha: LinhaLida = { linha: 2, nome: 'Bruno Lima', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: undefined, telefone: '81990000009', cpf: '' };
+  const linha: LinhaLida = { linha: 2, nome: 'Bruno Lima', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: undefined, telefone: '81990000009', cpf: '', tipo: undefined };
 
   it('pessoa com um campo a mais no banco: grava sem erro, o campo sai e o resto fica', async () => {
     await db.doc(`orgs/${ORG}/lojas/${L1}/colaboradores/bruno`).update({ apelido: 'Bruninho' });
@@ -289,6 +289,26 @@ describe('Escala: editar e republicar', () => {
     expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/linhas/ana`)).toEqual({ dias: novos, ausencias: [], versao: 2, atualizadoPor: 'g1' });
     expect(await funcoesDoApp.publicarSemana(ORG, L1, SEMANA)).toMatchObject({ publicacaoId: `${SEMANA}_v2` });
     expect((await lerNoBanco(`orgs/${ORG}/lojas/${L1}/publicacoes/${SEMANA}_v2`))?.linhas.ana).toEqual(novos);
+  });
+});
+
+describe('Folguista: cadastrar, escalar pela falta e publicar', () => {
+  it('cadastro sem setor nem turno, escalado no setor da falta por 6 dias seguidos: o banco aceita e a publicação passa', async () => {
+    await entrar('g1');
+    const form = { nome: 'Zeca Lima', funcao: 'Operador de caixa', setor: '', turnoPadrao: '', sexo: 'M' as const, consentimentoWhatsApp: false, tipo: 'folguista' as const };
+    const id = await salvarColaborador(ORG, L1, undefined, cadastroParaGravar(undefined, form, { temTelefone: false }), { cpf: '', telefone: '' });
+    expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/${id}`)).toEqual({
+      nome: 'Zeca Lima', funcao: 'Operador de caixa', setor: '', turnoPadrao: '', sexo: 'M', consentimentoWhatsApp: false, ativo: true, historicoLojas: [], tipo: 'folguista',
+    });
+    await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
+    const tela = await primeira<EstadoSemana>((ok, erro) => observarSemana(ORG, L1, SEMANA, ok, erro), e => e.carregada);
+    const Z = { tipo: 'TURNO' as const, turnoId: 'manha', manual: true, setorId: 'geral' };
+    const dias = [Z, Z, Z, Z, Z, Z, F];
+    await gravarLinha(ORG, L1, linhaNova(SEMANA, id, dias, tela.linhas[id]));
+    expect((await lerNoBanco(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/linhas/${id}`))?.dias).toEqual(dias);
+    expect(await funcoesDoApp.publicarSemana(ORG, L1, SEMANA)).toMatchObject({ publicacaoId: `${SEMANA}_v1` });
+    const pub = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/publicacoes/${SEMANA}_v1`);
+    expect(pub?.folha.pessoas[id]).toMatchObject({ nome: 'Zeca Lima', folguista: true });
   });
 });
 

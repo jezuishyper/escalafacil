@@ -155,6 +155,12 @@ export type ConfigLoja = {
 };
 
 export type Sexo = 'M' | 'F' | '';
+/**
+ * Fixa (padrão; sem o campo, é fixa): entra na montagem e em todas as regras da 5x2.
+ * Folguista: autônomo, contrato por dia. Não entra na montagem; vale só o limite de horas por dia.
+ * Setor e turno do cadastro são os preferidos (opcionais: vazios = qualquer um).
+ */
+export type TipoColaborador = 'fixa' | 'folguista';
 
 /** orgs/{org}/lojas/{loja}/colaboradores/{colab} — escreve: gerente, dono. */
 export type Colaborador = {
@@ -170,6 +176,7 @@ export type Colaborador = {
   diasSeguidosAntes?: number;
   domingosSeguidosAntes?: number;
   semanaDoHistorico?: DataIso;
+  tipo?: TipoColaborador;
 };
 
 /** orgs/{org}/lojas/{loja}/ferias/{id} — férias por período, os dois dias incluídos. Escreve: servidor. */
@@ -213,7 +220,12 @@ export type Semana = {
   retrato?: RetratoDaConfig;
 };
 
-export type Celula = { tipo: 'TURNO' | 'FOLGA' | 'AUSENCIA'; turnoId: string; manual?: boolean; /** Só na publicação e no motor: a linha da semana não guarda. */ ferias?: boolean };
+export type Celula = {
+  tipo: 'TURNO' | 'FOLGA' | 'AUSENCIA'; turnoId: string; manual?: boolean;
+  /** Só na publicação e no motor: a linha da semana não guarda. */ ferias?: boolean;
+  /** Setor em que o folguista trabalha no dia (escalado para cobrir uma falta). Sem ele, vale o setor do cadastro. */
+  setorId?: string;
+};
 
 /** orgs/{org}/lojas/{loja}/semanas/{segunda}/linhas/{colab} — gerente, só em rascunho. */
 export type LinhaDaSemana = {
@@ -234,7 +246,7 @@ export type FolhaDaPublicacao = {
   regra: { limiteSemanalMin: number; limiteDiarioMin: number; inicio: DataIso; fim?: DataIso };
   publicadaPorNome: string;
   /** Quem está nas linhas: nome, função e setor da loja. */
-  pessoas: Record<string, { nome: string; funcao: string; setor: string }>;
+  pessoas: Record<string, { nome: string; funcao: string; setor: string; /** Folguista: o PDF mostra "Extra". */ folguista?: boolean }>;
   /** Motivo de cada ausência (dia 0 a 6). */
   ausencias: Record<string, { dia: number; motivo: string }[]>;
   /** Dias (0 a 6) em que a pessoa cobre outra loja do grupo. */

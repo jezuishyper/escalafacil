@@ -228,19 +228,21 @@ describe('modelo: uma planilha com as abas Loja, Equipe e Como preencher', () =>
     expect(r.plano?.nada).toBe(true);
   });
 
-  it('na aba Equipe, Setor e Turno são listas que apontam para a aba Loja, e Sexo é M/F', () => {
+  it('na aba Equipe, Setor e Turno são listas que apontam para a aba Loja, Sexo é M/F e Tipo é Fixa/Folguista', () => {
     const bytes = arquivoDoModelo(XLSX, planilhaModelo(XLSX, { config: santana() }));
     const cfb = XLSX.CFB.read(bytes, { type: 'array' });
     const aba = cfb.FileIndex[cfb.FullPaths.indexOf('Root Entry/xl/worksheets/sheet2.xml')];
     const xml = new TextDecoder().decode(aba?.content as Uint8Array);
-    expect(xml).toContain('<dataValidations count="3">');
+    expect(xml).toContain('<dataValidations count="4">');
     expect(xml).toContain(`sqref="C2:C600"><formula1>Loja!$A$${POSICOES.setores[0]}:$A$${POSICOES.setores[1]}</formula1>`);
     expect(xml).toContain(`sqref="D2:D600"><formula1>Loja!$A$${POSICOES.turnos[0]}:$A$${POSICOES.turnos[1]}</formula1>`);
     expect(xml).toContain('sqref="E2:E600"><formula1>&quot;M,F&quot;</formula1>');
+    expect(xml).toContain('sqref="H2:H600"><formula1>&quot;Fixa,Folguista&quot;</formula1>');
     // Ordem do XML: as listas depois dos dados (o Excel recusa o arquivo com a ordem errada).
     expect(xml.indexOf('</sheetData>')).toBeLessThan(xml.indexOf('<dataValidations'));
-    expect(listasDaEquipe().map(l => l.coluna)).toEqual(['C', 'D', 'E']);
+    expect(listasDaEquipe().map(l => l.coluna)).toEqual(['C', 'D', 'E', 'H']);
     expect(TITULOS.slice(2, 5)).toEqual(['Setor', 'Turno', 'Sexo']);
+    expect(TITULOS[7]).toBe('Tipo');
   });
 
   it('a equipe preenchida com os códigos da lista importa na tela Equipe', async () => {

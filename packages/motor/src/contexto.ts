@@ -53,6 +53,9 @@ export function criarContexto(e: EntradaMotor): Contexto {
 export const linhaDe = (ctx: Contexto, semana: string, colaboradorId: string): Celula[] | undefined =>
   ctx.semanas.get(semana)?.[colaboradorId];
 
+/** Setor em que a pessoa conta no dia: o do dia, se é folguista escalado para um setor; senão, o do cadastro. */
+export const setorNoDia = (c: Colaborador, cel: Celula | undefined): string => (c.folguista && cel?.setorId) || c.setorId;
+
 export const semanaVazia = (): Celula[] => Array.from({ length: 7 }, () => ({ tipo: 'FOLGA', turnoId: '' }));
 
 /** Pacote da semana (ver escolherPacote: semana da virada e antecipação). */

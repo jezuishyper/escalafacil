@@ -10,7 +10,7 @@ import type * as Xlsx from 'xlsx';
 import type { ConfigLoja } from '@escalafacil/tipos';
 import { abaLoja, CABECALHOS, LINHA_TODOS, MAX_TURNOS, POSICOES } from '../loja/importar-config.js';
 
-export const TITULOS = ['Nome', 'Função', 'Setor', 'Turno', 'Sexo', 'Celular', 'CPF'] as const;
+export const TITULOS = ['Nome', 'Função', 'Setor', 'Turno', 'Sexo', 'Celular', 'CPF', 'Tipo'] as const;
 export const ABAS = ['Loja', 'Equipe', 'Como preencher'] as const;
 /** Quantas linhas da aba Equipe levam as listas (da linha 2 em diante). */
 export const LINHAS_COM_LISTA = 600;
@@ -21,9 +21,9 @@ export const LINHAS_COM_LISTA = 600;
  * recusa cada uma com "Linha de exemplo do modelo: apague esta linha antes de importar."
  */
 export const EXEMPLO: string[][] = [
-  ['EXEMPLO – Ana Souza Lima', 'Operadora de caixa', 'Frente de caixa', 'T1', 'F', '(81) 90000-0001', '000.000.000-00'],
-  ['EXEMPLO – Bruno Ferreira Alves', 'Açougueiro', 'Açougue', 'T2', 'M', '', ''],
-  ['EXEMPLO – Carla Dias', 'Repositora', 'Reposição', '', '', '', ''],
+  ['EXEMPLO – Ana Souza Lima', 'Operadora de caixa', 'Frente de caixa', 'T1', 'F', '(81) 90000-0001', '000.000.000-00', 'Fixa'],
+  ['EXEMPLO – Bruno Ferreira Alves', 'Açougueiro', 'Açougue', 'T2', 'M', '', '', ''],
+  ['EXEMPLO – Carla Dias', 'Repositora', 'Reposição', '', '', '', '', 'Folguista'],
 ];
 
 const COMO_PREENCHER: string[][] = [
@@ -62,11 +62,12 @@ const COMO_PREENCHER: string[][] = [
   ['Coluna', 'Precisa?', 'Como preencher'],
   ['Nome', 'Sim', 'Nome completo da pessoa.'],
   ['Função', 'Sim', 'O cargo (ex.: Operador de caixa). Ajuda a reconhecer a pessoa quando não há CPF.'],
-  ['Setor', 'Sim', 'Escolha na lista: vem dos setores da aba Loja. Se a loja tiver um setor só, pode deixar em branco.'],
+  ['Setor', 'Sim*', 'Escolha na lista: vem dos setores da aba Loja. Se a loja tiver um setor só, pode deixar em branco. *Folguista: é o setor preferido e pode ficar em branco.'],
   ['Turno', 'Não', 'Escolha o código na lista: vem dos turnos da aba Loja. Em branco, entra o primeiro turno da loja.'],
   ['Sexo', 'Não', 'M ou F. Serve para a regra do domingo das mulheres (folga a cada 15 dias). Em branco, o sistema usa a regra que mais protege.'],
   ['Celular', 'Não', 'Com DDD. Serve para mandar a escala pelo WhatsApp. Só o dono e o gerente da loja veem.'],
   ['CPF', 'Não', 'Ajuda a reconhecer a pessoa. Só o dono e o gerente da loja veem. Não vai no PDF da escala.'],
+  ['Tipo', 'Não', 'Escolha na lista: Fixa ou Folguista. Em branco: pessoa nova entra como fixa; quem já existe fica como está. Folguista é autônomo, contrato por dia: não entra na montagem automática, só quando o gestor escala para cobrir uma falta, e para ele vale só o limite de horas por dia. Para o folguista, Setor e Turno são os preferidos e podem ficar em branco.'],
   [],
   ['EXEMPLO da aba Equipe – pessoas inventadas: não copie estas linhas (linhas com o nome começando por "EXEMPLO" não são importadas).'],
   [...TITULOS],
@@ -88,7 +89,7 @@ export function planilhaModelo(XLSX: typeof Xlsx, dados: DadosDoModelo = {}): Xl
   loja['!cols'] = [{ wch: 22 }, { wch: 22 }, { wch: 12 }, { wch: 12 }, { wch: 12 }];
   XLSX.utils.book_append_sheet(wb, loja, ABAS[0]);
   const equipe = XLSX.utils.aoa_to_sheet([[...TITULOS]]);
-  equipe['!cols'] = [{ wch: 34 }, { wch: 24 }, { wch: 20 }, { wch: 10 }, { wch: 8 }, { wch: 18 }, { wch: 16 }];
+  equipe['!cols'] = [{ wch: 34 }, { wch: 24 }, { wch: 20 }, { wch: 10 }, { wch: 8 }, { wch: 18 }, { wch: 16 }, { wch: 12 }];
   XLSX.utils.book_append_sheet(wb, equipe, ABAS[1]);
   const como = XLSX.utils.aoa_to_sheet(COMO_PREENCHER);
   como['!cols'] = [{ wch: 24 }, { wch: 22 }, { wch: 100 }, { wch: 12 }, { wch: 8 }, { wch: 18 }, { wch: 16 }];
@@ -104,6 +105,7 @@ export function listasDaEquipe(): { coluna: string; formula: string; mensagem: s
     { coluna: 'C', formula: `Loja!$A$${s1}:$A$${s2}`, mensagem: 'Escolha um setor da aba Loja (coluna Setor).' },
     { coluna: 'D', formula: `Loja!$A$${t1}:$A$${t2}`, mensagem: `Escolha o código de um turno da aba Loja (até ${MAX_TURNOS} turnos).` },
     { coluna: 'E', formula: '"M,F"', mensagem: 'Use M, F ou deixe em branco.' },
+    { coluna: 'H', formula: '"Fixa,Folguista"', mensagem: 'Use Fixa ou Folguista, ou deixe em branco (pessoa nova = fixa).' },
   ];
 }
 

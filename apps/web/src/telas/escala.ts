@@ -5,8 +5,8 @@ import {
   paraMinutos, segundaDaSemana, semanasParaLer, simular, somarDias, sugerirCorrecao, validarSemana,
   type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type HorasExternas, type Linhas, type PacoteRegras, type Problema, type SaidaValidacao, type Turno,
 } from '@escalafacil/motor';
-import type { ConfigLoja, RetratoDaConfig } from '@escalafacil/tipos';
-import { estado, ir, redesenhar, redesenharLogo, type Tela } from '../app/nucleo.js';
+import type { ConfigLoja, RetratoDaConfig, Setor } from '@escalafacil/tipos';
+import { caminho, estado, ir, redesenhar, redesenharLogo, type Tela } from '../app/nucleo.js';
 import { avisosDaSemana, explicarFaltas, explicarProblemas, textoParaPublicar, type ItemDoEscaleto } from '../escaleto/escaleto.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { observarFerias, type FeriasComId } from '../dados/ferias.js';
@@ -16,6 +16,7 @@ import {
 } from '../dados/escala.js';
 import { observarDasLojas, observarQuemVem, type CoberturaComId } from '../dados/coberturas.js';
 import { avisosDeCancelamento, quemVemCobrir } from '../escala/coberturas.js';
+import { ehFolguista, quemCobre, type Opcao } from '../escala/quem-cobre.js';
 import { gravacoesDaCorrecao, linhaNova, mudancaDaPessoa, type Gravacao } from '../escala/gravacoes.js';
 import { atualizarHorarios, gerarPdf, horasEmOutrasLojas, publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
 import { baixarPdf, enviarAvisoDeCobertura, enviarEscala, type QualPdf } from '../envio/fluxo.js';
@@ -211,7 +212,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const turnoAtual = atual.tipo === 'TURNO' ? atual.turnoId : '';
     for (const t of dia?.turnos ?? []) {
       if (t.id === turnoAtual) continue;
-      const r = tentar(c, colab, { [d]: { tipo: 'TURNO', turnoId: t.id } });
+      // Folguista escalado num setor: trocar o turno do dia mantém o setor do dia.
+      const r = tentar(c, colab, { [d]: { tipo: 'TURNO', turnoId: t.id, ...(atual.setorId ? { setorId: atual.setorId } : {}) } });
       if (r.problemas.length) motivos.add(`${t.nome}: ${r.problemas[0]?.mensagem ?? ''}`);
       else botoes.push({ rotulo: t.nome, nota: `${t.inicio} às ${t.fim}`, cand: r.cand });
     }
@@ -253,42 +255,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     return { botoes, motivos: [...motivos], trocas, tituloTroca };
   }
 
-  /** Quem pode cobrir a falta sem sair da regra e sem abrir outra falta (como o coverOptions do legado). */
-  function quemCobre(c: Calculo, f: Falta) {
-    const opcoes: { colab: ColaboradorComId; cand: Celula[]; texto: string; troca: boolean }[] = [];
-    const naoPodem: { colab: ColaboradorComId; motivo: string }[] = [];
-    const chaveDa = (x: Falta) => `${x.setorId}|${x.dia}|${x.turnoId}`;
-    const antes = new Map(c.faltas.map(x => [chaveDa(x), x.falta]));
-    const abreFalta = (colab: string, cand: Celula[]) =>
-      faltasDaSemana({ ...c.entrada, semana: { ...c.entrada.semana, [colab]: cand } })
-        .some(x => x.falta > (antes.get(chaveDa(x)) ?? 0));
-    const turnos = (c.dias[f.dia]?.turnos ?? []).filter(t => !f.turnoId || t.id === f.turnoId);
-    for (const p of c.pessoas.filter(x => x.setor === f.setorId)) {
-      const linha = linhaDe(p.id);
-      const naquele = linha[f.dia] ?? FOLGA;
-      if (naquele.tipo === 'TURNO' && (!f.turnoId || naquele.turnoId === f.turnoId)) continue;
-      if (naquele.tipo === 'AUSENCIA') { naoPodem.push({ colab: p, motivo: naquele.ferias ? 'Está de férias neste dia.' : 'Está ausente neste dia.' }); continue; }
-      const ordem = [...turnos].sort((a, b) => Number(b.id === p.turnoPadrao) - Number(a.id === p.turnoPadrao));
-      const folgas = [-1, ...linha.flatMap((x, o) => (o !== f.dia && x.tipo === 'TURNO' ? [o] : []))];
-      let motivo = '';
-      let achou = false;
-      for (const folgar of folgas) {
-        for (const t of ordem) {
-          const r = tentar(c, p.id, { [f.dia]: { tipo: 'TURNO', turnoId: t.id }, ...(folgar >= 0 ? { [folgar]: FOLGA } : {}) });
-          if (r.problemas.length) { motivo ||= r.problemas[0]?.mensagem ?? ''; continue; }
-          if (abreFalta(p.id, r.cand)) { motivo ||= 'A troca abriria falta em outro dia.'; continue; }
-          opcoes.push({ colab: p, cand: r.cand, troca: folgar >= 0, texto: `Trabalha${f.turnoId ? ` no turno ${t.nome}` : ''} ${noDia(f.dia)}${folgar >= 0 ? ` e folga ${noDia(folgar)}` : ''}.` });
-          achou = true;
-          break;
-        }
-        if (achou) break;
-      }
-      if (!achou) naoPodem.push({ colab: p, motivo: motivo || 'Não há turno que caiba.' });
-    }
-    // Primeiro quem entra direto, depois quem troca a folga.
-    opcoes.sort((a, b) => Number(a.troca) - Number(b.troca));
-    return { opcoes, naoPodem };
-  }
+  /** Quem pode cobrir a falta: equipe do setor, depois outra loja do grupo, por último os folguistas (src/escala/quem-cobre.ts). */
+  const sugestoes = (c: Calculo, f: Falta) => quemCobre({ entrada: c.entrada, pessoas: c.pessoas, dias: c.dias, faltas: c.faltas, falta: f, linhaDe });
 
   // ---------- desenho ----------
   function celula(c: Calculo, p: ColaboradorComId, d: number): string {
@@ -307,6 +275,10 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       return `<button type="button" class="cell" ${acao} aria-label="${esc(`${p.nome}, ${NOMES_DIAS_COMPLETOS[d] ?? ''}: sem escala. Mudar`)}">—</button>`;
     }
     const t = x.tipo === 'TURNO' ? turnoPorId(x.turnoId) : undefined;
+    // Folguista: dia sem escala não é folga (contrato por dia).
+    if (ehFolguista(p) && x.tipo === 'FOLGA') {
+      return `<button type="button" class="cell ${se(sel, 'sel')}" ${acao} aria-label="${esc(`${p.nome}, ${NOMES_DIAS_COMPLETOS[d] ?? ''}: não escalado. Mudar`)}">—</button>`;
+    }
     const feriado = x.tipo === 'FOLGA' && !!dia?.feriadoQueConta;
     const fora = x.tipo === 'FOLGA' && emOutraLoja(p.id, dia?.data);
     const texto = t ? t.nome : fora ? 'Outra loja' : feriado ? 'Feriado' : x.tipo === 'FOLGA' ? 'Folga' : x.ferias ? 'Férias' : 'Ausente';
@@ -351,10 +323,15 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   function grade(c: Calculo): string {
     const cfg = configDaSemana();
     if (!cfg) return '';
-    const setores = cfg.setores.map(setor => ({ setor, equipe: c.pessoas.filter(p => p.setor === setor.id) }))
-      .filter(x => x.equipe.length || c.entrada.quemVem?.some(v => v.setorId === x.setor.id));
-    const semSetor = c.pessoas.filter(p => !cfg.setores.some(x => x.id === p.setor));
+    const fixas = c.pessoas.filter(p => !ehFolguista(p));
+    const extras = c.pessoas.filter(ehFolguista);
+    // Folguista escalado num setor conta na linha de contagem desse setor (setor do dia ou o preferido).
+    const noSetor = (p: ColaboradorComId, x: Celula | undefined, setorId: string) => (ehFolguista(p) ? (x?.setorId || p.setor) : p.setor) === setorId;
+    const setores: { setor: Setor; equipe: ColaboradorComId[]; extra?: boolean }[] = cfg.setores.map(setor => ({ setor, equipe: fixas.filter(p => p.setor === setor.id) }))
+      .filter(x => x.equipe.length || c.entrada.quemVem?.some(v => v.setorId === x.setor.id) || extras.some(p => linhaDe(p.id).some(y => y.tipo === 'TURNO' && noSetor(p, y, x.setor.id))));
+    const semSetor = fixas.filter(p => !cfg.setores.some(x => x.id === p.setor));
     if (semSetor.length) setores.push({ setor: { id: '', nome: 'Sem setor', minimo: 0, modoMinimo: 'dia' }, equipe: semSetor });
+    if (extras.length) setores.push({ setor: { id: '', nome: 'Folguistas (Extra)', minimo: 0, modoMinimo: 'dia' }, equipe: extras, extra: true });
     const turnosDaSemana = [...new Map(c.dias.flatMap(d => d.turnos).map(t => [t.id, t])).values()];
     const legendaNoTopo = turnosDaSemana.length < 3;
     const cheia = c.pacote?.limiteSemanalMin;
@@ -372,10 +349,10 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
             }).join('')}
             <th scope="col">Horas</th>
           </tr></thead>
-          ${setores.map(({ setor, equipe }) => `
+          ${setores.map(({ setor, equipe, extra }) => `
             <tbody>
               <tr class="sector">
-                <th scope="rowgroup"><h2>${esc(setor.nome)}</h2>${setor.id ? `${setor.minimo > 1 ? `${setor.minimo} pessoas` : '1 pessoa'} por ${c.dias[0]?.modoMinimo[setor.id] === 'turno' ? 'turno' : 'dia'}` : ''}</th>
+                <th scope="rowgroup"><h2>${esc(setor.nome)}</h2>${setor.id ? `${setor.minimo > 1 ? `${setor.minimo} pessoas` : '1 pessoa'} por ${c.dias[0]?.modoMinimo[setor.id] === 'turno' ? 'turno' : 'dia'}` : extra ? 'Autônomos, por dia. Só entram quando escalados' : ''}</th>
                 ${c.dias.map((dia, d) => {
                   const faltas = c.faltas.filter(f => f.setorId === setor.id && f.dia === d);
                   if (faltas.length) {
@@ -386,7 +363,9 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
                     }).join('')}</div></td>`;
                   }
                   if (dia.fechado) return `<td class="${se(estreito[d], 'fechado')}"></td>`;
-                  const n = equipe.filter(p => s.semana?.linhas[p.id] && linhaDe(p.id)[d]?.tipo === 'TURNO').length;
+                  const n = extra
+                    ? equipe.filter(p => linhaDe(p.id)[d]?.tipo === 'TURNO').length
+                    : [...equipe, ...extras].filter(p => s.semana?.linhas[p.id] && linhaDe(p.id)[d]?.tipo === 'TURNO' && noSetor(p, linhaDe(p.id)[d], setor.id)).length;
                   const deFora = c.entrada.quemVem?.filter(v => v.setorId === setor.id && v.dia === d).length ?? 0;
                   return `<td>${n + deFora} ${n + deFora === 1 ? 'pessoa' : 'pessoas'}${deFora ? `<small class="fora-conta">${deFora} de outra loja</small>` : ''}</td>`;
                 }).join('')}
@@ -397,7 +376,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
                 const fora = !!r && !r.valido;
                 const min = r?.minutosTrabalhados ?? 0;
                 return `<tr>
-                  <th scope="row"><button type="button" class="name ${se(s.painel?.tipo === 'pessoa' && s.painel.colab === p.id, 'sel')}" title="Ver a semana" data-acao="pessoa" data-colab="${esc(p.id)}">${esc(p.nome)}</button>${fora ? '<span class="tag warn">Fora da regra</span>' : ''}</th>
+                  <th scope="row"><button type="button" class="name ${se(s.painel?.tipo === 'pessoa' && s.painel.colab === p.id, 'sel')}" title="Ver a semana" data-acao="pessoa" data-colab="${esc(p.id)}">${esc(p.nome)}</button>${ehFolguista(p) ? '<span class="tag">Extra</span>' : ''}${fora ? '<span class="tag warn">Fora da regra</span>' : ''}</th>
                   ${c.dias.map((_, d) => `<td class="${se(estreito[d], 'fechado')}">${celula(c, p, d)}</td>`).join('')}
                   <td class="hours ${fora ? 'illegal' : r && cheia !== undefined && min !== cheia ? 'odd' : ''}">${r ? formatarHoras(min) : '—'}</td>
                 </tr>`;
@@ -423,6 +402,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     c.pessoas.forEach(p => {
       const x = linhaDe(p.id)[d] ?? FOLGA;
       if (!s.semana?.linhas[p.id] && !x.ferias) return;
+      if (ehFolguista(p) && x.tipo !== 'TURNO') return; // folguista fora do dia não é folga: só aparece escalado
       const t = x.tipo === 'TURNO' ? turnoPorId(x.turnoId) : undefined;
       if (dia?.fechado && !t) return;
       if (t) por(`T|${t.id}`, { titulo: `${t.nome}${dia?.fechado ? ', com a loja fechada' : ''}`, hora: `${t.inicio} às ${t.fim}`, ordem: t.inicio, classe: dia?.fechado ? 'gone' : '' }, p);
@@ -449,7 +429,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         ${grupos.size ? `<div class="card">${[...grupos.values()].sort((a, b) => a.ordem.localeCompare(b.ordem)).map(g => `
           <section class="turn ${g.classe}">
             <div class="turn-head"><h2>${esc(g.titulo)}</h2>${g.hora ? `<span>${esc(g.hora)}</span>` : ''}</div>
-            ${g.lista.map(p => `<button type="button" class="who" ${editavel() ? `data-acao="dia" data-colab="${esc(p.id)}" data-dia="${d}"` : `data-acao="pessoa" data-colab="${esc(p.id)}"`}>${esc(p.nome)}<span>${esc(nomesDosSetores()[p.setor] ?? '')}</span></button>`).join('')}
+            ${g.lista.map(p => `<button type="button" class="who" ${editavel() ? `data-acao="dia" data-colab="${esc(p.id)}" data-dia="${d}"` : `data-acao="pessoa" data-colab="${esc(p.id)}"`}>${esc(p.nome)}<span>${ehFolguista(p) ? `Extra · ${esc(nomesDosSetores()[linhaDe(p.id)[d]?.setorId || p.setor] ?? 'folguista')}` : esc(nomesDosSetores()[p.setor] ?? '')}</span></button>`).join('')}
           </section>`).join('')}</div>` : ''}
       </div>`;
   }
@@ -472,10 +452,12 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   };
 
   function quadros(c: Calculo | null, cand: Celula[], antes?: Celula[], colab = ''): string {
+    const extra = !!colab && !!c?.pessoas.some(p => p.id === colab && ehFolguista(p));
     return `<div class="mine" aria-hidden="true">${cand.map((x, d) => {
       const t = x.tipo === 'TURNO' ? turnoPorId(x.turnoId) : undefined;
       const dia = c?.dias[d];
       const [classe, rot] = t ? ['', t.codigo || t.nome.slice(0, 1)] : x.tipo === 'FOLGA' && emOutraLoja(colab, dia?.data) ? ['', 'Outra'] : dia?.fechado ? ['shut', 'Fech.']
+        : x.tipo === 'FOLGA' && extra ? ['off', '—']
         : x.tipo === 'FOLGA' ? [dia?.feriadoQueConta ? 'hol' : 'off', dia?.feriadoQueConta ? 'Fer.' : 'Folga'] : ['gone', x.ferias ? 'Férias' : 'Falta'];
       const mudou = !!antes && (antes[d]?.tipo !== x.tipo || antes[d]?.turnoId !== x.turnoId);
       return `<span class="${classe} ${se(mudou, 'ghost')}">${NOMES_DIAS[d] ?? ''}<small>${esc(rot)}</small></span>`;
@@ -521,9 +503,11 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const setor = nomesDosSetores()[pessoa.setor];
     return moldura(pessoa.nome, `${setor ? `${setor}, ` : ''}${nomeDaSemana(segunda, estado.hoje)}`, `
       ${problemas.length ? `<div class="alert">${problemas.map(x => esc(x.mensagem)).join('<br>')}</div>
-        ${problemas.some(x => !x.doTurno) ? (editavel() ? `<button type="button" class="btn main" data-acao="corrigir" data-colab="${esc(colab)}">Corrigir a semana de ${esc(nomeCurto(pessoa))}</button>` : '')
+        ${ehFolguista(pessoa) ? '<p class="muted">Escolha um turno dentro do limite do dia: toque no dia na escala.</p>' : problemas.some(x => !x.doTurno) ? (editavel() ? `<button type="button" class="btn main" data-acao="corrigir" data-colab="${esc(colab)}">Corrigir a semana de ${esc(nomeCurto(pessoa))}</button>` : '')
     : gestor() ? '<button type="button" class="btn main" data-acao="ir-loja">Revisar o turno em Loja</button>' : '<p class="muted">O conserto é no horário do turno, em Loja. Peça ao supervisor ou ao dono.</p>'}` : ''}
       ${quadros(c, linha, undefined, colab)}
+      ${ehFolguista(pessoa) ? `<p class="text"><span class="tag">Extra</span> Folguista: autônomo, contrato por dia. Só entra quando escalado e para ele vale só o limite de ${c.pacote ? formatarHoras(c.pacote.limiteDiarioMin) : ''} por dia: não há limite da semana, folgas, domingo nem dias seguidos.</p>
+      <div><strong>${formatarHoras(r?.minutosTrabalhados ?? 0)}</strong> na semana, em ${r?.diasTrabalhados ?? 0} ${(r?.diasTrabalhados ?? 0) === 1 ? 'dia' : 'dias'}</div>` : `
       <div>
         ${c.pacote ? `<div class="meter" aria-hidden="true"><i style="width:${Math.min(100, (r?.minutosTrabalhados ?? 0) / c.pacote.limiteSemanalMin * 100)}%"></i></div>` : ''}
         <strong>${formatarHoras(r?.minutosTrabalhados ?? 0)}</strong>${c.pacote ? ` de ${formatarHoras(c.pacote.limiteSemanalMin)}` : ''} na semana
@@ -532,7 +516,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         ${fato('Folgas', folgas.length ? `${folgas.length}, ${lista(folgas)}` : 'Nenhuma')}
         ${c.pacote ? fato('Dias seguidos', `${r?.maxDiasSeguidos ?? 0} de ${c.pacote.maxDiasSeguidos}`) : ''}
         ${fato('Domingo', linha[6]?.tipo === 'TURNO' ? 'Trabalha' : emOutraLoja(colab, c.dias[6]?.data) ? 'Trabalha em outra loja' : linha[6]?.ferias ? 'Férias' : c.dias[6]?.fechado ? 'Loja fechada' : linha[6]?.tipo === 'AUSENCIA' ? 'Ausente' : 'Folga')}
-      </dl>
+      </dl>`}
       ${blocoDeFerias(pessoa, s.ferias ?? [], podeMarcarFerias())}
       <h3>Mensagem para enviar</h3>
       <div class="msg">${esc(mensagem(c, pessoa))}</div>
@@ -546,18 +530,32 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   }
 
   function painelDeCobertura(c: Calculo, f: Falta): string {
-    const { opcoes, naoPodem } = quemCobre(c, f);
+    const { equipe, folguistas, naoPodem } = sugestoes(c, f);
     const titulo = explicarFaltas([f], nomesDosSetores(), nomesDosTurnos())[0]?.titulo ?? 'Falta gente';
     const vem = quemVemCobrir(s.coberturas, segunda).filter(p => p.dias[f.dia]);
+    const compartilhada = estado.empresa?.modoEquipe === 'compartilhada';
+    let primeira = true;
+    const opcao = (o: Opcao) => {
+      const melhor = primeira;
+      primeira = false;
+      return `
+        <div class="option ${se(melhor, 'best')}">
+          <div><strong>${esc(o.colab.nome)}</strong>${ehFolguista(o.colab) ? '<span class="tag">Extra</span>' : ''}<span class="text">${esc(o.texto)}</span></div>
+          ${quadros(c, o.cand, linhaDe(o.colab.id), o.colab.id)}
+          ${editavel() ? botaoCand(`Escalar ${nomeCurto(o.colab)}`, o.cand, o.colab.id, melhor ? 'btn go' : 'btn', '', '', `Escalar ${nomeCurto(o.colab)} ${noDia(f.dia)}`) : ''}
+        </div>`;
+    };
     return moldura(titulo, diaMes(c.dias[f.dia]?.data ?? ''), `
       ${vem.length ? `<div class="good">Neste dia já ${vem.length === 1 ? 'vem' : 'vêm'} de outra loja: ${vem.map(p => `${esc(p.nome)} (${esc([nomesDosSetores()[p.dias[f.dia]?.setorId ?? ''], p.dias[f.dia]?.turno, p.dias[f.dia]?.pedida ? 'esperando resposta' : ''].filter(Boolean).join(', '))})`).join(', ')}. Quem já foi aprovado para este setor está na conta; pedido sem resposta ainda não.</div>` : ''}
-      ${opcoes.length ? opcoes.slice(0, 6).map((o, i) => `
-        <div class="option ${se(!i, 'best')}">
-          <div><strong>${esc(o.colab.nome)}</strong><span class="text">${esc(o.texto)}</span></div>
-          ${quadros(c, o.cand, linhaDe(o.colab.id))}
-          ${editavel() ? botaoCand(`Escalar ${nomeCurto(o.colab)}`, o.cand, o.colab.id, i ? 'btn' : 'btn go', '', '', `Escalar ${nomeCurto(o.colab)} ${noDia(f.dia)}`) : ''}
-        </div>`).join('')
-        : '<p class="text">Ninguém deste setor pode cobrir sem passar da regra ou abrir outra falta. Dá para adicionar alguém em Equipe ou mudar o mínimo do setor em Loja.</p>'}
+      <h3>1. Da equipe da loja</h3>
+      ${equipe.length ? equipe.slice(0, 6).map(opcao).join('')
+        : '<p class="text">Ninguém da equipe deste setor pode cobrir sem passar da regra ou abrir outra falta.</p>'}
+      ${compartilhada ? `<h3>2. De outra loja do grupo</h3>
+        <p class="text">Peça em Coberturas: a outra loja aprova e as horas contam para a pessoa nas duas lojas.</p>
+        <a class="btn" href="${caminho({ org, tela: 'coberturas' })}">Pedir cobertura de outra loja</a>` : ''}
+      <h3>${compartilhada ? '3' : '2'}. Folguistas (extra, por dia)</h3>
+      ${folguistas.length ? folguistas.slice(0, 6).map(opcao).join('')
+        : `<p class="text">${c.pessoas.some(ehFolguista) ? 'Nenhum folguista pode cobrir neste dia.' : 'A loja não tem folguista. Dá para cadastrar em Equipe, com o tipo Folguista.'}</p>`}
       ${naoPodem.length ? `<div class="stack" style="gap:8px"><h3>Não podem</h3>
         ${naoPodem.map(n => `<div class="text" style="font-size:14px"><strong>${esc(n.colab.nome)}.</strong> ${esc(n.motivo)}</div>`).join('')}</div>` : ''}`);
   }
@@ -593,12 +591,16 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   }
 
   function mensagem(c: Calculo, p: ColaboradorComId): string {
-    const linhas = linhaDe(p.id).map((x, d) => {
+    // Folguista: a mensagem lista só os dias em que foi escalado (o resto não é folga, é dia sem contrato).
+    const extra = ehFolguista(p);
+    const linhas = linhaDe(p.id).flatMap((x, d) => {
       const t = x.tipo === 'TURNO' ? turnoPorId(x.turnoId) : undefined;
       const dia = c.dias[d];
+      if (extra && !t) return [];
       const oque = t ? `${t.inicio} às ${t.fim}` : x.tipo === 'FOLGA' && emOutraLoja(p.id, dia?.data) ? 'trabalho em outra loja (confirme o horário)' : x.ferias ? 'férias' : dia?.fechado ? 'folga, loja fechada' : dia?.feriadoQueConta && x.tipo === 'FOLGA' ? 'descanso do feriado' : x.tipo === 'FOLGA' ? 'folga' : 'ausente';
-      return `${NOMES_DIAS[d] ?? ''} ${diaMes(dia?.data ?? '')}: ${oque}`;
+      return [`${NOMES_DIAS[d] ?? ''} ${diaMes(dia?.data ?? '')}: ${oque}${extra && x.setorId ? ` (${nomesDosSetores()[x.setorId] ?? ''})` : ''}`];
     });
+    if (extra) return `Oi, ${p.nome.trim().split(' ')[0] ?? ''}! ${linhas.length ? `Seus dias de trabalho (extra) em ${nomeDaSemana(segunda, estado.hoje)}:\n${linhas.join('\n')}` : `Nenhum dia de trabalho em ${nomeDaSemana(segunda, estado.hoje)}.`}`;
     return `Oi, ${p.nome.trim().split(' ')[0] ?? ''}! Sua escala de ${nomeDaSemana(segunda, estado.hoje)}:\n${linhas.join('\n')}`;
   }
 

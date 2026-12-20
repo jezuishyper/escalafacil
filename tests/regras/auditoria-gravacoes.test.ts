@@ -24,7 +24,7 @@ const semRegras = (f: (d: Banco) => Promise<unknown>) => amb.withSecurityRulesDi
 const T = { tipo: 'TURNO', turnoId: 'sh_m' };
 const F = { tipo: 'FOLGA', turnoId: '' };
 
-describe('CORRIGIDO 2.1 (parte do banco): o dia da linha só aceita tipo, turno e a marca de mudança à mão', () => {
+describe('CORRIGIDO 2.1 (parte do banco): o dia da linha só aceita tipo, turno, a marca de mudança à mão e o setor do dia', () => {
   it('recusa 6 turnos com "ferias: true" em um deles (as férias vêm da caixa Férias, gravada pelo servidor)', async () => {
     // O servidor também tira a marca ao montar a entrada do motor: functions/testes/auditoria-gravacoes.test.ts, CORRIGIDO 2.1.
     const dias = [T, T, T, T, T, { ...T, ferias: true }, F];
@@ -39,6 +39,13 @@ describe('CORRIGIDO 2.1 (parte do banco): o dia da linha só aceita tipo, turno 
     for (const dia of [{ ...T, qualquer: { coisa: 1 } }, { ...T, manual: 'sim' }]) {
       await assertFails(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), { ...linha(2, 'ger1'), dias: [dia, F, F, F, F, F, F] }));
     }
+  });
+  it('o setor do dia (folguista escalado num setor): texto curto passa; outro tipo ou texto longo não', async () => {
+    const caminho = doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`));
+    for (const setorId of [7, 'x'.repeat(61)]) {
+      await assertFails(setDoc(caminho, { ...linha(2, 'ger1'), dias: [{ ...T, manual: true, setorId }, F, F, F, F, F, F] }));
+    }
+    await assertSucceeds(setDoc(caminho, { ...linha(2, 'ger1'), dias: [{ ...T, manual: true, setorId: 'caixa' }, F, F, F, F, F, F] }));
   });
   it('(OK: o que o app grava continua passando: turno, folga, ausência e a marca "manual")', async () => {
     const dias = [T, { ...T, manual: true }, { tipo: 'AUSENCIA', turnoId: '', manual: false }, F, F, F, F];

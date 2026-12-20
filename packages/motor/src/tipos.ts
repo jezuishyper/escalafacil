@@ -13,6 +13,8 @@ export type Celula = {
   manual?: boolean;
   /** Ausência por férias marcadas por período: a montagem e a correção nunca mexem. */
   ferias?: boolean;
+  /** Setor em que o folguista trabalha no dia (escalado para cobrir uma falta). Sem ele, vale o setor do cadastro. */
+  setorId?: string;
 };
 
 /** Férias de uma pessoa, do primeiro ao último dia (os dois contam). */
@@ -103,6 +105,11 @@ export type Colaborador = {
   domingosSeguidosAntes?: number;
   /** Semana (segunda) a que os dois campos acima se referem. */
   semanaDoHistorico?: string;
+  /**
+   * Folguista: autônomo, contrato por dia. A montagem não o escala; vale para ele só o limite de horas
+   * por dia (sem 5x2, limite semanal, folgas, domingo, dias seguidos nem descanso entre jornadas).
+   */
+  folguista?: boolean;
 };
 
 /** Jornada da pessoa em outra loja do grupo (modo `compartilhada`). */

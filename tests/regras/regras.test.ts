@@ -380,6 +380,13 @@ describe('formato do que o navegador grava', () => {
     await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x')), { ...colaborador, nome: '' }));
     await assertFails(deleteDoc(doc(g, L('loja1', '/colaboradores/ana'))));
   });
+  it('colaborador: tipo fixa ou folguista (sem o campo, é fixa); folguista pode ficar sem setor e sem turno', async () => {
+    const g = db('ger1');
+    await assertSucceeds(setDoc(doc(g, L('loja1', '/colaboradores/f1')), { ...colaborador, tipo: 'fixa' }));
+    await assertSucceeds(setDoc(doc(g, L('loja1', '/colaboradores/f2')), { ...colaborador, tipo: 'folguista', setor: '', turnoPadrao: '' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/f3')), { ...colaborador, tipo: 'extra' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/f3')), { ...colaborador, tipo: true }));
+  });
   it('configuração: só dono e supervisor; gerente não', async () => {
     const config = { dias: Array.from({ length: 7 }, (_, d) => ({ dia: d, aberto: true, inicio: '08:00', fim: '18:00' })), turnos: [], modo: 'unico', setores: [] };
     await assertSucceeds(setDoc(doc(db('sup_a'), L('loja1', '/config/atual')), config));

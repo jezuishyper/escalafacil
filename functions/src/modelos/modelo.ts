@@ -63,12 +63,17 @@ export function modeloDaEscala(p: Publicacao, opcoes: { substituidaPor?: number 
     return { nome: NOMES_DIAS_COMPLETOS[i] ?? '', data: dataBr(data, false), feriado: feriado ? feriado.nome : '', fechado: feriado?.regra === 'CLOSED' };
   });
 
+  const nomeDoSetor = new Map(f.config.setores.map(s => [s.id, s.nome]));
+  const ehExtra = (id: string) => !!f.pessoas[id]?.folguista;
   const celula = (id: string, c: Celula | undefined, dia: number): CelulaDoPdf => {
     const d = dias[dia];
     if (c?.ferias) return { principal: 'Férias', detalhe: '', estilo: 'ferias' };
     if (c?.tipo === 'TURNO') {
       const t = turnos.get(c.turnoId);
-      return t ? { principal: horario(t), detalhe: d?.feriado ? `${t.nome} · feriado` : t.nome, estilo: 'turno' } : { principal: 'Turno', detalhe: '', estilo: 'turno' };
+      // Folguista: o setor em que trabalha no dia (escalado para cobrir uma falta).
+      const setorDoDia = ehExtra(id) ? nomeDoSetor.get(c.setorId || (f.pessoas[id]?.setor ?? '')) ?? '' : '';
+      const detalhe = [t?.nome, setorDoDia, d?.feriado ? 'feriado' : ''].filter(Boolean).join(' · ');
+      return t ? { principal: horario(t), detalhe, estilo: 'turno' } : { principal: 'Turno', detalhe: '', estilo: 'turno' };
     }
     if (c?.tipo === 'AUSENCIA') {
       const motivo = f.ausencias[id]?.find(a => a.dia === dia)?.motivo ?? '';
@@ -76,21 +81,27 @@ export function modeloDaEscala(p: Publicacao, opcoes: { substituidaPor?: number 
     }
     if (f.emOutraLoja[id]?.includes(dia)) return { principal: 'Outra loja', detalhe: 'cobrindo', estilo: 'outra-loja' };
     if (d?.fechado) return { principal: 'Feriado', detalhe: d.feriado, estilo: 'feriado' };
+    // Folguista não folga: no dia em que não foi escalado, não trabalha (contrato por dia).
+    if (ehExtra(id)) return { principal: '—', detalhe: '', estilo: 'folga' };
     return { principal: 'Folga', detalhe: '', estilo: 'folga' };
   };
 
   const ordemDoSetor = new Map(f.config.setores.map((s, i) => [s.id, i]));
-  const nomeDoSetor = new Map(f.config.setores.map(s => [s.id, s.nome]));
+  const EXTRA = '\u0000extra';
+  const ordem = (setor: string) => (setor === EXTRA ? 1000 : ordemDoSetor.get(setor) ?? 99);
   const ids = Object.keys(p.linhas).filter(id => !opcoes.so || id === opcoes.so);
   const linhas = ids.map(id => {
     const dc = p.linhas[id] ?? [];
     const minutos = dc.filter(c => c.tipo === 'TURNO' && !c.ferias).reduce((n, c) => n + minutosLiquidos(turnos.get(c.turnoId) ?? null), 0);
     const pessoa = f.pessoas[id] ?? { nome: 'Sem nome', funcao: '', setor: '' };
-    return { id, setor: pessoa.setor, linha: { id, nome: pessoa.nome, funcao: pessoa.funcao, celulas: Array.from({ length: 7 }, (_, i) => celula(id, dc[i], i)), total: formatarHoras(minutos) } };
-  }).sort((a, b) => (ordemDoSetor.get(a.setor) ?? 99) - (ordemDoSetor.get(b.setor) ?? 99) || a.linha.nome.localeCompare(b.linha.nome, 'pt-BR'));
+    // Folguista ("Extra"): num grupo à parte, no fim, com "Extra" antes da função.
+    const extra = ehExtra(id);
+    const funcao = extra ? ['Extra', pessoa.funcao].filter(Boolean).join(' · ') : pessoa.funcao;
+    return { id, setor: extra ? EXTRA : pessoa.setor, linha: { id, nome: pessoa.nome, funcao, celulas: Array.from({ length: 7 }, (_, i) => celula(id, dc[i], i)), total: formatarHoras(minutos) } };
+  }).sort((a, b) => ordem(a.setor) - ordem(b.setor) || a.linha.nome.localeCompare(b.linha.nome, 'pt-BR'));
   const grupos: ModeloDaEscala['grupos'] = [];
   for (const l of linhas) {
-    const setor = nomeDoSetor.get(l.setor) ?? 'Sem setor';
+    const setor = l.setor === EXTRA ? 'Folguistas (Extra)' : nomeDoSetor.get(l.setor) ?? 'Sem setor';
     const ultimo = grupos[grupos.length - 1];
     if (ultimo?.setor === setor) ultimo.linhas.push(l.linha); else grupos.push({ setor, linhas: [l.linha] });
   }

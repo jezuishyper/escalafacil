@@ -3,7 +3,7 @@
 // Reconhece a pessoa pelo CPF; sem CPF, por nome + função. Se houver mais de uma pessoa possível,
 // não junta sozinho: a prévia pergunta.
 import { cpfValido, MENSAGEM_CPF_INVALIDO, normalizarCpf } from '@escalafacil/motor';
-import type { Colaborador, ConfigLoja, Sexo, Turno } from '@escalafacil/tipos';
+import type { Colaborador, ConfigLoja, Sexo, TipoColaborador, Turno } from '@escalafacil/tipos';
 import { semVazios } from '../dados/campos.js';
 
 export type Existente = { id: string; dados: Colaborador; cpf?: string; telefone?: string };
@@ -18,6 +18,8 @@ export type LinhaLida = {
   sexo: Sexo | undefined;
   telefone: string | undefined;
   cpf: string;
+  /** Coluna Tipo: Fixa ou Folguista. undefined = coluna vazia: mantém o que já estava (pessoa nova = fixa). */
+  tipo: TipoColaborador | undefined;
 };
 export type ErroDeLinha = { linha: number; mensagem: string };
 
@@ -88,7 +90,7 @@ export async function lerXlsx(dados: ArrayBuffer): Promise<string[][]> {
 }
 
 // ---------- conferência ----------
-const COLUNAS: Record<'nome' | 'funcao' | 'setor' | 'turno' | 'sexo' | 'telefone' | 'cpf', string[]> = {
+const COLUNAS: Record<'nome' | 'funcao' | 'setor' | 'turno' | 'sexo' | 'telefone' | 'cpf' | 'tipo', string[]> = {
   nome: ['nome', 'nome completo', 'colaborador', 'funcionario', 'funcionaria'],
   funcao: ['funcao', 'cargo'],
   setor: ['setor', 'departamento', 'secao'],
@@ -96,6 +98,12 @@ const COLUNAS: Record<'nome' | 'funcao' | 'setor' | 'turno' | 'sexo' | 'telefone
   sexo: ['sexo', 'genero'],
   telefone: ['telefone', 'celular', 'whatsapp', 'fone'],
   cpf: ['cpf'],
+  tipo: ['tipo', 'tipo de contrato', 'contrato', 'vinculo'],
+};
+/** Coluna Tipo (vazio = fica como está; pessoa nova = fixa). Folguista é autônomo, contrato por dia ("extra", "diarista"). */
+const TIPOS: Record<string, TipoColaborador> = {
+  fixa: 'fixa', fixo: 'fixa', clt: 'fixa', efetivo: 'fixa', efetiva: 'fixa',
+  folguista: 'folguista', extra: 'folguista', diarista: 'folguista', autonomo: 'folguista', autonoma: 'folguista',
 };
 const SEXOS: Record<string, Sexo> = { m: 'M', masculino: 'M', homem: 'M', f: 'F', feminino: 'F', mulher: 'F' };
 
@@ -126,16 +134,23 @@ export function interpretar(tabela: string[][], config: Pick<ConfigLoja, 'setore
     if (!funcao) problemas.push('Falta a função (ela ajuda a reconhecer a pessoa quando não há CPF).');
     else if (funcao.length > 60) problemas.push('Função com mais de 60 letras.');
 
+    const tipoTexto = normalizar(v('tipo'));
+    const tipo = tipoTexto ? TIPOS[tipoTexto] : undefined;
+    if (tipoTexto && !tipo) problemas.push(`Tipo "${v('tipo')}" não reconhecido. Use Fixa ou Folguista (ou deixe em branco para fixa).`);
+    const folguista = tipo === 'folguista';
+
+    // Folguista: setor e turno são os preferidos, opcionais (em branco = qualquer um).
     let setor = '';
     const setorTexto = v('setor');
     if (setorTexto) {
       const s = achaSetor(setorTexto);
       if (s) setor = s.id;
       else problemas.push(`O setor "${setorTexto}" não existe nesta loja. Setores: ${setores.map(x => x.nome).join(', ') || 'nenhum'}.`);
-    } else if (setores.length === 1) setor = setores[0]?.id ?? '';
-    else problemas.push('Falta o setor.');
+    } else if (folguista) setor = '';
+    else if (setores.length === 1) setor = setores[0]?.id ?? '';
+    else problemas.push('Falta o setor. (Só o folguista pode ficar sem setor: escreva Folguista na coluna Tipo.)');
 
-    let turnoPadrao = config.turnos[0]?.id ?? '';
+    let turnoPadrao = folguista ? '' : config.turnos[0]?.id ?? '';
     const turnoTexto = v('turno');
     if (turnoTexto) {
       const r = acharTurno(turnoTexto, config.turnos);
@@ -167,7 +182,7 @@ export function interpretar(tabela: string[][], config: Pick<ConfigLoja, 'setore
     }
 
     if (problemas.length) { erros.push({ linha, mensagem: problemas.join(' ') }); return; }
-    const lida: LinhaLida = { linha, nome, funcao, setor, turnoPadrao, sexo, telefone, cpf };
+    const lida: LinhaLida = { linha, nome, funcao, setor, turnoPadrao, sexo, telefone, cpf, tipo };
     if (cpf) porCpf.set(cpf, linha);
     porNome.set(`${normalizar(nome)}|${normalizar(funcao)}`, lida);
     linhas.push(lida);
@@ -193,6 +208,7 @@ export function mudancasDe(l: LinhaLida, e: Existente): string[] {
   if (l.sexo !== undefined && l.sexo !== e.dados.sexo) m.push('sexo');
   if (l.telefone !== undefined && l.telefone !== (e.telefone ?? '')) m.push('telefone');
   if (l.cpf && l.cpf !== e.cpf) m.push('CPF');
+  if (l.tipo !== undefined && l.tipo !== (e.dados.tipo ?? 'fixa')) m.push(l.tipo === 'folguista' ? 'passa a folguista' : 'passa a fixa');
   if (!e.dados.ativo) m.push('volta a ficar ativa');
   return m;
 }
@@ -242,6 +258,7 @@ function cadastroAtualizado(antes: Colaborador, l: LinhaLida): Colaborador {
     diasSeguidosAntes: antes.diasSeguidosAntes,
     domingosSeguidosAntes: antes.domingosSeguidosAntes,
     semanaDoHistorico: antes.semanaDoHistorico,
+    tipo: l.tipo ?? antes.tipo,
   });
 }
 
@@ -253,7 +270,7 @@ export function gravacoesDaImportacao(plano: ItemDoPlano[], existentes: Existent
     dados: {
       nome: l.nome, funcao: l.funcao, setor: l.setor, turnoPadrao: l.turnoPadrao, sexo: l.sexo ?? '',
       // Autorização de WhatsApp não vem de planilha: a pessoa autoriza e o registro é feito na tela.
-      consentimentoWhatsApp: false, ativo: true, historicoLojas: [],
+      consentimentoWhatsApp: false, ativo: true, historicoLojas: [], tipo: l.tipo ?? 'fixa',
     },
     ...(l.cpf ? { cpf: l.cpf } : {}),
     ...(l.telefone ? { telefone: l.telefone } : {}),

@@ -105,7 +105,10 @@ export function avisosDaSemana(o: {
   });
   // Pessoa sem problema apontado, mas a 1 hora ou menos do limite semanal.
   const pacote = escolherPacote(entrada.pacotes, entrada.segunda, { antecipar: !!entrada.loja.anteciparFase40h });
-  const perto = Object.entries(resumo.porColaborador).filter(([, r]) => {
+  // Folguista não tem limite da semana (só o do dia): não entra neste aviso.
+  const folguistas = new Set(entrada.colaboradores.filter(c => c.folguista).map(c => c.id));
+  const perto = Object.entries(resumo.porColaborador).filter(([id, r]) => {
+    if (folguistas.has(id)) return false;
     const sobra = pacote.limiteSemanalMin - r.minutosTrabalhados;
     return r.valido && sobra >= 0 && sobra <= 60;
   });

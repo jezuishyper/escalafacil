@@ -1,0 +1,270 @@
+RESUMO DA TAREFA - ETAPA 7.3 (CORREÇÃO DA DIGITAÇÃO) NO DEV E NO PROD
+Data: 20/12/2026 (domingo)
+Feito por: Claude (Claude Code), a pedido do Jezuis
+Repositório: jezuishyper/escalafacil (C:\Users\jezui\Documents\escalafacil)
+
+======================================================================
+1. O PEDIDO
+======================================================================
+- Ler docs/estado-atual.md e o CLAUDE.md.
+- Atualizar a main local (o PR #42 foi juntado) e confirmar que bate com o GitHub.
+- Publicar no DEV e repetir o teste de digitação no app (turnos, horário de
+  funcionamento, pausa, setores, Editar pessoa, importação), no computador e
+  em tamanho de celular, com prints.
+- Se tudo passar: conferir o backup de hoje do prod, criar a tag etapa-7.3 na
+  main, enviar a tag e rodar deploy.sh prod --confirmo-producao.
+- Conferir: conferir.sh sem FALHOU, 33 funções ACTIVE e site com etapa-7.3.
+- PARAR: o Jezuis testa no prod pelo celular e pelo computador, com o login
+  do dono.
+- Depois (2º pedido): salvar na memória e atualizar o CLAUDE.md com a regra
+  nova "depois de QUALQUER coisa, um resumo em TXT com tudo especificado", e
+  já fazer o TXT desta tarefa (este arquivo).
+
+======================================================================
+2. MAIN LOCAL x GITHUB
+======================================================================
+- git fetch origin --tags; git checkout main; git merge --ff-only origin/main.
+- Resultado: "Already up to date".
+- main local  = 09166dbd5c975c94038dde2e8b35b7b6bc396d8d
+- origin/main = 09166dbd5c975c94038dde2e8b35b7b6bc396d8d
+- git ls-remote origin refs/heads/main = 09166db (o mesmo)
+- Commit: "Merge pull request #42 from jezuishyper/correcao-foco-digitacao".
+- Antes da tag: git describe = etapa-7.2-5-g09166db.
+- PRs abertos no GitHub: só #19 a #24 (da auditoria, para a 1ª quinta do piloto).
+
+======================================================================
+3. PUBLICAÇÃO NO DEV (escalafacil-dev, ID escalafacil-dev-44012)
+======================================================================
+Comando: bash scripts/producao/deploy.sh dev  (a partir da main em 09166db)
+Log: rascunho da sessão, deploy-dev.log (fora do repositório)
+
+Passo 1 - Código: branch main, versão etapa-7.2-5-g09166db, sem mudança solta.
+Passo 2 - Bateria completa (a mesma do CI), tudo passou:
+  - motor ........ 143 testes
+  - servidor ..... 187 testes
+  - app .......... 139 testes (eram 131 antes do #42; +8 de digitação)
+  - scripts ......  64 testes
+  - regras ....... 133 testes
+  (build do motor, typecheck e lint também passaram)
+Passo 3 - Publicação: firestore, storage, functions e hosting.
+  - 33 funções atualizadas (nenhuma nova, nenhuma apagada).
+  - "Deploy complete!"
+Passo 4 - Conferência (conferir.sh dev): "tudo certo em escalafacil-dev-44012"
+  - site abre (200); configuração aponta para escalafacil-dev-44012;
+  - tem Content-Security-Policy e HSTS;
+  - link falso do PDF recusado (403);
+  - backup diário e semanal agendados.
+
+======================================================================
+4. TESTE DE DIGITAÇÃO NO DEV
+======================================================================
+Onde: https://escalafacil-dev-44012.web.app, empresa de ensaio
+      "Ensaio Duas Empresas B (Bistrô)", loja "Loja Ensaio B"
+      (org ozGWKXbTN14d7HXBr9AQ, loja WtPjwbHq2uOI4e1xdQqb).
+Conta: a conta de ensaio do dono (já entrada num perfil de Chrome guardado de
+       uma sessão anterior; o Claude não digitou senha nenhuma).
+Como: script com Playwright (playwright-core) usando o Chrome instalado,
+      sem janela, digitando tecla por tecla (atraso de 120 a 150 ms por
+      tecla), clicando no computador e tocando no celular.
+Script: rascunho da sessão, digitar-dev.mjs (fora do repositório).
+Tamanhos:
+  - computador: 1280 x 900
+  - celular: 412 x 915, toque ligado, densidade 2,625, navegador de Android
+NADA FOI GRAVADO: no fim da tela Loja foi clicado "Desfazer" (a barra "Há
+mudanças não salvas" sumiu e os valores voltaram); o Editar pessoa e a
+importação foram fechados com "Fechar", sem salvar nem gravar.
+
+Resultados (iguais no computador e no celular):
+
+TURNOS (último turno, "Abertura", código T4, 07:00-17:24, pausa 120)
+  - nome: clicar no fim e digitar " X" ............ "Abertura X"       OK
+  - nome: digitar "ab" no MEIO (início + 2) ....... "Ababertura X"     OK
+  - Tab do nome para o código e digitar "q9" ...... foco no código, "q9" OK
+  - entrada (hora): digitar 1015 .................. 07:00 -> 10:15    OK
+  - Tab até a saída e digitar 1930 ................ 19:30             OK
+  - pausa (número): apagar e digitar 95, depois
+    tocar no nome do 1º turno ...................... 95 continua 95, foco
+                                                     foi para o 1º nome OK
+  - 1º turno ("Manhã"): digitar "Z" no fim ........ "ManhãZ"           OK
+
+HORÁRIO DE FUNCIONAMENTO
+  - "Mesmo horário todos os dias": Abre 0630 ...... 06:30             OK
+                                    Fecha 2145 ..... 21:45             OK
+  - Segunda, Fecha: 2210 .......................... 20:00 -> 22:10    OK
+  - Terça: Abre 0715, Tab, Fecha 1945 ............. 07:15 e 19:45     OK
+
+SETORES
+  - setor "Geral": digitar "Y" no fim ............. "GeralY"           OK
+  - Tab para o mínimo e digitar 3 ................. foco no mínimo, 3  OK
+
+CAMPOS RECRIADOS NA TELA LOJA DURANTE A DIGITAÇÃO: 0 de 13 (o bug antigo
+recriava todos a cada tecla).
+
+EQUIPE - BUSCA
+  - digitar "ensaio t" tecla por tecla ............ a lista filtrou ao vivo
+    (4 pessoas "Ensaio Turno ..."), o foco ficou na busca            OK
+
+EDITAR PESSOA ("Ensaio B1")
+  - nome: " W" no fim ............................. "Ensaio B1 W"      OK
+  - Tab para a função e "k" no fim ................ "Caixak"           OK
+  - tocar no celular e digitar "12" no fim ........ termina em "12"   OK
+  - nome: "q" no MEIO (início + 1) ................ "Eqnsaio B1 W"     OK
+  - campos recriados: nenhum
+  - "Fechar": janela fechou e o nome na lista ficou sem mudança        OK
+
+IMPORTAÇÃO (planilha de teste com 1 linha: "Ensaio Digitacao Prévia",
+Repositor; arquivo só no rascunho)
+  - escolher o arquivo -> prévia: 1 nova, 0 com mudança, 0 sem mudança,
+    0 com dúvida, 0 com erro                                          OK
+  - abrir "Ver quem entra e quem muda": ficou aberto, mostrando a linha OK
+  - "Escolher outro arquivo" e "Fechar": nada gravado (a pessoa de teste
+    NÃO está na equipe)                                                 OK
+
+Erros de página (JavaScript): nenhum, nos dois tamanhos.
+
+PRINTS (14, fora do repositório): C:\Users\jezui\Documents\prints-digitacao\
+  dev-computador-01-turnos-digitados.png
+  dev-computador-02-horario-digitado.png
+  dev-computador-03-setores-digitados.png
+  dev-computador-04-barra-mudancas.png
+  dev-computador-05-equipe-busca.png
+  dev-computador-06-editar-pessoa-digitado.png
+  dev-computador-07-importacao-previa.png
+  dev-celular-01-turnos-digitados.png
+  dev-celular-02-horario-digitado.png
+  dev-celular-03-setores-digitados.png
+  dev-celular-04-barra-mudancas.png
+  dev-celular-05-equipe-busca.png
+  dev-celular-06-editar-pessoa-digitado.png
+  dev-celular-07-importacao-previa.png
+
+======================================================================
+5. BACKUP DE HOJE DO PROD (só leitura)
+======================================================================
+Comando: gcloud firestore backups list --project escalafacil-prod-83fed
+  - DIÁRIO de hoje: 7e570fbc-0352-484e-9837-40a0b4348add, READY,
+    foto 20/12/2026 11:58 UTC (08:58 de Brasília), vale até 27/12/2026.
+  - SEMANAL (domingo): 238f53c8-d592-4cd6-8263-f500df7e2f05, READY,
+    mesma foto, vale até 28/03/2027.
+  - Outros diários: 19/12 (accf2e17…, até 26/12), 18/12 (7475b145…, até
+    25/12), 17/12 (7be011b8…, até 24/12).
+  - Agendas: diária (retenção 7 dias) e semanal de domingo (98 dias).
+ATENÇÃO: a foto de hoje é das 08:58, ANTES da criação da empresa do Santana
+(11:52 de Brasília). Nenhum backup tem ainda os dados do piloto. O próximo
+diário sai em 21/12, por volta das 08:58. Este deploy só mudou o app (não
+mexe em dados), por isso seguimos.
+
+======================================================================
+6. TAG etapa-7.3
+======================================================================
+  git tag -a etapa-7.3 -m "Etapa 7.3: digitação nos formulários sem recriar
+    campos nem mexer em foco, cursor ou valor (#42), sobre a etapa-7.2" 09166db
+  git push origin etapa-7.3   -> "[new tag] etapa-7.3 -> etapa-7.3"
+  Conferido no GitHub (git ls-remote):
+    refs/tags/etapa-7.3     = 89a962e… (objeto da tag anotada)
+    refs/tags/etapa-7.3^{}  = 09166db… (o commit da main)
+  git describe --tags --exact-match = etapa-7.3
+Nenhuma tag foi movida nem apagada (etapa-7.2 segue em 32cdd30, etapa-7.1 em
+a3622f9, etapa-7 em b631c7d).
+
+======================================================================
+7. PUBLICAÇÃO NO PROD (escalafacil-prod, ID escalafacil-prod-83fed)
+======================================================================
+Comando: bash scripts/producao/deploy.sh prod --confirmo-producao
+         (pedido explícito do Jezuis nesta tarefa)
+Log: rascunho da sessão, deploy-prod.log (fora do repositório)
+  - Passo 1: branch main, versão etapa-7.3 (commit com tag, como o script exige)
+  - Passo 2: bateria completa: motor 143, servidor 187, app 139, scripts 64,
+    regras 133 (tudo passou)
+  - Passo 3: publicado (firestore, storage, functions, hosting);
+    33 funções atualizadas; "Deploy complete!"; saída 0
+  - Passo 4 (conferir.sh prod): "tudo certo em escalafacil-prod-83fed",
+    SEM NENHUM FALHOU:
+      site abre (200); configuração aponta para escalafacil-prod-83fed;
+      tem Content-Security-Policy; tem HSTS; link falso do PDF recusado
+      (403); backup diário e semanal agendados.
+
+======================================================================
+8. CONFERÊNCIAS DEPOIS DO DEPLOY (só leitura)
+======================================================================
+  - Funções: gcloud functions list -> 33 ACTIVE (33 de 33).
+  - Site (versões do Hosting, canal live):
+      atual:    "EscalaFácil etapa-7.3", 2026-12-20 19:12:15 UTC (16:12 de
+                Brasília), FINALIZED
+      anterior: "EscalaFácil etapa-7.2", 2026-12-20 18:04:57 UTC
+  - Regras do Firestore no prod (ruleset de 18/12/2026 18:03 UTC): IGUAIS às
+    de firestore.rules na tag etapa-7.3.
+  - Regras do Storage no prod (ruleset de 17/12/2026 05:55 UTC): IGUAIS às de
+    storage.rules na tag etapa-7.3.
+    (O Firebase não cria ruleset novo quando a regra não muda. A 1ª
+    comparação deu "DIFERENTE" por causa da leitura do texto no Windows;
+    refeita lendo os dois como UTF-8, deu igual, com o mesmo tamanho:
+    12533 e 418 caracteres.)
+  - Índices do Firestore: 5 READY.
+  - Observação: a API do Hosting exige o cabeçalho x-goog-user-project com
+    a credencial local (a 1ª leitura voltou 403 por isso; nada foi mudado).
+
+======================================================================
+9. MEMÓRIA, CLAUDE.md E ESTADO (2º pedido)
+======================================================================
+Memória do Claude (fora do repositório):
+  - nova: resumo-txt-sempre.md ("depois de QUALQUER tarefa, um .txt com tudo
+    especificado; no escalafacil em docs/resumos/")
+  - índice MEMORY.md com a linha nova.
+CLAUDE.md (na branch contexto-digitacao-santana):
+  - "Ao terminar qualquer alteração": regra nova "Resumo em TXT, sempre",
+    com o que o TXT precisa ter e onde fica (docs/resumos/).
+  - "Contexto modular": docs/resumos/ citado entre os arquivos fora dos
+    módulos.
+  - "Andamento": no prod desde 20/12/2026 como etapa-7.3.
+docs/estado-atual.md:
+  - Ambientes: main com a tag etapa-7.3; dev com o #42 e o teste de
+    digitação; prod com a etapa-7.3 e todas as conferências.
+  - Pendência 1: "publicar a correção" virou "testar a etapa-7.3 no prod,
+    pelo Jezuis".
+  - Pendência 9 (digitação, URGENTE) resolvida e tirada da lista; a antiga 10
+    (turnos e horário da loja) virou 9.
+  - Decisões: etapa-7.3 no prod; resumo em TXT depois de toda tarefa.
+Este arquivo: docs/resumos/2026-12-20-etapa-7.3-prod.txt
+
+======================================================================
+10. O QUE NÃO FOI TESTADO
+======================================================================
+  - Celular de verdade com teclado real (Safari no iPhone e Android). O teste
+    "de celular" foi no Chrome do computador imitando um Android (tamanho,
+    toque e identificação do navegador); o teclado virtual não é imitado.
+  - Nada foi testado no app do PROD (fica com o Jezuis, login do dono).
+  - Não houve dúvida na prévia da importação (precisaria de duas pessoas com
+    o mesmo nome e função); a escolha da dúvida não foi exercitada.
+  - Não foi gravado nada no dev (só digitar e desfazer); salvar de verdade
+    não foi repetido neste teste (foi testado no #39 e no #42 no emulador).
+
+======================================================================
+11. DECISÕES TOMADAS SEM PERGUNTAR
+======================================================================
+  - Teste no dev feito na Loja Ensaio B (empresa de ensaio que fica no dev),
+    sem gravar nada, com o mesmo kit de testes de sessões anteriores.
+  - Seguir com o prod mesmo sem backup com os dados do piloto: o deploy só
+    muda o app; o risco ficou registrado acima e no estado.
+  - Tag anotada (como etapa-7.1 e etapa-7.2), com mensagem em português.
+  - Os resumos TXT ficam em docs/resumos/ e entram no git, na branch de
+    contexto, para não se perderem e irem junto no PR.
+  - O estado e o CLAUDE.md foram atualizados na branch existente
+    contexto-digitacao-santana (que já tinha o commit 4a0dbc5 sem PR), e não
+    numa branch nova.
+
+======================================================================
+12. PENDÊNCIAS E PRÓXIMO PASSO
+======================================================================
+  1. Jezuis: testar no PROD a etapa-7.3 (celular e computador, login do dono):
+     turnos, horário, pausa, setores, Editar pessoa, importação. Quem estava
+     com o app aberto precisa recarregar a página.
+  2. Jezuis, no app do prod (Santana, Loja 1): criar T1 a T4 com 120 min de
+     pausa, mínimo 0 nos setores de uma pessoa, importar a planilha de
+     atualização dos turnos, completar sobrenomes e arquivar Manhã e Tarde
+     (detalhes na pendência 1 do docs/estado-atual.md).
+  3. Backup com os dados do piloto: o primeiro sai em 21/12 por volta das
+     08:58 de Brasília (conferir depois, se o Jezuis pedir).
+  4. Juntar no GitHub o PR da branch contexto-digitacao-santana (estado, este
+     resumo e a regra nova do CLAUDE.md), quando o Jezuis quiser.
+  5. PRs #19 a #24 seguem abertos, para a 1ª quinta do piloto.

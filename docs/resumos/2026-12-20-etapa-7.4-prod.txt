@@ -1,0 +1,117 @@
+RESUMO DA TAREFA - ETAPA 7.4 NO PROD (IMPORTAR CONFIGURAÇÃO + FOLGUISTA)
+Data: 20/12/2026 (domingo, véspera do piloto)
+Feito por: Claude (Claude Code), a pedido do Jezuis
+Antes deste: docs/resumos/2026-12-20-etapa-7.4-dev.txt (backup do prod, dev e
+teste no app do dev, com prints).
+
+======================================================================
+1. O PEDIDO
+======================================================================
+"Pode seguir para o prod sem o item 5 (o Jezuis abre o modelo no Google
+Planilhas depois). Tag etapa-7.4 na main e74b97f, deploy.sh prod
+--confirmo-producao, conferências de sempre e a leitura dos dados do
+Santana (empresa, loja, turnos, setores, 22 pessoas). Resumo em TXT e PARE."
+E anotar a pendência para quinta (abaixo, item 6).
+
+======================================================================
+2. TAG
+======================================================================
+- etapa-7.4: tag anotada ("Etapa 7.4: importar a configuração da loja por
+  planilha (#44) e folguista (#45)"), na main e74b97f (Merge pull request
+  #45). Enviada; no GitHub: objeto 1a36df2…, aponta para e74b97f.
+
+======================================================================
+3. DEPLOY NO PROD
+======================================================================
+- bash scripts/producao/deploy.sh prod --confirmo-producao, da main na tag
+  ("ok: branch main, versão etapa-7.4"), saída 0.
+- Bateria do deploy: motor 156, servidor 189, app 167, scripts 64, regras 137.
+- Publicados: regras do Firestore e do Storage, índices, 33 funções
+  (33 "Successful update operation") e o site.
+- Backup antes do deploy: o manual de 17:53 de Brasília
+  (gs://escalafacil-prod-83fed-backups/manual-2026-12-20-antes-etapa-7.4,
+  84 documentos, SUCCESSFUL; ver o resumo do dev).
+
+======================================================================
+4. CONFERÊNCIAS DO PROD
+======================================================================
+- conferir.sh prod: site abre (200), configuração aponta para
+  escalafacil-prod-83fed, CSP, HSTS, link falso recusado (403), backup
+  diário e semanal agendados, "tudo certo em escalafacil-prod-83fed".
+  Nenhum FALHOU.
+- Funções: 33 ACTIVE (southamerica-east1).
+- Site: última versão "EscalaFácil etapa-7.4", às 21:18:58 UTC (18:18 de
+  Brasília).
+- Regras do Firestore lidas do prod (ruleset de 21:17:27 UTC): IGUAIS às da
+  main (12.729 caracteres, já com o setorId do dia e o tipo do
+  colaborador). Regras do Storage: IGUAIS (419 caracteres).
+- Índices compostos: 5 READY.
+
+======================================================================
+5. DADOS DO SANTANA NO PROD (SÓ LEITURA, SEM NOMES)
+======================================================================
+Lidos duas vezes com a conta do Claude (Admin SDK, só leitura): uma enquanto
+a bateria do deploy rodava (antes de publicar) e outra às 21:21 UTC, depois
+do deploy. Para cada documento da empresa (a empresa, a loja, a
+configuração, as pessoas, as semanas e o resto, e a assinatura) foi tirada
+uma impressão (sha256 do conteúdo):
+- 77 documentos antes, 77 depois, NENHUM mudou, nenhum a mais, nenhum a menos.
+Como está:
+- empresas no prod: 1 — NzNXGdBPZcwtjMaWq0eA "Supermercado Santana", CNPJ
+  raiz 06093562, equipes independentes; assinatura em teste até 19/01/2027.
+- lojas: 1 — 5T2GqlqGp0vApJFs4nwz "Loja 1", Gravatá (gravatá), PE,
+  comércio, assinatura em teste.
+- horário: segunda a sábado 07:00–20:00, domingo fechado.
+- turnos (modo por turnos): T1 09:36–20:00, T2 08:36–19:00, T3 08:00–18:24,
+  T4 07:00–17:24, todos com 120 min de pausa (os nomes dos turnos são os
+  próprios códigos T1 a T4); 4 turnos arquivados.
+- setores: 9 (Gerente, Op. Caixa, Atd de Loja, Conferente, Balconista,
+  Açougueiro, Financeiro, Aux ADM, Fiscal), todos mínimo 1 por dia.
+- feriados: 23.
+- pessoas: 22, as 22 ativas (13 F, 9 M), nenhuma com setor inexistente,
+  nenhuma com o campo "tipo" (todas fixas). Documentos: 0 (0 CPF, 0 celular).
+OBSERVAÇÃO (já era assim antes do deploy; nada foi mudado pelo Claude):
+- as 22 pessoas ainda têm de costume o turno "manha", que agora está entre os
+  arquivados. Até isso mudar, a montagem usa o 1º turno da loja (T1) para
+  todas. A planilha de atualização que já está pronta
+  (C:\Users\jezui\Documents\piloto-importacao\atualizacao-turnos-santana-loja-1.xlsx,
+  turno de cada pessoa pelo código T1 a T4) resolve isso pela tela Equipe >
+  Importar planilha, com o login do dono.
+- os setores de uma pessoa só continuam com mínimo 1 (o roteiro sugeria 0).
+
+======================================================================
+6. PENDÊNCIA ANOTADA PARA QUINTA, 24/12/2026
+======================================================================
+- Ao escalar um folguista SEM setor preferido pelo painel do dia (fora da
+  falta), perguntar em que setor ele vai trabalhar, para contar no mínimo
+  certo. Hoje, só o "Escalar" da falta grava o setor do dia (setorId); pelo
+  painel do dia o dia fica sem setor e não conta em nenhum mínimo (visto no
+  dev: só a quarta do Zeca, escalada pela falta, saiu "Fechamento · Caixa"
+  no PDF).
+  Onde mexer: apps/web/src/telas/escala.ts (opcoesDoDia / painelDoDia),
+  com teste novo; o motor e as regras do banco já aceitam o setorId.
+- Também: o Jezuis abre o modelo baixado no Google Planilhas (o Drive dele
+  estava cheio) e, se der, no Excel, para ver as 3 abas e as 4 listas.
+
+======================================================================
+7. O QUE NÃO FOI TESTADO
+======================================================================
+- O modelo num Excel ou Google Planilhas de verdade (decisão do Jezuis:
+  ele mesmo abre depois). As listas foram conferidas lendo o arquivo.
+- Nada foi testado no app do prod pelo Claude (o teste no prod é do
+  Jezuis, com o login do dono). Quem estava com o app aberto precisa
+  recarregar a página.
+
+======================================================================
+8. DECISÕES TOMADAS SEM PERGUNTAR
+======================================================================
+- A leitura do Santana foi feita com impressões por documento (antes e
+  depois), sem imprimir nomes, CPF ou telefone.
+- O estado (docs/estado-atual.md), estes resumos e a pendência de quinta
+  foram para a branch de contexto do PR #43 (que já estava aberto), com a
+  main juntada nela por merge.
+
+======================================================================
+9. PARADO
+======================================================================
+- O Claude parou aqui. Não juntou PR, não mexeu em dados do prod.

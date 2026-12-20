@@ -1,0 +1,71 @@
+RESUMO DA TAREFA - CONFERÊNCIA DO SANTANA NO PROD DEPOIS DOS AJUSTES DO JEZUIS
+Data: 20/12/2026, 21:35 UTC (18:35 de Brasília)
+Feito por: Claude (Claude Code), a pedido do Jezuis
+Tudo SÓ LEITURA no escalafacil-prod (Admin SDK com a conta do Claude). Nada
+foi gravado. Nenhum nome, CPF ou telefone foi mostrado.
+
+======================================================================
+1. O PEDIDO
+======================================================================
+O Jezuis, no prod, com o login do dono: importou a atualização dos turnos,
+pôs mínimo 0 em Gerente, Conferente e Financeiro e pôs sobrenome numa das
+pessoas de mesmo nome. Pediu: quantas pessoas em cada turno (T1 a T4) e se
+alguma ainda aponta para turno arquivado; mínimos dos setores; se há pessoa
+duplicada ou nome repetido; e se uma semana de teste de 28/12, montada só
+no motor (sem gravar), sai sem problema. Registrar no estado e parar.
+
+======================================================================
+2. EQUIPE E CONFIGURAÇÃO (Loja 1, empresa NzNXGdBPZcwtjMaWq0eA)
+======================================================================
+- 22 pessoas no cadastro, 22 ativas, 0 folguistas.
+- Por turno: T1 8 · T2 1 · T3 7 · T4 6 (soma 22).
+- Em turno arquivado: 0. Em turno que não existe: 0.
+- Turnos da loja: T1 09:36–20:00, T2 08:36–19:00, T3 08:00–18:24,
+  T4 07:00–17:24, todos com 120 min de pausa (modo por turnos).
+- Setores (todos "por dia"):
+  Gerente mín 0 (1 pessoa) · Op. Caixa mín 1 (4) · Atd de Loja mín 1 (5) ·
+  Conferente mín 0 (1) · Balconista mín 1 (2) · Açougueiro mín 1 (2) ·
+  Financeiro mín 0 (1) · Aux ADM mín 1 (3) · Fiscal mín 1 (3).
+- Pessoa com setor que não existe: 0. Pessoa sem sexo: 0.
+
+======================================================================
+3. DUPLICADOS E NOMES REPETIDOS
+======================================================================
+- Pessoa duplicada (mesmo nome E mesma função): 0. Cada pessoa tem o seu
+  documento (22 ids).
+- Nome completo repetido: 1 PAR, com o nome EXATAMENTE igual: uma palavra
+  só, 7 letras; um é FISCAL (setor Fiscal) e o outro AUX ADM (setor Aux
+  ADM), os dois M e no T3. São pessoas diferentes.
+- ATENÇÃO: o sobrenome NÃO ficou gravado no banco (os dois nomes continuam
+  iguais). Vale abrir em Equipe > Editar e salvar de novo.
+- As 22 pessoas estão com nome de uma palavra só (sem sobrenome).
+
+======================================================================
+4. SIMULAÇÃO DA SEMANA DE 28/12/2026 (SEM GRAVAR)
+======================================================================
+- Como o "Montar" do app: o motor (packages/motor/dist da main e74b97f,
+  etapa-7.4) com a entrada montada igual à do servidor (paraEntrada), a
+  data de hoje 20/12/2026 e as semanas vizinhas do banco (14/12 e 21/12 têm
+  22 linhas cada; a de 28/12 ainda não existe no banco).
+- Montada em 69 ms, 22 pessoas.
+- Problemas que bloqueiam a publicação: 0. Alertas: 0.
+- Faltas de gente (setor abaixo do mínimo): 0.
+- Cada pessoa: 4 dias de trabalho e 33h36 (a semana tem o feriado de
+  01/01/2027, loja fechada); 22 de 22 válidas na 5x2.
+- Pessoas trabalhando por dia, seg a dom: 13, 21, 20, 18, 0 (feriado),
+  16, 0 (domingo fechado).
+
+======================================================================
+5. REGISTRO
+======================================================================
+- docs/estado-atual.md, na pendência 1 (antes do treino de segunda), na
+  branch de contexto do PR #43: o item do Santana trocado por esta
+  conferência, com o que falta (o sobrenome).
+- Este resumo em docs/resumos/.
+- Os scripts de leitura ficaram fora do repositório (rascunho do Claude).
+
+======================================================================
+6. O QUE NÃO FOI FEITO
+======================================================================
+- Nada corrigido no prod (o sobrenome fica com o Jezuis, pelo app).
+- A semana de 28/12 não foi criada nem gravada: só simulada.

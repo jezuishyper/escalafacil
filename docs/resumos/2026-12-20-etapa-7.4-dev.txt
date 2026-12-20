@@ -1,0 +1,113 @@
+RESUMO PARCIAL - ETAPA 7.4 (#44 + #45): BACKUP DO PROD, DEV E TESTE NO APP
+Data: 20/12/2026 (domingo), por volta das 18h de Brasília
+Feito por: Claude (Claude Code), a pedido do Jezuis
+Situação (depois): o Jezuis mandou seguir para o prod sem o item 5; ver
+docs/resumos/2026-12-20-etapa-7.4-prod.txt.
+Situação (na hora deste resumo): PARADO antes do prod. Falta abrir o modelo no Excel e no Google
+Planilhas (ver item 5). Nada foi publicado no prod; a tag etapa-7.4 não foi criada.
+
+======================================================================
+1. MAIN LOCAL
+======================================================================
+- main local = GitHub: e74b97f (Merge pull request #45 from jezuishyper/folguista),
+  conferido com git rev-parse e git ls-remote.
+
+======================================================================
+2. BACKUP MANUAL DO FIRESTORE DO PROD (PRONTO)
+======================================================================
+- O backup gerenciado do Firestore só é feito pela agenda (não dá para pedir um
+  na hora). O backup manual foi feito por EXPORTAÇÃO completa do banco, que se
+  restaura com "gcloud firestore import".
+- Bucket novo, só para backups, no prod: gs://escalafacil-prod-83fed-backups
+  (southamerica-east1, acesso uniforme, acesso público BLOQUEADO).
+- Exportação: gs://escalafacil-prod-83fed-backups/manual-2026-12-20-antes-etapa-7.4
+  estado SUCCESSFUL, de 20:52:59 a 20:53:01 UTC (17:52 a 17:53 de Brasília),
+  84 documentos, 57 KB (3 arquivos). Tem a empresa do Santana (criada às 11:52).
+- Para restaurar (se precisar): gcloud firestore import
+  gs://escalafacil-prod-83fed-backups/manual-2026-12-20-antes-etapa-7.4
+  --project escalafacil-prod-83fed (de preferência num banco novo, para conferir antes).
+- Os backups agendados continuam: diários e o semanal de 20/12 (todos READY,
+  todos de antes da empresa do Santana).
+
+======================================================================
+3. DEV PUBLICADO
+======================================================================
+- bash scripts/producao/deploy.sh dev, da main e74b97f (etapa-7.3-6-ge74b97f).
+- Bateria do deploy: motor 156, servidor 189, app 167, scripts 64, regras 137.
+- 33 funções atualizadas; regras, índices e site publicados; conferência
+  "tudo certo em escalafacil-dev-44012". Saída 0.
+
+======================================================================
+4. TESTE NO APP DO DEV (Loja Ensaio B, conta de ensaio), COM PRINTS
+======================================================================
+Prints, o PDF e o modelo baixado: C:\Users\jezui\Documents\prints-etapa-7.4-dev\
+
+a) Baixar o modelo (tela Equipe > Importar planilha > Baixar modelo (XLSX)):
+   arquivo modelo-loja-ensaio-b.xlsx, abas Loja | Equipe | Como preencher;
+   aba Equipe: Nome | Função | Setor | Turno | Sexo | Celular | CPF | Tipo;
+   4 listas no arquivo: C2:C600 = Loja!$A$24:$A$53 (setores),
+   D2:D600 = Loja!$A$17:$A$20 (turnos), E2:E600 = "M,F",
+   H2:H600 = "Fixa,Folguista". (Conferido lendo o arquivo; ver item 5.)
+b) Importar configuração (tela Loja): planilha com Todos os dias 07:00 às
+   20:00, Domingo fechado, T1 Fechamento 09:36–20:00, T2 Intermediário
+   08:36–19:00, T3 Atendimento 08:00–18:24, T4 Abertura 07:00–17:24, todos
+   com 120 min; setores Geral 2 por dia e Caixa 1 por dia.
+   Prévia: horário sem mudança (a loja já estava assim de testes anteriores);
+   T1 a T4 iguais; Manhã (M) e Tarde (T) arquivados, com o aviso das 2 pessoas
+   que tinham Manhã; Geral mínimo 1 → 2; Caixa novo; "por turno → por dia".
+   Gravado. A aba Loja do modelo baixado depois veio com T1 a T4 e os setores.
+c) Importar a equipe pela tela (modelo baixado de novo, aba Equipe com as 7
+   pessoas da loja em Geral/Caixa e T1 a T4, mais "Ensaio Folguista Zeca",
+   Operador de caixa, sem setor e sem turno, Tipo Folguista): prévia "novas 1,
+   com mudança 5, sem mudança 2, dúvida 0, erro 0"; gravado: 8 pessoas
+   ativas, Geral 3, Caixa 4 e o grupo "Folguistas (Extra)" com o Zeca e a
+   marca Extra.
+d) Escala de 11 a 17/01/2027: Montar → o folguista ficou fora (linha "—").
+e) Falta: 3 ausências no Caixa na quarta → "Falta 1 pessoa em Caixa na
+   quarta". Sugestões, no computador e no celular: "1. Da equipe da loja"
+   (Ensaio Turno Três, trocando a folga), "2. Folguistas (extra, por dia)"
+   (Zeca, no turno Fechamento só na quarta), "Não podem" (as 3 ausentes).
+   A seção "De outra loja do grupo" não aparece porque a empresa de ensaio
+   do dev está no modo "independentes"; ela aparece no modo compartilhada
+   (testado no app local com a semente do piloto).
+f) Escalar o Zeca: a falta sumiu. Depois, Zeca de segunda a sábado no
+   Fechamento: 6 dias, 50h24, sem "Fora da regra"; faixa "Semana pronta.
+   Mínimos cobertos e nada a apontar nas regras conferidas."; painel da
+   pessoa explica que para ele vale só o limite de 8h24 por dia; a mensagem
+   para enviar lista só os dias de trabalho.
+g) Publicar: janela "Publicar a semana?", publicado (versão 1). PDF da loja
+   baixado pelo app e aberto: grupo "Folguistas (Extra)" no fim, "Ensaio
+   Folguista Zeca / Extra · Operador de caixa", quarta "09:36–20:00
+   Fechamento · Caixa", domingo "—", total 50h24.
+h) Celular (412 px): dia da quarta, painel da falta, Equipe e Loja.
+Nenhum erro de página em nenhuma passada.
+
+======================================================================
+5. O QUE FALTA (BLOQUEADO)
+======================================================================
+- Google Planilhas: a conta do Google está entrada no navegador do Claude,
+  mas o Google Drive está CHEIO ("Não é possível fazer upload de novos
+  arquivos no Google Drive"). Nada foi enviado.
+- Excel: o Excel não está instalado neste computador; o Excel na Web pede
+  entrar com uma conta da Microsoft, e o Claude não digita senha.
+- Por isso as listas foram conferidas só lendo o arquivo (o XML das listas
+  é o formato padrão do Excel, que o Google Planilhas também lê), não num
+  Excel ou Google Planilhas de verdade.
+
+======================================================================
+6. DECISÕES TOMADAS SEM PERGUNTAR
+======================================================================
+- Backup manual por exportação, num bucket novo só para backups no prod
+  (fechado ao público), em vez do bucket do app (o dos PDFs).
+- Semana de teste no dev: 11 a 17/01/2027 da Loja Ensaio B (ficou publicada,
+  versão 1).
+- Folguista escalado em mais dias pelo painel do dia: esses dias não levam
+  setor (o Zeca não tem setor preferido); só a quarta, escalada pela falta,
+  leva "Caixa".
+
+======================================================================
+7. DEPOIS DE RESOLVER O ITEM 5
+======================================================================
+- Tag etapa-7.4 na main e74b97f, deploy.sh prod --confirmo-producao,
+  conferir.sh, 33 funções ACTIVE, site com etapa-7.4, e leitura dos dados do
+  Santana no prod (empresa, loja, turnos, setores, 22 pessoas).

@@ -1,9 +1,19 @@
-// Planilha modelo para cada loja preencher a equipe (docs/piloto/modelo-importacao.xlsx).
-// Aba 1 "Instruções" (com um exemplo), aba 2 "Equipe" (só os títulos, para preencher).
-// A importação lê a aba "Equipe" (ver lerXlsx). Gerada por: npm run modelo:importacao -w apps/web
+// Planilha modelo da loja: UMA planilha com as abas "Loja" (horário, turnos e setores), "Equipe" (uma
+// pessoa por linha) e "Como preencher". Na tela Equipe, "Baixar modelo" gera esta planilha já com a
+// configuração atual da loja; docs/piloto/modelo-importacao.xlsx é a versão em branco
+// (npm run modelo:importacao -w apps/web).
+// - A importação da equipe lê a aba "Equipe" (lerXlsx); a importação da configuração lê a aba "Loja"
+//   (tela Loja > Importar configuração; ver loja/importar-config.ts).
+// - Na aba Equipe, Setor e Turno são listas que vêm da aba Loja (setor pelo nome, turno pelo código) e
+//   Sexo é a lista M/F. A biblioteca de planilhas não grava listas: comListas() as põe no arquivo.
 import type * as Xlsx from 'xlsx';
+import type { ConfigLoja } from '@escalafacil/tipos';
+import { abaLoja, CABECALHOS, LINHA_TODOS, MAX_TURNOS, POSICOES } from '../loja/importar-config.js';
 
 export const TITULOS = ['Nome', 'Função', 'Setor', 'Turno', 'Sexo', 'Celular', 'CPF', 'Tipo'] as const;
+export const ABAS = ['Loja', 'Equipe', 'Como preencher'] as const;
+/** Quantas linhas da aba Equipe levam as listas (da linha 2 em diante). */
+export const LINHAS_COM_LISTA = 600;
 
 /**
  * Exemplo: pessoas inventadas, celular que não existe e CPF que não é de ninguém (000.000.000-00).
@@ -11,51 +21,117 @@ export const TITULOS = ['Nome', 'Função', 'Setor', 'Turno', 'Sexo', 'Celular',
  * recusa cada uma com "Linha de exemplo do modelo: apague esta linha antes de importar."
  */
 export const EXEMPLO: string[][] = [
-  ['EXEMPLO – Ana Souza Lima', 'Operadora de caixa', 'Frente de caixa', 'Abertura', 'F', '(81) 90000-0001', '000.000.000-00', 'Fixa'],
-  ['EXEMPLO – Bruno Ferreira Alves', 'Açougueiro', 'Açougue', 'Fechamento', 'M', '', '', ''],
+  ['EXEMPLO – Ana Souza Lima', 'Operadora de caixa', 'Frente de caixa', 'T1', 'F', '(81) 90000-0001', '000.000.000-00', 'Fixa'],
+  ['EXEMPLO – Bruno Ferreira Alves', 'Açougueiro', 'Açougue', 'T2', 'M', '', '', ''],
   ['EXEMPLO – Carla Dias', 'Repositora', 'Reposição', '', '', '', '', 'Folguista'],
 ];
 
-const INSTRUCOES: string[][] = [
-  ['Modelo para cadastrar a equipe da loja no EscalaFácil'],
+const COMO_PREENCHER: string[][] = [
+  ['Modelo da loja no EscalaFácil: configuração (aba Loja) e equipe (aba Equipe)'],
   [],
-  ['Como preencher'],
-  ['1. Use a aba "Equipe" (a segunda aba, aqui embaixo). Uma pessoa por linha.'],
-  ['2. Não mude os títulos da primeira linha da aba "Equipe".'],
-  ['3. Setor com o mesmo nome que está no sistema (tela Loja). Turno pelo código (ex.: T1) ou pelo nome, como estão na tela Loja. Na dúvida, pergunte ao supervisor.'],
-  ['4. Salve o arquivo e importe no sistema: Equipe > Importar planilha. O sistema mostra tudo antes de gravar.'],
-  ['5. Se algo estiver errado, o sistema diz a linha. Corrija aqui e importe de novo: quem já entrou não é cadastrado duas vezes.'],
-  ['6. Linhas com o nome começando por "EXEMPLO" não são importadas. Apague-as e escreva a sua equipe.'],
+  ['Ordem'],
+  ['1. Aba "Loja": horário de funcionamento, turnos e setores. Importe em: tela Loja > Importar configuração.'],
+  ['2. Aba "Equipe": uma pessoa por linha. Importe depois da Loja, em: tela Equipe > Importar planilha.'],
+  ['3. O sistema mostra tudo antes de gravar. Se algo estiver errado, ele diz a linha: corrija aqui e importe de novo.'],
+  ['4. Importar de novo não duplica nada: quem já está cadastrado é reconhecido, e turno ou setor com pessoas nunca é apagado.'],
   [],
-  ['O que vai em cada coluna'],
+  ['Aba Loja – horário de funcionamento'],
+  ['Coluna', 'Precisa?', 'Como preencher'],
+  [CABECALHOS.horario[0], 'Sim', `Segunda a Domingo, uma linha por dia. A linha "${LINHA_TODOS}" é o mesmo horário para todos os dias abertos.`],
+  [CABECALHOS.horario[1], 'Sim*', 'Hora que a loja abre (ex.: 07:00). *Em branco no dia: vale a linha "Todos os dias".'],
+  [CABECALHOS.horario[2], 'Sim*', 'Hora que a loja fecha (ex.: 20:00). *Em branco no dia: vale a linha "Todos os dias".'],
+  [CABECALHOS.horario[3], 'Não', 'Sim = a loja não abre nesse dia (ex.: Domingo). Não ou em branco = abre.'],
+  [],
+  ['Aba Loja – turnos (de 1 a 4; com um turno só, preencha uma linha)'],
+  ['Coluna', 'Precisa?', 'Como preencher'],
+  [CABECALHOS.turnos[0], 'Sim', 'Até 3 letras ou números, diferente em cada turno (ex.: T1). Aparece na escala e na aba Equipe.'],
+  [CABECALHOS.turnos[1], 'Sim', 'Nome do turno (ex.: Abertura).'],
+  [CABECALHOS.turnos[2], 'Sim', 'Hora de entrada (ex.: 07:00).'],
+  [CABECALHOS.turnos[3], 'Sim', 'Hora de saída (ex.: 17:24).'],
+  [CABECALHOS.turnos[4], 'Sim', 'Minutos de pausa (ex.: 120). De 0 a 180. O sistema confere a pausa da CLT e o limite de horas por dia da lei.'],
+  ['', '', 'Turno que já existe é reconhecido pelo código ou pelo nome. Turno que sair da planilha vai para os arquivados (as escalas antigas continuam com ele).'],
+  [],
+  ['Aba Loja – setores'],
+  ['Coluna', 'Precisa?', 'Como preencher'],
+  [CABECALHOS.setores[0], 'Sim', 'Nome do setor (ex.: Frente de caixa). É reconhecido pelo nome.'],
+  [CABECALHOS.setores[1], 'Sim', 'Quantas pessoas o setor precisa, no mínimo (0 a 50).'],
+  [CABECALHOS.setores[2], 'Não', '"por dia" (conta quem trabalha no dia) ou "por turno" (cada turno precisa de gente; só com 2 turnos ou mais). Em branco = por dia.'],
+  ['', '', 'Setor que sair da planilha: sem ninguém, sai; com pessoas, fica como está (mude as pessoas de setor antes).'],
+  [],
+  ['Aba Equipe'],
   ['Coluna', 'Precisa?', 'Como preencher'],
   ['Nome', 'Sim', 'Nome completo da pessoa.'],
   ['Função', 'Sim', 'O cargo (ex.: Operador de caixa). Ajuda a reconhecer a pessoa quando não há CPF.'],
-  ['Setor', 'Sim', 'O setor onde ela conta no mínimo de pessoas (ex.: Frente de caixa). Se a loja tiver um setor só, pode deixar em branco.'],
-  ['Turno', 'Não', 'O turno de costume: o código (ex.: T1) ou o nome (ex.: Abertura), como estão na tela Loja. Em branco, entra o primeiro turno da loja.'],
+  ['Setor', 'Sim*', 'Escolha na lista: vem dos setores da aba Loja. Se a loja tiver um setor só, pode deixar em branco. *Folguista: é o setor preferido e pode ficar em branco.'],
+  ['Turno', 'Não', 'Escolha o código na lista: vem dos turnos da aba Loja. Em branco, entra o primeiro turno da loja.'],
   ['Sexo', 'Não', 'M ou F. Serve para a regra do domingo das mulheres (folga a cada 15 dias). Em branco, o sistema usa a regra que mais protege.'],
   ['Celular', 'Não', 'Com DDD. Serve para mandar a escala pelo WhatsApp. Só o dono e o gerente da loja veem.'],
   ['CPF', 'Não', 'Ajuda a reconhecer a pessoa. Só o dono e o gerente da loja veem. Não vai no PDF da escala.'],
-  ['Tipo', 'Não', 'Fixa (em branco também é fixa) ou Folguista. Folguista é autônomo, contrato por dia: não entra na montagem automática, só quando o gestor escala para cobrir uma falta, e para ele vale só o limite de horas por dia. Para o folguista, Setor e Turno são os preferidos e podem ficar em branco.'],
+  ['Tipo', 'Não', 'Escolha na lista: Fixa ou Folguista. Em branco: pessoa nova entra como fixa; quem já existe fica como está. Folguista é autônomo, contrato por dia: não entra na montagem automática, só quando o gestor escala para cobrir uma falta, e para ele vale só o limite de horas por dia. Para o folguista, Setor e Turno são os preferidos e podem ficar em branco.'],
   [],
-  ['EXEMPLO – apague antes de importar. Pessoas inventadas: não copie estas linhas para a aba "Equipe".'],
+  ['EXEMPLO da aba Equipe – pessoas inventadas: não copie estas linhas (linhas com o nome começando por "EXEMPLO" não são importadas).'],
   [...TITULOS],
   ...EXEMPLO,
   [],
   ['Cuidados'],
+  ['• Não mude os títulos das colunas nem o nome das abas.'],
   ['• Celular e CPF são opcionais. Preencha só o que a loja já tem e pode usar.'],
   ['• A autorização para receber a escala pelo WhatsApp é marcada no sistema, pessoa por pessoa.'],
   ['• Não mande esta planilha por grupos abertos: ela tem dados pessoais da equipe.'],
 ];
 
-/** Monta a planilha modelo (recebe a biblioteca para não carregá-la no app sem precisar). */
-export function planilhaModelo(XLSX: typeof Xlsx): Xlsx.WorkBook {
+export type DadosDoModelo = { nomeLoja?: string; config?: Pick<ConfigLoja, 'dias' | 'turnos' | 'setores' | 'modo'> | null };
+
+/** Monta a planilha (recebe a biblioteca para não carregá-la no app sem precisar). Sem loja: a versão em branco. */
+export function planilhaModelo(XLSX: typeof Xlsx, dados: DadosDoModelo = {}): Xlsx.WorkBook {
   const wb = XLSX.utils.book_new();
-  const instrucoes = XLSX.utils.aoa_to_sheet(INSTRUCOES);
-  instrucoes['!cols'] = [{ wch: 24 }, { wch: 22 }, { wch: 90 }, { wch: 12 }, { wch: 8 }, { wch: 18 }, { wch: 16 }];
-  XLSX.utils.book_append_sheet(wb, instrucoes, 'Instruções');
+  const loja = XLSX.utils.aoa_to_sheet(abaLoja(dados.nomeLoja ?? '', dados.config ?? null));
+  loja['!cols'] = [{ wch: 22 }, { wch: 22 }, { wch: 12 }, { wch: 12 }, { wch: 12 }];
+  XLSX.utils.book_append_sheet(wb, loja, ABAS[0]);
   const equipe = XLSX.utils.aoa_to_sheet([[...TITULOS]]);
-  equipe['!cols'] = [{ wch: 34 }, { wch: 24 }, { wch: 20 }, { wch: 14 }, { wch: 8 }, { wch: 18 }, { wch: 16 }, { wch: 12 }];
-  XLSX.utils.book_append_sheet(wb, equipe, 'Equipe');
+  equipe['!cols'] = [{ wch: 34 }, { wch: 24 }, { wch: 20 }, { wch: 10 }, { wch: 8 }, { wch: 18 }, { wch: 16 }, { wch: 12 }];
+  XLSX.utils.book_append_sheet(wb, equipe, ABAS[1]);
+  const como = XLSX.utils.aoa_to_sheet(COMO_PREENCHER);
+  como['!cols'] = [{ wch: 24 }, { wch: 22 }, { wch: 100 }, { wch: 12 }, { wch: 8 }, { wch: 18 }, { wch: 16 }];
+  XLSX.utils.book_append_sheet(wb, como, ABAS[2]);
   return wb;
+}
+
+/** Listas da aba Equipe: coluna, fórmula da lista e a mensagem quando o valor não está nela. */
+export function listasDaEquipe(): { coluna: string; formula: string; mensagem: string }[] {
+  const [t1, t2] = POSICOES.turnos;
+  const [s1, s2] = POSICOES.setores;
+  return [
+    { coluna: 'C', formula: `Loja!$A$${s1}:$A$${s2}`, mensagem: 'Escolha um setor da aba Loja (coluna Setor).' },
+    { coluna: 'D', formula: `Loja!$A$${t1}:$A$${t2}`, mensagem: `Escolha o código de um turno da aba Loja (até ${MAX_TURNOS} turnos).` },
+    { coluna: 'E', formula: '"M,F"', mensagem: 'Use M, F ou deixe em branco.' },
+    { coluna: 'H', formula: '"Fixa,Folguista"', mensagem: 'Use Fixa ou Folguista, ou deixe em branco (pessoa nova = fixa).' },
+  ];
+}
+
+const escXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/**
+ * Arquivo .xlsx do modelo, com as listas da aba Equipe (validação de dados do Excel). A biblioteca não
+ * grava listas: o arquivo é aberto (é um zip), a lista entra no XML da aba Equipe e o zip é fechado de novo.
+ * A lista avisa (não impede): a importação confere tudo de novo.
+ */
+export function arquivoDoModelo(XLSX: typeof Xlsx, wb: Xlsx.WorkBook): Uint8Array {
+  const bytes = new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx', compression: true }) as ArrayBuffer);
+  const indice = wb.SheetNames.indexOf(ABAS[1]);
+  if (indice < 0) return bytes;
+  const cfb = XLSX.CFB.read(bytes, { type: 'array' });
+  const caminho = `Root Entry/xl/worksheets/sheet${indice + 1}.xml`;
+  const arquivo = cfb.FileIndex[cfb.FullPaths.indexOf(caminho)];
+  if (!arquivo?.content) return bytes;
+  const xml = new TextDecoder().decode(arquivo.content as Uint8Array);
+  const listas = listasDaEquipe();
+  const validacoes = `<dataValidations count="${listas.length}">${listas.map(l =>
+    `<dataValidation type="list" errorStyle="warning" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Valor fora da lista" error="${escXml(l.mensagem)}" sqref="${l.coluna}2:${l.coluna}${LINHAS_COM_LISTA}"><formula1>${escXml(l.formula)}</formula1></dataValidation>`).join('')}</dataValidations>`;
+  // Ordem do XML da aba: depois de sheetData (e de mergeCells, se houver), antes de hyperlinks, pageMargins etc.
+  const depois = xml.includes('</mergeCells>') ? '</mergeCells>' : '</sheetData>';
+  const novo = xml.replace(depois, `${depois}${validacoes}`);
+  arquivo.content = new TextEncoder().encode(novo);
+  arquivo.size = (arquivo.content as Uint8Array).length;
+  return new Uint8Array(XLSX.CFB.write(cfb, { fileType: 'zip', type: 'array', compression: true }) as ArrayBuffer);
 }

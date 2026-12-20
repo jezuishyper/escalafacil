@@ -49,6 +49,7 @@ const { CAMPOS_DO_CADASTRO, cadastroParaGravar } = await import('../../apps/web/
 const { linhaNova } = await import('../../apps/web/src/escala/gravacoes.js');
 const { CAMPOS_DA_CONFIG, configParaSalvar } = await import('../../apps/web/src/loja/salvar-config.js');
 const { gravacoesDaImportacao, planejar } = await import('../../apps/web/src/equipe/importacao.js');
+const { lerAbaLoja, planejarConfig } = await import('../../apps/web/src/loja/importar-config.js');
 
 const HOST_DB = process.env.FIRESTORE_EMULATOR_HOST ?? '';
 const AGORA = new Date('2026-12-16T15:00:00Z'); // quarta, meio-dia em São Paulo
@@ -351,6 +352,37 @@ describe('Loja: editar a configuração', () => {
     const salva = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`);
     expect(salva).not.toHaveProperty('campoAntigo');
     expect((salva as ConfigLoja).setores[0]?.minimo).toBe(3);
+  });
+
+  it('importar a configuração pela planilha: lê do banco (com um campo a mais), grava T1 a T4 e arquiva o turno antigo', async () => {
+    await db.doc(`orgs/${ORG}/lojas/${L1}/config/atual`).update({ campoAntigo: true });
+    await entrar('sup');
+    const antes = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro), c => !!c && 'campoAntigo' in c);
+    if (!antes) throw new Error('sem configuração');
+    const lida = lerAbaLoja([
+      ['Dia', 'Abre', 'Fecha', 'Fechado'], ['Todos os dias', '07:00', '20:00'], ['Domingo', '', '', 'Sim'],
+      ['Código', 'Nome', 'Entrada', 'Saída', 'Pausa (min)'],
+      ['T1', 'Fechamento', '09:36', '20:00', '120'], ['T2', 'Intermediário', '08:36', '19:00', '120'],
+      ['T3', 'Atendimento', '08:00', '18:24', '120'], ['T4', 'Abertura', '07:00', '17:24', '120'],
+      ['Setor', 'Mínimo', 'Tipo de mínimo'], ...antes.setores.map(x => [x.nome, '0', 'por dia']),
+    ]);
+    expect(lida.erros).toEqual([]);
+    const pacote = {
+      id: '2026-12-42h', versao: 1, inicio: '2026-12-16', limiteSemanalMin: 2520, limiteDiarioMin: 504, divisorSalarioHora: 210, folgasPorSemana: 2, maxDiasSeguidos: 6,
+      descansoMin: { semFolga: 660, umaFolga: 2100, duasFolgas: 3540 }, domingosSeguidos: { homemComercio: 2, homemServicos: 3, mulher: 1, naoInformado: 1 },
+      pausa: { acimaDeMinCurta: 240, pausaCurtaMin: 15, acimaDeMinLonga: 360, pausaLongaMin: 60, pausaMaximaMin: 120 },
+    };
+    let n = 0;
+    const r = planejarConfig(antes, lida.lida, { pacote, equipe: [], novoId: p => `${p}_imp${++n}` });
+    if (!r.plano) throw new Error(r.erros.join('; '));
+    await salvarConfig(ORG, L1, configParaSalvar(antes, r.plano.nova, HOJE));
+    const salva = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`) as ConfigLoja;
+    expect(salva).not.toHaveProperty('campoAntigo');
+    expect(salva.turnos.map(t => [t.codigo, t.inicio, t.fim, t.pausaMin])).toEqual([['T1', '09:36', '20:00', 120], ['T2', '08:36', '19:00', 120], ['T3', '08:00', '18:24', 120], ['T4', '07:00', '17:24', 120]]);
+    expect(salva.turnosArquivados.map(t => t.id)).toEqual(antes.turnos.map(t => t.id));
+    expect(salva.dias[6]?.aberto).toBe(false);
+    expect(salva.setores.map(x => x.id)).toEqual(antes.setores.map(x => x.id));
+    expect(salva.feriados).toEqual(antes.feriados);
   });
 
   it('o supervisor lê a configuração do banco, muda turno e mínimo e salva com o histórico', async () => {

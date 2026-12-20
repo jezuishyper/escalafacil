@@ -8,7 +8,9 @@ import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, salvarConfig, type LojaComId } from '../dados/lojas.js';
 import { codigoAoMudarNome, conferirCodigos, normalizarCodigo } from '../loja/codigo-turno.js';
 import { aplicarAosDiasAbertos, horarioSugerido } from '../loja/horario-loja.js';
+import { lerAbaLoja, lerXlsxLoja, MAX_TURNOS, planejarConfig, type PlanoDaConfig } from '../loja/importar-config.js';
 import { configParaSalvar } from '../loja/salvar-config.js';
+import { lerCsv } from '../equipe/importacao.js';
 import { avisar, confirmar } from '../ui/avisos.js';
 import { ICONE, carregando, diaMes, esc, falhou, se } from '../ui/html.js';
 
@@ -18,6 +20,13 @@ const REGRAS: { v: RegraFeriado; rotulo: string; dica: string }[] = [
   { v: 'OPEN_NORMAL', rotulo: 'Dia normal', dica: 'A cidade ou a convenção não tratam como feriado para a loja.' },
 ];
 const novoId = (p: string) => `${p}_${Math.random().toString(36).slice(2, 8)}`;
+
+/** Importar a configuração por planilha (aba "Loja"): escolher o arquivo, ver a prévia, confirmar. */
+type ImportacaoDaConfig = { etapa: 'escolher' | 'lendo' | 'previa' | 'gravando'; arquivo: string; erros: string[]; plano: PlanoDaConfig | null };
+/** Texto do arquivo: CSV do Excel em português costuma vir em Windows-1252, não em UTF-8. */
+function decodificar(buf: ArrayBuffer): string {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return new TextDecoder('windows-1252').decode(buf); }
+}
 const copiar = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
 export function telaLoja(lojaId: string): Tela {
@@ -35,6 +44,7 @@ export function telaLoja(lojaId: string): Tela {
     /** "Mesmo horário todos os dias": o que a pessoa digitou (null = sugerir pelos dias abertos). */
     mesmo: null as { inicio: string; fim: string } | null,
     novoFeriado: { data: '', nome: '', abrangencia: 'MUNICIPAL' as FeriadoDaLoja['abrangencia'], regra: 'CLOSED' as RegraFeriado },
+    imp: null as ImportacaoDaConfig | null,
   };
   const pode = () => ['dono', 'supervisor'].includes(estado.membro?.papel ?? '') && lojaGravavel(s.loja);
   const sujo = () => !!s.rascunho && JSON.stringify(s.rascunho) !== JSON.stringify(s.salva);
@@ -75,6 +85,96 @@ export function telaLoja(lojaId: string): Tela {
       avisar('Configuração salva. Vale para rascunhos e próximas semanas. As que já foram publicadas ficam com os horários delas.');
     } catch (e) { avisar(mensagemDeErro(e)); }
     s.salvando = false; redesenhar();
+  }
+
+  // ---------- importar configuração ----------
+  async function lerArquivo(arquivo: File): Promise<void> {
+    const atual = s.salva;
+    const pacote = pacoteDeHoje();
+    if (!s.imp || !atual) return;
+    s.imp = { etapa: 'lendo', arquivo: arquivo.name, erros: [], plano: null };
+    redesenhar();
+    try {
+      if (!pacote) throw new Error('As regras de trabalho ainda estão carregando. Espere um pouco e escolha o arquivo de novo.');
+      if (arquivo.size > 5 * 1024 * 1024) throw new Error('O arquivo passa de 5 MB. Deixe só as abas Loja e Equipe e tente de novo.');
+      const buf = await arquivo.arrayBuffer();
+      const tabela = /\.(xlsx|xls|ods)$/i.test(arquivo.name) ? await lerXlsxLoja(buf) : lerCsv(decodificar(buf));
+      const lida = lerAbaLoja(tabela);
+      const r = lida.erros.length ? { plano: null, erros: lida.erros } : planejarConfig(atual, lida.lida, { pacote, equipe: s.equipe, novoId });
+      s.imp = { etapa: r.plano ? 'previa' : 'escolher', arquivo: arquivo.name, erros: r.erros, plano: r.plano };
+    } catch (e) {
+      s.imp = { etapa: 'escolher', arquivo: '', erros: [e instanceof Error && !('code' in e) ? e.message : 'Não deu para ler o arquivo. Salve como XLSX ou CSV e tente de novo.'], plano: null };
+    }
+    redesenhar();
+  }
+
+  async function gravarImportacao(): Promise<void> {
+    const imp = s.imp;
+    const antes = s.salva;
+    if (!imp?.plano || !antes || !pode()) return;
+    // Histórico de horários e turnos arquivados: o mesmo caminho do "Salvar mudanças" (loja/salvar-config.ts).
+    const nova = configParaSalvar(antes, imp.plano.nova, estado.hoje);
+    s.imp = { ...imp, etapa: 'gravando' };
+    redesenhar();
+    try {
+      await salvarConfig(org, lojaId, nova);
+      s.salva = nova; s.rascunho = copiar(nova); s.mudouFora = false; s.mesmo = null; s.problemas = [];
+      s.imp = null;
+      avisar('Configuração importada e salva. Vale para rascunhos e próximas semanas. As que já foram publicadas ficam com os horários delas.');
+    } catch (e) {
+      avisar(mensagemDeErro(e));
+      s.imp = { ...imp, etapa: 'previa' };
+    }
+    redesenhar();
+  }
+
+  function painelImportacao(imp: ImportacaoDaConfig): string {
+    const cab = `<div class="between"><h2 id="impTitulo">Importar configuração</h2><button type="button" class="link" data-acao="fechar-importacao">Fechar</button></div>`;
+    const erros = imp.erros.length ? `<div class="alert" role="alert"><b>Corrija na planilha e escolha o arquivo de novo${imp.arquivo ? ` (${esc(imp.arquivo)})` : ''}:</b><br>${imp.erros.map(esc).join('<br>')}</div>` : '';
+    if (imp.etapa === 'escolher' || imp.etapa === 'lendo' || !imp.plano) {
+      return `<section class="card pad stack" aria-labelledby="impTitulo">${cab}${erros}
+        <p class="text">Use a aba <b>Loja</b> da planilha modelo (tela Equipe &gt; Importar planilha &gt; Baixar modelo): horário de funcionamento, de 1 a ${MAX_TURNOS} turnos e os setores com o mínimo de pessoas.
+          Nada é gravado antes de você ver a prévia.</p>
+        <p class="text">Turnos e setores que já existem são reconhecidos pelo código ou pelo nome. Importar de novo nunca apaga turno nem setor com pessoas: o turno que sair vai para os arquivados, e o setor com pessoas fica.</p>
+        <div class="row">
+          <label class="btn main" for="arquivoConfig">${imp.etapa === 'lendo' ? 'Lendo...' : 'Escolher arquivo (XLSX ou CSV)'}</label>
+          <input id="arquivoConfig" type="file" class="sr" accept=".xlsx,.xls,.ods,.csv,text/csv" data-mudar="arquivo-config" ${se(imp.etapa === 'lendo', 'disabled')}/>
+        </div>
+      </section>`;
+    }
+    const p = imp.plano;
+    const lista = (itens: string[]) => (itens.length ? `<ul class="text">${itens.map(i => `<li>${i}</li>`).join('')}</ul>` : '<p class="muted">Sem mudança.</p>');
+    const pessoas = (n: number) => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`;
+    const horario = p.dias.length ? lista(p.dias.map(d => `<b>${esc(NOMES_DIAS_COMPLETOS[d.dia] ?? '')}:</b> ${esc(d.antes)} → ${esc(d.depois)}`)) : '<p class="muted">Sem mudança (ou a planilha não traz o horário).</p>';
+    const turnos = p.turnos ? lista(p.turnos.map(t => {
+      const n = `${esc(t.turno.nome)} (${esc(t.turno.codigo || '—')}) ${esc(t.turno.inicio)}–${esc(t.turno.fim)}, pausa ${t.turno.pausaMin} min`;
+      if (t.tipo === 'novo') return `<span class="tag ok">Novo</span> ${n}`;
+      if (t.tipo === 'igual') return `<span class="tag neutro">Igual</span> ${n}`;
+      if (t.tipo === 'arquivado') return `<span class="tag warn">Arquivado</span> ${n}${t.pessoas ? ` — ${pessoas(t.pessoas)} com este turno de costume: até você mudar na Equipe (ou importar a equipe), a montagem usa o 1º turno da loja para elas` : ''}`;
+      return `<span class="tag">${t.tipo === 'volta' ? 'Volta dos arquivados' : 'Alterado'}</span> ${n}${t.mudancas.length ? `: ${esc(t.mudancas.join('; '))}` : ''}`;
+    })) : '<p class="muted">A planilha não traz turnos: ficam como estão.</p>';
+    const setores = p.setores ? lista(p.setores.map(x => {
+      const n = `${esc(x.setor.nome)}, mínimo ${x.setor.minimo} ${x.setor.modoMinimo === 'turno' ? 'por turno' : 'por dia'}`;
+      if (x.tipo === 'novo') return `<span class="tag ok">Novo</span> ${n}`;
+      if (x.tipo === 'igual') return `<span class="tag neutro">Igual</span> ${n}`;
+      if (x.tipo === 'tirado') return `<span class="tag warn">Sai</span> ${esc(x.setor.nome)} (ninguém está nele)`;
+      if (x.tipo === 'mantido') return `<span class="tag">Fica</span> ${esc(x.setor.nome)} — não está na planilha, mas tem ${pessoas(x.pessoas)}: mude o setor delas na Equipe antes de tirar`;
+      return `<span class="tag">Alterado</span> ${n}: ${esc(x.mudancas.join('; '))}`;
+    })) : '<p class="muted">A planilha não traz setores: ficam como estão.</p>';
+    const modo = p.modo ? `<p class="text"><b>Mínimo de pessoas:</b> ${p.modo.antes === 'turnos' ? 'por turno' : 'por dia'} → ${p.modo.depois === 'turnos' ? 'por turno (algum setor conta por turno)' : 'por dia'}.</p>` : '';
+    return `<section class="card pad stack" aria-labelledby="impTitulo">${cab}
+      <p class="muted">Arquivo: ${esc(imp.arquivo)}</p>
+      ${p.nada ? '<div class="alert" role="status">A planilha é igual à configuração de hoje: nada para gravar.</div>' : ''}
+      <h3>Horário de funcionamento</h3>${horario}
+      <h3>Turnos</h3>${turnos}
+      <h3>Setores e mínimos</h3>${setores}
+      ${modo}
+      <p class="muted">Feriados e regras de trabalho não mudam. As semanas já publicadas ficam com os horários delas.</p>
+      <div class="row">
+        <button type="button" class="btn main" data-acao="gravar-config" ${se(p.nada || imp.etapa === 'gravando', 'disabled')}>${imp.etapa === 'gravando' ? 'Gravando...' : 'Confirmar e gravar'}</button>
+        <button type="button" class="btn bare" data-acao="importar-config">Escolher outro arquivo</button>
+      </div>
+    </section>`;
   }
 
   // ---------- desenho ----------
@@ -213,9 +313,11 @@ export function telaLoja(lojaId: string): Tela {
         </div>
         ${!lojaGravavel(l) ? '<div class="alert" role="status">Com a assinatura fora do ar, a configuração fica só para consulta.</div>' : ''}
         ${s.mudouFora && sujo() ? '<div class="alert" role="status">Outra pessoa salvou a configuração enquanto você editava. Se você salvar, a sua versão fica valendo.</div>' : ''}
+        ${pode() && !s.imp ? '<div class="row"><button type="button" class="btn" data-acao="importar-config">Importar configuração</button></div>' : ''}
+        ${s.imp ? painelImportacao(s.imp) : ''}
         ${s.problemas.length ? `<div class="alert" role="alert"><b>Antes de salvar:</b><br>${s.problemas.map(esc).join('<br>')}</div>` : ''}
-        ${horario(c)}${turnos(c)}${setores(c)}${feriados(c)}${regras(c)}
-        ${pode() ? (sujo() || s.salvando ? `<div class="barra-salvar" role="region" aria-label="Mudanças não salvas">
+        ${s.imp ? '' : `${horario(c)}${turnos(c)}${setores(c)}${feriados(c)}${regras(c)}`}
+        ${pode() && !s.imp ? (sujo() || s.salvando ? `<div class="barra-salvar" role="region" aria-label="Mudanças não salvas">
           <span>Há mudanças não salvas.</span>
           <div class="row"><button type="button" class="btn bare" data-acao="desfazer" ${se(s.salvando, 'disabled')}>Desfazer</button>
           <button type="button" class="btn lima" data-acao="salvar" ${se(s.salvando, 'disabled')}>${s.salvando ? 'Salvando...' : 'Salvar mudanças'}</button></div>
@@ -319,6 +421,15 @@ export function telaLoja(lojaId: string): Tela {
       antecipar: el => mexer(c => { c.anteciparFase40h = (el as HTMLInputElement).checked; }),
       desfazer: () => { s.rascunho = s.salva ? copiar(s.salva) : null; s.problemas = []; s.mudouFora = false; s.mesmo = null; redesenhar(); },
       salvar: () => salvar(),
+      'importar-config': () => {
+        if (!pode()) return;
+        if (sujo()) { avisar('Salve ou desfaça as mudanças da tela antes de importar a configuração.'); return; }
+        s.imp = { etapa: 'escolher', arquivo: '', erros: [], plano: null };
+        redesenhar();
+      },
+      'arquivo-config': el => { const a = (el as HTMLInputElement).files?.[0]; if (a) void lerArquivo(a); },
+      'gravar-config': () => gravarImportacao(),
+      'fechar-importacao': () => { s.imp = null; redesenhar(); },
     },
   };
 }

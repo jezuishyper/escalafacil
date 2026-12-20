@@ -16,7 +16,7 @@ O resto do contexto fica em módulos, que entram sozinhos quando a sessão abre 
 | `.claude/rules/servidor.md` | `functions/` | o que só o servidor grava, PDFs e links, admin, assinaturas |
 | `.claude/rules/scripts-e-ambientes.md` | `scripts/`, `firebase.json`, `.firebaserc` | dev, prod e emulador, sementes, manutenção, publicação |
 
-Fora dos módulos: `docs/estado-atual.md` (lido no início da sessão, como dito acima) e os relatórios das etapas em `docs/`.
+Fora dos módulos: `docs/estado-atual.md` (lido no início da sessão, como dito acima), os relatórios das etapas em `docs/` e os resumos de cada tarefa em `docs/resumos/` (ver "Ao terminar qualquer alteração").
 Se criar ou mudar um módulo, atualize esta tabela no mesmo commit. Um módulo só carrega pelos caminhos do campo `paths` dele.
 
 ## O que é
@@ -43,6 +43,8 @@ Primeiro cliente (piloto): 5 supermercados e 2 delicatessens em 2 cidades, ~300 
 5. Commit na branch, envie a branch, abra o PR e confira o CI.
 6. Relatório: o que mudou (`arquivo:linha`), totais dos testes, o que ficou **não testado**, decisões tomadas sem perguntar, efeitos colaterais e pendências.
 7. Juntar PR, criar tag e publicar continuam só com o pedido do Jezuis (regras acima).
+
+**Resumo em TXT, sempre** (pedido do Jezuis, 20/12/2026): logo depois de fazer **qualquer** coisa (código, publicação, teste, conferência, até só leitura), escreva `docs/resumos/AAAA-MM-DD-assunto.txt`, em português e texto puro, com TUDO bem especificado: o pedido; o que foi feito, passo a passo (comandos, ambiente, branch, hashes, tags); os resultados com números (testes, funções, conferências); os arquivos mudados; os prints e onde estão; o que **não** foi testado; as decisões tomadas sem perguntar; as pendências e o próximo passo. Nunca senha, token, chave, CPF ou telefone. O TXT entra no commit da branch junto com o contexto e é entregue ao Jezuis no fim da resposta.
 
 Mudou tela: depois da publicação autorizada no dev, teste no app e guarde prints. Mexeu em dados: simule primeiro e só aplique com a autorização do Jezuis.
 
@@ -131,4 +133,4 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 10. Ao ler a configuração do Auth ou de qualquer serviço (dev ou prod), peça **só os campos necessários**: `fields=` na leitura (ex.: `.../config?fields=mfa,authorizedDomains,client.permissions`) e `updateMask=` na gravação. **Nunca mostre** `hashConfig`, `signerKey`, `saltSeparator`, chave de API, token, senha ou qualquer segredo, nem na saída de um comando: filtre antes de imprimir.
 
 ## Andamento
-Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). No prod desde 18/12/2026 como **`etapa-7.1`** (a Etapa 7 com a auditoria antes do prod, os feriados de PE e Gravatá e o e-mail de suporte). Histórico das etapas, ambientes, PRs, pendências e decisões: `docs/estado-atual.md`.
+Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). No prod desde 20/12/2026 como **`etapa-7.3`** (a `etapa-7.1` de 18/12, com a auditoria antes do prod, os feriados de PE e Gravatá e o e-mail de suporte; mais o código do turno e o "Mesmo horário todos os dias", `etapa-7.2`; e a correção da digitação nos formulários, #42). Histórico das etapas, ambientes, PRs, pendências e decisões: `docs/estado-atual.md`.

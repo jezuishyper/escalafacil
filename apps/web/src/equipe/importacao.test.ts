@@ -3,7 +3,7 @@ import type { ConfigLoja } from '@escalafacil/tipos';
 import * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
 import {
-  ehLinhaDeExemplo, formatarCpf, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, modeloCsv, planejar, type Existente, type GravacaoDePessoa,
+  acharTurno, ehLinhaDeExemplo, formatarCpf, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, modeloCsv, planejar, type Existente, type GravacaoDePessoa,
 } from './importacao.js';
 import { EXEMPLO, TITULOS, planilhaModelo } from './modelo-planilha.js';
 import { readFileSync } from 'node:fs';
@@ -251,7 +251,7 @@ describe('relatório de erros por linha', () => {
     expect(r.erros).toEqual([
       { linha: 2, mensagem: 'CPF inválido: confira os números.' },
       { linha: 3, mensagem: 'Falta o nome.' },
-      { linha: 4, mensagem: 'Falta a função (ela ajuda a reconhecer a pessoa quando não há CPF). O setor "Padaria" não existe nesta loja. Setores: Caixa, Açougue. O turno "Noite" não existe nesta loja. Turnos: Manhã, Tarde. Sexo "X" não reconhecido. Use M, F ou deixe em branco.' },
+      { linha: 4, mensagem: 'Falta a função (ela ajuda a reconhecer a pessoa quando não há CPF). O setor "Padaria" não existe nesta loja. Setores: Caixa, Açougue. O turno "Noite" não existe nesta loja. Turnos: Manhã (M), Tarde (T). Sexo "X" não reconhecido. Use M, F ou deixe em branco.' },
       { linha: 7, mensagem: 'Repetida: mesmo nome e função da linha 6.' },
       { linha: 9, mensagem: 'CPF repetido: já está na linha 8.' },
     ]);
@@ -320,5 +320,55 @@ describe('atualizar pela planilha grava campo por campo', () => {
     const dados = gravacoesDaImportacao(p, banco, {}).gravacoes[0]?.dados ?? {};
     expect(Object.keys(dados).sort()).toEqual(['ativo', 'consentimentoWhatsApp', 'funcao', 'historicoLojas', 'nome', 'setor', 'sexo', 'turnoPadrao']);
     expect(Object.values(dados)).not.toContain(undefined);
+  });
+});
+
+describe('turno da planilha: pelo código, pelo nome, ou recusado quando é ambíguo', () => {
+  // Os 4 turnos de uma loja real: T3 e T4 começam com a mesma letra no nome ("Tarde ...").
+  const turnos: ConfigLoja['turnos'] = [
+    { id: 't1', nome: 'Manhã longa', codigo: 'T1', inicio: '09:36', fim: '20:00', pausaMin: 120 },
+    { id: 't2', nome: 'Meio', codigo: 'T2', inicio: '08:36', fim: '19:00', pausaMin: 120 },
+    { id: 't3', nome: 'Tarde', codigo: 'T3', inicio: '08:00', fim: '18:24', pausaMin: 120 },
+    { id: 't4', nome: 'Tarde cedo', codigo: 'T4', inicio: '07:00', fim: '17:24', pausaMin: 120 },
+    { id: 'x', nome: 'T1', codigo: 'X', inicio: '07:00', fim: '15:24', pausaMin: 60 },
+  ];
+  const cfg: Pick<ConfigLoja, 'setores' | 'turnos'> = { setores: [{ id: 'cx', nome: 'Caixa', minimo: 1, modoMinimo: 'dia' }], turnos };
+
+  it('acha pelo código exato, sem diferença de maiúsculas', () => {
+    expect(acharTurno('T3', turnos)).toEqual({ turno: turnos[2] });
+    expect(acharTurno(' t4 ', turnos)).toEqual({ turno: turnos[3] });
+  });
+
+  it('acha pelo nome quando não é código de nenhum turno', () => {
+    expect(acharTurno('tarde cedo', turnos)).toEqual({ turno: turnos[3] });
+    expect(acharTurno('Tarde', turnos)).toEqual({ turno: turnos[2] });
+  });
+
+  it('recusa o texto que serve para dois turnos, listando nome e código', () => {
+    // "T1" é o código de "Manhã longa" e o nome do turno de código X.
+    expect(acharTurno('T1', turnos)).toEqual({
+      problema: 'O turno "T1" serve para mais de um turno desta loja: Manhã longa (T1), T1 (X). Escreva o código de um deles.',
+    });
+  });
+
+  it('turno que não existe lista os turnos com o código', () => {
+    expect(acharTurno('Noite', turnos)).toEqual({
+      problema: 'O turno "Noite" não existe nesta loja. Turnos: Manhã longa (T1), Meio (T2), Tarde (T3), Tarde cedo (T4), T1 (X).',
+    });
+  });
+
+  it('na importação: código vira o turno da pessoa e a linha ambígua é recusada', () => {
+    const r = interpretar(lerCsv([
+      'Nome;Função;Setor;Turno',
+      'Ana;Caixa;Caixa;T4',
+      'Bia;Caixa;Caixa;tarde',
+      'Caio;Caixa;Caixa;T1',
+    ].join('\n')), cfg);
+    expect(r.linhas.map(l => [l.nome, l.turnoPadrao])).toEqual([['Ana', 't4'], ['Bia', 't3']]);
+    expect(r.erros).toEqual([{ linha: 4, mensagem: 'O turno "T1" serve para mais de um turno desta loja: Manhã longa (T1), T1 (X). Escreva o código de um deles.' }]);
+  });
+
+  it('o modelo CSV traz o código do primeiro turno no exemplo', () => {
+    expect(modeloCsv(cfg).split('\r\n')[1]).toContain(';Caixa;T1;');
   });
 });

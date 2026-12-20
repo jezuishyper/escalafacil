@@ -3,7 +3,7 @@
 // Reconhece a pessoa pelo CPF; sem CPF, por nome + função. Se houver mais de uma pessoa possível,
 // não junta sozinho: a prévia pergunta.
 import { cpfValido, MENSAGEM_CPF_INVALIDO, normalizarCpf } from '@escalafacil/motor';
-import type { Colaborador, ConfigLoja, Sexo } from '@escalafacil/tipos';
+import type { Colaborador, ConfigLoja, Sexo, Turno } from '@escalafacil/tipos';
 import { semVazios } from '../dados/campos.js';
 
 export type Existente = { id: string; dados: Colaborador; cpf?: string; telefone?: string };
@@ -24,6 +24,23 @@ export type ErroDeLinha = { linha: number; mensagem: string };
 export const normalizar = (s: string): string =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const soDigitos = (s: string) => s.replace(/\D/g, '');
+
+const nomeECodigo = (t: Pick<Turno, 'nome' | 'codigo'>) => (t.codigo ? `${t.nome} (${t.codigo})` : t.nome);
+
+/**
+ * Turno escrito na planilha: primeiro pelo código exato, depois pelo nome (ou o id). Se o texto servir
+ * para dois turnos (ex.: o código de um e o nome de outro), a linha é recusada: o sistema não escolhe sozinho.
+ */
+export function acharTurno(texto: string, turnos: Turno[]): { turno: Turno } | { problema: string } {
+  const v = normalizar(texto);
+  const porCodigo = turnos.filter(t => t.codigo && normalizar(t.codigo) === v);
+  const porNome = turnos.filter(t => normalizar(t.nome) === v || t.id === texto.trim());
+  const achados = [...new Set([...porCodigo, ...porNome])];
+  const [unico] = achados;
+  if (unico && achados.length === 1) return { turno: unico };
+  if (achados.length > 1) return { problema: `O turno "${texto}" serve para mais de um turno desta loja: ${achados.map(nomeECodigo).join(', ')}. Escreva o código de um deles.` };
+  return { problema: `O turno "${texto}" não existe nesta loja. Turnos: ${turnos.map(nomeECodigo).join(', ') || 'nenhum'}.` };
+}
 
 export const formatarCpf = (cpf: string): string => cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
 
@@ -91,7 +108,6 @@ export function interpretar(tabela: string[][], config: Pick<ConfigLoja, 'setore
 
   const setores = config.setores;
   const achaSetor = (v: string) => setores.find(s => normalizar(s.nome) === normalizar(v) || s.id === v);
-  const achaTurno = (v: string) => config.turnos.find(t => normalizar(t.nome) === normalizar(v) || normalizar(t.codigo) === normalizar(v) || t.id === v);
   const linhas: LinhaLida[] = [];
   const erros: ErroDeLinha[] = [];
   const porCpf = new Map<string, number>();
@@ -122,9 +138,9 @@ export function interpretar(tabela: string[][], config: Pick<ConfigLoja, 'setore
     let turnoPadrao = config.turnos[0]?.id ?? '';
     const turnoTexto = v('turno');
     if (turnoTexto) {
-      const t = achaTurno(turnoTexto);
-      if (t) turnoPadrao = t.id;
-      else problemas.push(`O turno "${turnoTexto}" não existe nesta loja. Turnos: ${config.turnos.map(x => x.nome).join(', ') || 'nenhum'}.`);
+      const r = acharTurno(turnoTexto, config.turnos);
+      if ('turno' in r) turnoPadrao = r.turno.id;
+      else problemas.push(r.problema);
     }
 
     const sexoTexto = normalizar(v('sexo'));
@@ -267,6 +283,6 @@ export const ehLinhaDeExemplo = (nome: string): boolean => normalizar(nome).star
 /** Modelo para baixar: os títulos que a importação entende e uma linha de exemplo, que a importação recusa. */
 export function modeloCsv(config: Pick<ConfigLoja, 'setores' | 'turnos'>): string {
   const setor = config.setores[0]?.nome ?? 'Caixa';
-  const turno = config.turnos[0]?.nome ?? '';
+  const turno = config.turnos[0]?.codigo || config.turnos[0]?.nome || '';
   return `\uFEFFNome;Função;Setor;Turno;Sexo;Telefone;CPF\r\nEXEMPLO (apague esta linha) Maria da Silva;Operadora de caixa;${setor};${turno};F;(81) 90000-0001;000.000.000-00\r\n`;
 }

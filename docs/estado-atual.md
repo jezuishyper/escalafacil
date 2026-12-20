@@ -1,4 +1,4 @@
-Última atualização: 8241582
+Última atualização: c47d134
 
 # Estado atual do EscalaFácil
 
@@ -105,6 +105,9 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 
    Detalhes de férias e feriados em `.claude/rules/lei-e-motor.md`.
 7. Etapa 8 (pagamento pelo Asaas): lugar reservado em `functions/src/asaas.ts`.
+8. **Turnos e horário da loja** (pedido do Jezuis em 19/12/2026, branch `turnos-codigo-horario`, PR aberto, sem juntar): **A** código curto próprio do turno (até 3 letras ou números, sugerido pelo nome, editável, único na loja; a planilha acha o turno pelo código e depois pelo nome, e recusa o texto que sirva para dois turnos) e **C** "Mesmo horário todos os dias" na tela Loja, feitos. Depois de juntar: publicar no dev e testar numa loja de ensaio (os 4 turnos T1 a T4 com 120 min de pausa, dois com a mesma letra no nome; mesmo horário e domingo fechado; planilha pelo código), com prints, e **parar antes do prod**. Ficam para depois:
+   - **B1. Hora da pausa:** guardar a saída e a volta da pausa (campo opcional `pausaInicio` no turno, com `pausaMin` calculado), para o PDF, as legendas e a Equipe mostrarem "09:36–13:00 / 15:00–20:00". O motor segue lendo só `pausaMin` (8h24, 42h e o descanso entre jornadas não mudam). Cerca de 8 arquivos (tipos, motor, tela Loja, `functions/src/modelos/modelo.ts`, Escala, Equipe, Coberturas e testes), sem mudança nas regras do banco. Hoje os 4 turnos já funcionam como início, fim e 120 min de pausa (no limite da CLT sem acordo, `scripts/sementes/regras.ts`).
+   - **B2. Mínimo por turno com turnos diferentes por setor:** no modo "por turno", o setor precisa de gente em todos os turnos do dia (`packages/motor/src/visao.ts`, `montagem.ts`), o que acusa falta em turnos que o setor não usa. Proposta: contar só os turnos que alguém do setor tem como turno fixo. Mexe no motor, com testes. Até lá, lojas com turnos diferentes por setor usam "Mínimo por dia".
 
 ## Etapas fechadas
 - **Etapa 7, painel do admin da plataforma** (17/12/2026, tag `etapa-7`, `b631c7d`; só no dev). Relatório: `docs/etapa-7/relatorio.md`. Detalhes em `.claude/rules/servidor.md`.
@@ -164,3 +167,4 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 | 18/12/2026 | Documento de termos de uso, acordo LGPD e cobrança criado para o advogado revisar | Termos e acordo completos antes da 1ª cobrança (seção "Piloto real") | Informado pelo Jezuis; arquivo fora do repositório |
 | 18/12/2026 | Empresa de nome errado do prod (`SOlFn2g1GwHYoxgYBdrM`) apagada, para ser criada de novo no domingo | Não há tela para renomear empresa nem loja, e nada tinha sido importado | Autorização do Jezuis |
 | 18/12/2026 | Proteção contra exclusão do banco do prod ligada, sem a recuperação de qualquer momento (PITR) | Impede apagar o banco por engano; o PITR tem custo e fica opcional (seguem os backups diário, de 7 dias, e semanal, de domingo, de 98 dias) | Autorização do Jezuis, passo 9 do `docs/piloto/roteiro-prod-sabado.md` |
+| 19/12/2026 | Turno com código curto próprio (até 3 letras ou números, único na loja), separado do nome; "Mesmo horário todos os dias" na tela Loja sem mudar os dados; hora da pausa (B1) e mínimo por turno por setor (B2) depois | Loja real com 4 turnos (T1 a T4, 120 min de pausa) e nomes com a mesma letra; o prod ainda sem empresa, então nada a migrar | Pedido do Jezuis; branch `turnos-codigo-horario` (`66cf0cb`, `c47d134`) |

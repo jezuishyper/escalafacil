@@ -11,6 +11,7 @@ Manter a identidade do legado: cores `--pine #063729`, `--pine2 #0E4636`, `--lim
 - Mobile first. Toda tela com estados vazio, carregando, erro e sucesso. Textos simples, sem jargão.
 - O Escaleto **explica**; quem decide se algo está certo é o motor. A IA (fase 2) nunca grava sozinha.
 - App web com todas as telas: Escala (grade por setor, Escaleto, montar, corrigir com antes e depois, publicar, reabrir), Equipe (cadastro, CPF à parte, importação CSV/XLSX), Loja (horários, turnos, setores e mínimos, feriados), Empresa (pessoas e acessos por convite, lojas, modo de equipe, grupos), Coberturas, Férias, Histórico e Painel do dono. Mobile first.
+- Tela Loja: cada turno tem um **código** curto próprio (até 3 letras ou números, único na loja), separado do nome: sugerido pelo nome enquanto não é editado e conferido antes de salvar (`src/loja/codigo-turno.ts`). Aparece nos quadradinhos da escala e a importação acha o turno primeiro pelo código, depois pelo nome; texto que serve para dois turnos recusa a linha (`acharTurno` em `src/equipe/importacao.ts`). O horário de funcionamento tem "Mesmo horário todos os dias", que preenche os dias abertos (`src/loja/horario-loja.ts`); os dados continuam os 7 dias de `dias`.
 - Semana publicada guarda o retrato da configuração e não muda mais. Reabrir mantém os horários guardados; atualizar para os de hoje é um botão à parte, com prévia.
 
 ## Gravações do app

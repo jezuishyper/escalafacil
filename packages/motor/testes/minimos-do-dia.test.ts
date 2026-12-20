@@ -2,7 +2,7 @@
 // especial (ConfigLoja.datasEspeciais). Prioridade: data especial > dia da semana > mínimo normal.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { datasEspeciaisValidas, diasDaSemana, faltasDaSemana, minimoDoDia, montarSemana, validarSemana, type Celula, type ConfigLoja, type EntradaMotor, type Setor } from '../src/index.js';
+import { datasEspeciaisValidas, diasDaSemana, faltasDaSemana, minimoDoDia, montarSemana, validarSemana, type Celula, type ConfigLoja, type DataEspecial, type EntradaMotor, type Setor } from '../src/index.js';
 import { CENARIOS } from './caracterizacao/cenarios.js';
 import { executarNoMotor } from './caracterizacao/motor-novo.js';
 import { PACOTE_FASE1 } from './caracterizacao/pacotes.js';
@@ -140,7 +140,7 @@ describe('dado fora do formato no banco: tratado como sem mínimo próprio, sem 
   const com = (o: { setor?: unknown; datas?: unknown }, n = 3, s: EntradaMotor['semana'] = semana) => {
     const e = entrada({ minimo: 2 }, undefined, n, { semana: s });
     const setores = e.loja.setores.map(x => ('setor' in o ? { ...x, minimoPorDia: o.setor } : x)) as Setor[];
-    return { ...e, loja: { ...e.loja, setores, ...('datas' in o ? { datasEspeciais: o.datas as ConfigLoja['datasEspeciais'] } : {}) } };
+    return { ...e, loja: { ...e.loja, setores, ...('datas' in o ? { datasEspeciais: o.datas as DataEspecial[] } : {}) } } as EntradaMotor;
   };
   const tudo = (e: EntradaMotor) => {
     const m = montarSemana({ ...e, semana: {} });

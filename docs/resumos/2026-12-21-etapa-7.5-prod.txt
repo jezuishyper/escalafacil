@@ -1,0 +1,105 @@
+ETAPA 7.5 NO PROD — MÍNIMOS DE SETOR EM DIAS ATÍPICOS (#46) E SEMANA PUBLICADA COM AS DATAS GUARDADAS (#47)
+20/12/2026 23h58 a 21/12/2026 00h17 de Brasília
+
+O PEDIDO
+- #47 juntado; "7.4 = 7.5 nos mesmos dados" vale como idêntica; "não tem ninguém usando o sistema, pode
+  prosseguir" (desfaz o "fica para quinta").
+- Dev com o #47 (semana publicada antes da 7.5 sem "Véspera de Natal" e sem falta nova; reabrir, prévia da
+  configuração de hoje; publicar e PDF; prints). Simulação do Santana com sha256 idênticos (regra de parada).
+  sha256 do Santana antes, tag etapa-7.5, prod, conferir.sh, sha256 depois. Comando de volta para a 7.4.
+- Não configurar nada no Santana nem mexer nos rascunhos dele. Sem dados pessoais.
+
+======================================================================
+1. MAIN
+======================================================================
+- main local = GitHub = 4a779d8 (merge do #47).
+
+======================================================================
+2. DEV (PUBLICADO E TESTADO)
+======================================================================
+- deploy.sh dev da main 4a779d8 (etapa-7.4-16-g4a779d8): bateria motor 214, servidor 191, app 183,
+  scripts 64, regras 141; "ok: tudo certo em escalafacil-dev-44012".
+- Loja Ensaio B (conta de ensaio), prints em C:\Users\jezui\Documents\prints-etapa-7.5-dev:
+  a) Semana de 21/12, publicada antes da 7.5: cabeçalho "Seg 21 | Ter 22 | Qua 23 | Qui 24 | Sex 25 Natal
+     loja fechada | ..." — SEM "Véspera de Natal". Faltas: só a que já existia (Geral na segunda); nenhuma
+     falta nova. (computador-retrato-publicada-21-12.png)
+  b) Reabrir (motivo "Teste da etapa 7.5: usar a configuração de hoje"): continua sem a data; aparece
+     "Esta semana usa os horários de quando foi publicada. A loja mudou depois." (computador-retrato-reaberta.png)
+  c) "Atualizar para os turnos de hoje": a prévia lista turnos, horários, contagem do mínimo,
+     "Setor Geral: 1 por dia -> 2 por dia (Sáb 3)", "Setor Caixa: não existia -> 1 por dia (Sáb 3)" e
+     "Data especial 24/12: não existia -> Véspera de Natal: Caixa 4". Confirmado: o cabeçalho passou a mostrar
+     "Qui 24 Véspera de Natal". A semana ficou em rascunho, com 9 faltas (os turnos dela não existem mais na
+     configuração de hoje). (computador-retrato-previa-config-de-hoje.png, computador-retrato-atualizada.png)
+  d) Publicar a semana de 28/12: janela com 2 pontos de atenção (falta no Geral no sábado e no Caixa na
+     quinta), publicada v1, PDF da loja baixado ("Escala Loja Ensaio B 28-12-2026 v1.pdf", 4.240 bytes,
+     começa com %PDF-). No banco: a publicação guardou só a data da semana (31/12); as publicadas antes
+     continuam sem o campo. (computador-publicar-publicada.png)
+  e) Nenhum erro de página.
+
+======================================================================
+3. SIMULAÇÃO DO SANTANA, SEMANA DE 28/12 (SÓ LEITURA) — REGRA DE PARADA
+======================================================================
+- Motor da etapa-7.4 (compilado da tag numa cópia separada, já apagada) e motor da main 4a779d8:
+  os dois com sha256 IDÊNTICOS aos de 20/12:
+    linhas    24170e9fe51f1e17603856ce07cd3cc82be81dadfd7672eb50c20d668bd17f62
+    faltas    4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+    problemas 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+    resumo    3c7a7797e6392b62b6e63cfc8f798136219e04fe6b953e513575b0ee4b21a353
+  0 problemas, 0 alertas, 0 faltas; 13/20/18/15/0/13/9 por dia. Passou.
+
+======================================================================
+4. PROD
+======================================================================
+- Backup: o manual de 20/12, 20:31 de Brasília (gs://escalafacil-prod-83fed-backups/manual-2026-12-20-antes-etapa-7.5,
+  121 documentos). O Santana não mudou entre esse backup e o deploy (impressões iguais), então não fiz outro.
+- sha256 do Santana ANTES (logo antes do deploy, 00:05): 114 documentos; iguais aos de 20:30.
+- Tag: etapa-7.5 (anotada) em 4a779d8, enviada ao GitHub (objeto 7a93e28, aponta para 4a779d8).
+- bash scripts/producao/deploy.sh prod --confirmo-producao, de 00:08:38 a 00:15:48 de Brasília:
+  "versão etapa-7.5"; bateria motor 214, servidor 191, app 183, scripts 64, regras 141; Deploy complete.
+- conferir.sh: abre (200), configuração aponta para escalafacil-prod-83fed, CSP, HSTS, link falso recusado
+  (403), backup diário e semanal agendados, "tudo certo"; nenhum FALHOU.
+- Conferências:
+  - funções: 33 ACTIVE;
+  - site: release "EscalaFácil etapa-7.5" (00:15:38 UTC de 21/12), a anterior era "EscalaFácil etapa-7.4";
+  - regras lidas do prod: Firestore sha256 f53f301aba12cd5e = main (com datasEspeciais); Storage
+    5d7202fea5d923f4 = main;
+  - índices: 5 READY.
+- sha256 do Santana DEPOIS (00:17): 114 documentos, 0 diferentes, 0 novos, 0 apagados. O deploy não mudou
+  nenhum documento do Santana. 22 pessoas ativas.
+- Nada configurado no Santana; rascunhos dele não foram tocados.
+
+======================================================================
+5. VOLTA PARA A 7.4 (SE PRECISAR)
+======================================================================
+- Comando (numa cópia separada; não mexe na main do GitHub, não cria nem move tag):
+    cd C:\Users\jezui\Documents
+    git clone https://github.com/jezuishyper/escalafacil.git escalafacil-volta
+    cd escalafacil-volta
+    git checkout -B main etapa-7.4
+    npm ci
+    bash scripts/producao/deploy.sh prod --confirmo-producao
+  O deploy.sh exige branch main, commit com tag (etapa-7.4 = e74b97f) e árvore limpa: os três valem nessa cópia.
+- Provado no emulador em 20/12 (regras e tela Loja da 7.4): configuração com datasEspeciais e minimoPorDia
+  salva sem erro pelo supervisor e pelo dono; datasEspeciais sai no primeiro Salvar e minimoPorDia fica
+  (a 7.4 ignora). Dados: não precisa restaurar; se precisar, o backup do item 4.
+
+======================================================================
+6. NÃO TESTADO
+======================================================================
+- No prod, nada pelo app (é o seu teste com o login do dono).
+- O comando de volta não foi executado (só provado no emulador).
+- Prints de celular desta rodada: não tirei (os de celular da rodada anterior continuam valendo).
+
+======================================================================
+7. DECISÕES SEM PERGUNTAR
+======================================================================
+- Sem backup novo antes do deploy: o de 20:31 tem o Santana igual ao de agora (impressões iguais).
+- No dev, deixei a semana de 21/12 da Loja Ensaio B reaberta e atualizada (rascunho v2) e a de 28/12 publicada.
+
+======================================================================
+8. PENDÊNCIAS
+======================================================================
+- Você: testar a etapa-7.5 no prod (tela Loja: mínimo por dia e datas especiais; importação; montagem).
+- Juntar o PR #48 (estado, CLAUDE.md e este resumo).
+- Continuam: sobrenome do par de nomes iguais no Santana; quinta 24/12, folguista escalado pelo painel do
+  dia perguntar o setor; abrir o modelo no Google Planilhas.

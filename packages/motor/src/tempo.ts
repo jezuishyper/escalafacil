@@ -31,6 +31,30 @@ export function intervalo(inicio: string, fim: string): [number, number] {
   return [a, b <= a ? b + 1440 : b];
 }
 
+type TurnoComPausa = Pick<Turno, 'inicio' | 'fim' | 'pausaMin' | 'pausaInicio'>;
+
+/**
+ * Saída e volta da pausa, quando o turno tem a hora da pausa e ela cabe inteira dentro do turno
+ * (depois da entrada e antes da saída). Hora fora do formato, pausa zero ou fora do turno: null
+ * (o turno aparece só com a entrada e a saída, como antes).
+ */
+export function horaDaPausa(t: TurnoComPausa | null | undefined): { saida: string; volta: string } | null {
+  if (!t?.pausaInicio || !/^([01]\d|2[0-3]):[0-5]\d$/.test(t.pausaInicio)) return null;
+  const pausa = Math.max(0, Number(t.pausaMin) || 0);
+  if (!pausa) return null;
+  const [de, ate] = intervalo(t.inicio, t.fim);
+  let saida = paraMinutos(t.pausaInicio);
+  if (saida < de) saida += 1440;
+  if (saida <= de || saida + pausa >= ate) return null;
+  return { saida: paraHorario(saida), volta: paraHorario(saida + pausa) };
+}
+
+/** Os trechos de trabalho do turno: dois com a hora da pausa ([entrada, saída], [volta, fim]), um sem ela. */
+export function trechosDoTurno(t: TurnoComPausa): [string, string][] {
+  const p = horaDaPausa(t);
+  return p ? [[t.inicio, p.saida], [p.volta, t.fim]] : [[t.inicio, t.fim]];
+}
+
 /** Minutos de trabalho do turno (sem a pausa). */
 export function minutosLiquidos(turno: Pick<Turno, 'inicio' | 'fim' | 'pausaMin'> | null | undefined): number {
   if (!turno) return 0;

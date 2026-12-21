@@ -30,6 +30,11 @@ export type Turno = {
   inicio: string; // "HH:MM"
   fim: string; // "HH:MM"; menor ou igual ao início = termina no dia seguinte
   pausaMin: number;
+  /**
+   * Hora da saída para a pausa ("HH:MM"), opcional: a volta é a saída + `pausaMin`. Só para mostrar
+   * (PDF, legendas, Equipe); as contas da lei usam só `pausaMin`.
+   */
+  pausaInicio?: string;
   /** Turno de origem, quando este é uma versão nova de um turno já usado. */
   base?: string;
 };

@@ -48,6 +48,7 @@ const { observarCoberturas } = await import('../../apps/web/src/dados/coberturas
 const { observarConfig, salvarConfig } = await import('../../apps/web/src/dados/lojas.js');
 const { CAMPOS_DO_CADASTRO, cadastroParaGravar } = await import('../../apps/web/src/equipe/cadastro.js');
 const { linhaNova } = await import('../../apps/web/src/escala/gravacoes.js');
+const { trocasParaOCadastro } = await import('../../apps/web/src/escala/turno-do-cadastro.js');
 const { CAMPOS_DA_CONFIG, configParaSalvar } = await import('../../apps/web/src/loja/salvar-config.js');
 const { gravacoesDaImportacao, planejar } = await import('../../apps/web/src/equipe/importacao.js');
 const { lerAbaLoja, planejarConfig } = await import('../../apps/web/src/loja/importar-config.js');
@@ -294,6 +295,35 @@ describe('Escala: editar e republicar', () => {
     expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/linhas/ana`)).toEqual({ dias: novos, ausencias: [], versao: 2, atualizadoPor: 'g1' });
     expect(await funcoesDoApp.publicarSemana(ORG, L1, SEMANA)).toMatchObject({ publicacaoId: `${SEMANA}_v2` });
     expect((await lerNoBanco(`orgs/${ORG}/lojas/${L1}/publicacoes/${SEMANA}_v2`))?.linhas.ana).toEqual(novos);
+  });
+});
+
+describe('Escala: usar o turno do cadastro (semana reaberta)', () => {
+  it('troca só o turno dos dias não mudados à mão; o banco aceita a linha e a publicação passa', async () => {
+    const turnos = [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 }, { id: 't2', nome: 'T2', codigo: 'T2', inicio: '08:00', fim: '16:20', pausaMin: 60 }];
+    const cfg = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`);
+    await db.doc(`orgs/${ORG}/lojas/${L1}/config/atual`).update({ turnos: [...(cfg?.turnos ?? []).filter((t: { id: string }) => t.id !== 't2'), turnos[1]] });
+    await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
+    const manual = { ...T(), manual: true };
+    await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/linhas/ana`).set({ dias: [manual, T(), T(), T(), T(), F, F], ausencias: [], versao: 1, atualizadoPor: 'g1' });
+    await entrar('g1');
+    expect(await funcoesDoApp.publicarSemana(ORG, L1, SEMANA)).toMatchObject({ publicacaoId: `${SEMANA}_v1` });
+    expect(await funcoesDoApp.reabrirSemana(ORG, L1, SEMANA, 'Ana mudou de turno no cadastro')).toEqual({ versao: 2 });
+    const tela = await primeira<EstadoSemana>((ok, erro) => observarSemana(ORG, L1, SEMANA, ok, erro), // a primeira leitura pode vir do cache do teste anterior (mesma semana, também versão 2)
+      e => e.carregada && e.semana?.versao === 2 && !!e.semana.retrato?.turnos.some(t => t.id === 't2') && !!e.linhas.ana?.dias[0]?.manual);
+    expect(tela.semana?.retrato?.turnos.map(t => t.id)).toEqual(['manha', 't2']);
+    expect(tela.linhas.ana?.dias).toEqual([manual, T(), T(), T(), T(), F, F]);
+    const trocas = trocasParaOCadastro({
+      linhas: Object.fromEntries(Object.entries(tela.linhas).map(([id, l]) => [id, l.dias])),
+      equipe: [{ id: 'ana', turnoPadrao: 't2', ativo: true }], turnos: tela.semana?.retrato?.turnos ?? [],
+      passou: () => false, ferias: () => [],
+    });
+    expect(trocas.map(t => [t.colab, t.dias])).toEqual([['ana', [1, 2, 3, 4]]]);
+    await gravarLinha(ORG, L1, linhaNova(SEMANA, 'ana', trocas[0]?.depois ?? [], tela.linhas.ana));
+    const depois = [manual, T('t2'), T('t2'), T('t2'), T('t2'), F, F];
+    expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/linhas/ana`)).toEqual({ dias: depois, ausencias: [], versao: 2, atualizadoPor: 'g1' });
+    expect(await funcoesDoApp.publicarSemana(ORG, L1, SEMANA)).toMatchObject({ publicacaoId: `${SEMANA}_v2` });
+    expect((await lerNoBanco(`orgs/${ORG}/lojas/${L1}/publicacoes/${SEMANA}_v2`))?.linhas.ana).toEqual(depois);
   });
 });
 

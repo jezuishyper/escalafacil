@@ -365,10 +365,10 @@ describe('OK: nenhuma sugestão ou correção do Escaleto grava sem um toque do 
     // aplicar() (a única que grava) só é chamada de dentro da janela.
     expect([...fonteDaTela.matchAll(/(?<!function |confirmar)aplicar\(/gi)].map(m => fonteDaTela.slice(m.index ?? 0, (m.index ?? 0) + 20))).toEqual(['aplicar(colab, cand)']);
   });
-  it('toda gravação de linha na tela parte de um botão: a opção do dia, Corrigir, Montar e "refazer" a mudança guardada', () => {
+  it('toda gravação de linha na tela parte de um botão: a opção do dia, Corrigir, Montar, "Usar o turno do cadastro" (com prévia) e "refazer" a mudança guardada', () => {
     const chamadas = [...fonteDaTela.matchAll(/(?<!function )gravar\(|forEach\(gravar\)/g)].map(m => m.index);
     const dono = (i: number) => [...fonteDaTela.slice(0, i).matchAll(/\n {2}(?:async )?function (\w+)\(/g)].pop()?.[1];
-    expect(chamadas.map(i => dono(i ?? 0))).toEqual(['aplicar', 'corrigir', 'montar', 'refazer']);
+    expect(chamadas.map(i => dono(i ?? 0))).toEqual(['aplicar', 'corrigir', 'montar', 'usarTurnoDoCadastro', 'refazer']);
   });
 });
 

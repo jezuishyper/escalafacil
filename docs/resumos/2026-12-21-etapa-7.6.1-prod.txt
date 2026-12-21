@@ -1,0 +1,72 @@
+RESUMO - ETAPA 7.6.1 NO PROD (TURNO DO CADASTRO, #56)
+21/12/2026, de 04:56:03 a 05:06:57 de Brasília, horários lidos do relógio (TZ='<-03>3' date, log do deploy e
+horas do GitHub). UTC = Brasília + 3 h.
+
+O PEDIDO
+"Juntei, pode publicar": correção de defeito, sem regras nem funções novas. Backup manual novo, sha256 do
+Santana antes, tag etapa-7.6.1, deploy, conferir.sh (34 funções), sha256 depois (0 mudanças), resumo em
+horário de Brasília com o comando de volta para a etapa-7.6. Não usar o botão no Santana (quem usa é o
+Jezuis). As duas perguntas de leitura do código estão no resumo anterior
+(docs/resumos/2026-12-21-etapa-7.6.1-espera-e-leitura.txt): (1) o botão troca também o dia de hoje; (2) a
+janela de Publicar não lista quem ficou sem linha (anotado para o próximo PR).
+
+O QUE FOI FEITO, PASSO A PASSO
+1. Merge e CI (04:56:03): PR #56 MERGED às 04:55:55 (07:55:55 UTC), merge 7d163c2; o CI do PR "Tipos, lint
+   e testes" passou (2m54s). A árvore do merge é igual à da branch testada no dev (git diff 4ed4cea 7d163c2
+   vazio). Desde a etapa-7.6: nada mudou em firestore.rules, storage.rules, firestore.indexes.json nem em
+   functions/. main local = GitHub = 7d163c2, árvore limpa.
+2. Backup manual novo (04:56:20 a 04:57:17):
+     gcloud firestore export gs://escalafacil-prod-83fed-backups/manual-2026-12-21-antes-etapa-7.6.1
+       --project escalafacil-prod-83fed --database='(default)'
+   Operação SUCCESSFUL, 163 documentos, terminada às 04:57:01 (07:57:01 UTC).
+3. Santana antes (só leitura, 04:57:24): ler-santana.mjs (sha256 por documento, sem nomes):
+   149 documentos na empresa.
+4. Tag (04:57:55): etapa-7.6.1, anotada, em 7d163c2 (objeto 44a59e25), enviada; conferida no GitHub
+   (refs/tags/etapa-7.6.1^{} = 7d163c2). A etapa-7.6 segue em 94df717.
+5. Deploy (04:58:01 a 05:05:08, saída 0): bash scripts/producao/deploy.sh prod --confirmo-producao, na
+   main limpa, versão etapa-7.6.1.
+   - Bateria do deploy: motor 229, servidor 199, app 204, scripts 64, regras 144 (todos passaram).
+   - "Deploy complete!": regras do Firestore e do Storage soltas às 05:03:42/43 (o Firebase gravou um
+     ruleset novo, com o mesmo texto), funções e site.
+6. Conferências (só leitura, logo depois):
+   - conferir.sh: "tudo certo em escalafacil-prod-83fed", 0 FALHOU (site 200, configuração do prod, CSP,
+     HSTS, link falso 403, backups diário e semanal agendados);
+   - 34 funções ACTIVE (as mesmas da 7.6; nenhuma criada, nenhuma apagada);
+   - site: versão "EscalaFácil etapa-7.6.1", solta às 05:04:57 (08:04:57 UTC);
+   - regras do Firestore e do Storage no prod iguais às da main (texto lido do prod e comparado);
+   - 5 índices READY.
+7. Santana depois (só leitura, 05:05:56): 149 documentos antes e depois, 0 diferentes, 0 novos, 0 apagados.
+   O botão "Usar o turno do cadastro" NÃO foi usado no Santana; nada configurado.
+
+VOLTA PARA A 7.6 (SE PRECISAR)
+- Numa cópia separada (não mexe na main do GitHub, não cria nem move tag):
+    cd C:\Users\jezui\Documents
+    git clone https://github.com/jezuishyper/escalafacil.git escalafacil-volta
+    cd escalafacil-volta
+    git checkout -B main etapa-7.6
+    npm ci
+    bash scripts/producao/deploy.sh prod --confirmo-producao
+  O deploy.sh exige branch main, commit com tag (etapa-7.6 = 94df717) e árvore limpa: os três valem nessa
+  cópia. Não precisa apagar função: a 7.6 e a 7.6.1 têm as mesmas 34. Antes, um backup manual novo (regra de
+  sempre). O que muda com a volta: o motor volta a pôr no primeiro turno quem está num turno que a loja não
+  tem, e o botão e os avisos somem; nenhum dado muda.
+
+ARQUIVOS MUDADOS
+- Só este resumo e o docs/estado-atual.md (branch prod-etapa-7.6.1, com a main 7d163c2; sem PR: entra no
+  próximo PR de trabalho).
+
+NÃO TESTADO
+- O app no prod (o Jezuis testa com o login do dono). O botão no Santana: só o Jezuis usa.
+- Depois do prod, o rascunho de 21/12 do Santana deve mostrar "14 pessoas estão num turno diferente do
+  cadastro" (conta da investigação de hoje; não aberto no app pelo Claude).
+
+DECISÕES SEM PERGUNTAR
+- Nenhuma.
+
+PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: no Santana, abrir a semana de 21/12 e usar "Usar o turno do cadastro" (hoje a segunda ainda
+  entra; a partir de amanhã fica como está); conferir a prévia antes de confirmar. A semana de 28/12 já está
+  certa.
+- Próximo PR: a janela de Publicar lista, como ponto de atenção, quem está ativo e ficou sem linha por estar
+  num turno que a loja (ou a semana) não tem.
+- PR 5 (#55) continua para quinta, 24/12 (plano na branch auditoria-baixos; vai precisar de merge da main).

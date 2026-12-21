@@ -19,6 +19,7 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
   - Desligar a pessoa (o app grava `ativo: false`) dispara `cancelarCoberturasDeQuemSaiu`. O gatilho cancela as coberturas dela de hoje em diante, com o motivo e `canceladaPor: 'sistema'`, e tira os dias da jornada; o turno que já começou fica (2.4).
   - O núcleo do cancelamento é `desfazerCobertura`, o mesmo de `cancelarCobertura`.
 - Jornada na chave `{lojaBase}_{colaborador}_{semana}` (`idDaJornada` em `entrada.ts`): o id do colaborador só é único dentro da loja. A aprovação recusa jornada lida com outra `lojaBase` (achado 1.2, PR #12).
+- `renomear` (`functions/src/empresa.ts`, só o dono): nome da empresa (até 120) ou de uma loja (até 80, só com a assinatura em dia), com auditoria do antes e do depois; renomear a empresa atualiza o nome nos convites pendentes. Publicações, PDFs e coberturas já feitos guardam o nome de quando foram feitos.
 - Loja nova recebe os feriados `nacional_`, `{uf}_` e `{cidadeId}_` do ano e do seguinte, quando existem.
 - Segredos só no Secret Manager (`defineSecret`), nunca no código.
 

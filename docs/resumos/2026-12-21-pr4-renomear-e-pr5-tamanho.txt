@@ -1,0 +1,105 @@
+RESUMO - PR 4: RENOMEAR EMPRESA E LOJA (DONO) · E O TAMANHO DO PR 5 (#19 A #24)
+21/12/2026, 00h50 a 01h10 de Brasília (03:50 a 04:10 UTC)
+
+O PEDIDO
+- PR 4 do plano de 21/12: renomear empresa e loja (dono). Branch nova da main, bateria, dev com prints
+  (computador e celular 412 px), TXT, PR.
+- PR 5: #19 a #24, com o prazo dos links do PDF. "Se algum item for maior do que parece, pare nele, me
+  explique o tamanho e siga para o próximo."
+
+PR 4 - O QUE FOI FEITO
+1. Branch renomear-empresa-loja a partir da main 8b38ee0.
+2. Servidor (commit cbc6e1c): função nova renomear (functions/src/empresa.ts:68; exportada em
+   functions/src/index.ts:70 e na lista FUNCOES da tela de saúde, linha 40):
+   - só o dono; sem "loja" renomeia a empresa (até 120 letras), com "loja" renomeia a loja (até 80);
+   - loja com a assinatura suspensa ou cancelada não muda de nome (fica só para consulta);
+   - mesmo nome: não grava nem registra;
+   - auditoria "renomeou a empresa" / "renomeou a loja" com o antes e o depois;
+   - renomear a empresa atualiza o nome nos convites ainda pendentes (o que a pessoa vê ao entrar);
+   - publicações, PDFs e coberturas já feitos guardam o nome de quando foram feitos (histórico).
+   Testes: 5 novos em functions/testes/funcoes.test.ts e 1 pelo app no emulador
+   (tests/regras/app-edicoes.test.ts: dono renomeia empresa e loja pela tela; supervisor é recusado).
+3. Tela Empresa (commit b159c4e, apps/web/src/telas/empresa.ts): "Renomear" ao lado do nome da empresa
+   (linha 80) e em cada loja em dia (linha 42); janela com o nome atual e o aviso "As escalas já
+   publicadas continuam com o nome de quando foram publicadas"; nome vazio: "Escreva o nome.".
+   apps/web/src/dados/funcoes.ts: renomear(org, nome, loja?).
+4. Contexto (commit 754d6d0): servidor.md, app-web.md, caixas.md (Empresa e Loja: o dono troca o nome por
+   renomear) e o estado (o Santana: a tela existe no PR 4; o Claude não renomeia o Santana).
+5. Dev: deploy.sh dev das 00:55 às 01:04 de Brasília, versão etapa-7.5-8-g754d6d0; função nova
+   renomear criada no dev (agora 34 funções no dev); "tudo certo".
+
+PR 4 - RESULTADOS
+- Bateria (a do deploy): motor 214, servidor 196 (191 + 5), app 183, scripts 64, regras 142 (141 + 1);
+  tipos e lint ok; 0 falhas.
+- Dev, empresa de ensaio B (conta de ensaio, dono), computador e celular, 0 erros de página:
+  - empresa renomeada para "<nome> (teste)" e a loja para "Loja Ensaio B (teste)": a tela Empresa e o
+    topo do app mostraram os nomes novos na hora;
+  - os dois voltaram aos nomes de antes no mesmo teste (conferido);
+  - nome em branco: "Escreva o nome." e nada muda.
+- Motor não mudou: sem simulação do Santana neste PR.
+
+PRINTS (fora do repositório): C:\Users\jezui\Documents\prints-pr4-renomear-dev\
+- computador-empresa-antes.png, computador-janela-empresa.png, computador-empresa-depois.png
+- celular-empresa-antes.png, celular-janela-empresa.png, celular-empresa-depois.png
+
+ARQUIVOS MUDADOS (PR 4)
+- functions/src/empresa.ts, functions/src/index.ts, functions/testes/funcoes.test.ts,
+  tests/regras/app-edicoes.test.ts, apps/web/src/telas/empresa.ts, apps/web/src/dados/funcoes.ts
+- .claude/rules/servidor.md, app-web.md, caixas.md, docs/estado-atual.md, este resumo.
+
+NÃO TESTADO (PR 4)
+- Renomear com convite pendente no dev (só no teste automático).
+- Loja suspensa no dev (só no teste automático; a tela esconde o botão).
+- Prod: nada. Ao publicar no prod, a função nova faz o prod ter 34 funções (hoje 33).
+
+DECISÕES SEM PERGUNTAR (PR 4)
+- Uma função só (renomear) para empresa e loja, em vez de duas.
+- Atualizar o nome nos convites pendentes; o histórico (publicações, PDFs, coberturas) fica como era.
+- O botão só aparece para o dono e, na loja, só com a assinatura em dia.
+
+======================================================================
+PR 5 (#19 A #24): MAIOR DO QUE PARECE - PAREI AQUI, NÃO FIZ
+======================================================================
+O que vi (só leitura e um ensaio local de merge, desfeito e apagado; nada enviado):
+- Os 6 PRs são uma pilha sobre a branch antiga auditoria-pre-prod (de 18/12). O de cima (#24, branch
+  claude/baixos-6-3-6-4) tem os 6: 13 commits, 42 arquivos, +711/-246 em relação à auditoria-pre-prod.
+  No GitHub, #19 e #24 aparecem com conflito; os outros, "UNKNOWN".
+- Ensaio de merge da #24 na main de hoje: 5 arquivos com conflito, 7 trechos (firestore.rules 2,
+  docs/estado-atual.md 2, apps/web/src/telas/escala.ts 1, .claude/rules/regras-do-banco.md 1,
+  .claude/rules/servidor.md 1).
+- Além dos conflitos, trabalho que não aparece no ensaio:
+  1. #19 põe tipos no cadastro e na configuração nas regras do banco. Desde 18/12 entraram campos novos
+     (tipo do colaborador, setorId do dia, minimoPorDia, datasEspeciais e, se o PR 2 entrar, pausaInicio).
+     As regras novas têm de aceitar todos, com testes no emulador para cada um, senão o app para de
+     salvar no prod.
+  2. #22 mexe no motor (explicação com os números do pacote): pede a simulação do Santana.
+  3. #23 cria a caixa linksPdf (o prazo dos links do PDF): precisa da política de TTL do Firestore no
+     campo expiraEm, criada no dev e depois no prod (configuração do projeto, fora do deploy.sh), e do
+     mapa das caixas no CLAUDE.md.
+  4. #24 muda a recuperação do admin e põe limites de convite e de PDF: teste no dev com a conta do admin
+     (duas etapas).
+  5. Os 4 PRs de hoje (#50 a #53) mexem nos mesmos arquivos (escala.ts, regras, estado): o PR 5 deve vir
+     depois deles, sobre a main com eles.
+- Tamanho: um PR só, novo, a partir da main (merge da branch da #24, sem rebase), resolvendo os conflitos
+  e adaptando as regras. Estimo 2 a 3 horas com os testes, mais o TTL no dev. Os PRs #19 a #24 ficariam
+  para você fechar quando o novo entrar.
+- Por isso parei no PR 5 e não comecei.
+
+PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: juntar #50 (PR 1), #51 (PR 2), #52 (PR 3) e o PR 4. Eles mexem no estado (e o 1, o 2 e o 3
+  no escala.ts): o segundo a entrar em diante pode precisar de um merge da main na branch (sem rebase,
+  sem force push); faço quando você pedir.
+- O dev está agora com o PR 4 (sem o 1, o 2 e o 3).
+- Decidir se o PR 5 segue como descrito acima (depois que os 4 entrarem).
+
+ADENDO (01h15 de Brasília)
+- O Jezuis juntou o #50 (PR 1) enquanto eu fazia o PR 4: a main está em b4a6088 e as 3 regras novas
+  (backup novo antes de todo deploy no prod, horários em Brasília, sem PR só de documentação) já estão no
+  CLAUDE.md da main. Apaguei a anotação que eu guardava na memória até elas entrarem.
+- Com o #50 na main, o #51 (PR 2) e o #52 (PR 3) ficaram com conflito. Juntei a main em cada branch por
+  merge (sem rebase, sem force push) e enviei:
+  - hora-da-pausa (573f396): conflito só no import do escala.ts (horarioDoTurno + eMais, os dois ficam);
+  - folguista-setor-no-painel (68cb978): conflito só no .claude/rules/app-web.md (as linhas dos dois PRs
+    ficam);
+  - nas duas: tipos e lint ok; testes do app 192 e 190, 0 falhas. A bateria completa roda no CI do PR.
+- O #53 (este PR 4) está sem conflito com a main de agora.

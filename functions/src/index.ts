@@ -14,7 +14,7 @@ import type { Contexto } from './comum.js';
 import { acaoDoAdmin as acaoAdm, fichaDaEmpresa as fichaEmp, listarEmpresas as listarEmp, saudeDasFuncoes as saudeFn, visaoGeral as visaoGer } from './admin.js';
 import { correioDoFirebase, noEmulador, projetoAtual, saudePeloMonitoring } from './google.js';
 import { aprovarCobertura as aprovar, cancelarCobertura as cancelarCob, disponiveisParaCobrir as disponiveis, horasEmOutrasLojas as horasFora, pedirCobertura as pedir } from './coberturas.js';
-import { alterarModoEquipe as alterarModo, criarEmpresa as criarEmp } from './empresa.js';
+import { alterarModoEquipe as alterarModo, criarEmpresa as criarEmp, renomear as renomearEmpLoja } from './empresa.js';
 import { registrarEnvio as registrarEnv } from './envios.js';
 import { cancelarFerias as cancelarFer, marcarFerias as marcarFer, semanasDoPeriodo } from './ferias.js';
 import { linkDoPdf as linkPdf, responderLink, tokenDoCaminho } from './links.js';
@@ -37,7 +37,7 @@ const chaveDosLinks = defineSecret('CHAVE_LINKS_PDF');
 
 /** Nomes das funções (para a tela de saúde do admin). Mantenha junto com os exports abaixo. */
 const FUNCOES = [
-  'criarEmpresa', 'criarLoja', 'convidarMembro', 'aceitarConvite', 'recusarConvite', 'alterarAcesso', 'alterarModoEquipe', 'publicarSemana', 'reabrirSemana',
+  'criarEmpresa', 'criarLoja', 'convidarMembro', 'aceitarConvite', 'recusarConvite', 'alterarAcesso', 'alterarModoEquipe', 'renomear', 'publicarSemana', 'reabrirSemana',
   'atualizarHorarios', 'marcarFerias', 'cancelarFerias', 'pedirCobertura', 'disponiveisParaCobrir', 'aprovarCobertura', 'cancelarCobertura',
   'horasEmOutrasLojas', 'registrarEnvio', 'linkDoPdf', 'baixarPdf', 'gerarPdf', 'gerarPdfs', 'gerarResumoDaCobertura',
   'gerarResumoDasFerias', 'gerarResumo', 'gerarResumoDaLinha', 'adminVisaoGeral', 'adminEmpresas', 'adminFicha', 'adminAcao', 'adminSaude',
@@ -67,6 +67,7 @@ export const aceitarConvite = chamavel(aceitar);
 export const recusarConvite = chamavel(recusar);
 export const alterarAcesso = chamavel(alterarAc);
 export const alterarModoEquipe = chamavel(alterarModo);
+export const renomear = chamavel(renomearEmpLoja);
 export const publicarSemana = chamavel(publicar);
 export const reabrirSemana = chamavel(reabrir);
 export const atualizarHorarios = chamavel(atualizarHor);

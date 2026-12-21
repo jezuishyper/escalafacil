@@ -1,9 +1,9 @@
-// Caixa Empresa: criar empresa (admin da plataforma) e trocar o modo de equipe.
-import type { Empresa, Membro, ModoEquipe } from '@escalafacil/tipos';
+// Caixa Empresa: criar empresa (admin da plataforma), trocar o modo de equipe e renomear a empresa ou uma loja (dono).
+import type { Empresa, Loja, Membro, ModoEquipe } from '@escalafacil/tipos';
 import { FieldValue } from 'firebase-admin/firestore';
 import { assinaturaNova } from './assinaturas.js';
 import { registrar } from './auditoria.js';
-import { contaPorEmail, convitePendente, erro, exigirAdmin, exigirEmail, exigirPapel, exigirTexto, hojeNoFuso, type Contexto } from './comum.js';
+import { contaPorEmail, convitePendente, erro, exigirAdmin, exigirEmail, exigirPapel, exigirTexto, hojeNoFuso, lojaGravavel, type Contexto } from './comum.js';
 import { gravarLojaNova, validarLoja } from './lojas.js';
 import { PRECOS } from './precos.js';
 import { somarDias } from '@escalafacil/motor';
@@ -56,5 +56,37 @@ export async function alterarModoEquipe(ctx: Contexto, dados: { org?: unknown; m
     tx.update(ctx.db.doc(`orgs/${org}`), { modoEquipe: modo });
     registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `mudou o modo de equipe para ${modo}` });
     return { modo };
+  });
+}
+
+/**
+ * Renomeia a empresa (sem `loja`) ou uma loja dela. Só o dono. Loja com assinatura suspensa ou cancelada
+ * fica só para consulta e não muda de nome. Renomear a empresa atualiza também o nome nos convites ainda
+ * pendentes (é o que a pessoa vê ao entrar). Publicações, PDFs e coberturas já feitos guardam o nome de
+ * quando foram feitos (histórico).
+ */
+export async function renomear(ctx: Contexto, dados: { org?: unknown; loja?: unknown; nome?: unknown }): Promise<{ nome: string }> {
+  const org = exigirTexto(dados.org, 'a empresa', 60);
+  const loja = dados.loja === undefined || dados.loja === '' ? '' : exigirTexto(dados.loja, 'a loja', 60);
+  const nome = exigirTexto(dados.nome, loja ? 'o nome da loja' : 'o nome da empresa', loja ? 80 : 120);
+  return ctx.db.runTransaction(async tx => {
+    await exigirPapel(ctx, org, ['dono'], undefined, tx);
+    if (loja) {
+      const antes: Loja = await lojaGravavel(ctx, org, loja, tx);
+      if (antes.nome === nome) return { nome };
+      tx.update(ctx.db.doc(`orgs/${org}/lojas/${loja}`), { nome });
+      registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: 'renomeou a loja', lojaId: loja, detalhes: { de: antes.nome, para: nome } });
+      return { nome };
+    }
+    const [empresa, pendentes] = await Promise.all([
+      tx.get(ctx.db.doc(`orgs/${org}`)), tx.get(ctx.db.collection(`orgs/${org}/members`).where('ativo', '==', false)),
+    ]);
+    const antes = (empresa.data() as Empresa | undefined)?.nome;
+    if (antes === undefined) throw erro('not-found', 'Empresa não encontrada.');
+    if (antes === nome) return { nome };
+    tx.update(empresa.ref, { nome });
+    pendentes.docs.filter(d => (d.data() as Membro).convitePendente).forEach(d => tx.update(d.ref, { 'convitePendente.nomeEmpresa': nome }));
+    registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: 'renomeou a empresa', detalhes: { de: antes, para: nome } });
+    return { nome };
   });
 }

@@ -16,6 +16,7 @@ import type { Colaborador, ConfigLoja, Membro } from '@escalafacil/tipos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aprovarCobertura, pedirCobertura } from '../../functions/src/coberturas.js';
 import type { Contexto } from '../../functions/src/comum.js';
+import { renomear } from '../../functions/src/empresa.js';
 import { configInicial } from '../../functions/src/padroes.js';
 import { publicarSemana, reabrirSemana } from '../../functions/src/publicar.js';
 import { FERIADOS } from '../../scripts/sementes/feriados.js';
@@ -76,6 +77,7 @@ const NO_SERVIDOR: Record<string, Logica> = {
   reabrirSemana: (c, d) => reabrirSemana(c, d),
   pedirCobertura: (c, d) => pedirCobertura(c, d),
   aprovarCobertura: (c, d) => aprovarCobertura(c, d),
+  renomear: (c, d) => renomear(c, d),
 };
 
 /** Servidor que fala o protocolo das funções chamáveis (como o emulador): um por pessoa, que é quem chama. */
@@ -329,6 +331,18 @@ describe('Coberturas: aprovar', () => {
     expect(pedido?.status).toBe('pedida');
     expect(await funcoesDoApp.responderCobertura(ORG, pedido?.id ?? '', true)).toEqual({ status: 'aprovada' });
     expect((await lerNoBanco(`orgs/${ORG}/coberturas/${id}`))?.status).toBe('aprovada');
+  });
+});
+
+describe('Empresa: renomear (pela função do servidor)', () => {
+  it('o dono renomeia a empresa e a loja pela tela; o supervisor não', async () => {
+    await entrar('dono');
+    expect(await funcoesDoApp.renomear(ORG, 'Mercado Novo')).toEqual({ nome: 'Mercado Novo' });
+    expect(await funcoesDoApp.renomear(ORG, 'Loja Nova', L1)).toEqual({ nome: 'Loja Nova' });
+    expect((await lerNoBanco(`orgs/${ORG}`))?.nome).toBe('Mercado Novo');
+    expect((await lerNoBanco(`orgs/${ORG}/lojas/${L1}`))?.nome).toBe('Loja Nova');
+    await entrar('sup');
+    await expect(funcoesDoApp.renomear(ORG, 'Outro', L1)).rejects.toMatchObject({ code: 'functions/permission-denied' });
   });
 });
 

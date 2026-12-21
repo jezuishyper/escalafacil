@@ -199,6 +199,14 @@ describe('importar configuração: o caso da Loja 1 do Santana', () => {
     expect(gravada.turnosArquivados).toEqual([]);
   });
 
+  it('a hora da pausa (que a planilha não traz) continua no turno reconhecido', () => {
+    const base = santana();
+    const atual: ConfigLoja = { ...base, turnos: base.turnos.map(t => (t.id === 'm' ? { ...t, pausaInicio: '11:00' } : t)) };
+    const r = planejar(atual, [[...CABECALHOS.turnos], ['M', 'Manhã', '07:00', '15:20', '60'], ['T', 'Tarde', '12:00', '20:00', '60']]);
+    expect(r.plano?.nova.turnos.find(t => t.id === 'm')?.pausaInicio).toBe('11:00');
+    expect(r.plano?.nova.turnos.find(t => t.id === 't')).not.toHaveProperty('pausaInicio');
+  });
+
   it('nunca apaga setor com pessoas: fora da planilha, fica; sem ninguém, sai', () => {
     const r = planejar(santana(), [[...CABECALHOS.setores], ['Caixa', '2']], [...equipe(3, 'fi', 'm'), { ativo: false, setor: 'ad', turnoPadrao: 'm' }]);
     expect(r.plano?.setores?.map(x => [x.tipo, x.setor.nome])).toEqual([['alterado', 'Caixa'], ['mantido', 'Fiscal'], ['tirado', 'Administrativo']]);

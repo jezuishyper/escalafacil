@@ -7,6 +7,7 @@ import {
 } from '@escalafacil/motor';
 import type { ConfigLoja, RetratoDaConfig, Setor } from '@escalafacil/tipos';
 import { caminho, estado, ir, redesenhar, redesenharLogo, type Tela } from '../app/nucleo.js';
+import { horarioDoTurno } from '../loja/hora-da-pausa.js';
 import { avisosDaSemana, explicarFaltas, explicarProblemas, textoParaPublicar, type ItemDoEscaleto } from '../escaleto/escaleto.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { observarFerias, type FeriasComId } from '../dados/ferias.js';
@@ -349,7 +350,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       <div class="card scroll">
         <table class="board ${se(estreito.some(Boolean), 'com-fechado')}">
           <thead><tr>
-            <th scope="col">${legendaNoTopo ? `<span class="key">${turnosDaSemana.map(t => `<span><strong>${esc(t.nome)}</strong> ${t.inicio} às ${t.fim}</span>`).join('')}</span>` : '<span class="sr">Nome</span>'}</th>
+            <th scope="col">${legendaNoTopo ? `<span class="key">${turnosDaSemana.map(t => `<span><strong>${esc(t.nome)}</strong> ${horarioDoTurno(t)}</span>`).join('')}</span>` : '<span class="sr">Nome</span>'}</th>
             ${c.dias.map((d, i) => {
               const tag = d.feriado && !d.fechado ? (d.feriadoQueConta ? '<small>Feriado</small>' : '<small class="muted">Feriado (normal)</small>')
                 : d.dataEspecial && !d.fechado ? `<small title="${esc(d.dataEspecial)}: mínimo próprio">${esc(d.dataEspecial)}</small>` : '';
@@ -394,7 +395,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
           ${gradeDeQuemVem(c)}
         </table>
       </div>
-      ${legendaNoTopo ? '' : `<div class="legend">${turnosDaSemana.map(t => `<span>${barra(t)}<span><strong>${esc(t.nome)}</strong> ${t.inicio} às ${t.fim}</span></span>`).join('')}</div>`}`;
+      ${legendaNoTopo ? '' : `<div class="legend">${turnosDaSemana.map(t => `<span>${barra(t)}<span><strong>${esc(t.nome)}</strong> ${horarioDoTurno(t)}</span></span>`).join('')}</div>`}`;
   }
 
   // Celular: um dia por vez, agrupado por turno (como no legado).
@@ -414,7 +415,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       if (ehFolguista(p) && x.tipo !== 'TURNO') return; // folguista fora do dia não é folga: só aparece escalado
       const t = x.tipo === 'TURNO' ? turnoPorId(x.turnoId) : undefined;
       if (dia?.fechado && !t) return;
-      if (t) por(`T|${t.id}`, { titulo: `${t.nome}${dia?.fechado ? ', com a loja fechada' : ''}`, hora: `${t.inicio} às ${t.fim}`, ordem: t.inicio, classe: dia?.fechado ? 'gone' : '' }, p);
+      if (t) por(`T|${t.id}`, { titulo: `${t.nome}${dia?.fechado ? ', com a loja fechada' : ''}`, hora: horarioDoTurno(t), ordem: t.inicio, classe: dia?.fechado ? 'gone' : '' }, p);
       else if (x.tipo === 'FOLGA' && emOutraLoja(p.id, dia?.data)) por('FORA', { titulo: 'Em outra loja', hora: '', ordem: 'x0', classe: '' }, p);
       else if (x.tipo === 'FOLGA' && dia?.feriadoQueConta) por('FER', { titulo: 'Descanso do feriado', hora: 'à parte das 2 folgas', ordem: 'x1', classe: 'hol' }, p);
       else if (x.tipo === 'FOLGA') por('FOLGA', { titulo: 'De folga', hora: '', ordem: 'y', classe: 'off' }, p);
@@ -479,7 +480,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const atual = linhaDe(colab)[d] ?? FOLGA;
     const t = atual.tipo === 'TURNO' ? turnoPorId(atual.turnoId) : undefined;
     const dia = c.dias[d];
-    const agora = !s.semana?.linhas[colab] ? 'sem escala' : t ? `${t.nome}, ${t.inicio} às ${t.fim}` : atual.tipo === 'FOLGA' ? (dia?.feriadoQueConta ? 'descanso do feriado' : 'folga') : atual.ferias ? 'férias' : 'ausente';
+    const agora = !s.semana?.linhas[colab] ? 'sem escala' : t ? `${t.nome}, ${horarioDoTurno(t)}` : atual.tipo === 'FOLGA' ? (dia?.feriadoQueConta ? 'descanso do feriado' : 'folga') : atual.ferias ? 'férias' : 'ausente';
     if (atual.ferias) {
       return moldura(pessoa.nome, `${NOMES_DIAS_COMPLETOS[d] ?? ''}, ${diaMes(dia?.data ?? '')}: férias`, `
         <p class="text">Este dia não muda enquanto as férias estiverem marcadas.</p>
@@ -607,7 +608,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       const t = x.tipo === 'TURNO' ? turnoPorId(x.turnoId) : undefined;
       const dia = c.dias[d];
       if (extra && !t) return [];
-      const oque = t ? `${t.inicio} às ${t.fim}` : x.tipo === 'FOLGA' && emOutraLoja(p.id, dia?.data) ? 'trabalho em outra loja (confirme o horário)' : x.ferias ? 'férias' : dia?.fechado ? 'folga, loja fechada' : dia?.feriadoQueConta && x.tipo === 'FOLGA' ? 'descanso do feriado' : x.tipo === 'FOLGA' ? 'folga' : 'ausente';
+      const oque = t ? horarioDoTurno(t) : x.tipo === 'FOLGA' && emOutraLoja(p.id, dia?.data) ? 'trabalho em outra loja (confirme o horário)' : x.ferias ? 'férias' : dia?.fechado ? 'folga, loja fechada' : dia?.feriadoQueConta && x.tipo === 'FOLGA' ? 'descanso do feriado' : x.tipo === 'FOLGA' ? 'folga' : 'ausente';
       return [`${NOMES_DIAS[d] ?? ''} ${diaMes(dia?.data ?? '')}: ${oque}${extra && x.setorId ? ` (${nomesDosSetores()[x.setorId] ?? ''})` : ''}`];
     });
     if (extra) return `Oi, ${p.nome.trim().split(' ')[0] ?? ''}! ${linhas.length ? `Seus dias de trabalho (extra) em ${nomeDaSemana(segunda, estado.hoje)}:\n${linhas.join('\n')}` : `Nenhum dia de trabalho em ${nomeDaSemana(segunda, estado.hoje)}.`}`;

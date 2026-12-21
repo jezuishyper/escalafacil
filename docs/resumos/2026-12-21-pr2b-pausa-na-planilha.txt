@@ -1,0 +1,68 @@
+RESUMO - PR 2b: COLUNA "SAÍDA PARA A PAUSA" NA PARTE TURNOS DA PLANILHA
+21/12/2026, de 01h25 a 02h45 de Brasília (04:25 a 05:45 UTC)
+
+O PEDIDO
+- Coluna "Saída para a pausa" na parte TURNOS da aba Loja: coluna ausente = fica como está; em branco =
+  sem hora; o modelo vem com a hora da loja; a prévia mostra a mudança. Teste no dev com prints
+  (computador e celular 412 px), TXT, PR.
+
+O QUE FOI FEITO
+1. Branch pausa-na-planilha a partir da main 424d473 (com #51 e #52); depois merge da main 94df717 (#53,
+   etapa-7.6), sem rebase: conflito só no .claude/rules/app-web.md (ficaram as linhas dos dois lados).
+2. Código (commit 3757f99):
+   - apps/web/src/loja/importar-config.ts:
+     - CABECALHOS.turnos ganha a 6ª coluna "Saída para a pausa" (sinônimos: "saida para pausa", "hora da
+       pausa", "inicio da pausa", "saida da pausa");
+     - leitura: coluna ausente = pausaInicio não vem (o turno reconhecido fica com a hora de antes); em
+       branco = null (o turno fica sem a hora); hora inválida, pausa fora do turno (horaDaPausa do motor)
+       ou saída com Pausa (min) 0 recusam a linha, com o número da linha;
+     - prévia: "saída para a pausa 13:36 → 13:00" / "sem hora → 12:36" / "13:36 → sem hora";
+     - modelo: a coluna vem preenchida com a hora de cada turno da loja.
+   - apps/web/src/equipe/modelo-planilha.ts: a linha da coluna em "Como preencher" (Precisa? Não).
+   - docs/piloto/modelo-importacao.xlsx regerado (npm run modelo:importacao -w apps/web).
+   - Testes em apps/web/src/loja/importar-config.test.ts: sem a coluna, a hora continua; com a coluna,
+     grava a hora, em branco tira e a prévia mostra; hora inválida, fora do turno e pausa 0 recusadas com
+     a linha; o modelo traz a hora e importa de volta sem mudança.
+3. Contexto (commits c0862be e e5c78a0): app-web.md (a importação lê a coluna), estado (B1 e PR 2b;
+   etapa-7.6 no dev e no prod) e o andamento no CLAUDE.md; o resumo da etapa-7.6 em
+   docs/resumos/2026-12-21-etapa-7.6-prod.txt vai neste PR (próximo PR de trabalho).
+4. Dev: deploy.sh dev de 02:25 a 02:33 de Brasília, versão etapa-7.6-4-ge5c78a0, "tudo certo".
+
+RESULTADOS
+- Bateria (a do deploy): motor 224, servidor 199, app 199 (196 + 3), scripts 64, regras 143; tipos e
+  lint ok; 0 falhas.
+- Dev, Loja Ensaio B (conta de ensaio, dono), computador e celular 412 px, 0 erros de página, SÓ PRÉVIA
+  (nada gravado; cada prévia fechada com "Fechar"):
+  - modelo baixado: parte TURNOS com "Saída para a pausa"; Fechamento (T1) com 13:36, os outros em
+    branco; "Como preencher" explica a coluna;
+  - Fechamento 13:00 e Intermediário 12:36: "Alterado ... saída para a pausa 13:36 → 13:00" e
+    "Alterado ... saída para a pausa sem hora → 12:36";
+  - Fechamento em branco: "Alterado ... saída para a pausa 13:36 → sem hora";
+  - sem a coluna: "A planilha é igual à configuração de hoje: nada para gravar" (a hora fica);
+  - 19:30 no Fechamento: "Linha 17 (turno Fechamento): a pausa (saída 19:30, 120 min) precisa ficar
+    dentro do turno, entre 09:36 e 20:00.";
+  - a tela Loja depois: Fechamento segue com a saída 13:36.
+
+PRINTS E ARQUIVOS (fora do repositório): C:\Users\jezui\Documents\prints-pr2b-pausa-planilha-dev\
+- computador-/celular-previa-muda-hora.png, -em-branco.png, -sem-coluna.png, -fora-do-turno.png
+- modelo-da-loja-ensaio-b.xlsx (o modelo baixado do dev)
+
+ARQUIVOS MUDADOS
+- apps/web/src/loja/importar-config.ts, apps/web/src/loja/importar-config.test.ts,
+  apps/web/src/equipe/modelo-planilha.ts, docs/piloto/modelo-importacao.xlsx
+- .claude/rules/app-web.md, docs/estado-atual.md, CLAUDE.md (andamento), docs/resumos/ (este e o da 7.6)
+
+NÃO TESTADO
+- Gravar pela importação no dev (só a prévia; o "Confirmar e gravar" é o mesmo caminho do #44, coberto
+  pelo teste do emulador).
+- Abrir o modelo no Google Planilhas e no Excel.
+- Prod: nada.
+
+DECISÕES SEM PERGUNTAR
+- Saída para a pausa com Pausa (min) 0 é recusada (não dá para saber a volta).
+- A hora fora do turno é recusada na leitura da planilha, com a linha (como os outros erros da aba).
+- No dev, só prévia: a configuração da Loja Ensaio B não mudou.
+
+PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: juntar o PR 2b.
+- PR 5 (#19 a #24) só até o dev, em seguida. O dev está agora com a main + PR 2b; o PR 5 vai substituir.

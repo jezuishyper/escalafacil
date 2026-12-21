@@ -1,0 +1,103 @@
+RESUMO - #54 JUNTADO, DEV IGUAL À MAIN (7.6 + PR 2b), PLANO DE QUINTA NO PR 5, HORÁRIOS PELO RELÓGIO
+21/12/2026, de 03:08:08 a 03:40 de Brasília, horários lidos do relógio
+
+O PEDIDO
+1. Juntar só o #54 (PR 2b); o PR 5 (#55) fica ABERTO até quinta: a main não pode ter o PR 5 antes, para
+   uma correção urgente no prod sair da main sem ele.
+2. Depois do #54: deploy da main no dev (dev = main: 7.6 + PR 2b), para o Jezuis testar amanhã a
+   planilha com a coluna "Saída para a pausa". Sem prod.
+3. Anotar no estado, dentro da branch do PR 5, o plano de quinta (a a f).
+4. Horários sempre lidos do relógio (TZ='<-03>3' date), nunca estimados.
+
+======================================================================
+1. PLANO DE QUINTA NO ESTADO (branch auditoria-baixos, commit bd76015)
+======================================================================
+- docs/estado-atual.md, item 3 da lista de pendências: "O PR 5 fica aberto até quinta" e o plano de
+  24/12, nesta ordem:
+  a) merge da main na branch (sem rebase) e bateria; corrigir os horários dos resumos da 7.6 e do PR 2b
+     (ver o item 4 abaixo);
+  b) teste de forma com os documentos reais do prod (configuração, colaboradores, semanas e linhas, de
+     todas as empresas): cópia com os mesmos campos e tipos e valores falsos, nada pessoal sai do prod nem
+     vai para resumo; no emulador, com as regras novas: Salvar da Loja, editar colaborador, montar e mudar
+     um dia, importar configuração; tudo tem que passar;
+  c) link de PDF vencido recusado pelo expiraEm na hora do pedido, sem depender do TTL: no código já está
+     em functions/src/links.ts (conteudoDoLinkOpaco: depois do expiraEm responde 410 "Este link venceu"),
+     com o teste "link vencido não abre" em functions/testes/links.test.ts; na quinta, conferir também no
+     dev com um link vencido de verdade;
+  d) dev com o PR 5, o Jezuis junta, backup novo, sha256 do Santana antes, tag etapa-7.7, deploy, TTL no
+     prod, conferir.sh (35 funções), sha256 depois;
+  e) o Jezuis testa na hora, no prod, com o login dele: Salvar da Loja e editar um colaborador do
+     Santana, e o admin com as duas etapas;
+  f) volta para a etapa-7.6: numa cópia separada, git checkout -B main etapa-7.6, npm ci,
+     firebase functions:delete cancelarCoberturasDeQuemSaiu --region southamerica-east1
+       --project escalafacil-prod-83fed --force
+     e deploy.sh prod --confirmo-producao; o TTL pode ficar (a 7.6 não usa linksPdf) ou sair com
+     gcloud firestore fields ttls update expiraEm --collection-group=linksPdf --disable-ttl
+       --project=escalafacil-prod-83fed --database='(default)'
+     Os links novos (p.<id>...) param de abrir na 7.6; quem tiver um pede outro.
+- O #55 continua aberto (conferido às 03:10:56: #54 MERGED, #55 OPEN).
+
+======================================================================
+2. DEV = MAIN (7.6 + PR 2b)
+======================================================================
+- O Jezuis juntou o #54: main = 4c20554 (local = GitHub; sem nenhum commit do PR 5).
+- 1ª tentativa, deploy.sh dev de 03:11:05 a 03:18:17: bateria ok (motor 224, servidor 199, app 199,
+  scripts 64, regras 143), mas o Firebase falhou ao ler as funções na máquina ("fetch failed", falha
+  passageira da ferramenta); nada publicado.
+- 2ª tentativa, de 03:18:35 a 03:27:08: parou nas funções porque o dev tinha a
+  cancelarCoberturasDeQuemSaiu (do PR 5), que a main não tem, e o deploy sem perguntas não apaga função.
+  ATENÇÃO: antes de parar, o Firebase já tinha publicado as regras do Firestore e do Storage da main; o
+  dev ficou uns minutos com as regras da main e as funções do PR 5.
+- Apaguei essa função SÓ no dev (03:27:23 a 03:27:52):
+    firebase functions:delete cancelarCoberturasDeQuemSaiu --region southamerica-east1
+      --project escalafacil-dev-44012 --force
+  Na quinta, o deploy do PR 5 no dev cria de novo.
+- 3ª tentativa, de 03:27:55 a 03:38:08: "versão etapa-7.6-6-g4c20554"; bateria igual; "Deploy complete";
+  conferir.sh "tudo certo" (abre 200, CSP, HSTS, link falso 403, backups agendados).
+- Conferido (só leitura): 34 funções ACTIVE; site "EscalaFácil etapa-7.6-6-g4c20554" (03:37:54 de
+  Brasília); regras do Firestore e do Storage do dev iguais às da main.
+- O TTL de linksPdf.expiraEm do dev continua ACTIVE: o deploy avisa "1 field overrides ... not present in
+  your firestore indexes file" e não apaga sem --force. Sem efeito na main (a 7.6 não grava linksPdf).
+- Coluna da pausa no dev (só prévia, nada gravado, 0 erros de página): o modelo vem com "Saída para a
+  pausa" (Fechamento 13:36); mudar a hora mostra "saída para a pausa 13:36 → ..."; sem a coluna, "nada
+  para gravar"; a Loja continua com 13:36. Prints em C:\Users\jezui\Documents\prints-dev-main-21-12\.
+- Pronto para o seu teste de amanhã. Na Loja Ensaio B do dev está assim: Fechamento com saída para a
+  pausa às 13:36; os outros turnos sem a hora.
+
+======================================================================
+3. LIÇÃO PARA QUINTA (anotada aqui; vale para o item f)
+======================================================================
+- Voltar de uma versão com função nova para uma sem ela exige o functions:delete ANTES do deploy; se não,
+  o deploy publica as regras e para nas funções, deixando regras e funções de versões diferentes.
+
+======================================================================
+4. HORÁRIOS PELO RELÓGIO
+======================================================================
+- Resumo do PR 5 corrigido (commit bd76015): "de 01:44 a 03:01" (commit do merge da pilha às 01:44:29;
+  PR #55 aberto às 03:01:02), com a nota da correção; o TTL do dev às 02:50:19.
+- Os resumos da 7.6 e do PR 2b (já na main pelo #54) também têm a faixa do cabeçalho estimada. Pelo
+  relógio:
+  - etapa-7.6: "de 01h20 a 02h30" → primeiro registro 01:33:51 (commit do merge da main na branch do
+    #53), último 02:25:07 (commit do resumo); os horários de dentro (deploys, backup, tag, sha256) já
+    eram do relógio;
+  - PR 2b: "de 01h25 a 02h45" → primeiro registro 01:42:41 (commit do código), último 02:35:10 (PR #54
+    aberto).
+  Os dois arquivos ficam corrigidos no passo a) de quinta (o merge da main traz os dois para esta branch);
+  não abri PR só para isso.
+- Memória nova: horário sempre do relógio (date, commit, log ou o PR), nunca estimado.
+
+ARQUIVOS MUDADOS (branch auditoria-baixos)
+- docs/estado-atual.md (plano de quinta), docs/resumos/2026-12-21-pr5-auditoria-baixos.txt (horários),
+  este resumo.
+
+NÃO TESTADO
+- No dev, gravar pela importação com a coluna (só prévias; é o seu teste de amanhã).
+- Prod: nada.
+
+DECISÕES SEM PERGUNTAR
+- Apagar a cancelarCoberturasDeQuemSaiu no dev, para o dev ficar igual à main, como pedido.
+- O TTL do dev ficou ligado (não atrapalha a main e o PR 5 volta na quinta).
+
+PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: testar amanhã, no dev, a planilha com a coluna "Saída para a pausa".
+- Quinta, 24/12: o plano do item 1 (a a f), com você.

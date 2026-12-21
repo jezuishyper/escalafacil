@@ -56,8 +56,7 @@ RESULTADOS
     salva ("Configuração salva."), relida 12:36/14:36, e tirada de novo (saída vazia, como antes);
     Equipe, editar o folguista e salvar ("Cadastro atualizado.").
 - Prints (fora do repositório): C:\Users\jezui\Documents\prints-pr5-auditoria-dev\
-  computador-/celular- pdf-baixado.png, gravar-loja-salva.png, gravar-equipe-editar.png;
-  computador-corrigir-painel-pessoa.png não existe (ver "não testado").
+  computador-/celular- pdf-baixado.png, gravar-loja-salva.png, gravar-equipe-editar.png (6 prints).
 
 ARQUIVOS MUDADOS (em relação à main)
 - Os 42 arquivos da pilha #19 a #24 (regras, functions, motor, tipos, Escaleto, telas, testes e docs da

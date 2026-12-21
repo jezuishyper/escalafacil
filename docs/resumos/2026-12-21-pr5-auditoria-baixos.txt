@@ -1,5 +1,7 @@
 RESUMO - PR 5: ACHADOS BAIXOS DA AUDITORIA (#19 A #24) NUM PR SÓ, ATÉ O DEV
-21/12/2026, de 01h30 a 03h10 de Brasília (04:30 a 06:10 UTC)
+21/12/2026, de 01:44 a 03:01 de Brasília (04:44 a 06:01 UTC), horários lidos do relógio: o primeiro
+registro é o commit do merge da pilha (01:44:29) e o último, o PR #55 aberto (03:01:02).
+(Correção de 21/12, 03:09 de Brasília: a versão anterior dizia "de 01h30 a 03h10", horário estimado.)
 
 O PEDIDO
 - PR novo a partir da main, merge da branch da #24 sem rebase, regras aceitando todos os campos novos com
@@ -42,7 +44,7 @@ RESULTADOS
   por esse texto: quem confere é o teste do motor (api.test.ts) e o do Escaleto.
 - Dev: deploy.sh dev de 02:41 a 02:50 de Brasília, versão etapa-7.6-16-g2b21edd, "tudo certo"; função
   nova cancelarCoberturasDeQuemSaiu criada: 35 funções ACTIVE no dev (o prod está com 34).
-- TTL no dev, às 02:50 de Brasília (05:50 UTC):
+- TTL no dev, às 02:50:19 de Brasília (05:50:19 UTC):
     gcloud firestore fields ttls update expiraEm --collection-group=linksPdf --enable-ttl
       --project=escalafacil-dev-44012 --database='(default)'
   Resultado: "Updated field [expiraEm]", ttlConfig ACTIVE (conferido com "ttls list").

@@ -91,3 +91,15 @@ PENDÊNCIAS E PRÓXIMO PASSO
   sem force push); faço quando você pedir.
 - O dev está agora com o PR 4 (sem o 1, o 2 e o 3).
 - Decidir se o PR 5 segue como descrito acima (depois que os 4 entrarem).
+
+ADENDO (01h15 de Brasília)
+- O Jezuis juntou o #50 (PR 1) enquanto eu fazia o PR 4: a main está em b4a6088 e as 3 regras novas
+  (backup novo antes de todo deploy no prod, horários em Brasília, sem PR só de documentação) já estão no
+  CLAUDE.md da main. Apaguei a anotação que eu guardava na memória até elas entrarem.
+- Com o #50 na main, o #51 (PR 2) e o #52 (PR 3) ficaram com conflito. Juntei a main em cada branch por
+  merge (sem rebase, sem force push) e enviei:
+  - hora-da-pausa (573f396): conflito só no import do escala.ts (horarioDoTurno + eMais, os dois ficam);
+  - folguista-setor-no-painel (68cb978): conflito só no .claude/rules/app-web.md (as linhas dos dois PRs
+    ficam);
+  - nas duas: tipos e lint ok; testes do app 192 e 190, 0 falhas. A bateria completa roda no CI do PR.
+- O #53 (este PR 4) está sem conflito com a main de agora.

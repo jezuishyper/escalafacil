@@ -1,0 +1,94 @@
+RESUMO - PR 2: HORA DA PAUSA NO PDF (B1)
+21/12/2026, 00h10 a 00h40 de Brasília (03:10 a 03:40 UTC)
+
+O PEDIDO
+- PR 2 do plano de 21/12: "Hora da pausa no PDF (B1), como está anotado no estado": guardar a saída e a volta
+  da pausa (campo opcional pausaInicio no turno, com pausaMin calculado), para o PDF, as legendas e a Equipe
+  mostrarem "09:36–13:00 / 15:00–20:00"; o motor segue contando só pausaMin.
+- Branch nova da main, bateria completa, dev com prints (computador e celular 412 px), TXT, PR. Mexeu no
+  motor: simulação do Santana com os sha256 iguais aos da 7.5. Prod só quando o Jezuis pedir.
+
+O QUE FOI FEITO
+1. Branch hora-da-pausa a partir da main 8b38ee0.
+2. Motor e tipos (commit 67614f5):
+   - packages/tipos/src/index.ts e packages/motor/src/tipos.ts: Turno.pausaInicio?: "HH:MM" (opcional).
+   - packages/motor/src/tempo.ts:41 horaDaPausa (saída e volta = saída + pausaMin, só se a pausa cabe
+     inteira no turno; fora do formato, pausa zero ou fora do turno = null) e :53 trechosDoTurno.
+   - Nenhuma conta da lei mudou: minutosLiquidos, limites, descanso e pausa da CLT usam só pausaMin.
+   - Teste novo packages/motor/testes/hora-da-pausa.test.ts (10 casos, com a validação igual com e sem a hora).
+3. Tela e app (commit 5f00942):
+   - apps/web/src/loja/hora-da-pausa.ts (novo): horarioDoTurno ("09:36 às 13:00 e 15:00 às 20:00"),
+     voltaDaPausa, mudarHoraDaPausa (a volta acerta a pausaMin; saída vazia tira o campo) e
+     conferirHoraDaPausa (o Salvar recusa pausa fora do turno ou sem minutos). Teste com 5 casos.
+   - Tela Loja (apps/web/src/telas/loja.ts:252): embaixo de cada turno, "Saída para a pausa (opcional)" e
+     "Volta da pausa"; a validação na linha 67.
+   - Mostram os dois trechos: legenda da Escala (computador), grupos do dia no celular, painel do dia,
+     mensagem de WhatsApp da pessoa, lista de turnos da Equipe e a prévia de "Atualizar".
+   - Importar configuração (apps/web/src/loja/importar-config.ts): a planilha não traz a hora da pausa; o
+     turno reconhecido mantém a que tinha (teste novo).
+   - Teste novo no emulador (tests/regras/app-edicoes.test.ts): grava a saída pela tela; apagar a saída
+     tira o campo e a pausa em minutos fica.
+4. PDF (commit 14754d3, functions/src/modelos/modelo.ts:35-37, 80 e 116):
+   - legenda: "Fechamento: 09:36–13:36 / 15:36–20:00, pausa de 120 min";
+   - célula do dia: "pausa 13:36–15:36" no lugar do nome do turno. Primeiro tentei "Manhã · pausa ..." e
+     o texto ficava cortado com reticências na célula do PDF da loja; o nome do turno está na legenda.
+   - Teste novo em functions/testes/pdf.test.ts (legenda, célula, horas iguais, PDF da loja e da pessoa).
+5. Contexto (commit 3301462): módulos lei-e-motor, app-web, servidor e caixas; estado com o B1 feito.
+6. Correção (commit 6a68c83): a primeira publicação no dev parou no typecheck de 2 testes novos
+   (exactOptionalPropertyTypes); corrigido e publicado de novo.
+
+RESULTADOS
+- Bateria (deploy.sh dev, das 00:21 às 00:30 de Brasília, versão etapa-7.5-10-g6a68c83): motor 224
+  (214 + 10), servidor 194 (191 + 3), app 189 (183 + 6), scripts 64, regras 142 (141 + 1); tipos e lint ok;
+  0 falhas. conferir: "tudo certo em escalafacil-dev-44012".
+- Simulação da semana de 28/12 do Santana (só leitura no prod, HOJE fixo em 20/12):
+  - Os sha256 NÃO são mais os de 20/12 (linhas 24170e9f..., resumo 3c7a7797...), porque os dados do
+    Santana mudaram depois do deploy da 7.5: config/atual, a semana de 14/12 (republicada até a versão 6),
+    o resumo dela e 6 registros novos na auditoria. Com isso, o domingo aparece fechado de novo.
+  - Nos MESMOS dados de agora, o motor da etapa-7.5 (tag, compilado numa cópia separada, já apagada) e o
+    deste PR deram sha256 IDÊNTICOS: linhas 421a86a1..., faltas e problemas 4f53cda1..., resumo
+    094c65cb...; 0 problemas, 0 faltas; 13/21/20/18/0/16/0 por dia. É a regra aceita em 20/12 ("mesmos
+    dados = idêntica").
+- Dev, Loja Ensaio B (conta de ensaio), 0 erros de página:
+  - Loja: turno Fechamento (09:36 a 20:00, 120 min): saída 13:36, volta 15:36, salvo; depois de salvar
+    continuam 13:36, 15:36 e 120. Saída 19:50 recusada: "Turno Fechamento: a pausa (das 19:50 às 21:50)
+    precisa ficar dentro do turno, entre 09:36 e 20:00." (não salvo).
+  - Escala: legenda "Fechamento 09:36 às 13:36 e 15:36 às 20:00"; celular "Fechamento 09:36 às 13:36 e
+    15:36 às 20:00"; Equipe: "Fechamento (09:36 às 13:36 e 15:36 às 20:00)".
+  - Semana de 18/01/2027 montada (vazia antes) e publicada (versão 1): todos com 42h, como sem a hora da
+    pausa. PDF da loja (4.143 bytes, %PDF-): células "09:36–20:00 / pausa 13:36–15:36" e legenda
+    "Fechamento: 09:36–13:36 / 15:36–20:00, pausa de 120 min".
+
+PRINTS E PDF (fora do repositório): C:\Users\jezui\Documents\prints-pr2-pausa-dev\
+- computador-loja-antes-de-salvar.png, computador-loja-fora-do-turno.png, computador-ver-loja.png,
+  computador-ver-escala.png, computador-ver-equipe.png, computador-semana-grade.png,
+  computador-publicar-publicada.png
+- celular-ver-loja.png, celular-ver-equipe.png, celular-ver-escala-dia.png, celular-semana-dia-fechamento.png
+- escala-loja-18-01-2027.pdf
+
+ARQUIVOS MUDADOS (22)
+- packages/tipos/src/index.ts; packages/motor/src/{tipos,tempo,index}.ts; packages/motor/testes/hora-da-pausa.test.ts
+- apps/web/src/loja/hora-da-pausa.ts e .test.ts; apps/web/src/telas/{loja,escala,equipe}.ts;
+  apps/web/src/escala/atualizacao.ts; apps/web/src/loja/importar-config.ts e .test.ts; apps/web/src/estilo.css
+- functions/src/modelos/modelo.ts; functions/testes/pdf.test.ts; tests/regras/app-edicoes.test.ts
+- .claude/rules/{lei-e-motor,app-web,servidor,caixas}.md; docs/estado-atual.md; este resumo.
+
+NÃO TESTADO
+- PDF individual no dev (só no teste automático, que gera e confere o da pessoa).
+- Turno que passa da meia-noite com a hora da pausa: só no teste do motor.
+- A coluna da hora da pausa na planilha: não existe (fica de fora; a importação mantém a hora).
+- Prod: nada.
+
+DECISÕES SEM PERGUNTAR
+- Guardar a saída (pausaInicio) e calcular a volta pela pausaMin, como no estado; a volta, ao ser mudada,
+  acerta a pausaMin.
+- Célula do PDF com "pausa 13:36–15:36" no lugar do nome do turno (não cabia junto).
+- A nota do botão de turno no painel do dia continua "entrada às saída" (só a legenda e os textos listados
+  mostram os dois trechos).
+- No dev ficaram: a hora da pausa no Fechamento (13:36 a 15:36) e a semana de 18/01/2027 publicada (v1).
+
+PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: juntar o PR 1 (#50) e este PR 2. Os dois mexem em apps/web/src/telas/escala.ts e no estado: quem
+  entrar depois pode precisar de um merge da main (sem rebase, sem force push).
+- O dev está com o PR 2 (sem o PR 1) agora.
+- Próximo: PR 3, folguista escalado pelo painel do dia pergunta o setor.

@@ -1,0 +1,90 @@
+RESUMO - PR 1: CORREÇÕES E TEXTOS
+20/12/2026, 23h55, a 21/12/2026, 00h15, de Brasília (02:55 a 03:15 UTC de 21/12)
+
+O PEDIDO
+- Começar já, um item por PR. PR 1 (pequeno):
+  a) as 2 correções combinadas: horários do resumo da 7.5 em Brasília (cabeçalho, item 4, nome do
+     arquivo 2026-12-20-...), conferir o estado e o "desde 21/12" do CLAUDE.md; no CLAUDE.md as 3 regras:
+     sem PR só de documentação, backup manual novo antes de todo deploy no prod, horários em Brasília;
+  b) "e mais 1" vira "e mais 1 falta" ("e mais 3 faltas");
+  c) "Atualizar para os turnos de hoje" vira "Atualizar para a configuração de hoje";
+  d) dia fechado por feriado: no computador a coluna mostrava só "Sex 25"; se a largura esconde, mostrar.
+- Em cada PR: branch nova da main, bateria completa, dev com prints (computador e celular 412 px),
+  TXT, avisar para juntar. Prod só quando o Jezuis pedir.
+
+O QUE FOI FEITO
+1. main local = GitHub = 8b38ee0 (merge do #49). Branch nova: correcoes-textos.
+2. Item d (dia fechado): o nome NÃO aparecia. A coluna do dia fechado sem ninguém é estreita (5%) e o
+   nome do feriado estava só para leitor de tela (classe "sr") e no "title". Agora a coluna tem 6% e mostra
+   o nome do feriado e "fechada" (quebra com hífen, nunca escondido). Domingo fechado mostra só "fechada".
+   No celular já aparecia "Natal. Loja fechada." ao tocar no dia (não mudou).
+3. Item b: nova função eMais (apps/web/src/escaleto/escaleto.ts:64), usada na faixa de cima da Escala
+   (apps/web/src/telas/escala.ts:626). A faixa junta faltas e problemas nas regras, então o texto diz
+   o que são: "e mais 1 falta", "e mais 3 faltas", "e mais 1 problema", "e mais 2 faltas e 1 problema".
+   Teste novo em apps/web/src/escaleto/escaleto.test.ts (3 casos).
+4. Item c: "a configuração de hoje" no botão, no título da janela, no aviso ("Esta semana usa a
+   configuração de quando foi publicada"), no aviso de pronto, na mensagem do servidor
+   (functions/src/publicar.ts:145) e no texto da auditoria/Histórico (:147). O botão da janela passou de
+   "Atualizar os horários" para "Atualizar". Teste do servidor ajustado (functions/testes/funcoes.test.ts).
+5. Item a:
+   - docs/resumos/2026-12-21-etapa-7.5-prod.txt -> 2026-12-20-etapa-7.5-prod.txt, com o cabeçalho
+     (20h58 a 21h17 de Brasília), o deploy (21:08:38 a 21:15:48 de Brasília; 00:08 a 00:15 UTC de 21/12),
+     a release do site (21:15:38), a tag (21:08), os sha256 antes (21:05) e depois (21:17), e uma nota
+     da correção.
+   - Conferido no armazenamento: os backups estavam certos em Brasília (7.4: 20:53 UTC = 17:53; 7.5:
+     23:31 UTC = 20:31). Errados eram só os horários tirados do date do Git Bash (UTC).
+   - docs/resumos/2026-12-20-etapa-7.5-fica-para-quinta.txt: era 20h58 de Brasília, não 23h58; o limite
+     das 23h30 não tinha passado e a parada foi erro de fuso (nota no arquivo).
+   - docs/resumos/2026-12-21-pr-48-juntado.txt -> 2026-12-20-pr-48-juntado.txt (mesmo erro de data).
+   - docs/estado-atual.md: prod da 7.5 em 20/12/2026, 21:08 a 21:15 de Brasília; tag às 21:08; conferência
+     do Santana de 21:35 UTC escrita como 18:35 de Brasília; decisão de 21/12 -> 20/12; main 8b38ee0 (#48
+     e #49 só documentação), código = 4a779d8; nome do resumo novo.
+   - CLAUDE.md: "No prod desde 20/12/2026 (21:15 de Brasília)" e as 3 regras na parte do fluxo de
+     trabalho (linhas 35 a 37): backup manual novo antes de todo deploy no prod; horários em Brasília
+     (com o jeito de ver a hora: TZ='<-03>3' date ou Get-Date); sem PR só de documentação.
+   - .claude/rules/app-web.md: a faixa com eMais, o dia fechado visível e o nome do botão.
+6. Commits: 9e10d3c (textos e coluna do feriado), 7fcb53b (contexto e horários), mais o deste resumo.
+7. Dev: bash scripts/producao/deploy.sh dev, de 00:00 a 00:09 de Brasília, versão etapa-7.5-7-g7fcb53b,
+   "ok: tudo certo em escalafacil-dev-44012", saída 0.
+
+RESULTADOS
+- Bateria (a do deploy, igual à do CI): motor 214, servidor 191, app 186 (183 + 3 novos), scripts 64,
+  regras 141; tipos e lint ok; 0 falhas.
+- Dev, Loja Ensaio B (conta de ensaio), computador 1400 px e celular 412 px, 0 erros de página:
+  - semana de 21/12: faixa "Faltam 2 pessoas em Geral na segunda, e mais 8 faltas";
+  - computador: coluna da sexta 25 com "Natal" e "fechada" visíveis (52 x 13 px cada; coluna de 56 px);
+    domingo 27 "fechada"; quinta 24 "Véspera de Natal";
+  - celular: sexta 25 "Natal. Loja fechada.";
+  - semana de 11/01/2027 (publicada na 7.4): aviso "Esta semana usa a configuração de quando foi
+    publicada. A loja mudou depois." e o botão "Atualizar para a configuração de hoje"; a janela
+    "Atualizar para a configuração de hoje?" lista Geral e Caixa com "(Sáb 3)"; fechada com "Manter como
+    está" (nada trocado).
+
+PRINTS (fora do repositório): C:\Users\jezui\Documents\prints-pr1-textos-dev\
+- computador-semana-21-12.png, computador-cabecalho-21-12.png, computador-publicada-11-01.png,
+  computador-janela-atualizar.png
+- celular-semana-21-12.png, celular-sexta-25.png, celular-publicada-11-01.png, celular-janela-atualizar.png
+
+ARQUIVOS MUDADOS
+- apps/web/src/escaleto/escaleto.ts, apps/web/src/escaleto/escaleto.test.ts, apps/web/src/telas/escala.ts,
+  apps/web/src/estilo.css, functions/src/publicar.ts, functions/testes/funcoes.test.ts,
+  packages/tipos/src/index.ts (comentário)
+- CLAUDE.md, docs/estado-atual.md, .claude/rules/app-web.md, os 3 resumos citados e este.
+
+NÃO TESTADO
+- Nome de feriado comprido na coluna estreita (ex.: "Confraternização Universal") no dev: quebra com
+  hífen, mas não vi com um nome longo de verdade.
+- Prod: nada (só quando o Jezuis pedir).
+- Motor não mudou: sem simulação do Santana neste PR.
+
+DECISÕES SEM PERGUNTAR
+- "e mais" diz também os problemas nas regras ("e mais 1 problema"), não só faltas, porque a faixa
+  junta os dois.
+- O texto do aviso e da auditoria também passaram para "configuração"; o botão da janela virou "Atualizar".
+- No dev, a semana de 11/01/2027 da Loja Ensaio B foi reaberta (rascunho v2, motivo "Teste do PR 1")
+  para o botão aparecer; não foi atualizada nem publicada de novo.
+- A lista "e mais N" da janela de atualizar (bloqueios) ficou como estava: lá são só problemas.
+
+PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: juntar o PR 1. Depois, quando quiser, publicar no prod (não publiquei).
+- Próximo: PR 2, hora da pausa no PDF (B1).

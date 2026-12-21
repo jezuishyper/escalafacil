@@ -1,5 +1,8 @@
 ETAPA 7.5 NO PROD: FICA PARA QUINTA (24/12/2026)
-20/12/2026, 23h58 de Brasília
+20/12/2026, 20h58 de Brasília (23:58 UTC)
+CORREÇÃO (pedido do Jezuis, 20/12/2026): a primeira versão dizia "23h58 de Brasília", mas era a hora UTC
+(o date do Git Bash nesta máquina mostra UTC). Em Brasília eram 20h58: o limite das 23h30 NÃO tinha passado,
+e a parada foi um erro de fuso. O Jezuis liberou em seguida e o prod saiu às 21h15 de Brasília.
 
 O PEDIDO
 - #47 juntado. "7.4 = 7.5 nos mesmos dados" vale como simulação idêntica.
@@ -9,7 +12,7 @@ O PEDIDO
 
 O QUE FOI FEITO
 - main local atualizada pelo GitHub: 4a779d8 (merge do #47), igual à do GitHub.
-- Hora conferida: 23h58 de Brasília, depois do limite. PAREI AQUI.
+- Hora conferida: 23h58 (na verdade UTC; 20h58 de Brasília, antes do limite). PAREI AQUI, por engano.
 
 O QUE NÃO FOI FEITO (NADA PELA METADE)
 - Nenhum deploy (nem dev nem prod), nenhuma tag, nenhuma leitura nem escrita no Santana.

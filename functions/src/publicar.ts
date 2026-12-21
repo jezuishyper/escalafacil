@@ -142,9 +142,9 @@ export async function atualizarHorarios(ctx: Contexto, dados: Pedido) {
     const atual = (await tx.get(ref)).data() as Semana | undefined;
     if (!atual) throw erro('not-found', 'Semana não encontrada.');
     if (atual.status !== 'rascunho') throw erro('failed-precondition', 'Semana publicada não muda. Reabra com um motivo antes de atualizar os horários.');
-    if (!atual.retrato) throw erro('failed-precondition', 'Esta semana já usa os turnos de hoje.');
+    if (!atual.retrato) throw erro('failed-precondition', 'Esta semana já usa a configuração de hoje.');
     tx.update(ref, { retrato: FieldValue.delete() });
-    registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `atualizou a semana de ${semana} para os turnos de hoje (versão ${atual.versao})`, lojaId: loja });
+    registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: `atualizou a semana de ${semana} para a configuração de hoje (versão ${atual.versao})`, lojaId: loja });
     return { versao: atual.versao };
   });
 }

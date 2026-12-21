@@ -1,0 +1,50 @@
+RESUMO - PR #48 juntado: main local atualizada e estado registrado
+Data: 21/12/2026
+
+PEDIDO
+"Juntei o #48" (PR #48, branch contexto-7-5-quinta: estado da etapa-7.5 no prod,
+andamento do CLAUDE.md e os resumos de 20 e 21/12).
+
+O QUE FOI FEITO
+1. git fetch origin --tags; git checkout main; git merge --ff-only origin/main.
+   - main local: 4a779d8 -> 93e3429 (Merge pull request #48).
+   - origin/main: 93e3429. Iguais; "## main...origin/main", sem nada a enviar nem a receber.
+2. Conferência de que o #48 não mexeu em código:
+   git diff 4a779d8 93e3429 -- apps functions packages scripts tests firestore.rules
+   storage.rules firebase.json -> vazio. Só docs/ e CLAUDE.md mudaram.
+   Por isso o que está no dev e no prod (etapa-7.5, 4a779d8) continua igual ao código da main.
+3. Tag etapa-7.5 conferida: continua em 4a779d8 (não foi movida nem criada tag nova).
+4. Branch nova contexto-48-juntado (a partir da main 93e3429), com:
+   - docs/estado-atual.md, linha 1: "Última atualização: 93e3429".
+   - docs/estado-atual.md, linha 8: main em 93e3429 (merge do #48, só contexto),
+     código igual ao de 4a779d8; tag etapa-7.5 segue em 4a779d8.
+   - este resumo.
+   Commit, envio da branch e PR (não juntado).
+
+RESULTADOS
+- main local = GitHub (93e3429).
+- Código da main = código do dev e do prod (4a779d8, etapa-7.5).
+- Nenhuma publicação, nenhum deploy, nenhuma leitura ou gravação no prod ou no dev.
+
+ARQUIVOS MUDADOS
+- docs/estado-atual.md (2 linhas)
+- docs/resumos/2026-12-21-pr-48-juntado.txt (este)
+
+PRINTS
+- Nenhum (não houve tela).
+
+NÃO TESTADO
+- A bateria não foi rodada: só documentação mudou (o CI do PR roda).
+- A etapa-7.5 no prod continua sem o teste do Jezuis com o login do dono.
+
+DECISÕES SEM PERGUNTAR
+- Registrar o #48 numa branch nova (contexto-48-juntado) com PR, em vez de deixar o
+  estado dizendo main 4a779d8.
+
+PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: testar a etapa-7.5 no prod (mínimo por dia da semana, datas especiais,
+  importação com as partes novas, montagem). Nada foi configurado no Santana pelo Claude.
+- Jezuis: juntar o PR desta branch.
+- Quinta, 24/12: folguista escalado pelo painel do dia perguntar o setor.
+- Sobrenome de uma das pessoas de mesmo nome do Santana (já anotado no estado).
+- Abrir o modelo de planilha no Google Planilhas (Jezuis).

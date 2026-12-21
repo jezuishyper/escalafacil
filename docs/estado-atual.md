@@ -140,8 +140,8 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
    - **B1. Hora da pausa:** feita no PR 2 de 21/12/2026 (branch `hora-da-pausa`, a juntar): saída e volta da pausa na tela Loja (`pausaInicio`, opcional), mostradas no PDF (legenda e célula), na Escala, na Equipe e na prévia de atualizar; o motor segue contando só a `pausaMin`. Fica de fora: a coluna da hora da pausa na planilha (a importação mantém a hora que o turno já tinha).
    - **B2. Mínimo por turno com turnos diferentes por setor:** no modo "por turno", o setor precisa de gente em todos os turnos do dia (`packages/motor/src/visao.ts`, `montagem.ts`), o que acusa falta em turnos que o setor não usa. Proposta: contar só os turnos que alguém do setor tem como turno fixo. Mexe no motor, com testes. Até lá, lojas com turnos diferentes por setor usam "Mínimo por dia".
 
-## Pendência marcada para quinta, 24/12/2026
-- **Folguista escalado pelo painel do dia:** ao escalar um folguista sem setor preferido fora da falta, perguntar em que setor ele vai trabalhar, para contar no mínimo certo. Hoje só o "Escalar" da falta grava o `setorId` do dia; pelo painel do dia o dia fica sem setor e não conta em nenhum mínimo (visto no dev em 20/12/2026). Onde: `apps/web/src/telas/escala.ts` (`opcoesDoDia`/`painelDoDia`), com teste; o motor e as regras já aceitam o `setorId`. Pedido do Jezuis em 20/12/2026.
+## Pendência de quinta, 24/12/2026, adiantada
+- **Folguista escalado pelo painel do dia:** feita no PR 3 de 21/12/2026 (branch `folguista-setor-no-painel`, a juntar): o painel pergunta "Em que setor ... vai trabalhar?" e grava o `setorId` do dia; sem setor preferido, os turnos só aparecem depois da escolha.
 
 ## Etapas fechadas
 - **Etapa 7, painel do admin da plataforma** (17/12/2026, tag `etapa-7`, `b631c7d`; só no dev). Relatório: `docs/etapa-7/relatorio.md`. Detalhes em `.claude/rules/servidor.md`.

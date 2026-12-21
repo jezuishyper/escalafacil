@@ -18,6 +18,7 @@ import {
 import { observarDasLojas, observarQuemVem, type CoberturaComId } from '../dados/coberturas.js';
 import { avisosDeCancelamento, quemVemCobrir } from '../escala/coberturas.js';
 import { ehFolguista, quemCobre, type Opcao } from '../escala/quem-cobre.js';
+import { setorParaEscalar } from '../escala/setor-do-folguista.js';
 import { gravacoesDaCorrecao, linhaNova, mudancaDaPessoa, type Gravacao } from '../escala/gravacoes.js';
 import { atualizarHorarios, gerarPdf, horasEmOutrasLojas, publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
 import { baixarPdf, enviarAvisoDeCobertura, enviarEscala, type QualPdf } from '../envio/fluxo.js';
@@ -31,7 +32,8 @@ import { avisar, confirmar } from '../ui/avisos.js';
 import { ESPERA, ICONE, diaMes, esc, esqueleto, falhou, noDia, nomeDaSemana, se } from '../ui/html.js';
 
 type Painel =
-  | { tipo: 'dia'; colab: string; dia: number }
+  /** `setorId`: setor escolhido no painel para o folguista trabalhar no dia. */
+  | { tipo: 'dia'; colab: string; dia: number; setorId?: string }
   | { tipo: 'pessoa'; colab: string }
   | { tipo: 'cobrir'; falta: Falta };
 
@@ -219,12 +221,22 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const botoes: { rotulo: string; nota: string; cand: Celula[] }[] = [];
     const motivos = new Set<string>();
     const turnoAtual = atual.tipo === 'TURNO' ? atual.turnoId : '';
-    for (const t of dia?.turnos ?? []) {
-      if (t.id === turnoAtual) continue;
+    // Folguista: trabalha no setor escolhido no painel (ou no do dia, ou no preferido). Sem nenhum, a tela
+    // pergunta antes de mostrar os turnos, para ele contar no mínimo do setor certo.
+    const pessoa = c.pessoas.find(p => p.id === colab);
+    const folguista = !!pessoa && ehFolguista(pessoa);
+    const escolhido = s.painel?.tipo === 'dia' ? s.painel.setorId : undefined;
+    const setorDoDia = folguista ? setorParaEscalar({ escolhido, doDia: atual.setorId, preferido: pessoa?.setor, setores: (s.config?.setores ?? []).map(x => x.id) }) : '';
+    const pedeSetor = folguista && !setorDoDia && !dia?.fechado;
+    const mudouSetor = folguista && !!turnoAtual && !!setorDoDia && setorDoDia !== (atual.setorId || pessoa?.setor);
+    for (const t of pedeSetor ? [] : dia?.turnos ?? []) {
+      if (t.id === turnoAtual && !mudouSetor) continue;
       // Folguista escalado num setor: trocar o turno do dia mantém o setor do dia.
-      const r = tentar(c, colab, { [d]: { tipo: 'TURNO', turnoId: t.id, ...(atual.setorId ? { setorId: atual.setorId } : {}) } });
+      const setor = folguista ? setorDoDia : atual.setorId;
+      const r = tentar(c, colab, { [d]: { tipo: 'TURNO', turnoId: t.id, ...(setor ? { setorId: setor } : {}) } });
+      const rotulo = t.id === turnoAtual ? `${t.nome} em ${nomesDosSetores()[setorDoDia] ?? 'outro setor'}` : t.nome;
       if (r.problemas.length) motivos.add(`${t.nome}: ${r.problemas[0]?.mensagem ?? ''}`);
-      else botoes.push({ rotulo: t.nome, nota: `${t.inicio} às ${t.fim}`, cand: r.cand });
+      else botoes.push({ rotulo, nota: `${t.inicio} às ${t.fim}`, cand: r.cand });
     }
     let semFolga: Problema[] = [];
     if (atual.tipo !== 'FOLGA') {
@@ -242,7 +254,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const trocas: { dia: number; cand: Celula[] }[] = [];
     let tituloTroca = '';
     const linha = linhaDe(colab);
-    if (atual.tipo === 'FOLGA' && !botoes.some(b => b.cand[d]?.tipo === 'TURNO') && !dia?.fechado) {
+    if (atual.tipo === 'FOLGA' && !folguista && !botoes.some(b => b.cand[d]?.tipo === 'TURNO') && !dia?.fechado) {
       tituloTroca = `Trabalhar ${noDia(d)} e folgar em qual dia?`;
       const turnos = [...(dia?.turnos ?? [])].sort((a, b) => Number(b.id === turnoPadrao(colab)) - Number(a.id === turnoPadrao(colab)));
       linha.forEach((x, o) => {
@@ -261,7 +273,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       });
       if (!trocas.length) motivos.add(`Não dá para folgar ${noDia(d)}. ${semFolga[0]?.mensagem ?? ''}`);
     }
-    return { botoes, motivos: [...motivos], trocas, tituloTroca };
+    return { botoes, motivos: [...motivos], trocas, tituloTroca, folguista, pedeSetor, setorDoDia };
   }
 
   /** Quem pode cobrir a falta: equipe do setor, depois outra loja do grupo, por último os folguistas (src/escala/quem-cobre.ts). */
@@ -493,6 +505,9 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       ${dia?.dataEspecial && !dia.fechado ? `<div class="good">${esc(dia.dataEspecial)}: mínimo próprio do dia (${esc(minimosDoDiaTexto(dia, nomesDosSetores()))}).</div>` : ''}
       ${dia?.feriado?.regra === 'OPEN_COMP' ? `<div class="good">${esc(dia.feriado.nome)}. A loja abre, com adicional ou folga de compensação.</div>` : ''}
       ${dia?.fechado ? `<div class="alert">A loja está fechada neste dia${dia.feriado ? ` (${esc(dia.feriado.nome)})` : ''}. Marque folga para tirar o turno.</div>` : ''}
+      ${o.folguista && !dia?.fechado && (s.config?.setores.length ?? 0) > 0 ? `<h3 id="setorFolguista">Em que setor ${esc(nomeCurto(pessoa))} vai trabalhar?</h3>
+        <div class="row" role="group" aria-labelledby="setorFolguista">${(s.config?.setores ?? []).map(x => `<button type="button" class="btn ${se(x.id === o.setorDoDia, 'main')}" aria-pressed="${x.id === o.setorDoDia}" data-acao="setor-folguista" data-setor="${esc(x.id)}">${esc(x.nome)}</button>`).join('')}</div>
+        ${o.pedeSetor ? '<p class="muted">Escolha o setor: ele conta no mínimo desse setor. Depois aparecem os turnos.</p>' : ''}` : ''}
       ${o.trocas.length ? `<h3>${esc(o.tituloTroca)}</h3><div class="swap">${NOMES_DIAS.map((nome, x) => {
         const tr = o.trocas.find(y => y.dia === x);
         return tr ? botaoCand(nome, tr.cand, colab, 'btn', '', trabalhar ? `Folgar ${noDia(x)}` : `Trabalhar ${noDia(x)}`)
@@ -1024,6 +1039,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       'a-mao': () => { s.aMao = true; redesenhar(); },
       'fechar-painel': () => { s.painel = null; redesenhar(); },
       dia: el => abrirPainel({ tipo: 'dia', colab: el.dataset.colab ?? '', dia: Number(el.dataset.dia) }),
+      'setor-folguista': el => { if (s.painel?.tipo === 'dia') { s.painel = { ...s.painel, setorId: el.dataset.setor ?? '' }; redesenhar(); } },
       pessoa: el => abrirPainel({ tipo: 'pessoa', colab: el.dataset.colab ?? '' }),
       cobrir: el => {
         const f = calcular()?.faltas.find(x => x.setorId === el.dataset.setor && x.dia === Number(el.dataset.dia) && x.turnoId === (el.dataset.turno ?? ''));

@@ -1,5 +1,8 @@
 ETAPA 7.5 NO PROD — MÍNIMOS DE SETOR EM DIAS ATÍPICOS (#46) E SEMANA PUBLICADA COM AS DATAS GUARDADAS (#47)
-20/12/2026 23h58 a 21/12/2026 00h17 de Brasília
+20/12/2026, 20h58 a 21h17 de Brasília (23:58 a 00:17 UTC de 21/12)
+CORREÇÃO (pedido do Jezuis, 20/12/2026): a primeira versão deste resumo chamou de "Brasília" horários que
+eram UTC (o date do Git Bash nesta máquina mostra UTC). Os horários abaixo estão em Brasília, com o UTC
+entre parênteses. O arquivo se chamava 2026-12-21-etapa-7.5-prod.txt; a data certa em Brasília é 20/12.
 
 O PEDIDO
 - #47 juntado; "7.4 = 7.5 nos mesmos dados" vale como idêntica; "não tem ninguém usando o sistema, pode
@@ -52,19 +55,20 @@ O PEDIDO
 ======================================================================
 - Backup: o manual de 20/12, 20:31 de Brasília (gs://escalafacil-prod-83fed-backups/manual-2026-12-20-antes-etapa-7.5,
   121 documentos). O Santana não mudou entre esse backup e o deploy (impressões iguais), então não fiz outro.
-- sha256 do Santana ANTES (logo antes do deploy, 00:05): 114 documentos; iguais aos de 20:30.
-- Tag: etapa-7.5 (anotada) em 4a779d8, enviada ao GitHub (objeto 7a93e28, aponta para 4a779d8).
-- bash scripts/producao/deploy.sh prod --confirmo-producao, de 00:08:38 a 00:15:48 de Brasília:
+- sha256 do Santana ANTES (logo antes do deploy, 21:05 de Brasília; 00:05 UTC): 114 documentos; iguais aos de 20:30.
+- Tag: etapa-7.5 (anotada) em 4a779d8, enviada ao GitHub (objeto 7a93e28, aponta para 4a779d8), às 21:08 de Brasília (00:08 UTC).
+- bash scripts/producao/deploy.sh prod --confirmo-producao, de 21:08:38 a 21:15:48 de Brasília de 20/12
+  (00:08:38 a 00:15:48 UTC de 21/12):
   "versão etapa-7.5"; bateria motor 214, servidor 191, app 183, scripts 64, regras 141; Deploy complete.
 - conferir.sh: abre (200), configuração aponta para escalafacil-prod-83fed, CSP, HSTS, link falso recusado
   (403), backup diário e semanal agendados, "tudo certo"; nenhum FALHOU.
 - Conferências:
   - funções: 33 ACTIVE;
-  - site: release "EscalaFácil etapa-7.5" (00:15:38 UTC de 21/12), a anterior era "EscalaFácil etapa-7.4";
+  - site: release "EscalaFácil etapa-7.5" (21:15:38 de Brasília de 20/12; 00:15:38 UTC de 21/12), a anterior era "EscalaFácil etapa-7.4";
   - regras lidas do prod: Firestore sha256 f53f301aba12cd5e = main (com datasEspeciais); Storage
     5d7202fea5d923f4 = main;
   - índices: 5 READY.
-- sha256 do Santana DEPOIS (00:17): 114 documentos, 0 diferentes, 0 novos, 0 apagados. O deploy não mudou
+- sha256 do Santana DEPOIS (21:17 de Brasília; 00:17 UTC): 114 documentos, 0 diferentes, 0 novos, 0 apagados. O deploy não mudou
   nenhum documento do Santana. 22 pessoas ativas.
 - Nada configurado no Santana; rascunhos dele não foram tocados.
 

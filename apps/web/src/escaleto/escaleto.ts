@@ -57,6 +57,21 @@ export function explicarProblemas(problemas: Problema[], nomes: Record<string, s
 
 const comQuantas = (n: number, nome: string, mensagem: string) => (n > 1 ? `${n} pessoas: ${mensagem.charAt(0).toLowerCase()}${mensagem.slice(1)}` : `${nome}: ${mensagem}`);
 
+/**
+ * O "e mais" da faixa de cima da Escala, para os itens que não couberam nela. Diz o que são, para "e mais 1"
+ * não parecer "mais 1 pessoa": faltas de gente ("e mais 3 faltas") e problemas nas regras ("e mais 1 problema").
+ */
+export function eMais(resto: ItemDoEscaleto[]): string {
+  if (!resto.length) return '';
+  const faltas = resto.filter(i => i.chave.startsWith('falta|')).length;
+  const outros = resto.length - faltas;
+  const partes = [
+    faltas ? `${faltas} ${faltas === 1 ? 'falta' : 'faltas'}` : '',
+    outros ? `${outros} ${outros === 1 ? 'problema' : 'problemas'}` : '',
+  ].filter(Boolean);
+  return `e mais ${partes.join(' e ')}`;
+}
+
 /** O que a janela de publicar diz. Nunca afirma que a semana está na lei: diz o que foi conferido e o que não foi. */
 export function textoParaPublicar(o: { alertas: number; semExternas: boolean }): string {
   const trava = 'Depois de publicada, só muda reabrindo com um motivo.';

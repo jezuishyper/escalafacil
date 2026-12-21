@@ -7,6 +7,7 @@ import { mensagemDeErro } from '../dados/erros.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, salvarConfig, type LojaComId } from '../dados/lojas.js';
 import { codigoAoMudarNome, conferirCodigos, normalizarCodigo } from '../loja/codigo-turno.js';
+import { conferirHoraDaPausa, mudarHoraDaPausa, voltaDaPausa } from '../loja/hora-da-pausa.js';
 import { aplicarAosDiasAbertos, horarioSugerido } from '../loja/horario-loja.js';
 import { lerAbaLoja, lerXlsxLoja, MAX_TURNOS, planejarConfig, textoDosMinimos, type PlanoDaConfig } from '../loja/importar-config.js';
 import {
@@ -63,6 +64,8 @@ export function telaLoja(lojaId: string): Tela {
     c.turnos.forEach((t, i) => {
       if (!t.nome.trim() || !t.inicio || !t.fim) p.push(`Turno ${i + 1}: preencha nome, início e fim.`);
       if (t.pausaMin < 0 || t.pausaMin > 180) p.push(`Turno ${t.nome || i + 1}: pausa entre 0 e 180 minutos.`);
+      const pausa = conferirHoraDaPausa(t, t.nome || String(i + 1));
+      if (pausa) p.push(pausa);
     });
     p.push(...conferirCodigos(c.turnos));
     if (!c.setores.length) p.push('Cadastre pelo menos um setor.');
@@ -246,6 +249,10 @@ export function telaLoja(lojaId: string): Tela {
             <label class="field"><span>Pausa (min)</span><input id="tp${i}" class="in" type="number" min="0" max="180" step="5" value="${t.pausaMin}" data-mudar="turno" data-i="${i}" data-campo="pausaMin" ${ro()}/></label>
             ${pode() ? `<button type="button" class="btn icon" aria-label="Tirar o turno ${esc(t.nome)}" data-acao="tirar-turno" data-i="${i}">✕</button>` : '<span></span>'}
           </div>
+          <div class="ln pausa-hora">
+            <label class="field"><span>Saída para a pausa (opcional)</span><input id="tps${i}" class="in" type="time" value="${esc(t.pausaInicio ?? '')}" data-mudar="turno" data-i="${i}" data-campo="pausaSaida" ${ro()}/></label>
+            <label class="field"><span>Volta da pausa</span><input id="tpv${i}" class="in" type="time" value="${esc(voltaDaPausa(t))}" data-mudar="turno" data-i="${i}" data-campo="pausaVolta" ${t.pausaInicio ? ro() : 'disabled'}/></label>
+          </div>
           ${alertas.length ? `<div class="alert">${alertas.map(a => esc(a.mensagem)).join('<br>')}
             ${pode() ? `<button type="button" class="btn" data-acao="ajustar-turno" data-i="${i}">Ajustar ao limite da lei</button>` : ''}</div>` : ''}
         </div>`;
@@ -401,6 +408,8 @@ export function telaLoja(lojaId: string): Tela {
         if (!t) return;
         const v = (el as HTMLInputElement).value;
         if (el.dataset.campo === 'pausaMin') t.pausaMin = Math.max(0, Math.round(Number(v) || 0));
+        else if (el.dataset.campo === 'pausaSaida') mudarHoraDaPausa(t, 'saida', v);
+        else if (el.dataset.campo === 'pausaVolta') mudarHoraDaPausa(t, 'volta', v);
         else if (el.dataset.campo === 'nome') {
           // O código acompanha o nome até a pessoa mexer nele (ver loja/codigo-turno.ts).
           t.codigo = codigoAoMudarNome(t, v, c.turnos.filter(x => x !== t).map(x => x.codigo));

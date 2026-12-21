@@ -416,6 +416,8 @@ export function planejarConfig(
       // Cor e base do turno de antes continuam (o motor e a escala usam).
       if (achado?.t.cor) t.cor = achado.t.cor;
       if (achado?.t.base) t.base = achado.t.base;
+      // A hora da pausa não vem na planilha: a de antes continua (a volta acompanha a pausa nova).
+      if (achado?.t.pausaInicio) t.pausaInicio = achado.t.pausaInicio;
       novos.push(t);
       conferirTurno(t, opcoes.pacote).forEach(a => erros.push(`Linha ${l.linha}: ${a.mensagem}`));
       if (!achado) turnos.push({ tipo: 'novo', turno: t });

@@ -242,6 +242,9 @@ input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .
 .ln { display: grid; align-items: end; gap: 6px 10px; }
 .ln.shift { grid-template-columns: minmax(0, 1fr) 76px 118px 118px 96px 44px; }
 .ln.shift .codigo .in { text-transform: uppercase; letter-spacing: .06em; }
+/* Hora da pausa (opcional), embaixo do turno: rótulos sempre à mostra. */
+.ln.pausa-hora { grid-template-columns: 200px 140px; }
+.lines > div:nth-child(n) .ln.pausa-hora .field > span { position: static; width: auto; height: auto; clip-path: none; font-size: 13px; }
 .ln.sector { grid-template-columns: minmax(0, 1fr) 124px 44px; }
 .ln.sector.per { grid-template-columns: minmax(0, 1fr) 96px 140px 44px; }
 .ln .btn.icon { height: 48px; }
@@ -415,6 +418,7 @@ details > summary::-webkit-details-marker { display: none; }
   .ln.shift .name, .ln.shift > .field:first-child { grid-column: 1 / 3; }
   .ln.shift .codigo { grid-column: 3; grid-row: 1; }
   .ln.shift > .btn.icon { grid-column: 3; grid-row: 3; justify-self: end; }
+  .ln.pausa-hora { grid-template-columns: 1fr 1fr; }
   .ln.sector { grid-template-columns: minmax(0, 1fr) 112px 44px; }
   .ln.sector.per { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; }
   .ln.sector.per > .field:first-child { grid-column: 1 / -1; }
@@ -600,7 +604,10 @@ details > summary::-webkit-details-marker { display: none; }
 .board .key { font-size: 12px; }
 .board th:first-child .name { overflow-wrap: normal; }
 .board.com-fechado thead th:first-child { width: 24%; }
-.board thead th.fechado { width: 5%; padding-inline: 2px; }
+.board thead th.fechado { width: 6%; padding-inline: 2px; }
+/* Nome do feriado à mostra na coluna estreita: quebra com hífen (lang pt-BR), nunca escondido. */
+.board thead th.fechado .fechado-nome { font-size: 11px; line-height: 1.2; hyphens: auto; overflow-wrap: break-word; }
+.board thead th.fechado .fechado-nome.muted { font-weight: 500; color: var(--ink3); }
 .board .fechado { background: #F2F6F3; }
 .board td.fechado .shut { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .board thead th.fechado b { font-size: 16px; }

@@ -1,6 +1,6 @@
 // O que vai escrito no PDF, a partir só da publicação (semana congelada). Função pura: não desenha,
 // não lê banco. O desenho fica em desenho.ts. Nada de CPF nem telefone: a publicação não tem.
-import { formatarHoras, minutosLiquidos, NOMES_DIAS_COMPLETOS } from '@escalafacil/motor';
+import { formatarHoras, horaDaPausa, minutosLiquidos, NOMES_DIAS_COMPLETOS, trechosDoTurno } from '@escalafacil/motor';
 import type { Celula, Publicacao, Turno } from '@escalafacil/tipos';
 
 export type EstiloDaCelula = 'turno' | 'folga' | 'ausencia' | 'ferias' | 'feriado' | 'outra-loja';
@@ -31,6 +31,10 @@ const dataBr = (iso: string, ano = true) => {
 };
 const somar = (iso: string, dias: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
 const horario = (t: Pick<Turno, 'inicio' | 'fim'>) => `${t.inicio}–${t.fim}`;
+/** "09:36–13:00 / 15:00–20:00" com a hora da pausa; "09:36–20:00" sem ela. */
+const horarioComPausa = (t: Turno) => trechosDoTurno(t).map(([a, b]) => `${a}–${b}`).join(' / ');
+/** "pausa 13:00–15:00", para a célula (no lugar do nome do turno, que não cabe junto); vazio sem a hora da pausa. */
+const textoDaPausa = (t: Turno | undefined) => { const p = horaDaPausa(t); return p ? `pausa ${p.saida}–${p.volta}` : ''; };
 
 /** "até 42h por semana e 8h24 por dia (de 16/12/2026 a 15/12/2027)". */
 export function textoDaRegra(r: NonNullable<Publicacao['folha']>['regra']): string {
@@ -72,7 +76,8 @@ export function modeloDaEscala(p: Publicacao, opcoes: { substituidaPor?: number 
       const t = turnos.get(c.turnoId);
       // Folguista: o setor em que trabalha no dia (escalado para cobrir uma falta).
       const setorDoDia = ehExtra(id) ? nomeDoSetor.get(c.setorId || (f.pessoas[id]?.setor ?? '')) ?? '' : '';
-      const detalhe = [t?.nome, setorDoDia, d?.feriado ? 'feriado' : ''].filter(Boolean).join(' · ');
+      // Com a hora da pausa, a célula diz a pausa no lugar do nome do turno (o nome está na legenda).
+      const detalhe = [textoDaPausa(t) || t?.nome, setorDoDia, d?.feriado ? 'feriado' : ''].filter(Boolean).join(' · ');
       return t ? { principal: horario(t), detalhe, estilo: 'turno' } : { principal: 'Turno', detalhe: '', estilo: 'turno' };
     }
     if (c?.tipo === 'AUSENCIA') {
@@ -108,7 +113,7 @@ export function modeloDaEscala(p: Publicacao, opcoes: { substituidaPor?: number 
 
   const usados = [...new Set(ids.flatMap(id => p.linhas[id] ?? []).filter(c => c.tipo === 'TURNO').map(c => c.turnoId))]
     .map(id => turnos.get(id)).filter((t): t is Turno => !!t);
-  const legenda = usados.map(t => `${t.nome}: ${horario(t)}, pausa de ${t.pausaMin} min`).join('. ');
+  const legenda = usados.map(t => `${t.nome}: ${horarioComPausa(t)}, pausa de ${t.pausaMin} min`).join('. ');
   const quando = quandoPublicou(p, f.loja.fuso);
   const periodo = `${dataBr(p.semana)} a ${dataBr(somar(p.semana, 6))}`;
   return {

@@ -1,6 +1,6 @@
 // Caixas Coberturas e Jornadas (modo compartilhada): pedir e aprovar a cobertura de uma pessoa
 // em outra loja do mesmo grupo. A aprovação roda o motor nas duas lojas na mesma transação.
-import { FieldValue, type Transaction } from 'firebase-admin/firestore';
+import { FieldValue, type Firestore, type Transaction } from 'firebase-admin/firestore';
 import {
   configComRetrato, minutosLiquidos, segundaDaSemana, semanasParaLer, somarDias, validarSemana, type Celula, type EntradaMotor, type JornadaExterna, type Problema,
 } from '@escalafacil/motor';
@@ -178,6 +178,11 @@ export async function aprovarCobertura(ctx: Contexto, dados: { org?: unknown; id
     if (!acessaLoja(membro, c.lojaBase) || !acessaLoja(membro, c.lojaDestino)) {
       throw erro('permission-denied', 'Para aprovar, você precisa ter acesso às duas lojas.');
     }
+    // O grupo pode ter mudado depois do pedido: aprovar confere de novo (achado 2.5). Recusar continua livre.
+    const grupos = aprovar ? await tx.get(ctx.db.collection(`orgs/${org}/grupos`).where('lojas', 'array-contains', c.lojaDestino)) : undefined;
+    if (grupos && !grupos.docs.some(g => (g.get('lojas') as string[]).includes(c.lojaBase))) {
+      throw erro('failed-precondition', 'As duas lojas não estão mais no mesmo grupo. Recuse ou cancele o pedido.');
+    }
     if (!aprovar) {
       const pessoa = await tx.get(ctx.db.doc(`orgs/${org}/lojas/${c.lojaBase}/colaboradores/${c.colaboradorId}`));
       tx.update(ref, { status: 'recusada', aprovadaPor: ctx.uid, aprovadaEm: FieldValue.serverTimestamp(), ...(typeof dados.motivo === 'string' ? { motivo: dados.motivo.slice(0, 500) } : {}) });
@@ -262,26 +267,63 @@ export async function cancelarCobertura(ctx: Contexto, dados: { org?: unknown; i
     }
 
     const semana = segundaDaSemana(c.dia);
-    const jornadaRef = ctx.db.doc(`orgs/${org}/jornadas/${idDaJornada(c.lojaBase, c.colaboradorId, semana)}`);
-    const [jornadaSnap, ...semanas] = await Promise.all([
-      tx.get(jornadaRef), ...[c.lojaBase, c.lojaDestino].map(l => tx.get(ctx.db.doc(`orgs/${org}/lojas/${l}/semanas/${semana}`))),
-    ]);
-    const jornada = jornadaSnap.data() as Jornada | undefined;
-    const daPessoa = jornada?.lojaBase === c.lojaBase && jornada.colaboradorId === c.colaboradorId ? jornada : undefined;
-    const doDia = daPessoa?.dias.find(x => x.data === c.dia && x.lojaId === c.lojaDestino);
-    if (aprovada && daPessoa && doDia) {
-      const dias = daPessoa.dias.filter(x => x !== doDia);
-      const { [c.lojaDestino]: antes = 0, ...outras } = daPessoa.minutosPorLoja;
-      const restam = antes - minutosLiquidos(doDia);
-      if (dias.length) tx.update(jornadaRef, { dias, minutosPorLoja: { ...outras, ...(restam > 0 ? { [c.lojaDestino]: restam } : {}) }, atualizadoEm: FieldValue.serverTimestamp() });
-      else tx.delete(jornadaRef);
-    }
-    tx.update(ref, { status: 'cancelada', motivo, canceladaPor: ctx.uid, canceladaEm: FieldValue.serverTimestamp() });
-    const oQue = `cancelou ${aprovada ? 'a cobertura' : 'o pedido de cobertura'} de ${c.nome ?? 'pessoa de outra loja'} em ${c.dia}: ${motivo}`;
-    for (const lojaId of [c.lojaBase, c.lojaDestino]) registrar(ctx.db, tx, org, { quem: ctx.uid, oQue, lojaId, detalhes: { cobertura: id } });
+    const semanas = await Promise.all([c.lojaBase, c.lojaDestino].map(l => tx.get(ctx.db.doc(`orgs/${org}/lojas/${l}/semanas/${semana}`))));
+    await desfazerCobertura(ctx.db, tx, org, id, c, motivo, ctx.uid ?? '');
     const publicadas = [base, destino].filter((_, i) => aprovada && (semanas[i]?.data() as Semana | undefined)?.status === 'publicada').map(l => l.nome);
     return { status: 'cancelada' as const, publicadas };
   });
+}
+
+/**
+ * Cancela a cobertura dentro da transação: tira o dia dela da jornada da pessoa (se aprovada), marca
+ * "cancelada" com o motivo e registra nas duas lojas. Lê a jornada antes de gravar qualquer coisa.
+ */
+async function desfazerCobertura(db: Firestore, tx: Transaction, org: string, id: string, c: Cobertura, motivo: string, quem: string): Promise<void> {
+  const aprovada = c.status === 'aprovada';
+  const jornadaRef = db.doc(`orgs/${org}/jornadas/${idDaJornada(c.lojaBase, c.colaboradorId, segundaDaSemana(c.dia))}`);
+  const jornada = (await tx.get(jornadaRef)).data() as Jornada | undefined;
+  const daPessoa = jornada?.lojaBase === c.lojaBase && jornada.colaboradorId === c.colaboradorId ? jornada : undefined;
+  const doDia = daPessoa?.dias.find(x => x.data === c.dia && x.lojaId === c.lojaDestino);
+  if (aprovada && daPessoa && doDia) {
+    const dias = daPessoa.dias.filter(x => x !== doDia);
+    const { [c.lojaDestino]: antes = 0, ...outras } = daPessoa.minutosPorLoja;
+    const restam = antes - minutosLiquidos(doDia);
+    if (dias.length) tx.update(jornadaRef, { dias, minutosPorLoja: { ...outras, ...(restam > 0 ? { [c.lojaDestino]: restam } : {}) }, atualizadoEm: FieldValue.serverTimestamp() });
+    else tx.delete(jornadaRef);
+  }
+  tx.update(db.doc(`orgs/${org}/coberturas/${id}`), { status: 'cancelada', motivo, canceladaPor: quem, canceladaEm: FieldValue.serverTimestamp() });
+  const oQue = `cancelou ${aprovada ? 'a cobertura' : 'o pedido de cobertura'} de ${c.nome ?? 'pessoa de outra loja'} em ${c.dia}: ${motivo}`;
+  for (const lojaId of [c.lojaBase, c.lojaDestino]) registrar(db, tx, org, { quem, oQue, lojaId, detalhes: { cobertura: id } });
+}
+
+/** Motivo gravado quando o sistema cancela as coberturas de quem foi desligado (achado 2.4). */
+export const MOTIVO_DESLIGADA = 'A pessoa foi desligada da loja dela.';
+
+/**
+ * Gatilho do cadastro: quando a pessoa passa de ativa para desligada, cancela as coberturas dela (pedidas e
+ * aprovadas) de hoje em diante, tira os dias da jornada e registra nas duas lojas (achado 2.4). Cobertura
+ * aprovada cujo turno já começou fica: as horas trabalhadas ficam registradas. Devolve as que cancelou.
+ */
+export async function aoDesligarColaborador(db: Firestore, org: string, loja: string, colaboradorId: string,
+  antes: { ativo?: unknown } | undefined, depois: { ativo?: unknown } | undefined, agora: Date): Promise<string[]> {
+  if (antes?.ativo !== true || depois?.ativo !== false) return [];
+  // Só igualdades: o Firestore junta os índices simples, sem índice composto novo.
+  const snap = await db.collection(`orgs/${org}/coberturas`).where('lojaBase', '==', loja).where('colaboradorId', '==', colaboradorId).get();
+  const canceladas: string[] = [];
+  for (const d of snap.docs) {
+    const cancelou = await db.runTransaction(async tx => {
+      const c = (await tx.get(d.ref)).data() as Cobertura | undefined;
+      if (!c || (c.status !== 'pedida' && c.status !== 'aprovada')) return false;
+      const destino = (await tx.get(db.doc(`orgs/${org}/lojas/${c.lojaDestino}`))).data() as { fuso?: string } | undefined;
+      const hoje = hojeNoFuso(agora, destino?.fuso);
+      if (c.dia < hoje) return false;
+      if (c.status === 'aprovada' && c.dia === hoje && !!c.turno && c.turno.inicio <= horaNoFuso(agora, destino?.fuso)) return false;
+      await desfazerCobertura(db, tx, org, d.id, c, MOTIVO_DESLIGADA, 'sistema');
+      return true;
+    });
+    if (cancelou) canceladas.push(d.id);
+  }
+  return canceladas;
 }
 
 /**

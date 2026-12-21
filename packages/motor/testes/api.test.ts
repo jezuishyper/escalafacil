@@ -87,6 +87,13 @@ describe('turnos', () => {
   it('confere limite diário e pausa', () => {
     expect(conferirTurno(turno, PACOTE_FASE1).map(p => p.regra)).toEqual(['turno-limite-diario', 'turno-pausa-minima']);
   });
+  it('a explicação da pausa máxima usa o número do pacote (achado 4.4)', () => {
+    const partido = { id: 'p', nome: 'Partido', codigo: 'P', inicio: '07:00', fim: '19:00', pausaMin: 240 };
+    const comum = conferirTurno(partido, PACOTE_FASE1).find(p => p.regra === 'turno-pausa-maxima');
+    expect(comum?.explicacao).toContain('pausa maior que 2h,');
+    const tresHoras = { ...PACOTE_FASE1, pausa: { ...PACOTE_FASE1.pausa, pausaMaximaMin: 180 } };
+    expect(conferirTurno(partido, tresHoras).find(p => p.regra === 'turno-pausa-maxima')?.explicacao).toContain('pausa maior que 3h,');
+  });
   it('ajusta o turno para a lei de hoje sem alterar o original', () => {
     const r = ajustarTurno(turno, [PACOTE_FASE1, PACOTE_FASE2], '2026-12-16');
     expect(r).toEqual({ mudou: true, turno: { ...turno, pausaMin: 60, fim: '16:24' } });

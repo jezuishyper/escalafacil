@@ -1,8 +1,12 @@
 // Download do PDF só por link assinado, com validade curta. O link é /pdf/<token> no próprio site
-// (o Hosting manda para a função baixarPdf). O token diz qual PDF e até quando vale, assinado com
-// HMAC-SHA256 por uma chave que fica no Secret Manager (CHAVE_LINKS_PDF). Ninguém lê o Storage direto.
-import { createHmac, timingSafeEqual } from 'node:crypto';
-import type { Publicacao, Semana } from '@escalafacil/tipos';
+// (o Hosting manda para a função baixarPdf). Ninguém lê o Storage direto.
+// Link novo (achado 1.4): o token é só um id opaco, assinado com HMAC-SHA256 por uma chave que fica no
+// Secret Manager (CHAVE_LINKS_PDF). Qual PDF, até quando e quem pediu ficam em linksPdf/{id}, que só o
+// servidor lê; ao abrir, o servidor confere se quem pediu ainda é membro ativo com acesso à loja.
+// Link antigo (o conteúdo em base64 no próprio token) continua abrindo até vencer (no máximo 24 h).
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { Timestamp, type Firestore } from 'firebase-admin/firestore';
+import type { LinkDoPdf, Membro, Publicacao, Semana } from '@escalafacil/tipos';
 import { acessaLoja, erro, exigirSegunda, exigirTexto, membroAtivo, type Contexto } from './comum.js';
 import { gerarPdfsDaPublicacao, pastaDaPublicacao, type Balde } from './pdf.js';
 
@@ -23,6 +27,25 @@ export function assinarLink(chave: string, conteudo: Conteudo): string {
 }
 
 export type Conferencia = { ok: true; conteudo: Conteudo } | { ok: false; motivo: 'invalido' | 'vencido' };
+
+/** Prefixo do token opaco: "p.<id>.<assinatura>". O token antigo tem só duas partes. */
+const OPACO = 'p';
+const assinaturaOpaca = (chave: string, id: string) => b64(assinatura(chave, `${OPACO}.${id}`));
+
+/** Token opaco: nada do PDF nem da pessoa aparece nele, só um id aleatório e a assinatura. */
+export function assinarLinkOpaco(chave: string, id: string): string {
+  if (!chave) throw new Error('Chave dos links não configurada.');
+  return `${OPACO}.${id}.${assinaturaOpaca(chave, id)}`;
+}
+
+/** O id do token opaco, se a assinatura confere; senão, nada. */
+export function idDoLinkOpaco(chave: string, token: string): string | null {
+  const [p, id = '', sig = ''] = token.split('.');
+  if (p !== OPACO || !chave || !/^[A-Za-z0-9_-]{16,64}$/.test(id) || !sig) return null;
+  const esperada = Buffer.from(assinaturaOpaca(chave, id), 'base64url');
+  const recebida = Buffer.from(sig, 'base64url');
+  return recebida.length === esperada.length && timingSafeEqual(recebida, esperada) ? id : null;
+}
 
 /** Confere a assinatura e a validade. Não diz o porquê de um link inválido. */
 export function conferirLink(chave: string, token: string, agora: Date): Conferencia {
@@ -68,7 +91,14 @@ export async function linkDoPdf(ctx: Contexto, dados: { org?: unknown; loja?: un
   const minutos = para === 'whatsapp' ? VALIDADE_NO_WHATSAPP_MIN : VALIDADE_NO_APP_MIN;
   const expira = Math.floor(ctx.agora.getTime() / 1000) + minutos * 60;
   const n = nomeDoArquivo(quem, semana, pub.versao);
-  const token = assinarLink(chave, { o: org, l: loja, s: semana, v: pub.versao, ...(colab ? { c: colab } : {}), n, e: expira });
+  // O que o link abre fica no banco, com quem pediu; o token leva só o id (achado 1.4).
+  const id = randomBytes(18).toString('base64url');
+  const registro: LinkDoPdf = {
+    org, loja, semana, versao: pub.versao, ...(colab ? { colaboradorId: colab } : {}), nomeArquivo: n,
+    pedidoPor: m.uid, para, criadoEm: Timestamp.fromDate(ctx.agora), expiraEm: Timestamp.fromMillis(expira * 1000),
+  };
+  await ctx.db.doc(`linksPdf/${id}`).set(registro);
+  const token = assinarLinkOpaco(chave, id);
   return { link: `/pdf/${token}`, expiraEm: new Date(expira * 1000).toISOString(), validadeMin: minutos, nomeArquivo: n, versao: pub.versao, publicacaoId };
 }
 
@@ -84,12 +114,36 @@ const html = (status: number, titulo: string, texto: string): RespostaHttp =>
 /** O último pedaço do caminho: /pdf/<token> pelo Hosting, /<token> direto na função. */
 export const tokenDoCaminho = (caminho: string) => caminho.split('/').filter(Boolean).pop() ?? '';
 
+const VENCIDO = () => html(410, 'Este link venceu', 'Por segurança, o link da escala vale por pouco tempo. Peça um novo a quem enviou.');
+const INVALIDO = () => html(403, 'Link inválido', 'Este link não abre a escala. Confira se ele chegou inteiro, ou peça um novo a quem enviou.');
+const SEM_ACESSO = () => html(403, 'Link sem acesso', 'Quem enviou este link não tem mais acesso a esta escala. Peça um novo à loja.');
+
+/** O conteúdo de um link opaco, conferido no banco: validade e se quem pediu ainda tem acesso à loja. */
+async function conteudoDoLinkOpaco(db: Firestore, id: string, agora: Date): Promise<Conteudo | RespostaHttp> {
+  const link = (await db.doc(`linksPdf/${id}`).get()).data() as LinkDoPdf | undefined;
+  if (!link) return INVALIDO();
+  if (agora.getTime() > link.expiraEm.toDate().getTime()) return VENCIDO();
+  const m = (await db.doc(`orgs/${link.org}/members/${link.pedidoPor}`).get()).data() as Membro | undefined;
+  if (!m?.ativo || !acessaLoja(m, link.loja)) return SEM_ACESSO();
+  return { o: link.org, l: link.loja, s: link.semana, v: link.versao, ...(link.colaboradorId ? { c: link.colaboradorId } : {}), n: link.nomeArquivo, e: Math.floor(link.expiraEm.toDate().getTime() / 1000) };
+}
+
 /** Resposta do link: o PDF, ou uma página simples dizendo que venceu ou não vale. */
-export async function responderLink(chave: string, balde: Balde, token: string, agora: Date): Promise<RespostaHttp> {
-  const r = conferirLink(chave, token, agora);
-  if (!r.ok && r.motivo === 'vencido') return html(410, 'Este link venceu', 'Por segurança, o link da escala vale por pouco tempo. Peça um novo a quem enviou.');
-  if (!r.ok) return html(403, 'Link inválido', 'Este link não abre a escala. Confira se ele chegou inteiro, ou peça um novo a quem enviou.');
-  const { o, l, s, v, c, n } = r.conteudo;
+export async function responderLink(chave: string, balde: Balde, token: string, agora: Date, db: Firestore): Promise<RespostaHttp> {
+  let conteudo: Conteudo;
+  const id = idDoLinkOpaco(chave, token);
+  if (id) {
+    const r = await conteudoDoLinkOpaco(db, id, agora);
+    if ('status' in r) return r;
+    conteudo = r;
+  } else {
+    // Link antigo, de antes do achado 1.4: confere só a assinatura e a validade, e para de abrir quando vence.
+    const r = conferirLink(chave, token, agora);
+    if (!r.ok && r.motivo === 'vencido') return VENCIDO();
+    if (!r.ok) return INVALIDO();
+    conteudo = r.conteudo;
+  }
+  const { o, l, s, v, c, n } = conteudo;
   const pasta = pastaDaPublicacao(o, l, { semana: s, versao: v });
   const arquivo = balde.file(c ? `${pasta}/pessoas/${c}.pdf` : `${pasta}/loja.pdf`);
   if (!(await arquivo.exists())[0]) return html(404, 'Escala não encontrada', 'Este PDF não existe mais. Peça um novo a quem enviou.');

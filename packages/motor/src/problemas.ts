@@ -1,8 +1,11 @@
 // Transforma as ocorrências das regras em problemas para a tela e para o Escaleto.
+import type { PacoteRegras } from './pacote.js';
 import type { Ocorrencia } from './regras.js';
+import { formatarHoras } from './tempo.js';
 import type { Problema } from './tipos.js';
 
-type Ficha = { regra: string; explicacao: string; baseLegal: string };
+/** A explicação que tem número sai do pacote de regras da semana, como o título (achado 4.4). */
+type Ficha = { regra: string; explicacao: string | ((p: PacoteRegras) => string); baseLegal: string };
 
 const FICHAS: Record<string, Ficha> = {
   closed: {
@@ -17,12 +20,13 @@ const FICHAS: Record<string, Ficha> = {
   },
   sunday: {
     regra: 'domingo',
-    explicacao: 'No comércio, o descanso precisa cair no domingo de tempos em tempos. Para mulheres, a folga no domingo é quinzenal. Sem o sexo informado, vale a regra mais protetora.',
+    explicacao: p => `No comércio, o descanso precisa cair no domingo de tempos em tempos. ${p.domingosSeguidos.mulher === 1
+      ? 'Para mulheres, a folga no domingo é quinzenal.' : `Para mulheres, são no máximo ${p.domingosSeguidos.mulher} domingos seguidos de trabalho.`} Sem o sexo informado, vale a regra mais protetora.`,
     baseLegal: 'Lei 10.101/2000, art. 6º; CLT, art. 386',
   },
   regime: {
     regra: 'regime-5x2',
-    explicacao: 'Na escala 5x2, cada semana tem 2 folgas. O feriado é um direito à parte e não conta como folga.',
+    explicacao: p => `Na escala 5x2, cada semana tem ${p.folgasPorSemana} ${p.folgasPorSemana === 1 ? 'folga' : 'folgas'}. O feriado é um direito à parte e não conta como folga.`,
     baseLegal: 'EC 141/2026; Portaria MTE 2.041/2026, art. 4º',
   },
   idle: {
@@ -42,7 +46,7 @@ const FICHAS: Record<string, Ficha> = {
   },
   'shift-break-max': {
     regra: 'turno-pausa-maxima',
-    explicacao: 'O turno cadastrado tem pausa maior que 2h, o que só vale com acordo coletivo.',
+    explicacao: p => `O turno cadastrado tem pausa maior que ${formatarHoras(p.pausa.pausaMaximaMin)}, o que só vale com acordo coletivo.`,
     baseLegal: 'CLT, art. 71',
   },
   daily: {
@@ -62,7 +66,7 @@ const FICHAS: Record<string, Ficha> = {
   },
   rest: {
     regra: 'descanso-entre-jornadas',
-    explicacao: 'Entre o fim de uma jornada e o começo da outra precisa haver o descanso mínimo: 11h, ou 35h com 1 folga no meio, ou 59h com 2 folgas.',
+    explicacao: p => `Entre o fim de uma jornada e o começo da outra precisa haver o descanso mínimo: ${formatarHoras(p.descansoMin.semFolga)}, ou ${formatarHoras(p.descansoMin.umaFolga)} com 1 folga no meio, ou ${formatarHoras(p.descansoMin.duasFolgas)} com 2 folgas.`,
     baseLegal: 'CLT, arts. 66 e 67',
   },
 };
@@ -70,9 +74,10 @@ const FICHAS: Record<string, Ficha> = {
 /** Passar das horas ou encurtar o intervalo da lei sempre impede publicar, mesmo quando vem do horário do turno. */
 const LIMITES_DA_LEI = new Set(['shift-daily', 'weekly', 'shift-break-min']);
 
-export function paraProblema(o: Ocorrencia, colaboradorId: string): Problema {
+export function paraProblema(o: Ocorrencia, colaboradorId: string, pacote: PacoteRegras): Problema {
   const [tipo = '', sufixo] = o.chave.split(':');
   const ficha = FICHAS[tipo] ?? { regra: tipo, explicacao: '', baseLegal: '' };
+  const explicacao = typeof ficha.explicacao === 'function' ? ficha.explicacao(pacote) : ficha.explicacao;
   const diaNumero = sufixo !== undefined && /^-?\d+$/.test(sufixo) ? Number(sufixo) : null;
   const dia = tipo === 'sunday' ? 6 : diaNumero !== null && diaNumero >= 0 && diaNumero <= 6 ? diaNumero : null;
   return {
@@ -81,7 +86,7 @@ export function paraProblema(o: Ocorrencia, colaboradorId: string): Problema {
     colaboradorId,
     dia,
     mensagem: o.texto,
-    explicacao: ficha.explicacao,
+    explicacao,
     baseLegal: ficha.baseLegal,
     sugestoes: [],
     chave: o.chave,

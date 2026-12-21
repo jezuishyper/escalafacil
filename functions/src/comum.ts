@@ -15,6 +15,8 @@ export type Contexto = {
   /** Entrou com a verificação em duas etapas nesta sessão (token com firebase.sign_in_second_factor). */
   segundoFator?: boolean;
   agora: Date;
+  /** Endereço de onde veio a chamada (IP), para contar tentativas por quem tenta. Vazio quando não se sabe. */
+  origem?: string;
   /** Manda e-mails do Firebase Auth (ex.: criar ou trocar a senha). Nos testes, um falso que anota. */
   correio?: Correio;
   /** Erros das funções (Cloud Monitoring). Não existe no emulador. */

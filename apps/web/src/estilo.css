@@ -600,7 +600,10 @@ details > summary::-webkit-details-marker { display: none; }
 .board .key { font-size: 12px; }
 .board th:first-child .name { overflow-wrap: normal; }
 .board.com-fechado thead th:first-child { width: 24%; }
-.board thead th.fechado { width: 5%; padding-inline: 2px; }
+.board thead th.fechado { width: 6%; padding-inline: 2px; }
+/* Nome do feriado à mostra na coluna estreita: quebra com hífen (lang pt-BR), nunca escondido. */
+.board thead th.fechado .fechado-nome { font-size: 11px; line-height: 1.2; hyphens: auto; overflow-wrap: break-word; }
+.board thead th.fechado .fechado-nome.muted { font-weight: 500; color: var(--ink3); }
 .board .fechado { background: #F2F6F3; }
 .board td.fechado .shut { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .board thead th.fechado b { font-size: 16px; }

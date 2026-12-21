@@ -228,7 +228,7 @@ export type Semana = {
   criadaPor?: string;
   /**
    * Configuração de quando foi publicada (escreve: servidor). Reabrir mantém, só sem as férias, que voltam
-   * a ser as de agora. Some quando o gestor escolhe atualizar para os turnos de hoje.
+   * a ser as de agora. Some quando o gestor escolhe atualizar para a configuração de hoje.
    */
   retrato?: RetratoDaConfig;
 };

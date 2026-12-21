@@ -2,7 +2,7 @@
 // Visual e lógica de tela portados do legado (seção 9). O motor decide o que está certo.
 import {
   comFerias, configComRetrato, diasDaSemana, diasDeFerias, escolherPacote, minutosLiquidos, temPacote, faltasDaSemana, formatarHoras, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraEntrada,
-  paraMinutos, segundaDaSemana, semanasParaLer, simular, somarDias, sugerirCorrecao, validarSemana,
+  paraMinutos, segundaDaSemana, semanasParaLer, semTurnoDoCadastro, simular, somarDias, sugerirCorrecao, validarSemana,
   type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type HorasExternas, type Linhas, type PacoteRegras, type Problema, type SaidaValidacao, type Turno,
 } from '@escalafacil/motor';
 import type { ConfigLoja, RetratoDaConfig, Setor } from '@escalafacil/tipos';
@@ -27,6 +27,7 @@ import { paraHorasExternas } from '../escala/externas.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
 import { montarForaDaTela } from '../escala/montagem.js';
 import { efeitoDaAtualizacao, oQueMudou } from '../escala/atualizacao.js';
+import { pessoasEmTurnoFora, trocasParaOCadastro } from '../escala/turno-do-cadastro.js';
 import { abrirCancelarFerias, abrirMarcarFerias, blocoDeFerias } from './ferias.js';
 import { avisar, confirmar } from '../ui/avisos.js';
 import { ESPERA, ICONE, diaMes, esc, esqueleto, falhou, noDia, nomeDaSemana, se } from '../ui/html.js';
@@ -153,6 +154,12 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const retrato = s.semana?.semana?.retrato;
     return !publicada() && retrato && s.config ? oQueMudou(retrato, s.config, segunda) : [];
   };
+  const linhasDaSemana = () => Object.fromEntries(Object.entries(s.semana?.linhas ?? {}).map(([id, l]) => [id, l.dias]));
+  /** Rascunho com gente num turno diferente do cadastro (o cadastro mudou depois de montar): o que "Usar o turno do cadastro" troca. */
+  const trocasDoCadastro = () => trocasParaOCadastro({
+    linhas: linhasDaSemana(), equipe: s.equipe ?? [], turnos: configDaSemana()?.turnos ?? [],
+    passou: d => somarDias(segunda, d) < estado.hoje, ferias: feriasNaSemana,
+  });
   const nomesDosSetores = () => Object.fromEntries((configDaSemana()?.setores ?? []).map(x => [x.id, x.nome]));
   const nomesDosTurnos = () => Object.fromEntries((configDaSemana()?.turnos ?? []).map(t => [t.id, t.nome]));
   const temEscala = () => Object.keys(s.semana?.linhas ?? {}).length > 0;
@@ -678,6 +685,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       ${canceladas()}
       ${mudouDesdeAPublicacao().length ? `<div class="alert between" role="status"><span>Esta semana usa a configuração de quando foi publicada. A loja mudou depois.</span>
         ${c && editavel() ? `<button type="button" class="btn clear" data-acao="atualizar-horarios" ${ocupado}>Atualizar para a configuração de hoje</button>` : ''}</div>` : ''}
+      ${c && editavel() ? avisosDoCadastro(c) : ''}
       ${s.semExternas ? '<div class="alert" role="status">Não deu para buscar as horas desta equipe em outras lojas. A conferência da tela pode deixar passar algo; o servidor confere de novo ao publicar.</div>' : ''}
       ${estado.empresa?.modoEquipe === 'compartilhada' && !s.semExternas ? '<details class="nota"><summary>Equipe compartilhada: como as horas contam</summary><p class="muted">As horas e os dias em outras lojas já entram na conta. O descanso entre jornadas em lojas diferentes é conferido pelo servidor ao publicar.</p></details>' : ''}
       ${!s.semana?.pendente ? '' : navigator.onLine
@@ -854,6 +862,39 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   }
 
   /** Mostra o antes e o depois; só troca com o ok de quem pediu. */
+  /** Os dois avisos do turno do cadastro: diferente do rascunho (com o botão) e turno que a semana não tem (a montagem deixa de fora). */
+  function avisosDoCadastro(c: Calculo): string {
+    const pessoas = (n: number) => `${n} ${n === 1 ? 'pessoa está' : 'pessoas estão'}`;
+    const trocas = trocasDoCadastro();
+    const sem = semTurnoDoCadastro(c.entrada);
+    const nome = (id: string) => s.equipe?.find(x => x.id === id)?.nome ?? 'Pessoa';
+    return `${trocas.length ? `<div class="alert between" role="status"><span>${pessoas(trocas.length)} num turno diferente do cadastro.</span>
+        <button type="button" class="btn clear" data-acao="usar-turno-do-cadastro">Usar o turno do cadastro</button></div>` : ''}
+      ${sem.length ? `<div class="alert" role="status">${pessoas(sem.length)} num turno que ${s.semana?.semana?.retrato ? 'esta semana não tem' : 'a loja não tem mais'} (${esc(lista(sem.map(nome).slice(0, 5)))}${sem.length > 5 ? ` e mais ${sem.length - 5}` : ''}): a montagem deixa de fora. Escolha o turno na Equipe${s.semana?.semana?.retrato ? ' ou atualize para a configuração de hoje' : ''}.</div>` : ''}`;
+  }
+
+  /** Troca só o turno dos dias de trabalho que ainda não passaram e não foram mudados à mão, com prévia. */
+  function usarTurnoDoCadastro(): void {
+    const trocas = trocasDoCadastro();
+    if (!trocas.length || !editavel()) return;
+    const nome = (id: string) => s.equipe?.find(x => x.id === id)?.nome ?? 'Pessoa';
+    const turno = (id: string) => turnoPorId(id)?.nome ?? 'turno que não existe mais';
+    const linhasDaPrevia = trocas.map(t => `<li><strong>${esc(nome(t.colab))}</strong>: ${esc(lista(t.dias.map(d => NOMES_DIAS[d] ?? '')))}, de ${esc(lista(t.de.map(turno)))} para <strong>${esc(turno(t.para))}</strong></li>`);
+    confirmar({
+      titulo: 'Usar o turno do cadastro?',
+      texto: 'Muda só o turno dos dias de trabalho que ainda não passaram. Folgas, ausências, férias e mudanças feitas à mão ficam como estão. Nada muda antes de você confirmar.',
+      miolo: `<ul>${linhasDaPrevia.slice(0, 12).join('')}${linhasDaPrevia.length > 12 ? `<li>e mais ${linhasDaPrevia.length - 12} pessoas</li>` : ''}</ul>`,
+      acoes: [{
+        rotulo: 'Usar o turno do cadastro', executar: async () => {
+          if (!await prepararSemana()) return;
+          trocas.forEach(t => gravar(linhaNova(segunda, t.colab, t.depois, s.semana?.linhas[t.colab])));
+          avisar(`Pronto: ${trocas.length} ${trocas.length === 1 ? 'pessoa no turno' : 'pessoas no turno'} do cadastro. Confira o Escaleto antes de publicar.`);
+        },
+      }],
+      cancelar: 'Manter como está',
+    });
+  }
+
   function atualizar(): void {
     const mudou = mudouDesdeAPublicacao();
     const c = calcular();
@@ -863,6 +904,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const nome = (id: string) => s.equipe?.find(x => x.id === id)?.nome ?? 'Pessoa';
     const iguais = new Map<string, string[]>();
     horas.forEach(h => { const k = `${h.antes} → ${h.depois}`; iguais.set(k, [...(iguais.get(k) ?? []), nome(h.id)]); });
+    const emTurnoFora = s.config ? pessoasEmTurnoFora(linhasDaSemana(), s.config.turnos) : 0;
     confirmar({
       titulo: 'Atualizar para a configuração de hoje?',
       texto: 'As pessoas e as folgas ficam como estão. Nada muda antes de você confirmar.',
@@ -871,6 +913,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
           <div><div class="muted">Antes</div>${esc(m.antes)}</div><div><div class="muted">Depois</div><strong>${esc(m.depois)}</strong></div></div></div>`).join('')}</div>
         <h3>Horas da semana</h3>
         ${iguais.size ? `<ul>${[...iguais].map(([k, quem]) => `<li>${esc(k)}: ${quem.length > 3 ? `${quem.length} pessoas` : esc(lista(quem))}</li>`).join('')}</ul>` : '<p class="text">Ninguém muda de total de horas.</p>'}
+        ${emTurnoFora ? `<div class="alert">${emTurnoFora} ${emTurnoFora === 1 ? 'pessoa continua' : 'pessoas continuam'} com dias num turno que a loja não tem mais (arquivado): o atualizar não troca o turno de ninguém. Depois, use "Usar o turno do cadastro".</div>` : ''}
         ${novosBloqueios.length ? `<div class="alert"><strong>Vai ser preciso corrigir antes de publicar:</strong><ul>${novosBloqueios.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join('')}${novosBloqueios.length > 5 ? `<li>e mais ${novosBloqueios.length - 5}</li>` : ''}</ul></div>` : ''}`,
       acoes: [{
         rotulo: 'Atualizar', executar: async () => {
@@ -1095,6 +1138,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       publicar,
       reabrir,
       'atualizar-horarios': atualizar,
+      'usar-turno-do-cadastro': usarTurnoDoCadastro,
     },
   };
 }

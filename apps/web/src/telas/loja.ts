@@ -160,7 +160,7 @@ export function telaLoja(lojaId: string): Tela {
       const n = `${esc(t.turno.nome)} (${esc(t.turno.codigo || '—')}) ${esc(t.turno.inicio)}–${esc(t.turno.fim)}, pausa ${t.turno.pausaMin} min`;
       if (t.tipo === 'novo') return `<span class="tag ok">Novo</span> ${n}`;
       if (t.tipo === 'igual') return `<span class="tag neutro">Igual</span> ${n}`;
-      if (t.tipo === 'arquivado') return `<span class="tag warn">Arquivado</span> ${n}${t.pessoas ? ` — ${pessoas(t.pessoas)} com este turno de costume: até você mudar na Equipe (ou importar a equipe), a montagem usa o 1º turno da loja para elas` : ''}`;
+      if (t.tipo === 'arquivado') return `<span class="tag warn">Arquivado</span> ${n}${t.pessoas ? ` — ${pessoas(t.pessoas)} com este turno de costume: até você mudar na Equipe (ou importar a equipe), a montagem deixa essas pessoas de fora; nos rascunhos já montados, elas continuam com este turno até você usar "Usar o turno do cadastro" na Escala` : ''}`;
       return `<span class="tag">${t.tipo === 'volta' ? 'Volta dos arquivados' : 'Alterado'}</span> ${n}${t.mudancas.length ? `: ${esc(t.mudancas.join('; '))}` : ''}`;
     })) : '<p class="muted">A planilha não traz turnos: ficam como estão.</p>';
     const setores = p.setores ? lista(p.setores.map(x => {
@@ -425,7 +425,7 @@ export function telaLoja(lojaId: string): Tela {
         const usam = s.equipe.filter(p => p.ativo && p.turnoPadrao === t.id).length;
         confirmar({
           titulo: `Tirar o turno ${t.nome || 'sem nome'}?`,
-          texto: `As escalas que já usaram este turno continuam iguais.${usam ? ` ${usam} ${usam === 1 ? 'pessoa tem' : 'pessoas têm'} este turno como costume: escolha outro na Equipe.` : ''}`,
+          texto: `As escalas que já usaram este turno continuam iguais.${usam ? ` ${usam} ${usam === 1 ? 'pessoa tem' : 'pessoas têm'} este turno como costume: escolha outro na Equipe. Até lá, a montagem deixa ${usam === 1 ? 'essa pessoa' : 'essas pessoas'} de fora; nos rascunhos já montados, depois de mudar na Equipe, use "Usar o turno do cadastro" na Escala.` : ''}`,
           acoes: [{ rotulo: 'Tirar', executar: () => mexer(x => { x.turnos = x.turnos.filter(y => y.id !== t.id); }) }],
         });
       },

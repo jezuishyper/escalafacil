@@ -199,12 +199,35 @@ describe('importar configuração: o caso da Loja 1 do Santana', () => {
     expect(gravada.turnosArquivados).toEqual([]);
   });
 
-  it('a hora da pausa (que a planilha não traz) continua no turno reconhecido', () => {
+  it('sem a coluna "Saída para a pausa", a hora da pausa continua no turno reconhecido', () => {
     const base = santana();
     const atual: ConfigLoja = { ...base, turnos: base.turnos.map(t => (t.id === 'm' ? { ...t, pausaInicio: '11:00' } : t)) };
-    const r = planejar(atual, [[...CABECALHOS.turnos], ['M', 'Manhã', '07:00', '15:20', '60'], ['T', 'Tarde', '12:00', '20:00', '60']]);
+    const r = planejar(atual, [CABECALHOS.turnos.slice(0, 5), ['M', 'Manhã', '07:00', '15:20', '60'], ['T', 'Tarde', '12:00', '20:00', '60']]);
     expect(r.plano?.nova.turnos.find(t => t.id === 'm')?.pausaInicio).toBe('11:00');
     expect(r.plano?.nova.turnos.find(t => t.id === 't')).not.toHaveProperty('pausaInicio');
+  });
+
+  it('coluna "Saída para a pausa": grava a hora, em branco tira; a prévia mostra a mudança', () => {
+    const base = santana();
+    const atual: ConfigLoja = { ...base, turnos: base.turnos.map(t => (t.id === 'm' ? { ...t, pausaInicio: '11:00' } : t)) };
+    const r = planejar(atual, [[...CABECALHOS.turnos], ['M', 'Manhã', '07:00', '15:20', '60', ''], ['T', 'Tarde', '12:00', '20:00', '60', '15:30']]);
+    expect(r.erros).toEqual([]);
+    expect(r.plano?.nova.turnos.find(t => t.id === 'm')).not.toHaveProperty('pausaInicio');
+    expect(r.plano?.nova.turnos.find(t => t.id === 't')?.pausaInicio).toBe('15:30');
+    const mud = Object.fromEntries((r.plano?.turnos ?? []).map(x => [x.turno.id, 'mudancas' in x ? x.mudancas : []]));
+    expect(mud.m).toContain('saída para a pausa 11:00 → sem hora');
+    expect(mud.t).toContain('saída para a pausa sem hora → 15:30');
+  });
+
+  it('coluna "Saída para a pausa": hora inválida, pausa fora do turno e pausa zero são recusadas com a linha', () => {
+    const { erros } = lerAbaLoja([[...CABECALHOS.turnos],
+      ['M', 'Manhã', '07:00', '15:20', '60', 'meio-dia'],
+      ['T', 'Tarde', '12:00', '20:00', '60', '19:30'],
+      ['N', 'Noite', '14:00', '18:00', '0', '16:00']]);
+    const tudo = erros.join(' | ');
+    expect(tudo).toMatch(/Linha \d+ \(turno Manhã\): a saída para a pausa "meio-dia" não é uma hora/);
+    expect(tudo).toMatch(/turno Tarde\): a pausa \(saída 19:30, 60 min\) precisa ficar dentro do turno, entre 12:00 e 20:00/);
+    expect(tudo).toMatch(/turno Noite\): com a saída para a pausa, a Pausa \(min\) precisa ter minutos/);
   });
 
   it('nunca apaga setor com pessoas: fora da planilha, fica; sem ninguém, sai', () => {
@@ -232,6 +255,17 @@ describe('modelo: uma planilha com as abas Loja, Equipe e Como preencher', () =>
     const loja = wb.Sheets.Loja as XLSX.WorkSheet;
     expect(loja[`A${POSICOES.turnos[0]}`]?.v).toBe('M');
     expect(loja[`A${POSICOES.setores[0]}`]?.v).toBe('Caixa');
+    const r = planejar(atual, await lerXlsxLoja(ler(bytes)));
+    expect(r.plano?.nada).toBe(true);
+  });
+
+  it('o modelo vem com a saída para a pausa de cada turno e importa de volta sem mudança', async () => {
+    const base = santana();
+    const atual: ConfigLoja = { ...base, turnos: base.turnos.map(t => (t.id === 't' ? { ...t, pausaInicio: '17:00' } : t)) };
+    const bytes = arquivoDoModelo(XLSX, planilhaModelo(XLSX, { nomeLoja: 'Loja 1', config: atual }));
+    const loja = XLSX.read(bytes, { type: 'array' }).Sheets.Loja as XLSX.WorkSheet;
+    expect(loja[`F${POSICOES.turnosCab}`]?.v).toBe('Saída para a pausa');
+    expect(loja[`F${POSICOES.turnos[0] + 1}`]?.v).toBe('17:00');
     const r = planejar(atual, await lerXlsxLoja(ler(bytes)));
     expect(r.plano?.nada).toBe(true);
   });

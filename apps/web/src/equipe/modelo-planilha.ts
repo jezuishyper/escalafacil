@@ -49,6 +49,7 @@ const COMO_PREENCHER: string[][] = [
   [CABECALHOS.turnos[2], 'Sim', 'Hora de entrada (ex.: 07:00).'],
   [CABECALHOS.turnos[3], 'Sim', 'Hora de saída (ex.: 17:24).'],
   [CABECALHOS.turnos[4], 'Sim', 'Minutos de pausa (ex.: 120). De 0 a 180. O sistema confere a pausa da CLT e o limite de horas por dia da lei.'],
+  [CABECALHOS.turnos[5], 'Não', 'Hora em que a pessoa sai para a pausa (ex.: 13:00). A volta é a saída + a Pausa (min), e a pausa tem de ficar dentro do turno. Em branco = sem a hora da pausa. Sem esta coluna, a hora de cada turno fica como está.'],
   ['', '', 'Turno que já existe é reconhecido pelo código ou pelo nome. Turno que sair da planilha vai para os arquivados (as escalas antigas continuam com ele).'],
   [],
   ['Aba Loja – setores'],

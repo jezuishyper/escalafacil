@@ -19,6 +19,8 @@ export const recusarConvite = (org: string) => chamar<object, { recusado: true }
 export const alterarAcesso = (org: string, uid: string, d: Partial<Pick<Membro, 'papel' | 'lojas' | 'ativo'>>) =>
   chamar<object, Membro>('alterarAcesso', { org, uid, ...d });
 export const alterarModoEquipe = (org: string, modo: ModoEquipe) => chamar<object, { modo: ModoEquipe }>('alterarModoEquipe', { org, modo });
+/** Renomeia a empresa (sem `loja`) ou uma loja. Só o dono. */
+export const renomear = (org: string, nome: string, loja?: string) => chamar<object, { nome: string }>('renomear', { org, nome, ...(loja ? { loja } : {}) });
 export const publicarSemana = (org: string, loja: string, semana: string) =>
   chamar<object, { publicacaoId: string; hash: string; pacote: string; alertas: number }>('publicarSemana', { org, loja, semana });
 export const reabrirSemana = (org: string, loja: string, semana: string, motivo: string) =>

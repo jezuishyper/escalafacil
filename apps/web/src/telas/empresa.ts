@@ -1,9 +1,9 @@
-// Empresa (só o dono): dados, lojas, modo de equipe, pessoas e acessos, grupos de lojas.
+// Empresa (só o dono): dados, lojas, modo de equipe, pessoas e acessos, grupos de lojas; renomear a empresa e as lojas.
 import type { ModoEquipe, Membro } from '@escalafacil/tipos';
 import { estado, redesenhar, type Tela } from '../app/nucleo.js';
 import { observarGrupos, observarMembros, type GrupoComId } from '../dados/empresas.js';
 import { mensagemDeErro } from '../dados/erros.js';
-import { alterarModoEquipe, criarLoja } from '../dados/funcoes.js';
+import { alterarModoEquipe, criarLoja, renomear } from '../dados/funcoes.js';
 import { lojasVisiveis } from '../dados/lojas.js';
 import { avisar, confirmar } from '../ui/avisos.js';
 import { esc, se, vazio } from '../ui/html.js';
@@ -38,7 +38,8 @@ export function telaEmpresa(): Tela {
         <div class="row"><button type="submit" class="btn main" ${se(n.enviando, 'disabled')}>${n.enviando ? 'Criando...' : 'Criar loja'}</button><button type="button" class="btn bare" data-acao="fechar-loja">Cancelar</button></div>
       </form>` : ''}
       ${lojas.map(l => `<div class="line between"><div><b>${esc(l.nome)}</b><div class="muted">${esc(l.cidade)}/${esc(l.uf)}</div></div>
-        <span class="tag ${se(!['teste', 'ativa'].includes(l.assinatura.status), 'warn')}">${status[l.assinatura.status]}</span></div>`).join('')}
+        <div class="row"><span class="tag ${se(!['teste', 'ativa'].includes(l.assinatura.status), 'warn')}">${status[l.assinatura.status]}</span>
+        ${['teste', 'ativa'].includes(l.assinatura.status) ? `<button type="button" class="link" data-acao="renomear-loja" data-loja="${esc(l.id)}" aria-label="Renomear a loja ${esc(l.nome)}">Renomear</button>` : ''}</div></div>`).join('')}
     </section>`;
   }
 
@@ -54,12 +55,29 @@ export function telaEmpresa(): Tela {
     </section>`;
   }
 
+  /** Janela com o nome atual para trocar. Escritas, PDFs e coberturas já feitos guardam o nome antigo. */
+  function pedirNome(oQue: string, atual: string, max: number, gravar: (nome: string) => Promise<void>): void {
+    confirmar({
+      titulo: `Renomear ${oQue}`,
+      texto: 'O nome novo aparece no app e nas próximas escalas e PDFs. As escalas já publicadas continuam com o nome de quando foram publicadas.',
+      miolo: `<label class="field">Nome<input name="nome" class="in" required maxlength="${max}" value="${esc(atual)}"/></label>`,
+      acoes: [{
+        rotulo: 'Salvar o nome', executar: async (_, dados) => {
+          const nome = String(dados.get('nome') ?? '').trim();
+          if (!nome) { avisar('Escreva o nome.'); return; }
+          if (nome === atual) return;
+          try { await gravar(nome); } catch (e) { avisar(mensagemDeErro(e)); }
+        },
+      }],
+    });
+  }
+
   return {
     desenhar() {
       if (estado.membro?.papel !== 'dono') return vazio('Só o dono vê esta parte', 'Aqui ficam as pessoas com acesso, as lojas e os grupos da empresa.');
       const e = estado.empresa;
       return `
-        <div><h1>${esc(e?.nome ?? 'Empresa')}</h1>${e?.cnpjRaiz ? `<p class="muted">CNPJ (raiz) ${esc(e.cnpjRaiz)}</p>` : ''}</div>
+        <div><div class="row"><h1>${esc(e?.nome ?? 'Empresa')}</h1><button type="button" class="link" data-acao="renomear-empresa">Renomear</button></div>${e?.cnpjRaiz ? `<p class="muted">CNPJ (raiz) ${esc(e.cnpjRaiz)}</p>` : ''}</div>
         <div class="empresa-grade">
           <div class="stack">${pessoas.desenhar()}${grupos.desenhar()}</div>
           <aside class="stack">${lojasHtml()}${modoHtml()}</aside>
@@ -76,6 +94,20 @@ export function telaEmpresa(): Tela {
       ...grupos.acoes,
       'nova-loja': () => { s.novaLoja = { nome: '', cidade: '', uf: '', segmento: 'comercio', erro: '', enviando: false }; redesenhar(); document.getElementById('l-nome')?.focus(); },
       'fechar-loja': () => { s.novaLoja = null; redesenhar(); },
+      'renomear-empresa': () => pedirNome('a empresa', estado.empresa?.nome ?? '', 120, async nome => {
+        await renomear(org, nome);
+        avisar('Nome da empresa alterado.');
+      }),
+      'renomear-loja': el => {
+        const loja = (estado.lojas ?? []).find(l => l.id === el.dataset.loja);
+        if (!loja) return;
+        pedirNome('a loja', loja.nome, 80, async nome => {
+          await renomear(org, nome, loja.id);
+          if (estado.membro) estado.lojas = await lojasVisiveis(org, estado.membro);
+          avisar('Nome da loja alterado.');
+          redesenhar();
+        });
+      },
       'l-campo': el => { if (s.novaLoja) (s.novaLoja as Record<string, unknown>)[el.dataset.campo ?? ''] = (el as HTMLInputElement).value; },
       'criar-loja': async el => {
         const n = s.novaLoja;

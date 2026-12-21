@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Timestamp } from 'firebase-admin/firestore';
 import { aprovarCobertura, cancelarCobertura, horasEmOutrasLojas, pedirCobertura } from '../src/coberturas.js';
-import { alterarModoEquipe, criarEmpresa } from '../src/empresa.js';
+import { alterarModoEquipe, criarEmpresa, renomear } from '../src/empresa.js';
 import { cancelarFerias, marcarFerias } from '../src/ferias.js';
 import { criarLoja } from '../src/lojas.js';
 import { aceitarConvite, alterarAcesso, convidarMembro, recusarConvite } from '../src/membros.js';
@@ -117,6 +117,47 @@ describe('criarLoja', () => {
     const { lojaId } = await criarLoja(ctx('dono'), { org, loja: lojaDados('Nova') });
     expect((await db.doc(`orgs/${org}/lojas/${lojaId}`).get()).get('nome')).toBe('Nova');
     expect(await auditoria('criou a loja')).toHaveLength(2); // a loja 2 e a Nova (a primeira entra como "criou a empresa")
+  });
+});
+
+describe('renomear (empresa e loja)', () => {
+  beforeEach(montarEmpresa);
+  it('só o dono renomeia; nome vazio é recusado', async () => {
+    await falha(renomear(ctx('sup'), { org, nome: 'Outra' }), 'permission-denied');
+    await falha(renomear(ctx('g1'), { org, loja: loja1, nome: 'Outra' }), 'permission-denied');
+    await falha(renomear(ctx('dono'), { org, nome: '   ' }), 'invalid-argument');
+    await falha(renomear(ctx('dono'), { org, loja: loja1, nome: 'x'.repeat(81) }), 'invalid-argument');
+  });
+  it('dono renomeia a empresa e a loja, com auditoria do antes e do depois', async () => {
+    const empresaAntes = (await db.doc(`orgs/${org}`).get()).get('nome') as string;
+    expect(await renomear(ctx('dono'), { org, nome: '  Supermercados Santana  ' })).toEqual({ nome: 'Supermercados Santana' });
+    expect((await db.doc(`orgs/${org}`).get()).get('nome')).toBe('Supermercados Santana');
+    await renomear(ctx('dono'), { org, loja: loja1, nome: 'Santana Loja 01' });
+    expect((await db.doc(`orgs/${org}/lojas/${loja1}`).get()).get('nome')).toBe('Santana Loja 01');
+    expect((await db.doc(`orgs/${org}/lojas/${loja2}`).get()).get('nome')).toBe('Bairro');
+    const registro = (await db.collection(`orgs/${org}/auditoria`).where('oQue', '==', 'renomeou a empresa').get()).docs[0];
+    expect(registro?.get('detalhes')).toEqual({ de: empresaAntes, para: 'Supermercados Santana' });
+    expect(await auditoria('renomeou a loja')).toHaveLength(1);
+  });
+  it('mesmo nome não grava nem registra', async () => {
+    const nome = (await db.doc(`orgs/${org}/lojas/${loja1}`).get()).get('nome') as string;
+    await renomear(ctx('dono'), { org, loja: loja1, nome });
+    expect(await auditoria('renomeou')).toHaveLength(0);
+  });
+  it('loja suspensa fica só para consulta: não muda de nome', async () => {
+    await db.doc(`orgs/${org}/lojas/${loja2}`).update({ 'assinatura.status': 'suspensa' });
+    await falha(renomear(ctx('dono'), { org, loja: loja2, nome: 'Nova' }), 'failed-precondition');
+    await falha(renomear(ctx('dono'), { org, loja: 'nao-existe', nome: 'Nova' }), 'not-found');
+  });
+  it('convite ainda pendente passa a mostrar o nome novo; quem já aceitou não muda', async () => {
+    await convidarMembro(ctx('dono'), { org, email: 'nova@teste.com', nome: 'Pessoa Nova', papel: 'gerente', lojas: [loja1] });
+    await renomear(ctx('dono'), { org, nome: 'Nome Novo' });
+    const pendentes = await db.collection(`orgs/${org}/members`).where('ativo', '==', false).get();
+    const comConvite = pendentes.docs.map(d => d.get('convitePendente')).filter(Boolean);
+    expect(comConvite.length).toBeGreaterThan(0);
+    comConvite.forEach(c => expect(c.nomeEmpresa).toBe('Nome Novo'));
+    const ativos = await db.collection(`orgs/${org}/members`).where('ativo', '==', true).get();
+    ativos.docs.forEach(d => expect(d.get('convitePendente')).toBeUndefined());
   });
 });
 

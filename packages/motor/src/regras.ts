@@ -252,7 +252,8 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
       const seq = domingosSeguidos(ctx, c, segunda);
       const max = maxDomingosSeguidos(c, ctx.loja.segmento, p);
       if (seq > max) {
-        add('sunday', seq, `Seriam ${seq} domingos seguidos. ${c.sexo === 'F' ? 'A lei dá às mulheres folga em domingos alternados.'
+        // "Domingos alternados" só quando o pacote dá 1 domingo seguido às mulheres (achado 4.4).
+        add('sunday', seq, `Seriam ${seq} domingos seguidos. ${c.sexo === 'F' ? (max === 1 ? 'A lei dá às mulheres folga em domingos alternados.' : `O máximo é ${max}.`)
           : c.sexo === 'M' ? `O máximo é ${max}.` : 'Informe o sexo em Equipe, porque a regra muda.'}`);
       }
     }

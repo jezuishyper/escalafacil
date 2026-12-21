@@ -5,7 +5,7 @@
 // aceita. Quando a correção entrar, eles devem ser invertidos (assertSucceeds → assertFails).
 // Os testes "OK" conferem gravações e apagamentos que já são recusados e que nenhum outro teste cobria.
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { deleteObject, ref } from 'firebase/storage';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PUBLICADA, SEMANA, colaborador, criarAmbiente, linha, semear } from './ambiente.js';
@@ -68,46 +68,64 @@ describe('POR DESENHO 2.2 (parte do banco): a linha da semana não confere se a 
   });
 });
 
-describe('ACHADO 2.3 (parte do banco): cadastro e configuração aceitam campos sem tipo nem tamanho conferidos', () => {
-  it('cadastro: função como mapa ou com 100 mil letras, setor número, turno lista, histórico em texto', async () => {
+describe('CORRIGIDO 2.3 (parte do banco): cadastro e configuração conferem tipo e tamanho, e o pacote de regras fica com o servidor', () => {
+  it('cadastro: função como mapa ou com 100 mil letras, setor número, turno lista, contadores e semana tortos são recusados', async () => {
     const g = db('ger1');
-    await assertSucceeds(setDoc(doc(g, L('loja1', '/colaboradores/x1')), { ...colaborador, funcao: { a: 1 }, setor: 123, turnoPadrao: ['manha'] }));
-    await assertSucceeds(setDoc(doc(g, L('loja1', '/colaboradores/x2')), { ...colaborador, funcao: 'x'.repeat(100_000) }));
-    await assertSucceeds(setDoc(doc(g, L('loja1', '/colaboradores/x3')), {
-      ...colaborador, diasSeguidosAntes: 'muitos', domingosSeguidosAntes: -5, semanaDoHistorico: 42, consentimentoWhatsApp: false, historicoLojas: ['lixo', 1, {}],
+    await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x1')), { ...colaborador, funcao: { a: 1 } }));
+    await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x1')), { ...colaborador, setor: 123 }));
+    await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x1')), { ...colaborador, turnoPadrao: ['manha'] }));
+    await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x2')), { ...colaborador, funcao: 'x'.repeat(100_000) }));
+    for (const torto of [{ diasSeguidosAntes: 'muitos' }, { domingosSeguidosAntes: -5 }, { diasSeguidosAntes: 1.5 }, { semanaDoHistorico: 42 }, { semanaDoHistorico: '2026-12-15' }]) {
+      await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/x3')), { ...colaborador, ...torto }));
+    }
+    // O que a tela e a importação gravam continua passando.
+    await assertSucceeds(setDoc(doc(g, L('loja1', '/colaboradores/x4')), {
+      ...colaborador, funcao: 'x'.repeat(60), diasSeguidosAntes: 3, domingosSeguidosAntes: 0, semanaDoHistorico: SEMANA,
     }));
+    await assertSucceeds(setDoc(doc(g, L('loja1', '/colaboradores/x5')), { ...colaborador, semanaDoHistorico: '' }));
   });
-  it('configuração: o supervisor troca o pacote de regras, apaga o histórico e grava turnos e feriados em qualquer formato', async () => {
-    const dias = Array.from({ length: 7 }, () => 'qualquer coisa');
-    await assertSucceeds(setDoc(doc(db('sup_a'), L('loja1', '/config/atual')), {
-      dias, turnos: [{ id: 1 }, 'turno'], modo: 'unico', setores: [42], feriados: 'nenhum',
-      pacoteRegras: 'qualquer-um', anteciparFase40h: 'sim', convencao: { x: 1 }, historico: [],
-    }));
+  it('configuração: o supervisor não troca o pacote de regras, nem grava feriados, histórico ou a antecipação fora do tipo', async () => {
+    const dias = Array.from({ length: 7 }, () => ({ abre: '07:00', fecha: '22:00' }));
+    const valida = { dias, turnos: [], modo: 'unico', setores: [], feriados: [], pacoteRegras: '2026-12', anteciparFase40h: false, historico: [] };
+    await semRegras(d => setDoc(doc(d, L('loja1', '/config/atual')), valida));
+    const s = db('sup_a');
+    await assertFails(setDoc(doc(s, L('loja1', '/config/atual')), { ...valida, pacoteRegras: 'qualquer-um' }));
+    await assertFails(setDoc(doc(s, L('loja1', '/config/atual')), { ...valida, anteciparFase40h: 'sim' }));
+    await assertFails(setDoc(doc(s, L('loja1', '/config/atual')), { ...valida, feriados: 'nenhum' }));
+    await assertFails(setDoc(doc(s, L('loja1', '/config/atual')), { ...valida, historico: 'apagado' }));
+    // Com o mesmo pacote e os tipos certos, grava.
+    await assertSucceeds(setDoc(doc(s, L('loja1', '/config/atual')), { ...valida, anteciparFase40h: true }));
+    // O conteúdo de cada turno e de cada dia ainda não é conferido nas regras (elas não fazem laço): fica para o servidor.
   });
 });
 
-describe('ACHADO 2.5 (parte do banco): apagar o grupo não olha os pedidos de cobertura em aberto', () => {
+describe('POR DESENHO 2.5 (parte do banco): o dono apaga o grupo mesmo com pedido em aberto; quem segura é o servidor', () => {
   it('dono apaga o grupo com um pedido pendente entre as duas lojas dele', async () => {
     await semRegras(d => setDoc(doc(d, 'orgs/A/grupos/g1'), { nome: 'Grupo', lojas: ['loja1', 'loja2'] }));
     // c1 (ambiente.ts) é um pedido de loja1 para loja2, status "pedida".
     await assertSucceeds(deleteDoc(doc(db('dono_a'), 'orgs/A/grupos/g1')));
-    // O servidor aprova depois mesmo assim: functions/testes/auditoria-gravacoes.test.ts, ACHADO 2.5.
+    // O servidor não aprova mais esse pedido: functions/testes/auditoria-gravacoes.test.ts, CORRIGIDO 2.5.
   });
 });
 
-describe('ACHADO 2.6: o banco aceita registros soltos (sem a pessoa ou fora do calendário)', () => {
-  it('CPF e celular de um id que não tem cadastro na loja', async () => {
-    await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', '/documentos/ninguem')), { telefone: '81990000002' }));
+describe('CORRIGIDO 2.6: o banco não aceita registros soltos (sem a pessoa ou fora do calendário)', () => {
+  it('CPF e celular só de quem tem cadastro na loja; cadastro e documento juntos no mesmo lote passam', async () => {
+    await assertFails(setDoc(doc(db('ger1'), L('loja1', '/documentos/ninguem')), { telefone: '81990000002' }));
+    const g = db('ger1');
+    const lote = writeBatch(g);
+    lote.set(doc(g, L('loja1', '/colaboradores/nova')), { ...colaborador, nome: 'Nova' });
+    lote.set(doc(g, L('loja1', '/documentos/nova')), { telefone: '81990000003' });
+    await assertSucceeds(lote.commit());
   });
-  it('semana com id que não é segunda-feira, ou com data impossível', async () => {
+  it('semana só com o id de uma segunda-feira de verdade, e sem linha em semana que não existe', async () => {
     const novo = { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' };
-    await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', '/semanas/2026-12-15')), novo)); // terça
-    await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', '/semanas/0000-99-99')), novo));
-    // E aceita linha nela.
-    await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', '/semanas/2026-12-15/linhas/ana')), linha(1, 'ger1')));
+    for (const id of ['2026-12-15', '0000-99-99', '2027-02-31', '2026-13-07']) await assertFails(setDoc(doc(db('ger1'), L('loja1', `/semanas/${id}`)), novo));
+    await assertFails(setDoc(doc(db('ger1'), L('loja1', '/semanas/2026-12-15/linhas/ana')), linha(1, 'ger1')));
+    await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', '/semanas/2027-01-04')), novo)); // segunda
   });
-  it('rascunho aceita qualquer pacoteUsado (o servidor troca ao publicar)', async () => {
-    await assertSucceeds(updateDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}`)), { pacoteUsado: { lixo: true } }));
+  it('rascunho só com pacoteUsado vazio: quem põe o pacote é o servidor, ao publicar', async () => {
+    await assertFails(updateDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}`)), { pacoteUsado: { lixo: true } }));
+    await assertFails(setDoc(doc(db('ger1'), L('loja1', '/semanas/2027-01-11')), { status: 'rascunho', versao: 1, pacoteUsado: '2026-12', publicadaPor: '' }));
   });
 });
 
@@ -129,9 +147,10 @@ describe('OK: o que só o servidor grava continua fechado (caixas que nenhum tes
       await assertFails(deleteDoc(doc(db(uid), `orgs/A/members/${uid}`)));
     }
   });
-  it('assinaturas, admins e webhookEvents: nem o dono nem o admin com duas etapas leem, gravam ou apagam pelo navegador', async () => {
+  it('assinaturas, admins, webhookEvents e linksPdf: nem o dono nem o admin com duas etapas leem, gravam ou apagam pelo navegador', async () => {
     for (const c of [db('dono_a'), db('admin', ADMIN)]) {
-      for (const caminho of ['assinaturas/A', 'admins/admin', 'webhookEvents/e1']) {
+      // linksPdf/{id}: o que cada link de PDF abre e quem pediu (achado 1.4), só o servidor.
+      for (const caminho of ['assinaturas/A', 'admins/admin', 'webhookEvents/e1', 'linksPdf/abc']) {
         await assertFails(setDoc(doc(c, caminho), { status: 'isenta', codigos: [] }));
         await assertFails(deleteDoc(doc(c, caminho)));
         await assertFails(getDoc(doc(c, caminho)));
@@ -186,5 +205,46 @@ describe('OK: o que só o servidor grava continua fechado (caixas que nenhum tes
   });
   it('PDF no Storage: nem o dono apaga', async () => {
     await assertFails(deleteObject(ref(amb.authenticatedContext('dono_a').storage(), 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
+  });
+});
+
+// Os campos que entraram depois de 18/12 (#45 a #53), gravados com as regras do #19 (PR 5): um teste para cada.
+describe('Campos novos depois de 18/12 com as regras do #19: o banco aceita o que o app grava', () => {
+  const dias = Array.from({ length: 7 }, () => ({ abre: '07:00', fecha: '22:00' }));
+  const base = { dias, turnos: [], modo: 'unico', setores: [], feriados: [], pacoteRegras: '2026-12', anteciparFase40h: false, historico: [] };
+  const turno = { id: 'sh_m', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 };
+  const setor = { id: 'sec_1', nome: 'Caixa', minimo: 2, modoMinimo: 'dia' };
+  const comConfig = async () => { await semRegras(d => setDoc(doc(d, L('loja1', '/config/atual')), base)); return doc(db('sup_a'), L('loja1', '/config/atual')); };
+
+  it('colaborador folguista (#45): tipo "folguista" sem setor nem turno passa; "fixa" passa; outro tipo não', async () => {
+    const g = db('ger1');
+    await assertSucceeds(setDoc(doc(g, L('loja1', '/colaboradores/f1')), { ...colaborador, tipo: 'folguista', setor: '', turnoPadrao: '' }));
+    await assertSucceeds(setDoc(doc(g, L('loja1', '/colaboradores/f2')), { ...colaborador, tipo: 'fixa' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/f3')), { ...colaborador, tipo: 'avulso' }));
+  });
+  it('setor do dia na linha (#52): o folguista escalado em outro setor grava o setorId do dia', async () => {
+    await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), { ...linha(2, 'ger1'), dias: [{ ...T, manual: true, setorId: 'sec_1' }, F, F, F, F, F, F] }));
+  });
+  it('mínimo por dia da semana no setor (#46): minimoPorDia dentro do setor passa', async () => {
+    await assertSucceeds(setDoc(await comConfig(), { ...base, setores: [{ ...setor, minimoPorDia: { sab: 3, ter: 0 } }] }));
+  });
+  it('datas especiais (#46): a lista passa até 60; com 61 não', async () => {
+    const data = (i: number) => ({ data: `2027-01-${String((i % 28) + 1).padStart(2, '0')}`, nome: `Data ${i}`, minimos: { sec_1: 4 } });
+    const ref = await comConfig();
+    await assertSucceeds(setDoc(ref, { ...base, datasEspeciais: [data(0)] }));
+    await assertSucceeds(setDoc(ref, { ...base, datasEspeciais: Array.from({ length: 60 }, (_, i) => data(i)) }));
+    await assertFails(setDoc(ref, { ...base, datasEspeciais: Array.from({ length: 61 }, (_, i) => data(i)) }));
+    await assertFails(setDoc(ref, { ...base, datasEspeciais: 'nenhuma' }));
+  });
+  it('hora da pausa no turno (#51): turno com pausaInicio passa', async () => {
+    await assertSucceeds(setDoc(await comConfig(), { ...base, turnos: [{ ...turno, pausaInicio: '11:00' }] }));
+  });
+  it('tudo junto, como a tela Loja grava depois da 7.6: pausa, mínimo por dia e datas especiais com o mesmo pacote', async () => {
+    await assertSucceeds(setDoc(await comConfig(), {
+      ...base, anteciparFase40h: true,
+      turnos: [{ ...turno, pausaInicio: '11:00' }],
+      setores: [{ ...setor, minimoPorDia: { sab: 3 } }],
+      datasEspeciais: [{ data: '2026-12-24', nome: 'Véspera de Natal', minimos: { sec_1: 4 } }],
+    }));
   });
 });

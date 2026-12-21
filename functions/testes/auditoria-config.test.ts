@@ -14,7 +14,7 @@ import { onCall } from 'firebase-functions/v2/https';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { acaoDoAdmin } from '../src/admin.js';
 import { criarEmpresa } from '../src/empresa.js';
-import { aceitarConvite, convidarMembro, recusarConvite } from '../src/membros.js';
+import { aceitarConvite, convidarMembro, CONVITES_POR_DIA, recusarConvite } from '../src/membros.js';
 import { aoPublicar, gerarPdfDaSemana, pastaDaPublicacao } from '../src/pdf.js';
 import { publicarSemana } from '../src/publicar.js';
 import { codigosDoAdmin, recuperarDuasEtapas } from '../src/recuperacao.js';
@@ -190,10 +190,10 @@ describe('ACHADO 6.2: nenhuma função chamável exige App Check', () => {
   });
 });
 
-describe('ACHADO 6.3: o bloqueio da recuperação diz qual e-mail é do admin, e qualquer pessoa trava a recuperação dele', () => {
+describe('CORRIGIDO 6.3: o bloqueio da recuperação não revela o e-mail do admin, e conta por origem', () => {
   const EMAIL = 'admin@teste.com';
   let codigos: string[] = [];
-  const recuperar = (email: string, codigo: string, agora = AGORA) => recuperarDuasEtapas(ctx('', agora), { email, codigo });
+  const recuperar = (email: string, codigo: string, agora = AGORA, origem = '203.0.113.7') => recuperarDuasEtapas({ ...ctx('', agora), origem }, { email, codigo });
 
   beforeEach(async () => {
     await limpar();
@@ -204,58 +204,77 @@ describe('ACHADO 6.3: o bloqueio da recuperação diz qual e-mail é do admin, e
     codigos = (await codigosDoAdmin(ctxAdmin(), { gerar: true })).codigos ?? [];
   });
 
-  it('sem login: na 6ª tentativa errada só o e-mail do admin muda de resposta ("Muitas tentativas")', async () => {
+  it('sem login: na 6ª tentativa errada a resposta é a mesma para qualquer e-mail, inclusive o do admin', async () => {
     const sexta = async (email: string) => {
       for (let i = 0; i < 5; i++) await falha(recuperar(email, 'AAAAA-BBBBB'), 'permission-denied', 'Código de recuperação inválido');
       return recuperar(email, 'AAAAA-BBBBB');
     };
     await falha(sexta('dono@teste.com'), 'permission-denied', 'Código de recuperação inválido');
     await falha(sexta('ninguem@teste.com'), 'permission-denied', 'Código de recuperação inválido');
-    await falha(sexta(EMAIL), 'resource-exhausted', 'Muitas tentativas');
+    // Antes: só o e-mail do admin recebia "Muitas tentativas... Espere 1 hora".
+    await falha(sexta(EMAIL), 'permission-denied', 'Código de recuperação inválido');
   });
 
-  it('quem sabe o e-mail do admin segura a recuperação dele por 1 hora, quantas vezes quiser, até com o código certo', async () => {
+  it('quem sabe o e-mail do admin trava só a própria origem: o admin, de outro endereço, recupera com o código certo', async () => {
     for (let i = 0; i < 5; i++) await falha(recuperar(EMAIL, 'AAAAA-BBBBB'), 'permission-denied');
-    await falha(recuperar(EMAIL, codigos[0] ?? ''), 'resource-exhausted');
-    // Passada 1 hora, mais 5 tentativas erradas travam de novo antes que o admin consiga.
-    const depois = new Date(AGORA.getTime() + 61 * 60_000);
-    for (let i = 0; i < 5; i++) await falha(recuperar(EMAIL, 'AAAAA-BBBBB', depois), 'permission-denied');
-    await falha(recuperar(EMAIL, codigos[0] ?? '', depois), 'resource-exhausted');
+    // A origem que errou 5 vezes fica segurada (sem conferir o código), com a mesma resposta.
+    await falha(recuperar(EMAIL, codigos[0] ?? ''), 'permission-denied', 'Código de recuperação inválido');
     expect((await auth.getUser('admin')).multiFactor?.enrolledFactors).toHaveLength(1);
+    // Antes: a conta toda ficava travada por 1 hora, até com o código certo.
+    expect(await recuperar(EMAIL, codigos[1] ?? '', AGORA, '198.51.100.20')).toEqual({ restantes: 9 });
+    expect((await auth.getUser('admin')).multiFactor?.enrolledFactors ?? []).toHaveLength(0);
+    // O IP não fica gravado: só um hash curto da origem, e as tentativas somem depois do código certo.
+    const r = (await db.doc('admins/admin').get()).data() ?? {};
+    expect(JSON.stringify(r)).not.toContain('203.0.113.7');
+    expect(r.porOrigem).toBeUndefined();
+  });
+
+  it('de muitas origens, a conta inteira segura depois de 30 códigos errados em 1 hora', async () => {
+    for (let i = 0; i < 30; i++) await falha(recuperar(EMAIL, 'AAAAA-BBBBB', AGORA, `10.0.0.${i}`), 'permission-denied');
+    await falha(recuperar(EMAIL, codigos[0] ?? '', AGORA, '198.51.100.20'), 'permission-denied', 'Código de recuperação inválido');
+    expect((await auth.getUser('admin')).multiFactor?.enrolledFactors).toHaveLength(1);
+    expect(await recuperar(EMAIL, codigos[0] ?? '', new Date(AGORA.getTime() + 61 * 60_000), '198.51.100.20')).toEqual({ restantes: 9 });
   });
 });
 
-describe('ACHADO 6.4: funções caras ou que criam contas não têm limite de chamadas', () => {
+describe('CORRIGIDO 6.4: convites com limite por dia, e o PDF pronto não é refeito', () => {
   beforeEach(limpar);
 
-  it('o dono cria 20 contas no Auth em seguida, cada uma com link de senha', async () => {
+  it('o dono convida até 30 por dia; o 31º é recusado antes de criar a conta; no dia seguinte volta a convidar', async () => {
     const { org } = await empresaComDados();
-    for (let i = 0; i < 20; i++) {
+    const contasAntes = (await auth.listUsers()).users.length;
+    for (let i = 0; i < CONVITES_POR_DIA; i++) {
       await convidarMembro(ctx('dono'), { org, email: `pessoa${i}@qualquer.com`, nome: `Pessoa ${i}`, papel: 'leitura', lojas: [] });
     }
-    // Depois do 3.1, o link vai por e-mail para cada pessoa (não volta para o dono), mas continua sem limite.
-    expect(emailsEnviados.filter(e => e.endsWith('@qualquer.com'))).toHaveLength(20);
-    expect((await auth.listUsers()).users.length).toBe(21);
+    // Antes: sem limite, cada convite criava uma conta no Auth e mandava o e-mail.
+    await falha(convidarMembro(ctx('dono'), { org, email: 'mais.uma@qualquer.com', nome: 'Mais uma', papel: 'leitura', lojas: [] }), 'resource-exhausted', 'amanhã');
+    expect(emailsEnviados.filter(e => e.endsWith('@qualquer.com'))).toHaveLength(CONVITES_POR_DIA);
+    expect((await auth.listUsers()).users.length).toBe(contasAntes + CONVITES_POR_DIA);
+    const amanha = new Date(AGORA.getTime() + 24 * 60 * 60_000);
+    await expect(convidarMembro(ctx('dono', amanha), { org, email: 'mais.uma@qualquer.com', nome: 'Mais uma', papel: 'leitura', lojas: [] })).resolves.toMatchObject({ enviadoPara: 'mais.uma@qualquer.com' });
   });
 
-  it('gerarPdf refaz todos os PDFs da semana a cada chamada, sem limite e sem registro na Auditoria', async () => {
+  it('gerarPdf não refaz o PDF pronto; com o PDF em erro, gera de novo e registra na Auditoria', async () => {
     const { org, loja } = await empresaComDados();
     await db.doc(`orgs/${org}/lojas/${loja}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
     await db.doc(`orgs/${org}/lojas/${loja}/semanas/${SEMANA}/linhas/ana`).set({ dias: [T(), T(), T(), T(), T(), F, F], ausencias: [], versao: 1, atualizadoPor: 'dono' });
     const { publicacaoId } = await publicarSemana(ctx('dono'), { org, loja, semana: SEMANA });
     await aoPublicar(db, balde, org, loja, publicacaoId);
-    const auditoriaAntes = (await db.collection(`orgs/${org}/auditoria`).get()).size;
-    // Cada geração grava de novo o PDF da loja e o de cada pessoa e carimba publicacao.pdf.geradoEm com a hora do banco.
     const publicacao = db.doc(`orgs/${org}/lojas/${loja}/publicacoes/${publicacaoId}`);
     const geradoEm = async () => String((await publicacao.get()).get('pdf.geradoEm')?.valueOf());
-    const geracoes = [await geradoEm()];
-    for (let i = 0; i < 3; i++) {
-      expect(await gerarPdfDaSemana(ctx('dono'), { org, loja, semana: SEMANA }, balde)).toEqual({ status: 'pronto' });
-      geracoes.push(await geradoEm());
-    }
-    expect(new Set(geracoes).size).toBe(4); // gerado de novo nas 3 chamadas, mesmo já estando pronto
+    const auditoria = async () => (await db.collection(`orgs/${org}/auditoria`).get()).docs.map(d => String(d.get('oQue')));
+    const antes = await geradoEm();
+    const registrosAntes = (await auditoria()).length;
+    // Antes: cada chamada refazia o PDF da loja e o de cada pessoa, sem registro.
+    for (let i = 0; i < 3; i++) expect(await gerarPdfDaSemana(ctx('dono'), { org, loja, semana: SEMANA }, balde)).toEqual({ status: 'pronto' });
+    expect(await geradoEm()).toBe(antes);
+    expect(await auditoria()).toHaveLength(registrosAntes);
+    // Com o PDF em erro, "gerar de novo" refaz e fica na Auditoria.
+    await publicacao.update({ 'pdf.status': 'erro' });
+    expect(await gerarPdfDaSemana(ctx('dono'), { org, loja, semana: SEMANA }, balde)).toEqual({ status: 'pronto' });
+    expect(await geradoEm()).not.toBe(antes);
+    expect((await auditoria()).filter(o => o.startsWith('gerou de novo o PDF'))).toHaveLength(1);
     expect((await balde.file(`${pastaDaPublicacao(org, loja, { semana: SEMANA, versao: 1 })}/loja.pdf`).exists())[0]).toBe(true);
-    expect((await db.collection(`orgs/${org}/auditoria`).get()).size).toBe(auditoriaAntes);
   });
 });
 

@@ -1,7 +1,7 @@
 // Caixa Loja: criar loja (dono). A assinatura começa em "teste".
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import type { DocFeriados, Empresa, Loja } from '@escalafacil/tipos';
-import { lerAssinaturaDe, STATUS_DA_LOJA } from './assinaturas.js';
+import { exigirEmpresaGravavel, lerAssinaturaDe, STATUS_DA_LOJA } from './assinaturas.js';
 import { registrar } from './auditoria.js';
 import { erro, exigirPapel, exigirTexto, hojeNoFuso, type Contexto } from './comum.js';
 import { configInicial, feriadosDaLoja } from './padroes.js';
@@ -58,6 +58,7 @@ export async function criarLoja(ctx: Contexto, dados: { org?: unknown; loja?: un
       tx.get(ctx.db.doc(`orgs/${org}`)), tx.get(ctx.db.doc(`assinaturas/${org}`)), tx.get(ctx.db.collection(`orgs/${org}/lojas`)),
     ]);
     const a = lerAssinaturaDe(ass, empresa.data() as Empresa | undefined, lojas.docs.map(l => l.data() as Loja));
+    exigirEmpresaGravavel(a.status); // empresa suspensa ou cancelada não abre loja nova (achado 3.3)
     const lojaId = await gravarLojaNova(ctx.db, tx, org, d, ctx.agora, { status: STATUS_DA_LOJA[a.status], plano: a.plano });
     registrar(ctx.db, tx, org, { quem: ctx.uid, oQue: 'criou a loja', lojaId, detalhes: { nome: d.nome } });
     return { lojaId };

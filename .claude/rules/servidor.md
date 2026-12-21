@@ -15,6 +15,9 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 - Coberturas: pedir, aprovar, recusar e cancelar com motivo. Quem vem cobrir conta no mínimo do setor da loja de destino.
   - Quem pode vir sai de `disponiveisParaCobrir`: só nome, função e como a pessoa está no dia na loja dela. Nunca abre a equipe, o cadastro ou as férias da outra loja.
   - `pedirCobertura` responde a mesma mensagem e o mesmo código para id que não existe, pessoa desligada, de férias ou loja fora do grupo (achado 1.1).
+  - `aprovarCobertura` confere de novo o grupo (2.5).
+  - Desligar a pessoa (o app grava `ativo: false`) dispara `cancelarCoberturasDeQuemSaiu`. O gatilho cancela as coberturas dela de hoje em diante, com o motivo e `canceladaPor: 'sistema'`, e tira os dias da jornada; o turno que já começou fica (2.4).
+  - O núcleo do cancelamento é `desfazerCobertura`, o mesmo de `cancelarCobertura`.
 - Jornada na chave `{lojaBase}_{colaborador}_{semana}` (`idDaJornada` em `entrada.ts`): o id do colaborador só é único dentro da loja. A aprovação recusa jornada lida com outra `lojaBase` (achado 1.2, PR #12).
 - `renomear` (`functions/src/empresa.ts`, só o dono): nome da empresa (até 120) ou de uma loja (até 80, só com a assinatura em dia), com auditoria do antes e do depois; renomear a empresa atualiza o nome nos convites pendentes. Publicações, PDFs e coberturas já feitos guardam o nome de quando foram feitos.
 - Loja nova recebe os feriados `nacional_`, `{uf}_` e `{cidadeId}_` do ano e do seguinte, quando existem.
@@ -26,12 +29,16 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 
 ## PDFs e links
 - Hora da pausa no PDF (`functions/src/modelos/modelo.ts`): a legenda mostra "Manhã: 07:00–11:00 / 12:00–16:24, pausa de 60 min" e a célula do dia "pausa 11:00–12:00" no lugar do nome do turno (que não cabe junto); sem a hora, como antes.
+- Na loja suspensa, `gerarPdfDaSemana` recusa antes de gerar, e o gerador não troca um PDF pronto por "bloqueado" (3.2, PR #21).
 - PDF da loja e individual gerados no servidor só da publicação (que guarda a "folha"); versão antiga marcada "substituída"; loja suspensa não gera. Download só por link assinado (15 min no app, 24 h no WhatsApp).
 - Links assinados com HMAC e a chave `CHAVE_LINKS_PDF` do Secret Manager (`functions/src/links.ts`); a função `baixarPdf` entrega em `/pdf/<token>`.
+- Link novo é opaco (`p.<id>.<assinatura>`, 1.4, PR #23): o que ele abre e quem pediu ficam em `linksPdf/{id}`; ao abrir, o servidor confere se quem pediu ainda é membro ativo com acesso à loja (senão, 403 "Link sem acesso"). O link antigo (conteúdo em base64) continua abrindo até vencer. Loja suspensa não trava o link: ela fica só para consulta (3.2). Os registros vencidos saem pela política de TTL do Firestore em `linksPdf.expiraEm` (fora do `deploy.sh`): ativa no dev desde 21/12/2026 (`gcloud firestore fields ttls update expiraEm --collection-group=linksPdf --enable-ttl --project=escalafacil-dev-44012 --database='(default)'`); no prod, o mesmo comando com `--project=escalafacil-prod-83fed`, junto com o deploy do PR 5 (com o Jezuis).
 - O segredo `CHAVE_LINKS_PDF` existe no dev e no prod (chaves diferentes).
 
 ## Admin da plataforma e assinaturas
+- Recuperação das duas etapas (6.3, PR #24): bloqueado responde igual a código errado ("inválido"), 5 erradas seguram só a origem (hash do IP, `ctx.origem` de `rawRequest.ip`) e 30 erradas seguram a conta. Limites (6.4): `convidarMembro` até 30 por empresa por dia (`convitesDoDia`, contado antes de criar a conta); `gerarPdf` não refaz PDF pronto e registra na Auditoria quando refaz.
 - Painel em `#/admin`: visão geral, empresas (busca e filtro), ficha (lojas e faixas, dono, uso em 8 semanas, linha do tempo) com ações (sempre com motivo e auditoria) e saúde (erros das funções em 24 h e 7 dias, pelo Cloud Monitoring). Só números: o admin não vê nome, CPF nem escala de funcionário.
+- Empresa suspensa ou cancelada fica só para consulta também no que é da empresa: `empresaGravavel` (`assinaturas.ts`) em convidar, alterar acesso (desativar continua), criar loja e modo de equipe (3.3, PR #21). O fim do teste não suspende sozinho; o painel marca "Teste vencido" (3.4).
 - Situação da empresa em `assinaturas/{org}`, espelhada nas lojas. Preços em `functions/src/precos.json` (valores de exemplo). `functions/src/asaas.ts` é o lugar da Etapa 8.
 - Duas etapas obrigatórias para o admin (aplicativo autenticador, TOTP), com 10 códigos de recuperação (página Segurança e "Perdi o celular" no login; sem códigos, `npm run admin:recuperar -w scripts`). Dev e prod estão no Firebase Authentication com Identity Platform e TOTP ligado (prod desde 18/12/2026). No prod, o admin cadastrou o TOTP e gerou os 10 códigos em 18/12/2026 (passo 8 do `docs/piloto/roteiro-prod-sabado.md`).
 

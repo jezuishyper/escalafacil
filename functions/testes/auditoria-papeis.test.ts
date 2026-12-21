@@ -6,7 +6,7 @@
 // funciona e que nenhum teste antigo cobria. A parte das regras do banco está em
 // tests/regras/auditoria-papeis.test.ts (mesmo número de achado).
 import { beforeEach, describe, expect, it } from 'vitest';
-import { acaoDoAdmin } from '../src/admin.js';
+import { acaoDoAdmin, listarEmpresas, visaoGeral } from '../src/admin.js';
 import { aprovarCobertura, cancelarCobertura, horasEmOutrasLojas, pedirCobertura } from '../src/coberturas.js';
 import type { Contexto } from '../src/comum.js';
 import { alterarModoEquipe, criarEmpresa } from '../src/empresa.js';
@@ -115,54 +115,61 @@ describe('CORRIGIDO 3.1: o link de criar a senha vai só para o e-mail da pessoa
   });
 });
 
-describe('ACHADO 3.2: "gerar o PDF de novo" na loja suspensa tira do ar o PDF que já estava pronto', () => {
+describe('CORRIGIDO 3.2: na loja suspensa, "gerar o PDF de novo" recusa sem mexer no PDF que já estava pronto', () => {
   beforeEach(montarEmpresa);
 
-  it('antes de gerar de novo, o PDF publicado baixa; depois, nem o dono nem a leitura baixam mais', async () => {
+  it('o gerente pede para gerar de novo: recusa, e o PDF publicado continua baixando para o dono e a leitura', async () => {
     await publicarComPdf(loja1);
     await db.doc(`orgs/${org}/lojas/${loja1}`).update({ 'assinatura.status': 'suspensa' });
-
-    // Loja suspensa fica só em leitura: baixar o PDF já publicado continua (é ler).
     await expect(linkDoPdf(ctx('leit'), { org, loja: loja1, semana: SEMANA }, CHAVE)).resolves.toMatchObject({ versao: 1 });
 
-    // O gerente (pelo console, ou por uma aba aberta antes da suspensão) pede para gerar de novo.
     await falha(gerarPdfDaSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }, balde), 'failed-precondition', 'suspensa');
-    // A função recusa, mas antes troca o estado do PDF: o caminho do arquivo pronto some da publicação.
+    // Antes: a função trocava o estado por "bloqueado" e o caminho do arquivo pronto sumia da publicação.
     const pdf = (await db.doc(`orgs/${org}/lojas/${loja1}/publicacoes/${SEMANA}_v1`).get()).get('pdf');
-    expect(pdf).toMatchObject({ status: 'bloqueado' });
-    expect(pdf.loja).toBeUndefined();
-    await falha(linkDoPdf(ctx('leit'), { org, loja: loja1, semana: SEMANA }, CHAVE), 'failed-precondition', 'suspensa');
-    await falha(linkDoPdf(ctx('dono'), { org, loja: loja1, semana: SEMANA }, CHAVE), 'failed-precondition', 'suspensa');
-    // O arquivo continua no Storage, mas ninguém chega mais nele pelo app.
-    expect((await balde.file(`orgs/${org}/lojas/${loja1}/pdf/${SEMANA}/v1/loja.pdf`).exists())[0]).toBe(true);
+    expect(pdf).toMatchObject({ status: 'pronto', loja: `orgs/${org}/lojas/${loja1}/pdf/${SEMANA}/v1/loja.pdf` });
+    await expect(linkDoPdf(ctx('leit'), { org, loja: loja1, semana: SEMANA }, CHAVE)).resolves.toMatchObject({ versao: 1 });
+    await expect(linkDoPdf(ctx('dono'), { org, loja: loja1, semana: SEMANA }, CHAVE)).resolves.toMatchObject({ versao: 1 });
+    // E o gatilho, se rodar de novo com a loja suspensa, também não troca o PDF pronto.
+    await aoPublicar(db, balde, org, loja1, `${SEMANA}_v1`);
+    expect((await db.doc(`orgs/${org}/lojas/${loja1}/publicacoes/${SEMANA}_v1`).get()).get('pdf.status')).toBe('pronto');
   });
 });
 
-describe('ACHADO 3.3: empresa suspensa ou cancelada continua gravando o que é da empresa', () => {
+describe('CORRIGIDO 3.3: empresa suspensa ou cancelada fica só para consulta também no que é da empresa', () => {
   beforeEach(montarEmpresa);
 
   for (const acao of ['suspender', 'cancelar']) {
-    it(`${acao}: o dono ainda convida (cria conta), muda acessos, cria loja e troca o modo de equipe`, async () => {
+    it(`${acao}: o dono não convida (nem cria conta), não muda acessos, não cria loja nem troca o modo; ainda desativa um acesso`, async () => {
       await acaoAdmin(acao);
-      for (const l of [loja1, loja2]) {
-        expect((await db.doc(`orgs/${org}/lojas/${l}`).get()).get('assinatura.status')).toBe(acao === 'suspender' ? 'suspensa' : 'cancelada');
-      }
-      const r = await convidarMembro(ctx('dono'), { org, email: 'nova.pessoa@teste.com', nome: 'Nova', papel: 'gerente', lojas: [loja1] });
-      expect(emailsEnviados).toContain('nova.pessoa@teste.com');
-      expect((await auth.getUser(r.uid)).email).toBe('nova.pessoa@teste.com');
-      await alterarAcesso(ctx('dono'), { org, uid: 'g1', papel: 'supervisor', lojas: [loja1, loja2] });
-      const { lojaId } = await criarLoja(ctx('dono'), { org, loja: lojaDados('Nova loja') });
-      expect((await db.doc(`orgs/${org}/lojas/${lojaId}/config/atual`).get()).exists).toBe(true);
-      await alterarModoEquipe(ctx('dono'), { org, modo: 'compartilhada' });
-      expect((await db.doc(`orgs/${org}`).get()).get('modoEquipe')).toBe('compartilhada');
+      const situacao = acao === 'suspender' ? 'suspensa' : 'cancelada';
+      emailsEnviados.length = 0;
+      await falha(convidarMembro(ctx('dono'), { org, email: 'nova.pessoa@teste.com', nome: 'Nova', papel: 'gerente', lojas: [loja1] }), 'failed-precondition', situacao);
+      expect(emailsEnviados).toEqual([]);
+      await expect(auth.getUserByEmail('nova.pessoa@teste.com')).rejects.toMatchObject({ code: 'auth/user-not-found' });
+      await falha(alterarAcesso(ctx('dono'), { org, uid: 'g1', papel: 'supervisor', lojas: [loja1, loja2] }), 'failed-precondition', situacao);
+      await falha(criarLoja(ctx('dono'), { org, loja: lojaDados('Nova loja') }), 'failed-precondition', situacao);
+      await falha(alterarModoEquipe(ctx('dono'), { org, modo: 'compartilhada' }), 'failed-precondition', situacao);
+      expect((await db.doc(`orgs/${org}`).get()).get('modoEquipe')).not.toBe('compartilhada');
+      // Tirar acesso continua: é fechar, não abrir.
+      await alterarAcesso(ctx('dono'), { org, uid: 'g1', ativo: false });
+      expect((await db.doc(`orgs/${org}/members/g1`).get()).get('ativo')).toBe(false);
     });
   }
 });
 
-describe('ACHADO 3.4: o fim do teste não muda nada sozinho', () => {
+describe('CORRIGIDO 3.4 (em parte): o painel do admin destaca o teste vencido; suspender sozinho fica para decisão do Jezuis', () => {
   beforeEach(montarEmpresa);
 
-  it('passado o "teste até", a empresa segue em teste e as lojas seguem gravando e publicando', async () => {
+  it('passado o "teste até", a visão geral conta e a lista marca a empresa com o teste vencido', async () => {
+    const depois = new Date('2027-02-20T15:00:00Z');
+    expect((await visaoGeral(ctxAdmin())).testeVencido).toBe(0);
+    expect((await visaoGeral(ctxAdmin({ agora: depois }))).testeVencido).toBe(1);
+    const { empresas } = await listarEmpresas(ctxAdmin({ agora: depois }));
+    expect(empresas.find(e => e.org === org)).toMatchObject({ status: 'teste', testeVencido: true });
+    expect((await listarEmpresas(ctxAdmin())).empresas.find(e => e.org === org)?.testeVencido).toBeUndefined();
+  });
+
+  it('(por decisão: passado o "teste até", a empresa segue em teste e as lojas seguem gravando e publicando)', async () => {
     const ass = (await db.doc(`assinaturas/${org}`).get()).data() as { status: string; testeAte: string };
     expect(ass).toMatchObject({ status: 'teste', testeAte: '2027-01-15' }); // 30 dias a partir de 16/12/2026
     const depois = new Date('2027-02-20T15:00:00Z'); // mais de um mês depois do fim do teste

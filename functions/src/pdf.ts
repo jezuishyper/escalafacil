@@ -3,7 +3,8 @@
 // quem usa o app baixa por link assinado (links.ts).
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import type { Loja, PdfDaPublicacao, Publicacao, Semana } from '@escalafacil/tipos';
-import { erro, exigirPapel, exigirSegunda, exigirTexto, type Contexto } from './comum.js';
+import { registrar } from './auditoria.js';
+import { erro, exigirPapel, exigirSegunda, exigirTexto, lojaGravavel, type Contexto } from './comum.js';
 import { desenharEscalaDaLoja, desenharEscalaDaPessoa } from './modelos/desenho.js';
 import { modeloDaEscala } from './modelos/modelo.js';
 
@@ -35,6 +36,8 @@ export async function gerarPdfsDaPublicacao(db: Firestore, balde: Balde, org: st
   const geradoEm = FieldValue.serverTimestamp() as unknown as PdfDaPublicacao['geradoEm'];
   let estado: PdfDaPublicacao;
   if (!dadosDaLoja || !ATIVA.includes(dadosDaLoja.assinatura.status)) {
+    // O PDF que já estava pronto continua: baixar é ler, e a loja suspensa fica para consulta (achado 3.2).
+    if (pub.pdf?.status === 'pronto') return pub.pdf;
     const situacao = dadosDaLoja?.assinatura.status === 'cancelada' ? 'cancelada' : 'suspensa';
     estado = { status: 'bloqueado', mensagem: `A assinatura da loja está ${situacao}: o PDF não é gerado.`, geradoEm };
   } else {
@@ -84,10 +87,19 @@ export async function gerarPdfDaSemana(ctx: Contexto, dados: { org?: unknown; lo
   const loja = exigirTexto(dados.loja, 'a loja', 60);
   const semana = exigirSegunda(dados.semana);
   await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], loja);
+  // Loja suspensa ou cancelada recusa antes de gerar ou gravar qualquer coisa (achado 3.2).
+  await lojaGravavel(ctx, org, loja);
   const s = (await ctx.db.doc(`orgs/${org}/lojas/${loja}/semanas/${semana}`).get()).data() as Semana | undefined;
   if (!s) throw erro('not-found', 'Semana não encontrada.');
   if (s.status !== 'publicada') throw erro('failed-precondition', 'A semana está em rascunho: o PDF sai só da semana publicada.');
-  const estado = await gerarPdfsDaPublicacao(ctx.db, balde, org, loja, `${semana}_v${s.versao}`);
+  const publicacaoId = `${semana}_v${s.versao}`;
+  // PDF pronto não é refeito: a publicação é imutável e o PDF sairia igual (achado 6.4). "Gerar de novo" serve para o erro.
+  const pub = (await ctx.db.doc(`orgs/${org}/lojas/${loja}/publicacoes/${publicacaoId}`).get()).data() as Publicacao | undefined;
+  if (pub?.pdf?.status === 'pronto') return { status: 'pronto' as const };
+  const estado = await gerarPdfsDaPublicacao(ctx.db, balde, org, loja, publicacaoId);
+  const lote = ctx.db.batch();
+  registrar(ctx.db, lote, org, { quem: ctx.uid, oQue: `gerou de novo o PDF da semana ${semana} (v${s.versao})`, lojaId: loja, detalhes: { status: estado.status } });
+  await lote.commit();
   if (estado.status === 'bloqueado') throw erro('failed-precondition', estado.mensagem ?? 'Loja sem assinatura ativa: o PDF não é gerado.');
   if (estado.status === 'erro') throw erro('internal', `Não deu para gerar o PDF: ${estado.mensagem ?? ''}`);
   return { status: estado.status };

@@ -8,7 +8,7 @@ import {
 import type { ConfigLoja, RetratoDaConfig, Setor } from '@escalafacil/tipos';
 import { caminho, estado, ir, redesenhar, redesenharLogo, type Tela } from '../app/nucleo.js';
 import { horarioDoTurno } from '../loja/hora-da-pausa.js';
-import { avisosDaSemana, eMais, explicarFaltas, explicarProblemas, textoParaPublicar, type ItemDoEscaleto } from '../escaleto/escaleto.js';
+import { CONFERENCIA_INCOMPLETA, avisosDaSemana, eMais, efeitoDaCorrecao, explicarFaltas, explicarProblemas, textoParaPublicar, type ItemDoEscaleto } from '../escaleto/escaleto.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { observarFerias, type FeriasComId } from '../dados/ferias.js';
 import { detalhesDoErro, mensagemDeErro } from '../dados/erros.js';
@@ -142,6 +142,11 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   const antesDaLei = () => !!s.pacotes && !temPacote(s.pacotes, segunda);
   /** A pessoa trabalha em outra loja neste dia (modo compartilhada). */
   const emOutraLoja = (colab: string, data: string | undefined) => (s.externas?.[colab] ?? []).some(j => j.data === data);
+  /**
+   * A conferência do aparelho ficou incompleta: sem as horas de fora, ou com jornada em outra loja sem o horário
+   * (o app só recebe os minutos). Aí a tela não diz que está tudo bem (achado 4.1).
+   */
+  const conferenciaIncompleta = () => s.semExternas || Object.values(s.externas ?? {}).some(l => l.some(j => !j.inicio));
 
   /** A configuração que vale nesta semana: na publicada e na reaberta, a que foi guardada ao publicar. */
   const configDaSemana = (): ConfigLoja | null | undefined => {
@@ -604,14 +609,14 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const pode = editavel();
     return `
       <aside class="card panel escaleto" aria-labelledby="escaletoTitulo">
-        <div class="panel-head"><div><h2 id="escaletoTitulo">Escaleto</h2><div class="muted">${c.itens.length ? 'O que olhar nesta semana' : temEscala() ? 'Nada a apontar por aqui' : 'Nada para conferir ainda'}</div></div></div>
+        <div class="panel-head"><div><h2 id="escaletoTitulo">Escaleto</h2><div class="muted">${c.itens.length ? 'O que olhar nesta semana' : temEscala() ? (conferenciaIncompleta() ? 'Conferência incompleta' : 'Nada a apontar por aqui') : 'Nada para conferir ainda'}</div></div></div>
         ${c.itens.length ? c.itens.map(i => `
           <div class="option ${i.gravidade === 'bloqueia' ? 'ruim' : i.gravidade === 'alerta' ? 'atencao' : ''}">
             <div><strong>${esc(i.titulo)}</strong><span class="text">${esc(i.texto)}</span>
               ${i.baseLegal ? `<details><summary>Base legal</summary><span class="muted">${esc(i.baseLegal)}</span></details>` : ''}</div>
             ${i.acao && (pode || (i.acao.tipo === 'revisar-turnos' && gestor())) ? `<button type="button" class="btn ${se(i.gravidade === 'bloqueia', 'main')}" data-acao="escaleto" data-item="${esc(i.chave)}">${esc(i.acao.rotulo)}</button>` : ''}
           </div>`).join('')
-        : `<p class="text">${temEscala() ? 'Não achei nada fora das regras que eu confiro, e os mínimos estão cobertos.' : 'Monte a semana para eu conferir.'}</p>`}
+        : `<p class="text">${temEscala() ? (conferenciaIncompleta() ? CONFERENCIA_INCOMPLETA : 'Não achei nada fora das regras que eu confiro, e os mínimos estão cobertos.') : 'Monte a semana para eu conferir.'}</p>`}
         <p class="muted" style="margin:0">Eu aviso o que achei. Quem decide é a empresa.</p>
       </aside>`;
   }
@@ -636,6 +641,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const importantes = c.itens.filter(i => i.gravidade !== 'aviso');
     const primeiro = importantes[0];
     if (!primeiro) {
+      if (temEscala() && conferenciaIncompleta()) return `<div class="state neutro" role="status"><strong><span>${esc(CONFERENCIA_INCOMPLETA)}</span></strong></div>`;
       return temEscala() ? `<div class="state" role="status"><strong>${ICONE.ok}<span>Semana pronta. Mínimos cobertos e nada a apontar nas regras conferidas.</span></strong></div>`
         : `<div class="state neutro" role="status"><strong>${ICONE.escala}<span>Semana ainda não montada.</span></strong></div>`;
     }
@@ -710,14 +716,18 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     let seguinte;
     try { seguinte = r.semanaSeguinte ? await lerLinha(org, lojaId, prox, colab) : undefined; } catch (e) { avisar(mensagemDeErro(e)); return; }
     const gravacoes = gravacoesDaCorrecao(colab, segunda, prox, atual, seguinte, r);
-    const resolve = c.validacao.problemas.filter(p => p.colaboradorId === colab && !p.doTurno).map(p => p.mensagem);
+    // O que resolve e o que sobra saem do motor rodado com a semana corrigida (achado 4.2).
+    const { resolve, sobra } = efeitoDaCorrecao(c.entrada, colab, r);
     confirmar({
       titulo: `Corrigir a semana de ${nome}?`,
-      texto: 'Esta é a mudança que o Escaleto sugere para a semana. Confira o antes e o depois: nada é gravado antes de você confirmar.',
+      texto: sobra.length
+        ? 'Esta mudança resolve parte dos problemas, mas a semana ainda não pode ser publicada: veja o que falta abaixo. Nada é gravado antes de você confirmar.'
+        : 'Esta é a mudança que o Escaleto sugere para a semana. Confira o antes e o depois: nada é gravado antes de você confirmar.',
       miolo: antesEDepois(c, nomeDaSemana(segunda, estado.hoje), linhaDe(colab), r.semana)
         + (r.semanaSeguinte ? antesEDepois(null, `Também muda a semana seguinte (${nomeDaSemana(prox, estado.hoje)})`, seguinte?.dias ?? vazia(), r.semanaSeguinte) : '')
+        + (sobra.length ? `<h3>O que ainda falta</h3><ul>${sobra.map(m => `<li>${esc(m)}</li>`).join('')}</ul><p class="muted" style="margin:0">Se for o horário do turno, ajuste em Loja.</p>` : '')
         + (resolve.length ? '<h3>O que fica resolvido</h3>' : ''),
-      lista: [...new Set(resolve)],
+      lista: resolve,
       acoes: [{
         rotulo: 'Aplicar a correção', executar: async () => {
           if (!editavel() || !await prepararSemana()) return;
@@ -777,7 +787,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     };
     confirmar({
       titulo: 'Publicar a semana?',
-      texto: textoParaPublicar({ alertas: atencao.length, semExternas: s.semExternas }),
+      texto: textoParaPublicar({ alertas: atencao.length, semExternas: s.semExternas, foraSemHorario: conferenciaIncompleta() }),
       lista: atencao,
       acoes: [{ rotulo: 'Publicar', executar: rodar }],
     });

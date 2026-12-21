@@ -127,11 +127,12 @@ describe('empresa nova', () => {
     expect(a).toMatchObject({ status: 'teste', plano: 'mensal', testeAte: '2027-01-15' });
     expect(a?.historico).toEqual([expect.objectContaining({ de: null, para: 'teste', origem: 'admin', motivo: 'Empresa cadastrada' })]);
   });
-  it('loja criada em empresa suspensa já nasce só para consulta', async () => {
+  it('empresa suspensa não abre loja nova: fica só para consulta (achado 3.3)', async () => {
     await acao({ acao: 'suspender' });
     const dono = (await auth.getUserByEmail('dono@teste.com')).uid;
-    const { lojaId } = await criarLoja(ctx(dono), { org, loja: lojaDados('Nova') });
-    expect((await db.doc(`orgs/${org}/lojas/${lojaId}`).get()).get('assinatura')).toEqual({ status: 'suspensa', plano: 'mensal' });
+    const antes = (await db.collection(`orgs/${org}/lojas`).get()).size;
+    await falha(criarLoja(ctx(dono), { org, loja: lojaDados('Nova') }), 'failed-precondition', 'suspensa');
+    expect((await db.collection(`orgs/${org}/lojas`).get()).size).toBe(antes);
   });
 });
 

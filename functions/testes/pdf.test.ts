@@ -137,6 +137,38 @@ describe('PDF da loja: o que vai escrito', () => {
   });
 });
 
+describe('hora da pausa (B1)', () => {
+  const comPausa = () => {
+    const p = publicacaoDeExemplo();
+    p.config = { ...p.config, turnos: p.config.turnos.map(t => (t.id === 'm' ? { ...t, pausaInicio: '11:00' } : t)) };
+    return p;
+  };
+  it('legenda com os dois trechos e a célula com a pausa; turno sem a hora fica como antes', () => {
+    const m = modeloDaEscala(comPausa());
+    expect(m.legenda).toBe('Manhã: 07:00–11:00 / 12:00–16:24, pausa de 60 min. Tarde: 12:36–22:00, pausa de 60 min');
+    const ana = m.grupos.flatMap(g => g.linhas).find(l => l.nome === 'Ana Souza');
+    expect(ana?.celulas[0]).toEqual({ principal: '07:00–16:24', detalhe: 'pausa 11:00–12:00', estilo: 'turno' });
+    const davi = m.grupos.flatMap(g => g.linhas).find(l => l.nome === 'Davi Rocha');
+    expect(davi?.celulas[0]?.detalhe).toBe('Tarde');
+  });
+  it('não muda as horas da semana', () => {
+    const total = (m: ReturnType<typeof modeloDaEscala>) => m.grupos.flatMap(g => g.linhas).map(l => l.total);
+    expect(total(modeloDaEscala(comPausa()))).toEqual(total(modeloDaEscala(publicacaoDeExemplo())));
+  });
+  it('o PDF da loja e o da pessoa saem com a hora da pausa', async () => {
+    const loja = await desenharEscalaDaLoja(modeloDaEscala(comPausa()));
+    const pessoa = await desenharEscalaDaPessoa(modeloDaEscala(comPausa(), { so: 'ana' }));
+    expect(loja.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(pessoa.subarray(0, 5).toString()).toBe('%PDF-');
+    // Para olhar o desenho: PDF_SAIDA=<pasta> (como nos outros PDFs deste arquivo).
+    if (process.env.PDF_SAIDA) {
+      mkdirSync(process.env.PDF_SAIDA, { recursive: true });
+      writeFileSync(join(process.env.PDF_SAIDA, 'escala-loja-com-pausa.pdf'), loja);
+      writeFileSync(join(process.env.PDF_SAIDA, 'escala-pessoa-com-pausa.pdf'), pessoa);
+    }
+  });
+});
+
 describe('PDF individual: a semana de uma pessoa só', () => {
   it('só a linha dela, sem a lista de quem vem de outra loja', () => {
     const m = modeloDaEscala(publicacaoDeExemplo(), { so: 'bruno' });

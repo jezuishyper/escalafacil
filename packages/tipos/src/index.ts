@@ -133,7 +133,11 @@ export type Loja = {
 };
 
 export type DiaFuncionamento = { dia: number; aberto: boolean; inicio: Horario; fim: Horario };
-export type Turno = { id: string; nome: string; codigo: string; inicio: Horario; fim: Horario; pausaMin: number; cor?: string; base?: string };
+/**
+ * `pausaInicio`: hora da saída para a pausa, opcional (a volta é a saída + `pausaMin`). Só para mostrar
+ * (PDF, legendas, Equipe); o motor conta as horas só pela `pausaMin`.
+ */
+export type Turno = { id: string; nome: string; codigo: string; inicio: Horario; fim: Horario; pausaMin: number; pausaInicio?: Horario; cor?: string; base?: string };
 /** Dia da semana pela sigla, de segunda (`seg`) a domingo (`dom`). */
 export type DiaSigla = 'seg' | 'ter' | 'qua' | 'qui' | 'sex' | 'sab' | 'dom';
 /**

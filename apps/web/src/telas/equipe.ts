@@ -16,6 +16,7 @@ import { abrirMarcarFerias, periodo } from './ferias.js';
 import { avisar, confirmar } from '../ui/avisos.js';
 import { baixarArquivo, nomeDeArquivo } from '../ui/baixar.js';
 import { ICONE, carregando, esc, falhou, se, vazio } from '../ui/html.js';
+import { horarioDoTurno } from '../loja/hora-da-pausa.js';
 
 type Formulario = {
   id?: string;
@@ -119,7 +120,7 @@ export function telaEquipe(lojaId: string): Tela {
             ${(cfg?.setores ?? []).map(x => `<option value="${esc(x.id)}" ${se(x.id === f.setor, 'selected')}>${esc(x.nome)}</option>`).join('')}</select></label>
           <label class="field">${f.tipo === 'folguista' ? 'Turno preferido' : 'Turno de costume'}<select id="f-turnoPadrao" class="in" data-mudar="campo" data-campo="turnoPadrao">
             ${f.tipo === 'folguista' ? `<option value="" ${se(!f.turnoPadrao, 'selected')}>Sem preferência</option>` : ''}
-            ${(cfg?.turnos ?? []).map(x => `<option value="${esc(x.id)}" ${se(x.id === f.turnoPadrao, 'selected')}>${esc(x.nome)} (${x.inicio} às ${x.fim})</option>`).join('')}</select></label>
+            ${(cfg?.turnos ?? []).map(x => `<option value="${esc(x.id)}" ${se(x.id === f.turnoPadrao, 'selected')}>${esc(x.nome)} (${horarioDoTurno(x)})</option>`).join('')}</select></label>
         </div>
         <div class="two">
           <label class="field">Sexo<select id="f-sexo" class="in" data-mudar="campo" data-campo="sexo">

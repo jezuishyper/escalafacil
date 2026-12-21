@@ -3,6 +3,7 @@
 import { datasEspeciaisValidas, formatarHoras, NOMES_DIAS_COMPLETOS, somarDias, type SaidaValidacao } from '@escalafacil/motor';
 import type { ConfigLoja, RegraFeriado, RetratoDaConfig, Turno } from '@escalafacil/tipos';
 import { resumoDosDias } from '../loja/minimos-do-dia.js';
+import { horarioDoTurno } from '../loja/hora-da-pausa.js';
 
 export type Mudanca = { item: string; antes: string; depois: string };
 type Config = Pick<ConfigLoja, 'dias' | 'turnos' | 'modo' | 'setores' | 'feriados' | 'anteciparFase40h' | 'datasEspeciais'>;
@@ -10,7 +11,7 @@ type Config = Pick<ConfigLoja, 'dias' | 'turnos' | 'modo' | 'setores' | 'feriado
 const REGRA: Record<RegraFeriado, string> = { CLOSED: 'loja fechada', OPEN_COMP: 'aberta, conta como feriado', OPEN_NORMAL: 'dia normal' };
 /** "2026-12-24" -> "24/12". */
 const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-const doTurno = (t: Turno) => `${t.nome}, ${t.inicio} às ${t.fim}, ${t.pausaMin} min de pausa`;
+const doTurno = (t: Turno) => `${t.nome}, ${horarioDoTurno(t)}, ${t.pausaMin} min de pausa`;
 
 /** O que é diferente entre a configuração guardada na semana e a de hoje, só no que mexe nesta semana. */
 export function oQueMudou(guardada: RetratoDaConfig, hoje: Config, segunda: string): Mudanca[] {

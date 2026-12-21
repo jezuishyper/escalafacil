@@ -51,6 +51,8 @@ const { CAMPOS_DA_CONFIG, configParaSalvar } = await import('../../apps/web/src/
 const { gravacoesDaImportacao, planejar } = await import('../../apps/web/src/equipe/importacao.js');
 const { lerAbaLoja, planejarConfig } = await import('../../apps/web/src/loja/importar-config.js');
 const { arrumarDatasEspeciais, conferirMinimosDoDia, mudarMinimoDaData, mudarMinimoDoDia, novaDataEspecial } = await import('../../apps/web/src/loja/minimos-do-dia.js');
+const { conferirHoraDaPausa, mudarHoraDaPausa } = await import('../../apps/web/src/loja/hora-da-pausa.js');
+const { paraHorario, paraMinutos } = await import('@escalafacil/motor');
 
 const HOST_DB = process.env.FIRESTORE_EMULATOR_HOST ?? '';
 const AGORA = new Date('2026-12-16T15:00:00Z'); // quarta, meio-dia em São Paulo
@@ -387,6 +389,32 @@ describe('Loja: editar a configuração', () => {
     const limpa = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`) as ConfigLoja;
     expect(limpa).not.toHaveProperty('datasEspeciais');
     expect(limpa.setores[0]).not.toHaveProperty('minimoPorDia');
+  });
+
+  it('hora da pausa: grava a saída pela tela; apagar a saída tira o campo e a pausa em minutos fica', async () => {
+    await entrar('sup');
+    const antes = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro), c => !!c?.turnos.length);
+    if (!antes) throw new Error('sem configuração');
+    const rascunho: ConfigLoja = JSON.parse(JSON.stringify(antes)) as ConfigLoja;
+    const [turno] = rascunho.turnos;
+    if (!turno) throw new Error('configuração sem turno');
+    const meio = paraHorario(paraMinutos(turno.inicio) + 120);
+    mudarHoraDaPausa(turno, 'saida', meio);
+    mudarHoraDaPausa(turno, 'volta', paraHorario(paraMinutos(meio) + 60));
+    expect(conferirHoraDaPausa(turno, turno.nome)).toBeNull();
+    await salvarConfig(ORG, L1, configParaSalvar(antes, rascunho, HOJE));
+    const salva = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`) as ConfigLoja;
+    expect(salva.turnos[0]).toMatchObject({ pausaInicio: meio, pausaMin: 60 });
+
+    const depois = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro), c => !!c?.turnos[0]?.pausaInicio);
+    if (!depois) throw new Error('sem configuração');
+    const sem: ConfigLoja = JSON.parse(JSON.stringify(depois)) as ConfigLoja;
+    const [t0] = sem.turnos;
+    if (t0) mudarHoraDaPausa(t0, 'saida', '');
+    await salvarConfig(ORG, L1, configParaSalvar(depois, sem, HOJE));
+    const limpa = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`) as ConfigLoja;
+    expect(limpa.turnos[0]).not.toHaveProperty('pausaInicio');
+    expect(limpa.turnos[0]?.pausaMin).toBe(60);
   });
 
   it('importar a configuração pela planilha: lê do banco (com um campo a mais), grava T1 a T4 e arquiva o turno antigo', async () => {

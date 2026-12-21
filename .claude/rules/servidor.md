@@ -24,6 +24,7 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 - O e-mail é o modelo padrão de redefinição de senha do Firebase, pedido em pt-BR (`x-firebase-locale` em `correioDoFirebase`, `functions/src/google.ts`); o mesmo modelo serve ao "Esqueci a senha" do app. Os modelos estão travados pelo Firebase (não dá para mudar texto nem remetente); o plano é o servidor mandar o e-mail com domínio próprio (pendência 2 do `docs/estado-atual.md`).
 
 ## PDFs e links
+- Hora da pausa no PDF (`functions/src/modelos/modelo.ts`): a legenda mostra "Manhã: 07:00–11:00 / 12:00–16:24, pausa de 60 min" e a célula do dia "pausa 11:00–12:00" no lugar do nome do turno (que não cabe junto); sem a hora, como antes.
 - PDF da loja e individual gerados no servidor só da publicação (que guarda a "folha"); versão antiga marcada "substituída"; loja suspensa não gera. Download só por link assinado (15 min no app, 24 h no WhatsApp).
 - Links assinados com HMAC e a chave `CHAVE_LINKS_PDF` do Secret Manager (`functions/src/links.ts`); a função `baixarPdf` entrega em `/pdf/<token>`.
 - O segredo `CHAVE_LINKS_PDF` existe no dev e no prod (chaves diferentes).

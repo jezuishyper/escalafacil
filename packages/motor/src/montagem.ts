@@ -4,12 +4,19 @@ import { abreNo, diaFechado, lojaNoDia, pacoteDaSemana, semanaVazia, setorNoDia,
 import { numeroDaSemana, somarDias } from './datas.js';
 import { comFerias, diasDeFerias } from './ferias.js';
 import { novasOcorrencias, semanasDesdeDomingo, validar } from './regras.js';
-import { SIGLAS_DOS_DIAS, type Celula, type Colaborador, type ConfigLoja, type DataEspecial, type Linhas, type Setor } from './tipos.js';
+import { SIGLAS_DOS_DIAS, type Celula, type Colaborador, type ConfigLoja, type DataEspecial, type Linhas, type Setor, type Turno } from './tipos.js';
 
 /** Decide se um dia já escalado fica como está. */
 export type ManterDia = (cel: Celula, d: number) => boolean;
 
 const manterPadrao: ManterDia = c => !!c.manual || c.tipo === 'AUSENCIA';
+
+/**
+ * O turno do cadastro da pessoa entre os turnos da loja (os da semana, na semana com retrato). Sem ele
+ * (turno arquivado, apagado ou vazio), a montagem e a correção não escalam a pessoa: antes elas usavam o
+ * primeiro turno da lista em silêncio (Santana, 20/12/2026: todos no T1). Quem avisa é `semTurnoDoCadastro`.
+ */
+export const turnoDoCadastro = (loja: ConfigLoja, c: Colaborador): Turno | undefined => loja.turnos.find(t => t.id === c.turnoPadraoId);
 
 /** O mínimo do setor conta por turno só se a loja trabalha por turnos e tem mais de um. */
 export function modoMinimoEfetivo(loja: ConfigLoja, setor: Setor | undefined): 'turno' | 'dia' {
@@ -95,7 +102,8 @@ const linhaObrigatoria = (semana: Linhas, id: string): Celula[] => {
  * Folguista não é montado: fica fora da semana até o gestor escalar (e o que foi escalado fica).
  */
 export function montar(ctx: Contexto, segunda: string, todas: Colaborador[], manterManual = false, manterDia: ManterDia = manterPadrao): void {
-  const pessoas = todas.filter(c => !c.folguista);
+  // Folguista não é montado; quem está num turno que a loja não tem mais também não (a linha fica como está).
+  const pessoas = todas.filter(c => !c.folguista && !!turnoDoCadastro(ctx.loja, c));
   const semana = semanaNoContexto(ctx, segunda);
   const nSemana = numeroDaSemana(segunda);
   const diasDeTrabalho = 7 - pacoteDaSemana(ctx, segunda).folgasPorSemana;
@@ -131,7 +139,7 @@ export function montar(ctx: Contexto, segunda: string, todas: Colaborador[], man
     const porTurno = modoMinimoEfetivo(loja, setor) === 'turno';
     // Conta quem está no setor no dia: a equipe do setor e o folguista escalado para ele.
     const colegas = ctx.colaboradores;
-    const turnoDe = (c: Colaborador) => (loja.turnos.find(t => t.id === c.turnoPadraoId) ?? loja.turnos[0])?.id ?? '';
+    const turnoDe = (c: Colaborador) => turnoDoCadastro(loja, c)?.id ?? '';
     // `quemVem` é da semana em foco; a seguinte, refeita na correção, segue sem ele.
     const foraNoDia = (d: number, turnoId?: string) => (segunda === ctx.segunda ? vindosDeFora(ctx, setorId, d, turnoId) : 0);
     const contar = (d: number, turnoId?: string) => colegas.filter(e => {
@@ -218,7 +226,7 @@ export function buscar(ctx: Contexto, c: Colaborador, segunda: string, manterDia
     const x = semana[e.id]?.[d];
     return x?.tipo === 'TURNO' && setorNoDia(e, x) === c.setorId && (!porTurno || x.turnoId === t.id);
   }).length + (segunda === ctx.segunda ? vindosDeFora(ctx, c.setorId, d, porTurno ? t.id : '') : 0)));
-  const proprio = loja.turnos.find(t => t.id === c.turnoPadraoId) ?? loja.turnos[0];
+  const proprio = turnoDoCadastro(loja, c);
   if (!proprio) return null;
   const indice = loja.turnos.indexOf(proprio);
   let melhor: { candidata: Celula[]; nota: number } | null = null;

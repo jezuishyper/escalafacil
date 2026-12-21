@@ -2,7 +2,7 @@
 // Recebe os dados de uma loja por vez e a data de hoje como parâmetro.
 import { criarContexto, linhaDe, pacoteDaSemana, semanaVazia } from './contexto.js';
 import { somarDias } from './datas.js';
-import { corrigir, montar } from './montagem.js';
+import { corrigir, montar, turnoDoCadastro } from './montagem.js';
 import type { PacoteRegras } from './pacote.js';
 import { paraProblema } from './problemas.js';
 import { ajustarTurnoNoContexto, alertasDoTurno, novasOcorrencias, validar } from './regras.js';
@@ -64,6 +64,14 @@ export function montarSemana(entrada: EntradaMotor, opcoes: OpcoesMontagem = {})
   return ctx.semanas.get(entrada.segunda) ?? {};
 }
 
+/**
+ * Pessoas da equipe fixa cujo turno do cadastro não está entre os turnos da loja (na semana com retrato,
+ * os da semana): a montagem e a correção não as escalam, e a tela avisa para escolher o turno na Equipe.
+ */
+export function semTurnoDoCadastro(entrada: EntradaMotor): string[] {
+  return entrada.colaboradores.filter(c => !c.folguista && !turnoDoCadastro(entrada.loja, c)).map(c => c.id);
+}
+
 export type Correcao = {
   corrigiu: boolean;
   semana: Celula[];
@@ -112,4 +120,4 @@ export function ajustarTurno(turno: Turno, pacotes: PacoteRegras[], hoje: string
 export { configComRetrato, paraEntrada, paraPacote, retratoDaConfig, semanasParaLer, SEMANAS_ANTES, SEMANAS_DEPOIS, type DadosDaLoja } from './banco.js';
 export { comFerias, diasDeFerias } from './ferias.js';
 export { diasDaSemana, faltasDaSemana, type DiaDaLoja, type Falta } from './visao.js';
-export { dataEspecialNoDia, datasEspeciaisValidas, minimoDoDia, minimoProprioDoDia, minimoValido, MINIMO_MAXIMO } from './montagem.js';
+export { dataEspecialNoDia, datasEspeciaisValidas, minimoDoDia, minimoProprioDoDia, minimoValido, MINIMO_MAXIMO, turnoDoCadastro } from './montagem.js';

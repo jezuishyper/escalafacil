@@ -140,7 +140,9 @@ describe('PDF da loja: o que vai escrito', () => {
 describe('hora da pausa (B1)', () => {
   const comPausa = () => {
     const p = publicacaoDeExemplo();
-    p.config = { ...p.config, turnos: p.config.turnos.map(t => (t.id === 'm' ? { ...t, pausaInicio: '11:00' } : t)) };
+    const config = p.config;
+    if (!config) throw new Error('publicação sem config');
+    p.config = { ...config, turnos: config.turnos.map(t => (t.id === 'm' ? { ...t, pausaInicio: '11:00' } : t)) };
     return p;
   };
   it('legenda com os dois trechos e a célula com a pausa; turno sem a hora fica como antes', () => {

@@ -32,7 +32,8 @@ describe('hora da pausa', () => {
     expect(horaDaPausa({ ...T1, pausaMin: 0, pausaInicio: '13:00' })).toBeNull();
   });
   it('não muda as contas: mesmos minutos e a mesma validação com e sem a hora da pausa', () => {
-    expect(minutosLiquidos({ ...T1, pausaInicio: '13:00' })).toBe(minutosLiquidos(T1));
+    const comHora: Turno = { ...T1, pausaInicio: '13:00' };
+    expect(minutosLiquidos(comHora)).toBe(minutosLiquidos(T1));
     const PACOTE = {
       id: '2026-12-42h', versao: 1, inicio: '2026-12-16', fim: '2027-12-15', limiteSemanalMin: 2520, limiteDiarioMin: 504, divisorSalarioHora: 210,
       folgasPorSemana: 2, maxDiasSeguidos: 6, descansoMin: { semFolga: 660, umaFolga: 2100, duasFolgas: 3540 },

@@ -377,14 +377,14 @@ describe('publicarSemana e reabrirSemana', () => {
     await publicarSemana(ctx('g1'), pedido);
     expect((await db.doc(`${L}/publicacoes/${SEMANA}_v2`).get()).get('config')).toEqual(retrato?.config);
 
-    // Usar os turnos de hoje é uma escolha à parte, registrada; as versões publicadas ficam como eram.
+    // Usar a configuração de hoje é uma escolha à parte, registrada; as versões publicadas ficam como eram.
     await reabrirSemana(ctx('g1'), { ...pedido, motivo: 'Novo horário da loja' });
     await falha(atualizarHorarios(ctx('g2'), pedido), 'permission-denied');
     await falha(atualizarHorarios(ctx('leit'), pedido), 'permission-denied');
     expect(await atualizarHorarios(ctx('g1'), pedido)).toEqual({ versao: 3 });
-    await falha(atualizarHorarios(ctx('g1'), pedido), 'failed-precondition', 'já usa os turnos de hoje');
+    await falha(atualizarHorarios(ctx('g1'), pedido), 'failed-precondition', 'já usa a configuração de hoje');
     expect(await minutos(SEMANA)).toBe(5 * 345);
-    expect(await auditoria('para os turnos de hoje')).toHaveLength(1);
+    expect(await auditoria('para a configuração de hoje')).toHaveLength(1);
     await publicarSemana(ctx('g1'), pedido);
     expect((await db.doc(`${L}/publicacoes/${SEMANA}_v3`).get()).get('config.turnos')[0]).toMatchObject({ nome: 'Cedo', inicio: '06:00' });
     expect((await db.doc(`${L}/publicacoes/${SEMANA}_v1`).get()).data()).toEqual(retrato);

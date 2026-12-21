@@ -2,7 +2,7 @@
 import { diasDaSemana, faltasDaSemana, paraEntrada, validarSemana, type Celula, type EntradaMotor, type PacoteRegras } from '@escalafacil/motor';
 import type { Colaborador, ConfigLoja, Loja } from '@escalafacil/tipos';
 import { describe, expect, it } from 'vitest';
-import { avisosDaSemana, explicarFaltas, explicarProblemas, textoParaPublicar } from './escaleto.js';
+import { avisosDaSemana, eMais, explicarFaltas, explicarProblemas, textoParaPublicar, type ItemDoEscaleto } from './escaleto.js';
 
 const T: Celula = { tipo: 'TURNO', turnoId: 'm' };
 const F: Celula = { tipo: 'FOLGA', turnoId: '' };
@@ -133,5 +133,22 @@ describe('mínimo do dia (data especial) no Escaleto, com a entrada montada do b
     for (const ruim of [{ '2026-12-24': { cx: 4 } }, 'véspera', [{ data: '24/12/2026', nome: 'Véspera', minimos: { cx: 4 } }], [{ data: '2026-12-24', nome: 'Véspera', minimos: { cx: 4.5 } }]]) {
       expect(escaleto(ruim).itens).toEqual([]);
     }
+  });
+});
+
+describe('faixa de cima: o "e mais"', () => {
+  const item = (chave: string): ItemDoEscaleto => ({ chave, gravidade: 'alerta', titulo: '', texto: '' });
+  const falta = (n: number) => item(`falta|cx|${n}|`);
+  it('diz que são faltas, no singular e no plural, para não parecer "mais 1 pessoa"', () => {
+    expect(eMais([falta(1)])).toBe('e mais 1 falta');
+    expect(eMais([falta(1), falta(2), falta(3)])).toBe('e mais 3 faltas');
+  });
+  it('problemas nas regras e a mistura dos dois', () => {
+    expect(eMais([item('ana|limite-semanal')])).toBe('e mais 1 problema');
+    expect(eMais([falta(1), falta(2), item('ana|limite-semanal')])).toBe('e mais 2 faltas e 1 problema');
+    expect(eMais([item('a|x'), item('b|x'), falta(4)])).toBe('e mais 1 falta e 2 problemas');
+  });
+  it('nada a mais: texto vazio', () => {
+    expect(eMais([])).toBe('');
   });
 });

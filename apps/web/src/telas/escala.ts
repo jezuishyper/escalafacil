@@ -7,7 +7,7 @@ import {
 } from '@escalafacil/motor';
 import type { ConfigLoja, RetratoDaConfig, Setor } from '@escalafacil/tipos';
 import { caminho, estado, ir, redesenhar, redesenharLogo, type Tela } from '../app/nucleo.js';
-import { avisosDaSemana, explicarFaltas, explicarProblemas, textoParaPublicar, type ItemDoEscaleto } from '../escaleto/escaleto.js';
+import { avisosDaSemana, eMais, explicarFaltas, explicarProblemas, textoParaPublicar, type ItemDoEscaleto } from '../escaleto/escaleto.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { observarFerias, type FeriasComId } from '../dados/ferias.js';
 import { detalhesDoErro, mensagemDeErro } from '../dados/erros.js';
@@ -366,7 +366,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
               const tag = d.feriado && !d.fechado ? (d.feriadoQueConta ? '<small>Feriado</small>' : '<small class="muted">Feriado (normal)</small>')
                 : d.dataEspecial && !d.fechado ? `<small title="${esc(d.dataEspecial)}: mínimo próprio">${esc(d.dataEspecial)}</small>` : '';
               const fechado = estreito[i] ? ` title="${esc(`${d.feriado?.nome ?? NOMES_DIAS_COMPLETOS[i] ?? ''}: loja fechada`)}"` : '';
-              return `<th scope="col" class="${se(d.data === estado.hoje, 'today')} ${se(estreito[i], 'fechado')}"${fechado}><span>${NOMES_DIAS[i] ?? ''}<b>${Number(d.data.slice(8))}</b></span>${tag}${estreito[i] ? `<small class="sr">${esc(d.feriado?.nome ?? '')} loja fechada</small>` : ''}</th>`;
+              return `<th scope="col" class="${se(d.data === estado.hoje, 'today')} ${se(estreito[i], 'fechado')}"${fechado}><span>${NOMES_DIAS[i] ?? ''}<b>${Number(d.data.slice(8))}</b></span>${tag}${estreito[i] ? `${d.feriado ? `<small class="fechado-nome">${esc(d.feriado.nome)}</small>` : ''}<small class="fechado-nome muted">fechada</small>` : ''}</th>`;
             }).join('')}
             <th scope="col">Horas</th>
           </tr></thead>
@@ -638,8 +638,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       return temEscala() ? `<div class="state" role="status"><strong>${ICONE.ok}<span>Semana pronta. Mínimos cobertos e nada a apontar nas regras conferidas.</span></strong></div>`
         : `<div class="state neutro" role="status"><strong>${ICONE.escala}<span>Semana ainda não montada.</span></strong></div>`;
     }
-    const mais = importantes.length - 1;
-    return `<div class="state bad" role="status"><strong>${ICONE.alerta}<span>${esc(mais ? primeiro.titulo.replace(/\.$/, '') : primeiro.titulo)}${mais ? `, e mais ${mais}` : ''}</span></strong>
+    const mais = eMais(importantes.slice(1));
+    return `<div class="state bad" role="status"><strong>${ICONE.alerta}<span>${esc(mais ? primeiro.titulo.replace(/\.$/, '') : primeiro.titulo)}${mais ? `, ${esc(mais)}` : ''}</span></strong>
       ${primeiro.acao && editavel() ? `<button type="button" class="btn main" data-acao="escaleto" data-item="${esc(primeiro.chave)}">${esc(primeiro.acao.rotulo)}</button>` : ''}</div>`;
   }
 
@@ -675,8 +675,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         ${podeMexer() && lojaGravavel(s.loja) ? '<button type="button" class="link" style="align-self:flex-start" data-acao="pdf-gerar">O PDF não abre? Gerar de novo</button>' : ''}
       </section>` : ''}
       ${canceladas()}
-      ${mudouDesdeAPublicacao().length ? `<div class="alert between" role="status"><span>Esta semana usa os horários de quando foi publicada. A loja mudou depois.</span>
-        ${c && editavel() ? `<button type="button" class="btn clear" data-acao="atualizar-horarios" ${ocupado}>Atualizar para os turnos de hoje</button>` : ''}</div>` : ''}
+      ${mudouDesdeAPublicacao().length ? `<div class="alert between" role="status"><span>Esta semana usa a configuração de quando foi publicada. A loja mudou depois.</span>
+        ${c && editavel() ? `<button type="button" class="btn clear" data-acao="atualizar-horarios" ${ocupado}>Atualizar para a configuração de hoje</button>` : ''}</div>` : ''}
       ${s.semExternas ? '<div class="alert" role="status">Não deu para buscar as horas desta equipe em outras lojas. A conferência da tela pode deixar passar algo; o servidor confere de novo ao publicar.</div>' : ''}
       ${estado.empresa?.modoEquipe === 'compartilhada' && !s.semExternas ? '<details class="nota"><summary>Equipe compartilhada: como as horas contam</summary><p class="muted">As horas e os dias em outras lojas já entram na conta. O descanso entre jornadas em lojas diferentes é conferido pelo servidor ao publicar.</p></details>' : ''}
       ${!s.semana?.pendente ? '' : navigator.onLine
@@ -863,7 +863,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const iguais = new Map<string, string[]>();
     horas.forEach(h => { const k = `${h.antes} → ${h.depois}`; iguais.set(k, [...(iguais.get(k) ?? []), nome(h.id)]); });
     confirmar({
-      titulo: 'Atualizar para os turnos de hoje?',
+      titulo: 'Atualizar para a configuração de hoje?',
       texto: 'As pessoas e as folgas ficam como estão. Nada muda antes de você confirmar.',
       miolo: `
         <div class="stack antes-depois">${mudou.map(m => `<div><h3>${esc(m.item)}</h3><div class="lado">
@@ -872,9 +872,9 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         ${iguais.size ? `<ul>${[...iguais].map(([k, quem]) => `<li>${esc(k)}: ${quem.length > 3 ? `${quem.length} pessoas` : esc(lista(quem))}</li>`).join('')}</ul>` : '<p class="text">Ninguém muda de total de horas.</p>'}
         ${novosBloqueios.length ? `<div class="alert"><strong>Vai ser preciso corrigir antes de publicar:</strong><ul>${novosBloqueios.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join('')}${novosBloqueios.length > 5 ? `<li>e mais ${novosBloqueios.length - 5}</li>` : ''}</ul></div>` : ''}`,
       acoes: [{
-        rotulo: 'Atualizar os horários', executar: async () => {
+        rotulo: 'Atualizar', executar: async () => {
           s.ocupado = 'atualizar'; redesenhar();
-          try { await atualizarHorarios(org, lojaId, segunda); avisar('Pronto: esta semana agora usa os turnos de hoje. Confira e publique de novo.'); } catch (e) { avisar(mensagemDeErro(e)); }
+          try { await atualizarHorarios(org, lojaId, segunda); avisar('Pronto: esta semana agora usa a configuração de hoje. Confira e publique de novo.'); } catch (e) { avisar(mensagemDeErro(e)); }
           s.ocupado = ''; redesenhar();
         },
       }],

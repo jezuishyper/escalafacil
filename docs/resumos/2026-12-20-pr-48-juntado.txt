@@ -1,9 +1,9 @@
 RESUMO - PR #48 juntado: main local atualizada e estado registrado
-Data: 21/12/2026
+Data: 20/12/2026, cerca de 23h40 de Brasília (o arquivo se chamava 2026-12-21-pr-48-juntado.txt)
 
 PEDIDO
 "Juntei o #48" (PR #48, branch contexto-7-5-quinta: estado da etapa-7.5 no prod,
-andamento do CLAUDE.md e os resumos de 20 e 21/12).
+andamento do CLAUDE.md e os resumos de 20/12).
 
 O QUE FOI FEITO
 1. git fetch origin --tags; git checkout main; git merge --ff-only origin/main.

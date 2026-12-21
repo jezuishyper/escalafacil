@@ -1,0 +1,89 @@
+RESUMO - PR 5: ACHADOS BAIXOS DA AUDITORIA (#19 A #24) NUM PR SÓ, ATÉ O DEV
+21/12/2026, de 01h30 a 03h10 de Brasília (04:30 a 06:10 UTC)
+
+O PEDIDO
+- PR novo a partir da main, merge da branch da #24 sem rebase, regras aceitando todos os campos novos com
+  um teste no emulador para cada um, simulação do Santana por causa do #22. SÓ ATÉ O DEV. No dev pode
+  criar a política de TTL; escrever o comando usado e o do prod, sem rodar no prod. Prod e TTL do prod na
+  quinta, com o Jezuis (o teste do admin com duas etapas precisa do login dele).
+
+O QUE FOI FEITO
+1. Branch auditoria-baixos a partir da main 424d473; merge de origin/claude/baixos-6-3-6-4 (a pilha
+   #19 a #24, 13 commits) sem rebase (commit e395ffc). Conflitos resolvidos:
+   - firestore.rules: a configuração ficou com as datas especiais (até 60) E as conferências do #19
+     (pacoteRegras só pelo servidor, antecipação booleana, feriados e histórico como lista); o dia da
+     linha segue aceitando o setorId do folguista; as funções novas do #19 (contador, segundaValida)
+     entraram;
+   - apps/web/src/escaleto/escaleto.ts: o eMais (#50) e o efeitoDaCorrecao/CONFERENCIA_INCOMPLETA (#22)
+     ficaram os dois;
+   - apps/web/src/telas/escala.ts: os imports dos dois lados (horarioDoTurno, eMais, efeitoDaCorrecao...);
+   - contexto (regras-do-banco.md, servidor.md, estado): as linhas dos dois lados; no estado, a versão
+     da main.
+2. Merge da main 94df717 (#53) na branch (commit 3560dd9): conflito em functions/src/index.ts (import do
+   aoDesligarColaborador do #20 e do renomear do #53, os dois ficam) e em 2 módulos de contexto.
+3. Testes novos (commit 2b21edd), tests/regras/auditoria-gravacoes.test.ts, "Campos novos depois de
+   18/12 com as regras do #19", um para cada campo:
+   - colaborador folguista (#45): tipo "folguista" sem setor nem turno passa; "fixa" passa; outro não;
+   - setor do dia na linha (#52): setorId do dia passa;
+   - mínimo por dia da semana no setor (#46): minimoPorDia passa;
+   - datas especiais (#46): 1 e 60 passam; 61 e texto não;
+   - hora da pausa no turno (#51): pausaInicio passa;
+   - tudo junto, como a tela Loja grava depois da 7.6.
+   Os testes do app pelo emulador (app-edicoes) com a função real da tela também passaram com as regras
+   novas (folguista, mínimos e datas, hora da pausa, importar a configuração, renomear).
+4. Contexto: servidor.md (TTL: o comando do dev e o do prod) e o estado (item 3 da lista).
+
+RESULTADOS
+- Bateria completa: motor 225, servidor 206, app 198, scripts 64, regras 149; tipos e lint ok; 0 falhas.
+- Simulação do Santana (só leitura, mesmo script, mesmos dados de agora): motor do PR 5 com o arquivo
+  inteiro caa45f53aa24e84c..., IDÊNTICO ao do motor da etapa-7.5 e ao da main (linhas 421a86a1...,
+  faltas e problemas 4f53cda1..., resumo 094c65cb...; 0 problemas, 0 faltas). O #22 só muda o texto da
+  explicação de um problema (números do pacote); como o Santana tem 0 problemas, a simulação não passa
+  por esse texto: quem confere é o teste do motor (api.test.ts) e o do Escaleto.
+- Dev: deploy.sh dev de 02:41 a 02:50 de Brasília, versão etapa-7.6-16-g2b21edd, "tudo certo"; função
+  nova cancelarCoberturasDeQuemSaiu criada: 35 funções ACTIVE no dev (o prod está com 34).
+- TTL no dev, às 02:50 de Brasília (05:50 UTC):
+    gcloud firestore fields ttls update expiraEm --collection-group=linksPdf --enable-ttl
+      --project=escalafacil-dev-44012 --database='(default)'
+  Resultado: "Updated field [expiraEm]", ttlConfig ACTIVE (conferido com "ttls list").
+  Comando do PROD (NÃO rodado; para quinta, com você):
+    gcloud firestore fields ttls update expiraEm --collection-group=linksPdf --enable-ttl
+      --project=escalafacil-prod-83fed --database='(default)'
+- Rodada no dev, Loja Ensaio B (conta de ensaio, dono), computador e celular 412 px, 0 erros de página:
+  - link do PDF opaco (1.4): "Baixar PDF da loja" da semana de 18/01/2027 pede /pdf/p.<id>.<assinatura>
+    (3 partes, 70 letras), resposta 200 application/pdf, arquivo baixado;
+  - gravações do app com as regras novas (#19): tela Loja, saída para a pausa 12:36 no Intermediário,
+    salva ("Configuração salva."), relida 12:36/14:36, e tirada de novo (saída vazia, como antes);
+    Equipe, editar o folguista e salvar ("Cadastro atualizado.").
+- Prints (fora do repositório): C:\Users\jezui\Documents\prints-pr5-auditoria-dev\
+  computador-/celular- pdf-baixado.png, gravar-loja-salva.png, gravar-equipe-editar.png;
+  computador-corrigir-painel-pessoa.png não existe (ver "não testado").
+
+ARQUIVOS MUDADOS (em relação à main)
+- Os 42 arquivos da pilha #19 a #24 (regras, functions, motor, tipos, Escaleto, telas, testes e docs da
+  auditoria), mais tests/regras/auditoria-gravacoes.test.ts (campos novos), .claude/rules/servidor.md,
+  docs/estado-atual.md e este resumo.
+
+NÃO TESTADO
+- Prod: nada (nem deploy, nem TTL). Fica para quinta, 24/12, com você.
+- Admin (6.3, recuperação das duas etapas, e o painel com o teste vencido, 3.4): precisa do seu login.
+- Janela de Corrigir com "o que resolve e o que falta" (4.2) no app: a tela não deixa criar o erro
+  (num dia de folga ela pergunta com que dia trocar a folga), então não forcei; coberto pelos testes
+  (auditoria-escaleto.test.ts). Nada foi gravado nessa tentativa.
+- Aviso de conferência incompleta (4.1), loja suspensa só para consulta (3.2/3.3), desligar cancela as
+  coberturas (2.4) e aprovar confere o grupo (2.5): só nos testes (o dev de ensaio não tem equipe
+  compartilhada nem loja suspensa).
+- Os limites de convite (30 por dia) e de PDF (6.4): só nos testes.
+
+DECISÕES SEM PERGUNTAR
+- Um PR novo (branch auditoria-baixos) em vez de atualizar os 6 antigos; os #19 a #24 ficam para você
+  fechar quando este entrar.
+- TTL fora do firestore.indexes.json (comando à parte), para o deploy do prod não criar o TTL sozinho.
+- No dev, a hora da pausa do Intermediário foi gravada e tirada (fica como antes).
+
+PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: juntar o PR 2b (#54) e este PR 5. O estado e o app-web.md mexem nos mesmos trechos: quem entrar
+  depois precisa de um merge da main na branch (sem rebase); faço quando você pedir.
+- Quinta, 24/12, com você: backup manual novo, sha256 do Santana, tag, deploy do prod (35 funções), TTL
+  no prod com o comando acima, teste do admin com duas etapas.
+- O dev está agora com a main + PR 5 (sem o PR 2b).

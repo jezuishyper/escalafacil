@@ -16,6 +16,7 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
   - Quem pode vir sai de `disponiveisParaCobrir`: só nome, função e como a pessoa está no dia na loja dela. Nunca abre a equipe, o cadastro ou as férias da outra loja.
   - `pedirCobertura` responde a mesma mensagem e o mesmo código para id que não existe, pessoa desligada, de férias ou loja fora do grupo (achado 1.1).
 - Jornada na chave `{lojaBase}_{colaborador}_{semana}` (`idDaJornada` em `entrada.ts`): o id do colaborador só é único dentro da loja. A aprovação recusa jornada lida com outra `lojaBase` (achado 1.2, PR #12).
+- `renomear` (`functions/src/empresa.ts`, só o dono): nome da empresa (até 120) ou de uma loja (até 80, só com a assinatura em dia), com auditoria do antes e do depois; renomear a empresa atualiza o nome nos convites pendentes. Publicações, PDFs e coberturas já feitos guardam o nome de quando foram feitos.
 - Loja nova recebe os feriados `nacional_`, `{uf}_` e `{cidadeId}_` do ano e do seguinte, quando existem.
 - Segredos só no Secret Manager (`defineSecret`), nunca no código.
 

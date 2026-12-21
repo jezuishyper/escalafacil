@@ -6,7 +6,7 @@
 // - Setor é reconhecido pelo nome.
 // - Importar de novo nunca apaga turno nem setor com pessoas: o turno que sai vai para os arquivados
 //   (as escalas antigas continuam com ele) e o setor com pessoas fica como está.
-import { conferirTurno, NOMES_DIAS_COMPLETOS, type DiaSigla, type PacoteRegras } from '@escalafacil/motor';
+import { conferirTurno, horaDaPausa, NOMES_DIAS_COMPLETOS, type DiaSigla, type PacoteRegras } from '@escalafacil/motor';
 import type { ConfigLoja, DataEspecial, DiaFuncionamento, Setor, Turno } from '@escalafacil/tipos';
 import { normalizar } from '../equipe/importacao.js';
 import { CODIGO_MAX, conferirCodigos, normalizarCodigo } from './codigo-turno.js';
@@ -20,7 +20,8 @@ const MAX_SETORES = 30;
 /** Títulos das colunas, exatamente como o modelo escreve. A leitura aceita também os sinônimos abaixo. */
 export const CABECALHOS = {
   horario: ['Dia', 'Abre', 'Fecha', 'Fechado'],
-  turnos: ['Código', 'Nome', 'Entrada', 'Saída', 'Pausa (min)'],
+  /** A 6ª, "Saída para a pausa", é opcional: sem a coluna, a hora da pausa de cada turno fica como está. */
+  turnos: ['Código', 'Nome', 'Entrada', 'Saída', 'Pausa (min)', 'Saída para a pausa'],
   setores: ['Setor', 'Mínimo', 'Tipo de mínimo'],
   /** Colunas opcionais da parte SETORES, depois das três acima: o mínimo em cada dia da semana (em branco = o Mínimo). */
   diasDoSetor: SIGLAS.map(d => ROTULOS_DOS_DIAS[d]),
@@ -53,6 +54,7 @@ const SINONIMOS = {
   entrada: ['entrada', 'inicio', 'comeca'],
   saida: ['saida', 'fim', 'termina'],
   pausa: ['pausa (min)', 'pausa', 'pausa em minutos', 'intervalo', 'intervalo (min)'],
+  pausaSaida: ['saida para a pausa', 'saida para pausa', 'hora da pausa', 'inicio da pausa', 'saida da pausa'],
   setor: ['setor', 'nome do setor'],
   minimo: ['minimo', 'minimo de pessoas', 'minimo (pessoas)'],
   tipoMinimo: ['tipo de minimo', 'tipo do minimo', 'contar', 'minimo por'],
@@ -101,7 +103,11 @@ function lerDia(texto: string): number {
 const ehLinhaTodos = (texto: string) => ['todos os dias', 'todos', 'mesmo horario todos os dias', 'mesmo horario'].includes(normalizar(texto));
 
 // ---------- leitura ----------
-export type LinhaTurno = { linha: number; codigo: string; nome: string; inicio: string; fim: string; pausaMin: number };
+/**
+ * `pausaInicio`: a hora da saída para a pausa. undefined = a coluna não veio (a hora do turno fica como
+ * está); null = em branco (o turno fica sem a hora da pausa).
+ */
+export type LinhaTurno = { linha: number; codigo: string; nome: string; inicio: string; fim: string; pausaMin: number; pausaInicio?: string | null };
 /**
  * `dias`: só os dias cuja coluna está na planilha; número = mínimo do dia, null = em branco (vale o
  * Mínimo). Coluna de dia ausente = esse dia fica como está no setor.
@@ -119,7 +125,7 @@ const colunasDe = (cab: string[]) => {
   const achar = (nomes: string[]) => cab.findIndex(c => nomes.includes(c));
   return {
     dia: achar(SINONIMOS.dia), abre: achar(SINONIMOS.abre), fecha: achar(SINONIMOS.fecha), fechado: achar(SINONIMOS.fechado),
-    codigo: achar(SINONIMOS.codigo), nome: achar(SINONIMOS.nome), entrada: achar(SINONIMOS.entrada), saida: achar(SINONIMOS.saida), pausa: achar(SINONIMOS.pausa),
+    codigo: achar(SINONIMOS.codigo), nome: achar(SINONIMOS.nome), entrada: achar(SINONIMOS.entrada), saida: achar(SINONIMOS.saida), pausa: achar(SINONIMOS.pausa), pausaSaida: achar(SINONIMOS.pausaSaida),
     setor: achar(SINONIMOS.setor), minimo: achar(SINONIMOS.minimo), tipoMinimo: achar(SINONIMOS.tipoMinimo),
     data: achar(SINONIMOS.data),
     diasDoSetor: cab.flatMap((c, i) => { const d = diaDoTitulo(c); return d ? [{ dia: d, i }] : []; }),
@@ -221,8 +227,19 @@ export function lerAbaLoja(tabela: string[][]): { lida: ConfigLida; erros: strin
         if (inicio && fim && inicio === fim) p.push('entrada e saída iguais');
         const pausa = pausaTexto === '' ? 0 : Number(pausaTexto.replace(',', '.'));
         if (!Number.isInteger(pausa) || pausa < 0 || pausa > 180) p.push(`pausa "${pausaTexto}" inválida: escreva os minutos, de 0 a 180 (ex.: 120)`);
+        // Saída para a pausa (coluna opcional): em branco = sem hora; a volta é a saída + a pausa, dentro do turno.
+        let pausaInicio: string | null | undefined;
+        if (col.pausaSaida >= 0) {
+          const texto = v(cels, col.pausaSaida);
+          pausaInicio = texto ? lerHora(texto) : null;
+          if (texto && !pausaInicio) p.push(`a saída para a pausa "${texto}" não é uma hora (use 13:00)`);
+          else if (pausaInicio && inicio && fim && Number.isInteger(pausa)) {
+            if (!pausa) p.push('com a saída para a pausa, a Pausa (min) precisa ter minutos');
+            else if (!horaDaPausa({ inicio, fim, pausaMin: pausa, pausaInicio })) p.push(`a pausa (saída ${pausaInicio}, ${pausa} min) precisa ficar dentro do turno, entre ${inicio} e ${fim}`);
+          }
+        }
         if (p.length) { erros.push(`Linha ${linha} (turno ${nome || codigo || 'sem nome'}): ${p.join('; ')}.`); continue; }
-        turnos.push({ linha, codigo: codigo.toUpperCase(), nome, inicio: inicio ?? '', fim: fim ?? '', pausaMin: pausa });
+        turnos.push({ linha, codigo: codigo.toUpperCase(), nome, inicio: inicio ?? '', fim: fim ?? '', pausaMin: pausa, ...(pausaInicio !== undefined ? { pausaInicio } : {}) });
       }
       if (!turnos.length && !erros.some(e => e.includes('(turno '))) erros.push('Turnos: a parte de turnos está vazia. Preencha de 1 a 4 turnos, ou apague os títulos dessa parte para deixar os turnos como estão.');
       if (turnos.length > MAX_TURNOS) erros.push(`Turnos: a planilha aceita de 1 a ${MAX_TURNOS} turnos (veio ${turnos.length}). Para mais turnos, use a tela Loja.`);
@@ -346,6 +363,7 @@ function mudancasDoTurno(antes: Turno, depois: Turno): string[] {
   if (antes.nome !== depois.nome) m.push(`nome ${antes.nome} → ${depois.nome}`);
   if (antes.inicio !== depois.inicio || antes.fim !== depois.fim) m.push(`horário ${antes.inicio}–${antes.fim} → ${depois.inicio}–${depois.fim}`);
   if (antes.pausaMin !== depois.pausaMin) m.push(`pausa ${antes.pausaMin} → ${depois.pausaMin} min`);
+  if ((antes.pausaInicio ?? '') !== (depois.pausaInicio ?? '')) m.push(`saída para a pausa ${antes.pausaInicio ?? 'sem hora'} → ${depois.pausaInicio ?? 'sem hora'}`);
   return m;
 }
 function mudancasDoSetor(antes: Setor, depois: Setor): string[] {
@@ -416,8 +434,9 @@ export function planejarConfig(
       // Cor e base do turno de antes continuam (o motor e a escala usam).
       if (achado?.t.cor) t.cor = achado.t.cor;
       if (achado?.t.base) t.base = achado.t.base;
-      // A hora da pausa não vem na planilha: a de antes continua (a volta acompanha a pausa nova).
-      if (achado?.t.pausaInicio) t.pausaInicio = achado.t.pausaInicio;
+      // Hora da pausa: sem a coluna, a de antes continua (a volta acompanha a pausa nova); em branco, sai.
+      const pausaInicio = l.pausaInicio === undefined ? achado?.t.pausaInicio : l.pausaInicio;
+      if (pausaInicio) t.pausaInicio = pausaInicio;
       novos.push(t);
       conferirTurno(t, opcoes.pacote).forEach(a => erros.push(`Linha ${l.linha}: ${a.mensagem}`));
       if (!achado) turnos.push({ tipo: 'novo', turno: t });
@@ -538,7 +557,7 @@ export function abaLoja(nomeLoja: string, config: Pick<ConfigLoja, 'dias' | 'tur
     ? `${TITULOS_DAS_PARTES.turnos} – a loja tem ${quantos} turnos e a planilha leva ${MAX_TURNOS}: os que ficarem de fora vão para os arquivados ao importar`
     : TITULOS_DAS_PARTES.turnos]);
   por(POSICOES.turnosCab, [...CABECALHOS.turnos]);
-  (config?.turnos ?? []).slice(0, MAX_TURNOS).forEach((t, i) => por(POSICOES.turnos[0] + i, [t.codigo, t.nome, t.inicio, t.fim, String(t.pausaMin)]));
+  (config?.turnos ?? []).slice(0, MAX_TURNOS).forEach((t, i) => por(POSICOES.turnos[0] + i, [t.codigo, t.nome, t.inicio, t.fim, String(t.pausaMin), t.pausaInicio ?? '']));
   por(POSICOES.setoresTitulo, [TITULOS_DAS_PARTES.setores]);
   por(POSICOES.setoresCab, [...CABECALHOS.setores, ...CABECALHOS.diasDoSetor]);
   (config?.setores ?? []).slice(0, MAX_SETORES).forEach((x, i) => por(POSICOES.setores[0] + i, [

@@ -207,3 +207,44 @@ describe('OK: o que só o servidor grava continua fechado (caixas que nenhum tes
     await assertFails(deleteObject(ref(amb.authenticatedContext('dono_a').storage(), 'orgs/A/lojas/loja1/pdf/2026-12-14.pdf')));
   });
 });
+
+// Os campos que entraram depois de 18/12 (#45 a #53), gravados com as regras do #19 (PR 5): um teste para cada.
+describe('Campos novos depois de 18/12 com as regras do #19: o banco aceita o que o app grava', () => {
+  const dias = Array.from({ length: 7 }, () => ({ abre: '07:00', fecha: '22:00' }));
+  const base = { dias, turnos: [], modo: 'unico', setores: [], feriados: [], pacoteRegras: '2026-12', anteciparFase40h: false, historico: [] };
+  const turno = { id: 'sh_m', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 };
+  const setor = { id: 'sec_1', nome: 'Caixa', minimo: 2, modoMinimo: 'dia' };
+  const comConfig = async () => { await semRegras(d => setDoc(doc(d, L('loja1', '/config/atual')), base)); return doc(db('sup_a'), L('loja1', '/config/atual')); };
+
+  it('colaborador folguista (#45): tipo "folguista" sem setor nem turno passa; "fixa" passa; outro tipo não', async () => {
+    const g = db('ger1');
+    await assertSucceeds(setDoc(doc(g, L('loja1', '/colaboradores/f1')), { ...colaborador, tipo: 'folguista', setor: '', turnoPadrao: '' }));
+    await assertSucceeds(setDoc(doc(g, L('loja1', '/colaboradores/f2')), { ...colaborador, tipo: 'fixa' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/f3')), { ...colaborador, tipo: 'avulso' }));
+  });
+  it('setor do dia na linha (#52): o folguista escalado em outro setor grava o setorId do dia', async () => {
+    await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), { ...linha(2, 'ger1'), dias: [{ ...T, manual: true, setorId: 'sec_1' }, F, F, F, F, F, F] }));
+  });
+  it('mínimo por dia da semana no setor (#46): minimoPorDia dentro do setor passa', async () => {
+    await assertSucceeds(setDoc(await comConfig(), { ...base, setores: [{ ...setor, minimoPorDia: { sab: 3, ter: 0 } }] }));
+  });
+  it('datas especiais (#46): a lista passa até 60; com 61 não', async () => {
+    const data = (i: number) => ({ data: `2027-01-${String((i % 28) + 1).padStart(2, '0')}`, nome: `Data ${i}`, minimos: { sec_1: 4 } });
+    const ref = await comConfig();
+    await assertSucceeds(setDoc(ref, { ...base, datasEspeciais: [data(0)] }));
+    await assertSucceeds(setDoc(ref, { ...base, datasEspeciais: Array.from({ length: 60 }, (_, i) => data(i)) }));
+    await assertFails(setDoc(ref, { ...base, datasEspeciais: Array.from({ length: 61 }, (_, i) => data(i)) }));
+    await assertFails(setDoc(ref, { ...base, datasEspeciais: 'nenhuma' }));
+  });
+  it('hora da pausa no turno (#51): turno com pausaInicio passa', async () => {
+    await assertSucceeds(setDoc(await comConfig(), { ...base, turnos: [{ ...turno, pausaInicio: '11:00' }] }));
+  });
+  it('tudo junto, como a tela Loja grava depois da 7.6: pausa, mínimo por dia e datas especiais com o mesmo pacote', async () => {
+    await assertSucceeds(setDoc(await comConfig(), {
+      ...base, anteciparFase40h: true,
+      turnos: [{ ...turno, pausaInicio: '11:00' }],
+      setores: [{ ...setor, minimoPorDia: { sab: 3 } }],
+      datasEspeciais: [{ data: '2026-12-24', nome: 'Véspera de Natal', minimos: { sec_1: 4 } }],
+    }));
+  });
+});

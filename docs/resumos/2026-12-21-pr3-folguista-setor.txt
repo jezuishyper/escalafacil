@@ -1,0 +1,63 @@
+RESUMO - PR 3: FOLGUISTA ESCALADO PELO PAINEL DO DIA PERGUNTA O SETOR
+21/12/2026, 00h32 a 00h50 de Brasília (03:32 a 03:50 UTC)
+
+O PEDIDO
+- PR 3 do plano de 21/12 (a pendência que era de quinta, 24/12): ao escalar um folguista sem setor preferido
+  pelo painel do dia (fora da falta), perguntar em que setor ele vai trabalhar, para contar no mínimo certo.
+- Branch nova da main, bateria completa, dev com prints (computador e celular 412 px), TXT, PR.
+
+O QUE FOI FEITO
+1. Branch folguista-setor-no-painel a partir da main 8b38ee0.
+2. apps/web/src/escala/setor-do-folguista.ts (novo): setorParaEscalar = o setor escolhido no painel, senão o
+   que o dia já tem, senão o preferido do cadastro; setor que não existe mais não vale; vazio = perguntar.
+   Teste novo com 4 casos (setor-do-folguista.test.ts).
+3. apps/web/src/telas/escala.ts:
+   - opcoesDoDia (linhas 222 a 245): para o folguista, os turnos gravam o setorId do dia; sem setor
+     (pedeSetor), os turnos não aparecem até a escolha; escalado, trocar o setor dá o botão
+     "<turno> em <setor>"; o folguista não recebe as trocas de folga (não fazem sentido para ele).
+   - painelDoDia (linha 507): "Em que setor <nome> vai trabalhar?" com um botão por setor (o marcado é o
+     do dia ou o preferido) e o aviso "Escolha o setor: ele conta no mínimo desse setor. Depois aparecem os
+     turnos." quando falta escolher.
+   - Ação 'setor-folguista' (linha 1041): guarda a escolha no painel aberto.
+4. Contexto: .claude/rules/app-web.md (folguista) e docs/estado-atual.md (pendência de quinta adiantada).
+5. Commits: e8889ad (código), 83391ab (contexto), mais o deste resumo.
+6. Dev: deploy.sh dev das 00:35 às 00:45 de Brasília, versão etapa-7.5-7-g83391ab, "tudo certo".
+
+RESULTADOS
+- Bateria (a do deploy): motor 214, servidor 191, app 187 (183 + 4), scripts 64, regras 141; tipos e lint
+  ok; 0 falhas.
+- Dev, Loja Ensaio B (conta de ensaio), folguista "Ensaio Folguista Zeca" (sem setor preferido), semana
+  de 25/01/2027 (vazia, montada no teste), segunda 25/01, 0 erros de página:
+  - painel do dia: "Em que setor ... vai trabalhar? Geral | Caixa", nenhum marcado, sem turnos, com o aviso;
+  - escolhido Caixa: aparecem os 4 turnos; escalado no Fechamento; o Caixa na segunda passou de
+    "3 pessoas" para "4 pessoas"; no celular, o painel abre com Caixa marcado (o setor ficou gravado no dia);
+  - já escalado, tocar em Geral mostra "Fechamento em Geral" (não confirmado, nada gravado).
+- Motor não mudou: sem simulação do Santana neste PR.
+
+PRINTS (fora do repositório): C:\Users\jezui\Documents\prints-pr3-folguista-dev\
+- computador-ver-painel-antes.png, computador-escalar-painel-antes.png, computador-escalar-painel-caixa.png,
+  computador-escalar-depois.png, computador-trocar-painel-antes.png, computador-trocar-painel-geral.png
+- celular-ver-painel-antes.png
+
+ARQUIVOS MUDADOS
+- apps/web/src/escala/setor-do-folguista.ts e .test.ts (novos), apps/web/src/telas/escala.ts
+- .claude/rules/app-web.md, docs/estado-atual.md, este resumo.
+
+NÃO TESTADO
+- O painel do dia não tem teste automático de tela (o escala.ts não tem); a regra está no setorParaEscalar
+  (testado) e o resto foi visto no dev.
+- Folguista com setor preferido apagado da loja: só no teste da função.
+- No celular, o folguista fora do dia não aparece na lista do dia (é assim desde o PR #45); no teste abri o
+  painel pela grade. Para escalar pelo celular, hoje o caminho é pela falta ("Resolver").
+
+DECISÕES SEM PERGUNTAR
+- A pergunta aparece para todo folguista (com o preferido já marcado), não só para quem não tem setor:
+  assim dá para escalar em outro setor no dia.
+- Com a escolha pendente, o painel ainda mostra "Falta ou afastamento" (não precisa de setor).
+- No dev ficou: a semana de 25/01/2027 montada (rascunho) com o Zeca no Caixa na segunda.
+
+PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: juntar #50 (PR 1), #51 (PR 2) e este PR 3. Mexem em apps/web/src/telas/escala.ts e no estado:
+  o segundo e o terceiro a entrar podem precisar de um merge da main (sem rebase, sem force push).
+- O dev está agora com o PR 3 (sem o PR 1 e o PR 2).
+- Próximo: PR 4, renomear empresa e loja (dono).

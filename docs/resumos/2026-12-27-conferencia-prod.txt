@@ -1,0 +1,39 @@
+RESUMO - O SISTEMA ESTÁ RODANDO? CONFERÊNCIA DO PROD (SÓ LEITURA)
+27/12/2026, de 21:26:42 a 21:28:10 de Brasília, horários lidos do relógio
+
+O PEDIDO
+"nosso sistema já está rodando certo?"
+
+RESPOSTA CURTA
+No ar e sem erro registrado, mas parado: ninguém usou desde 21/12, e a semana de 28/12 do Santana (começa
+amanhã) ainda é rascunho.
+
+O QUE FOI CONFERIDO (escalafacil-prod, nada gravado)
+- Site: 200 em 0,6 s; versão "EscalaFácil etapa-7.6.1" (a de 21/12, 05:04:57). main = 7d163c2.
+- 34 funções ACTIVE. Backups do Firestore diários READY, o último de hoje (27/12, 09:59).
+- Registros do Google Cloud desde 21/12, 05:10: 0 erros e 0 chamadas às funções. O filtro foi testado com
+  um uso conhecido (a publicação de 21/12, 04:22) e achou. Sem uso, "0 erros" prova pouco.
+- Supermercado Santana, Loja 1 (assinatura em teste), 22 ativos (T1 8, T2 1, T3 7, T4 6):
+    14/12 publicada v7 (última mudança 21/12, 04:22:55);
+    21/12 rascunho, nunca publicada: 88 dias no T1, 14 pessoas diferentes do cadastro (o botão "Usar o
+          turno do cadastro" não foi usado); a semana termina hoje;
+    28/12 rascunho, 22 linhas iguais ao cadastro; não publicada;
+    04/01 rascunho, 22 linhas iguais ao cadastro; não publicada.
+  Envios pelo WhatsApp registrados: 0. Só o dono tem acesso (1 membro).
+- Panini Delicatessen (criada em 21/12, 01:36), loja Panini Gravatá (em teste): 0 colaboradores, 0 semanas.
+- PRs abertos: #55 (PR 5, era para quinta, 24/12: não foi feito) e #19 a #24, que ele junta.
+
+ARQUIVOS MUDADOS
+- Só este resumo (branch prod-etapa-7.6.1, sem PR).
+
+NÃO TESTADO
+- O app com login no prod (só o Jezuis entra). Uso só de leitura no app não passa pelas funções e pode não
+  aparecer nos registros.
+- A escala de 28/12 não foi validada de novo hoje (na simulação de 21/12: 0 problemas, 0 faltas).
+
+DECISÕES SEM PERGUNTAR
+- Nenhuma.
+
+PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: publicar a semana de 28/12 do Santana antes de segunda; cadastrar a equipe da Panini.
+- Remarcar o PR 5 (#55). Próximo PR: a janela de Publicar listar quem ficou sem linha.

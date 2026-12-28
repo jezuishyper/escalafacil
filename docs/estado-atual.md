@@ -1,4 +1,4 @@
-Última atualização: 9afec5f
+Última atualização: 665364f
 
 # Estado atual do EscalaFácil
 
@@ -110,7 +110,8 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 
 ## Pendências, em ordem
 0. **Frente nova: escala por turno e gerente de turno** (pedido do Jezuis em 28/12/2026). Etapa 0 (plano, sem código) entregue: `docs/resumos/2026-12-28-plano-escala-por-turno.txt`. Etapas, um PR cada, parando no fim de cada uma: **A** turno só para alguns setores (motor, Loja, Equipe, planilha), **B** Escala por turno (só app), **C** papéis, turno pronto e publicação (regras do banco e servidor).
-   - **Falta o Jezuis:** o ok do plano; se o supervisor passa a editar a Equipe (hoje as regras só deixam dono e gerente) e se vê CPF e celular; a ordem do PR 5 (proposta: PR 5 > A > B > C; a C nunca antes do PR 5); folguista sem turno; e os comportamentos do gerente de turno em reabrir, férias, coberturas e importação.
+   - **Plano aprovado pelo Jezuis em 28/12/2026. Ordem: A > B > PR 5 (#55) > C.** O PR 5 precisa do Jezuis no prod numa quinta; a C só depois dele. Ao atualizar o PR 5 com a `main` (merge, sem rebase), as regras dele têm de aceitar `turno.setores`, com teste no emulador.
+   - **Pendência nova:** conferir CPF repetido pelo servidor, para o gerente de turno poder ler só o CPF e o celular das pessoas do turno dele (hoje o aviso precisa da loja inteira).
    - **Fora do escopo por enquanto:** PDF separado por turno e publicação separada por turno.
 1. **Antes do treino de segunda, 21/12/2026 (bloqueia o piloto):**
    - **Santana: rascunho de 21/12 com todo mundo no T1** (investigação só de leitura, `docs/resumos/2026-12-21-santana-rascunho-todos-no-t1.txt`): a correção (#56) está no prod desde a `etapa-7.6.1` (21/12/2026, 05:05). **Falta o Jezuis** usar "Usar o turno do cadastro" na semana de 21/12, com o login do dono (hoje a segunda ainda entra; a partir de 22/12 fica como está); 28/12 já está certa; 14/12 fica como foi publicada.
@@ -192,6 +193,9 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 ## Decisões
 | Data | Decisão | Motivo | Fonte |
 |---|---|---|---|
+| 28/12/2026 | Escala por turno, etapa C: o supervisor cadastra e edita a Equipe toda, **sem** ver CPF e celular, e deixa de mexer na configuração; folguista sem turno preferido: o gerente de turno escala no turno dele, mas não edita o cadastro (só dono, supervisor e gerente da loja inteira) | Quem cuida da equipe não precisa dos documentos | Jezuis, 28/12; `docs/resumos/2026-12-28-plano-escala-por-turno.txt` |
+| 28/12/2026 | Gerente de turno: não reabre semana, não usa "Atualizar para a configuração de hoje" e não importa planilha; férias e coberturas só do turno dele; pode passar pessoa entre turnos que são dele; baixa e envia o PDF da loja | Reabrir, atualizar e importar mexem na loja inteira | Jezuis, 28/12; mesmo plano |
+| 28/12/2026 | Etapa B: "Montar este turno" calcula o turno junto com quem ainda não tem linha na semana e grava só as linhas do turno | Montar só as pessoas do turno desequilibra os domingos (sonda de 8 semanas) | Jezuis, 28/12; mesmo plano |
 | 28/12/2026 | Folga das mulheres: vale o revezamento quinzenal do art. 386 da CLT, que o motor já aplica; nada muda no motor | Conferido no código e em simulação de 12 semanas (folga em domingos alternados; 2 seguidos impedem publicar) | Jezuis, 28/12; `docs/resumos/2026-12-28-folga-das-mulheres-conferida.txt` |
 | 21/12/2026 | Cadastro num turno que a loja não tem: a montagem deixa a pessoa de fora e avisa (nunca o primeiro turno da lista); "Usar o turno do cadastro" troca só o turno dos dias não passados e não mudados à mão, com prévia | Santana: rascunho de 21/12 com todos no T1 | Jezuis, 21/12; branch `santana-turno-do-cadastro` |
 | 20/12/2026 | Semana com retrato usa só as datas especiais guardadas nele; retrato sem o campo = nenhuma | Semana publicada não muda; antes, as datas cadastradas depois apareciam nela | PR #47 |

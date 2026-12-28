@@ -109,6 +109,9 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 - **Simulação do #26 no prod** (só leitura): empresa `GC7ZeESW1nDIcEdTYLil` "Supermercado Santana" (loja "Santana Centro", Gravatá), 55 documentos, 0 arquivos, sem assinatura, 2 contas (dono e gerente, nenhuma é admin).
 
 ## Pendências, em ordem
+0. **Frente nova: escala por turno e gerente de turno** (pedido do Jezuis em 28/12/2026). Etapa 0 (plano, sem código) entregue: `docs/resumos/2026-12-28-plano-escala-por-turno.txt`. Etapas, um PR cada, parando no fim de cada uma: **A** turno só para alguns setores (motor, Loja, Equipe, planilha), **B** Escala por turno (só app), **C** papéis, turno pronto e publicação (regras do banco e servidor).
+   - **Falta o Jezuis:** o ok do plano; se o supervisor passa a editar a Equipe (hoje as regras só deixam dono e gerente) e se vê CPF e celular; a ordem do PR 5 (proposta: PR 5 > A > B > C; a C nunca antes do PR 5); folguista sem turno; e os comportamentos do gerente de turno em reabrir, férias, coberturas e importação.
+   - **Fora do escopo por enquanto:** PDF separado por turno e publicação separada por turno.
 1. **Antes do treino de segunda, 21/12/2026 (bloqueia o piloto):**
    - **Santana: rascunho de 21/12 com todo mundo no T1** (investigação só de leitura, `docs/resumos/2026-12-21-santana-rascunho-todos-no-t1.txt`): a correção (#56) está no prod desde a `etapa-7.6.1` (21/12/2026, 05:05). **Falta o Jezuis** usar "Usar o turno do cadastro" na semana de 21/12, com o login do dono (hoje a segunda ainda entra; a partir de 22/12 fica como está); 28/12 já está certa; 14/12 fica como foi publicada.
    - **Conferir a `etapa-7.6.2` no prod, pelo Jezuis** (Safari, recarregando a página): nome do turno numa linha só na grade e a distância entre o Antes e o Depois na janela de mudança.

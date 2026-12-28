@@ -1,0 +1,44 @@
+ESCALAFÁCIL - FOLGA QUINZENAL DAS MULHERES: CONFERIDA NO MOTOR (SÓ LEITURA E SIMULAÇÃO)
+28/12/2026, escrito às 16:30 (horário de Brasília, lido do relógio)
+
+1. PEDIDO DO JEZUIS
+"Regra geral para mulheres (CLT, art. 386): prevê revezamento quinzenal para quem trabalha aos domingos, o que
+costuma equivaler a cerca de duas folgas dominicais no mês (ou a cada 15 dias)."
+(Resposta ao pedido anterior de atualizar o motor com as regras de folga das mulheres.)
+
+2. RESULTADO
+O motor já faz isso, no dev e no prod. Nenhuma linha de código mudou.
+
+3. O QUE FOI CONFERIDO
+- Pacotes de Regras da semente (de 16/12/2026 e de 16/12/2027): domingosSeguidos.mulher = 1; sem sexo informado = 1; homem
+  no comércio = 2 (scripts/sementes/regras.ts).
+- Validação (packages/motor/src/regras.ts): 2 domingos seguidos de uma mulher é problema que bloqueia, com o
+  texto "A lei dá às mulheres folga em domingos alternados". O servidor recusa publicar a semana.
+- Já existem testes disso no motor (modos-equipe) e no Escaleto (auditoria-escaleto).
+- Simulação de 12 semanas seguidas com o motor de verdade, dados inventados, loja aberta aos domingos:
+    7 pessoas (4 mulheres, 2 homens, 1 sem sexo), mínimo 3: cada mulher folgou 6 de 12 domingos, alternados;
+      0 problemas, 0 vagas de domingo sem ninguém.
+    4 mulheres, mínimo 2: cada uma folgou 6 de 12, alternados; 0 problemas, 0 vagas sem ninguém.
+    3 mulheres, mínimo 2: cada uma folgou 6 de 12, alternados; 6 vagas de domingo sem ninguém. O motor deixa a
+      falta à mostra em vez de quebrar a regra.
+- Conta para o gestor: num setor só de mulheres, o número de pessoas precisa ser o dobro do mínimo do domingo.
+
+4. CUIDADO
+O motor conta os domingos pelas semanas que estão no sistema (rascunho também conta). Domingo trabalhado antes
+de a pessoa entrar no sistema não é conhecido, e a tela não tem campo para informar. Se o rascunho da semana
+passada não bater com o que aconteceu, a alternância sai errada.
+
+5. ARQUIVOS MUDADOS
+Este resumo e docs/estado-atual.md, na branch prod-etapa-7.6.2 (sem PR). Sem prints.
+
+6. NÃO TESTADO
+- Os dados do Santana não foram lidos nesta conferência; o pacote gravado no banco do prod também não.
+- Convenção coletiva de Gravatá: não vista. Se ela tiver regra própria, quem confirma é o advogado.
+
+7. DECISÕES TOMADAS SEM PERGUNTAR
+Não mudar o motor, porque ele já cumpre a regra enviada.
+
+8. PENDÊNCIAS
+- Jezuis: conferir se o domingo 27/12 do Santana no sistema bate com quem trabalhou.
+- Opcional, só com o pedido: campo na Equipe para informar os domingos trabalhados antes do sistema (o motor e o
+  banco já têm o dado, falta a tela).

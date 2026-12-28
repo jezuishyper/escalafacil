@@ -47,6 +47,7 @@ const funcoesDoApp = await import('../../apps/web/src/dados/funcoes.js');
 const { observarCoberturas } = await import('../../apps/web/src/dados/coberturas.js');
 const { observarConfig, salvarConfig } = await import('../../apps/web/src/dados/lojas.js');
 const { CAMPOS_DO_CADASTRO, cadastroParaGravar } = await import('../../apps/web/src/equipe/cadastro.js');
+const { domingosDoCadastro } = await import('../../apps/web/src/equipe/domingos-antes.js');
 const { linhaNova } = await import('../../apps/web/src/escala/gravacoes.js');
 const { trocasParaOCadastro } = await import('../../apps/web/src/escala/turno-do-cadastro.js');
 const { CAMPOS_DA_CONFIG, configParaSalvar } = await import('../../apps/web/src/loja/salvar-config.js');
@@ -163,7 +164,7 @@ async function semear(): Promise<void> {
 const lerNoBanco = async (caminho: string) => (await db.doc(caminho).get()).data();
 
 /** O que a tela Equipe põe no formulário ao abrir "Editar" (telas/equipe.ts, abrirForm). */
-const formularioDe = (c: Colaborador) => ({ nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, consentimentoWhatsApp: c.consentimentoWhatsApp, tipo: c.tipo ?? 'fixa' as const });
+const formularioDe = (c: Colaborador) => ({ nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, consentimentoWhatsApp: c.consentimentoWhatsApp, tipo: c.tipo ?? 'fixa' as const, ...domingosDoCadastro(c, '2026-12-30') });
 
 beforeAll(() => {
   if (!/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(HOST_DB)) throw new Error('Rode com o emulador: npm test -w tests/regras');
@@ -200,6 +201,20 @@ describe('Equipe: editar e desligar', () => {
     expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/documentos/bruno`)).toEqual({ telefone: '81990000002' });
   });
 
+  it('domingos trabalhados antes do sistema: grava a quantidade e a semana, e "nenhum" tira os dois', async () => {
+    await entrar('g1');
+    const lerAna = (aceitar: (c: Colaborador | undefined) => boolean) => primeira<(Colaborador & { id: string })[]>(
+      (ok, erro) => observarEquipe(ORG, L1, ok, erro), l => aceitar(l.find(c => c.id === 'ana'))).then(l => l.find(c => c.id === 'ana') as Colaborador & { id: string });
+    const antes = await lerAna(c => !!c && c.domingosSeguidosAntes === undefined);
+    await salvarColaborador(ORG, L1, 'ana', cadastroParaGravar(antes, { ...formularioDe(antes), domingosSeguidosAntes: 1 }, { temTelefone: false }), { cpf: '', telefone: '' });
+    expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/ana`)).toMatchObject({ nome: 'Ana Souza', domingosSeguidosAntes: 1, semanaDoHistorico: '2026-12-28' });
+    const lida = await lerAna(c => c?.domingosSeguidosAntes === 1);
+    await salvarColaborador(ORG, L1, 'ana', cadastroParaGravar(lida, { ...formularioDe(lida), domingosSeguidosAntes: 0 }, { temTelefone: false }), { cpf: '', telefone: '' });
+    const depois = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/ana`);
+    expect(depois).not.toHaveProperty('domingosSeguidosAntes');
+    expect(depois).not.toHaveProperty('semanaDoHistorico');
+  });
+
   it('o jeito antigo (espalhar a pessoa lida, com o id) é recusado pelo banco: este teste pegaria o erro', async () => {
     await entrar('g1');
     const equipe = await primeira<{ id: string }[]>((ok, erro) => observarEquipe(ORG, L1, ok, erro));
@@ -223,7 +238,7 @@ describe('Equipe: editar e desligar', () => {
 
   it('pessoa com o documento vazio (como os 75 do dev): a Equipe e o envio leem sem quebrar, e editar salva', async () => {
     await entrar('g1');
-    const docs = await primeira<Record<string, { cpf?: string; telefone?: string }>>((ok, erro) => observarDocumentos(ORG, L1, ok, erro));
+    const docs = await primeira<Record<string, { cpf?: string; telefone?: string }>>((ok, erro) => observarDocumentos(ORG, L1, ok, erro), d => 'ana' in d); // a primeira pode vir do cache do teste anterior
     expect(docs.ana).toEqual({});
     expect(docs.ana?.cpf ?? '').toBe(''); // a tela mostra "—"
     expect((await lerDocumento(ORG, L1, 'ana')).telefone).toBeUndefined(); // o envio segue sem celular
@@ -330,7 +345,7 @@ describe('Escala: usar o turno do cadastro (semana reaberta)', () => {
 describe('Folguista: cadastrar, escalar pela falta e publicar', () => {
   it('cadastro sem setor nem turno, escalado no setor da falta por 6 dias seguidos: o banco aceita e a publicação passa', async () => {
     await entrar('g1');
-    const form = { nome: 'Zeca Lima', funcao: 'Operador de caixa', setor: '', turnoPadrao: '', sexo: 'M' as const, consentimentoWhatsApp: false, tipo: 'folguista' as const };
+    const form = { nome: 'Zeca Lima', funcao: 'Operador de caixa', setor: '', turnoPadrao: '', sexo: 'M' as const, consentimentoWhatsApp: false, tipo: 'folguista' as const, ...domingosDoCadastro(undefined, '2026-12-30') };
     const id = await salvarColaborador(ORG, L1, undefined, cadastroParaGravar(undefined, form, { temTelefone: false }), { cpf: '', telefone: '' });
     expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/${id}`)).toEqual({
       nome: 'Zeca Lima', funcao: 'Operador de caixa', setor: '', turnoPadrao: '', sexo: 'M', consentimentoWhatsApp: false, ativo: true, historicoLojas: [], tipo: 'folguista',

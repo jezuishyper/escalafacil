@@ -6,6 +6,7 @@ import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
 import { importarColaboradores, observarDocumentos, observarEquipe, salvarColaborador, type ColaboradorComId } from '../dados/equipe.js';
 import { observarFerias, type FeriasComId } from '../dados/ferias.js';
 import { cadastroParaGravar } from '../equipe/cadastro.js';
+import { domingosDoCadastro, opcoesDeDomingo, opcoesDeQuantos, type DomingosAntes } from '../equipe/domingos-antes.js';
 import { mensagemDeErro } from '../dados/erros.js';
 import { lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
 import {
@@ -23,7 +24,7 @@ type Formulario = {
   nome: string; funcao: string; setor: string; turnoPadrao: string; sexo: Sexo; telefone: string; cpf: string; consentimentoWhatsApp: boolean;
   tipo: TipoColaborador;
   erro: string;
-};
+} & DomingosAntes;
 type Importacao = {
   etapa: 'escolher' | 'lendo' | 'previa' | 'gravando';
   arquivo: string;
@@ -71,8 +72,8 @@ export function telaEquipe(lojaId: string): Tela {
     const cfg = s.config;
     s.imp = null;
     s.form = c
-      ? { id: c.id, nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, telefone: s.docs[c.id]?.telefone ?? '', cpf: cpfDe(c.id) ? formatarCpf(cpfDe(c.id)) : '', consentimentoWhatsApp: c.consentimentoWhatsApp, tipo: c.tipo ?? 'fixa', erro: '' }
-      : { nome: '', funcao: '', setor: cfg?.setores[0]?.id ?? '', turnoPadrao: cfg?.turnos[0]?.id ?? '', sexo: '', telefone: '', cpf: '', consentimentoWhatsApp: false, tipo: 'fixa', erro: '' };
+      ? { id: c.id, nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, telefone: s.docs[c.id]?.telefone ?? '', cpf: cpfDe(c.id) ? formatarCpf(cpfDe(c.id)) : '', consentimentoWhatsApp: c.consentimentoWhatsApp, tipo: c.tipo ?? 'fixa', ...domingosDoCadastro(c, estado.hoje), erro: '' }
+      : { nome: '', funcao: '', setor: cfg?.setores[0]?.id ?? '', turnoPadrao: cfg?.turnos[0]?.id ?? '', sexo: '', telefone: '', cpf: '', consentimentoWhatsApp: false, tipo: 'fixa', ...domingosDoCadastro(undefined, estado.hoje), erro: '' };
     redesenhar();
     document.getElementById('f-nome')?.focus();
   }
@@ -128,6 +129,14 @@ export function telaEquipe(lojaId: string): Tela {
             <small>Conta para o rodízio de domingos. Sem informar, vale a regra mais protetora (domingo a cada 15 dias).</small></label>
           ${campo('cpf', 'CPF', 'inputmode="numeric" maxlength="14" autocomplete="off"', 'Opcional. Só o dono e o gerente da loja veem. Ajuda a reconhecer a pessoa ao importar planilha.')}
         </div>
+        ${f.tipo === 'folguista' ? '' : `<div class="two">
+          <label class="field">Domingos seguidos antes do sistema<select id="f-domingosSeguidosAntes" class="in" data-mudar="domingos">
+            ${opcoesDeQuantos(f.domingosSeguidosAntes).map(x => `<option value="${x.valor}" ${se(x.valor === f.domingosSeguidosAntes, 'selected')}>${x.rotulo}</option>`).join('')}</select>
+            <small>Quantos a pessoa vinha trabalhando, para a folga de domingo já sair certa na primeira escala. Depois, o sistema conta sozinho.</small></label>
+          ${f.domingosSeguidosAntes ? `<label class="field">O último foi no domingo<select id="f-semanaDoHistorico" class="in" data-mudar="domingos">
+            ${opcoesDeDomingo(estado.hoje, antes?.domingosSeguidosAntes ? antes.semanaDoHistorico ?? '' : undefined, f.semanaDoHistorico).map(x => `<option value="${esc(x.valor)}" ${se(x.valor === f.semanaDoHistorico, 'selected')}>${esc(x.rotulo)}</option>`).join('')}</select>
+            <small>A conta segue daqui, pela escala das semanas seguintes.</small></label>` : ''}
+        </div>`}
         <div class="two">
           ${campo('telefone', 'Celular com DDD', 'inputmode="tel" maxlength="20" autocomplete="off"', 'Opcional. Só o dono e o gerente da loja veem. Serve para mandar a escala pelo WhatsApp.')}
           <label class="check" style="align-self:end"><input type="checkbox" id="f-consent" data-mudar="consentimento" ${se(f.consentimentoWhatsApp, 'checked')} ${se(!f.telefone.replace(/\D/g, ''), 'disabled')}/>
@@ -340,6 +349,13 @@ export function telaEquipe(lojaId: string): Tela {
         }
         (s.form as Record<typeof k, string>)[k] = v;
         if (k === 'telefone') redesenhar(); // liga ou desliga a autorização de WhatsApp
+      },
+      domingos: el => {
+        if (!s.form) return;
+        const v = (el as HTMLSelectElement).value;
+        if (el.id === 'f-semanaDoHistorico') s.form.semanaDoHistorico = v;
+        else s.form.domingosSeguidosAntes = Number(v) || 0;
+        redesenhar(); // mostra ou esconde o domingo
       },
       consentimento: el => { if (s.form) s.form.consentimentoWhatsApp = (el as HTMLInputElement).checked; },
       salvar: el => { if ((el as HTMLFormElement).reportValidity()) void salvar(); },

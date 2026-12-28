@@ -132,7 +132,7 @@ export function telaEquipe(lojaId: string): Tela {
             ${f.tipo === 'folguista' ? `<option value="" ${se(!f.setor, 'selected')}>Qualquer setor</option>` : ''}
             ${(cfg?.setores ?? []).map(x => `<option value="${esc(x.id)}" ${se(x.id === f.setor, 'selected')}>${esc(x.nome)}</option>`).join('')}</select></label>
           <label class="field">${f.tipo === 'folguista' ? 'Turno preferido' : 'Turno de costume'}<select id="f-turnoPadrao" class="in" data-mudar="campo" data-campo="turnoPadrao" ${se(falta, 'required')}>
-            ${falta ? '<option value="" selected>Escolha o turno</option>' : ''}
+            ${falta ? '<option value="" selected>Escolha</option>' : ''}
             ${f.tipo === 'folguista' ? `<option value="" ${se(!f.turnoPadrao, 'selected')}>Sem preferência</option>` : ''}
             ${turnosDaLista.map(x => `<option value="${esc(x.id)}" ${se(x.id === f.turnoPadrao, 'selected')}>${esc(x.nome)} (${horarioDoTurno(x)})${doSetor.includes(x) ? '' : ' – fora do setor'}</option>`).join('')}</select>
             ${fora ? `<small>O turno de hoje não atende o setor ${esc(nomeSetor(f.setor))}. Troque aqui, ou libere o setor nesse turno na tela Loja.</small>`
@@ -375,13 +375,14 @@ export function telaEquipe(lojaId: string): Tela {
           redesenhar();
           return;
         }
+        const setorDeAntes = s.form.setor;
         (s.form as Record<typeof k, string>)[k] = v;
         if (k === 'setor') {
           // O turno de antes não serve para o setor novo: com um turno só, já vai ele; com mais, a pessoa
           // escolhe (nunca o primeiro da lista em silêncio). Voltar ao setor do cadastro volta ao turno dele.
           const antes = s.equipe?.find(c => c.id === s.form?.id);
           const turnos = turnosParaEscolher(s.config?.turnos ?? [], v);
-          if (antes?.setor === v && !s.form.turnoPadrao) s.form.turnoPadrao = antes.turnoPadrao;
+          if (antes?.setor === v && temTurnoAEscolher(setorDeAntes)) s.form.turnoPadrao = antes.turnoPadrao;
           else if (temTurnoAEscolher(v) && !turnos.some(t => t.id === s.form?.turnoPadrao)) s.form.turnoPadrao = turnos.length === 1 && s.form.tipo !== 'folguista' ? turnos[0]?.id ?? '' : '';
         }
         if (k === 'setor' || k === 'turnoPadrao') redesenhar();

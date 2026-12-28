@@ -136,8 +136,10 @@ export type DiaFuncionamento = { dia: number; aberto: boolean; inicio: Horario; 
 /**
  * `pausaInicio`: hora da saída para a pausa, opcional (a volta é a saída + `pausaMin`). Só para mostrar
  * (PDF, legendas, Equipe); o motor conta as horas só pela `pausaMin`.
+ * `setores`: ids dos setores que trabalham no turno, opcional (sem o campo = todos; o app nunca grava a lista vazia).
+ * O mínimo "por turno" do setor só é cobrado nos turnos liberados para ele; o mínimo por dia não muda.
  */
-export type Turno = { id: string; nome: string; codigo: string; inicio: Horario; fim: Horario; pausaMin: number; pausaInicio?: Horario; cor?: string; base?: string };
+export type Turno = { id: string; nome: string; codigo: string; inicio: Horario; fim: Horario; pausaMin: number; pausaInicio?: Horario; setores?: string[]; cor?: string; base?: string };
 /** Dia da semana pela sigla, de segunda (`seg`) a domingo (`dom`). */
 export type DiaSigla = 'seg' | 'ter' | 'qua' | 'qui' | 'sex' | 'sab' | 'dom';
 /**

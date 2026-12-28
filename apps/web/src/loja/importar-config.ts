@@ -11,6 +11,7 @@ import type { ConfigLoja, DataEspecial, DiaFuncionamento, Setor, Turno } from '@
 import { normalizar } from '../equipe/importacao.js';
 import { CODIGO_MAX, conferirCodigos, normalizarCodigo } from './codigo-turno.js';
 import { horarioSugerido } from './horario-loja.js';
+import { arrumarSetoresDosTurnos, conferirSetoresDosTurnos, lerSetoresDoTurno, nomesDosSetores } from './setores-do-turno.js';
 import { datasDaConfig, MAX_DATAS_ESPECIAIS, MAX_MINIMO, resumoDosDias, ROTULOS_DOS_DIAS, SIGLAS } from './minimos-do-dia.js';
 
 export const MAX_TURNOS = 4;
@@ -20,8 +21,8 @@ const MAX_SETORES = 30;
 /** Títulos das colunas, exatamente como o modelo escreve. A leitura aceita também os sinônimos abaixo. */
 export const CABECALHOS = {
   horario: ['Dia', 'Abre', 'Fecha', 'Fechado'],
-  /** A 6ª, "Saída para a pausa", é opcional: sem a coluna, a hora da pausa de cada turno fica como está. */
-  turnos: ['Código', 'Nome', 'Entrada', 'Saída', 'Pausa (min)', 'Saída para a pausa'],
+  /** "Saída para a pausa" e "Setores" são opcionais: sem a coluna, cada turno fica como está. */
+  turnos: ['Código', 'Nome', 'Entrada', 'Saída', 'Pausa (min)', 'Saída para a pausa', 'Setores'],
   setores: ['Setor', 'Mínimo', 'Tipo de mínimo'],
   /** Colunas opcionais da parte SETORES, depois das três acima: o mínimo em cada dia da semana (em branco = o Mínimo). */
   diasDoSetor: SIGLAS.map(d => ROTULOS_DOS_DIAS[d]),
@@ -55,6 +56,7 @@ const SINONIMOS = {
   saida: ['saida', 'fim', 'termina'],
   pausa: ['pausa (min)', 'pausa', 'pausa em minutos', 'intervalo', 'intervalo (min)'],
   pausaSaida: ['saida para a pausa', 'saida para pausa', 'hora da pausa', 'inicio da pausa', 'saida da pausa'],
+  setoresDoTurno: ['setores', 'setores do turno', 'setores deste turno'],
   setor: ['setor', 'nome do setor'],
   minimo: ['minimo', 'minimo de pessoas', 'minimo (pessoas)'],
   tipoMinimo: ['tipo de minimo', 'tipo do minimo', 'contar', 'minimo por'],
@@ -106,8 +108,9 @@ const ehLinhaTodos = (texto: string) => ['todos os dias', 'todos', 'mesmo horari
 /**
  * `pausaInicio`: a hora da saída para a pausa. undefined = a coluna não veio (a hora do turno fica como
  * está); null = em branco (o turno fica sem a hora da pausa).
+ * `setores`: o texto da coluna "Setores" ("" = todos). undefined = a coluna não veio (ficam como estão).
  */
-export type LinhaTurno = { linha: number; codigo: string; nome: string; inicio: string; fim: string; pausaMin: number; pausaInicio?: string | null };
+export type LinhaTurno = { linha: number; codigo: string; nome: string; inicio: string; fim: string; pausaMin: number; pausaInicio?: string | null; setores?: string };
 /**
  * `dias`: só os dias cuja coluna está na planilha; número = mínimo do dia, null = em branco (vale o
  * Mínimo). Coluna de dia ausente = esse dia fica como está no setor.
@@ -125,7 +128,7 @@ const colunasDe = (cab: string[]) => {
   const achar = (nomes: string[]) => cab.findIndex(c => nomes.includes(c));
   return {
     dia: achar(SINONIMOS.dia), abre: achar(SINONIMOS.abre), fecha: achar(SINONIMOS.fecha), fechado: achar(SINONIMOS.fechado),
-    codigo: achar(SINONIMOS.codigo), nome: achar(SINONIMOS.nome), entrada: achar(SINONIMOS.entrada), saida: achar(SINONIMOS.saida), pausa: achar(SINONIMOS.pausa), pausaSaida: achar(SINONIMOS.pausaSaida),
+    codigo: achar(SINONIMOS.codigo), nome: achar(SINONIMOS.nome), entrada: achar(SINONIMOS.entrada), saida: achar(SINONIMOS.saida), pausa: achar(SINONIMOS.pausa), pausaSaida: achar(SINONIMOS.pausaSaida), setoresDoTurno: achar(SINONIMOS.setoresDoTurno),
     setor: achar(SINONIMOS.setor), minimo: achar(SINONIMOS.minimo), tipoMinimo: achar(SINONIMOS.tipoMinimo),
     data: achar(SINONIMOS.data),
     diasDoSetor: cab.flatMap((c, i) => { const d = diaDoTitulo(c); return d ? [{ dia: d, i }] : []; }),
@@ -239,7 +242,7 @@ export function lerAbaLoja(tabela: string[][]): { lida: ConfigLida; erros: strin
           }
         }
         if (p.length) { erros.push(`Linha ${linha} (turno ${nome || codigo || 'sem nome'}): ${p.join('; ')}.`); continue; }
-        turnos.push({ linha, codigo: codigo.toUpperCase(), nome, inicio: inicio ?? '', fim: fim ?? '', pausaMin: pausa, ...(pausaInicio !== undefined ? { pausaInicio } : {}) });
+        turnos.push({ linha, codigo: codigo.toUpperCase(), nome, inicio: inicio ?? '', fim: fim ?? '', pausaMin: pausa, ...(pausaInicio !== undefined ? { pausaInicio } : {}), ...(col.setoresDoTurno >= 0 ? { setores: v(cels, col.setoresDoTurno) } : {}) });
       }
       if (!turnos.length && !erros.some(e => e.includes('(turno '))) erros.push('Turnos: a parte de turnos está vazia. Preencha de 1 a 4 turnos, ou apague os títulos dessa parte para deixar os turnos como estão.');
       if (turnos.length > MAX_TURNOS) erros.push(`Turnos: a planilha aceita de 1 a ${MAX_TURNOS} turnos (veio ${turnos.length}). Para mais turnos, use a tela Loja.`);
@@ -357,13 +360,15 @@ export type PessoaDaLoja = { ativo: boolean; setor: string; turnoPadrao: string 
 
 const textoDia = (d: DiaFuncionamento | undefined) => (!d ? '—' : d.aberto ? `${d.inicio} às ${d.fim}` : 'Fechada');
 
-function mudancasDoTurno(antes: Turno, depois: Turno): string[] {
+function mudancasDoTurno(antes: Turno, depois: Turno, setoresAntes: Setor[], setoresDepois: Setor[]): string[] {
   const m: string[] = [];
   if (antes.codigo !== depois.codigo) m.push(`código ${antes.codigo || '—'} → ${depois.codigo}`);
   if (antes.nome !== depois.nome) m.push(`nome ${antes.nome} → ${depois.nome}`);
   if (antes.inicio !== depois.inicio || antes.fim !== depois.fim) m.push(`horário ${antes.inicio}–${antes.fim} → ${depois.inicio}–${depois.fim}`);
   if (antes.pausaMin !== depois.pausaMin) m.push(`pausa ${antes.pausaMin} → ${depois.pausaMin} min`);
   if ((antes.pausaInicio ?? '') !== (depois.pausaInicio ?? '')) m.push(`saída para a pausa ${antes.pausaInicio ?? 'sem hora'} → ${depois.pausaInicio ?? 'sem hora'}`);
+  const a = nomesDosSetores(antes, setoresAntes) || 'todos', d = nomesDosSetores(depois, setoresDepois) || 'todos';
+  if (a !== d) m.push(`setores ${a} → ${d}`);
   return m;
 }
 function mudancasDoSetor(antes: Setor, depois: Setor): string[] {
@@ -398,10 +403,11 @@ function diasDoSetorDepois(antes: Setor['minimoPorDia'], lidos: LinhaSetor['dias
  * Configuração nova a partir da atual e da planilha. Confere antes: códigos únicos, horas por dia
  * dentro do limite da fase (o pacote de hoje), pausa da CLT, horários válidos. Com erro, não há plano.
  * `novoId` dá o id dos turnos e setores novos (a tela sorteia; os testes passam um fixo).
+ * `podeMudarSetores`: false = quem importa não escolhe os setores dos turnos (só o dono): a mudança é recusada.
  */
 export function planejarConfig(
   atual: ConfigLoja, lida: ConfigLida,
-  opcoes: { pacote: PacoteRegras; equipe: PessoaDaLoja[]; novoId: (prefixo: string) => string },
+  opcoes: { pacote: PacoteRegras; equipe: PessoaDaLoja[]; novoId: (prefixo: string) => string; podeMudarSetores?: boolean },
 ): { plano: PlanoDaConfig | null; erros: string[] } {
   const erros: string[] = [];
   const ativos = opcoes.equipe.filter(p => p.ativo);
@@ -417,45 +423,8 @@ export function planejarConfig(
     });
   }
 
-  // Turnos: pelo código, depois pelo nome; os arquivados também contam (voltam com o mesmo id).
-  let turnos: MudancaDeTurno[] | null = null;
-  if (lida.turnos) {
-    turnos = [];
-    const conhecidos = [...atual.turnos.map(t => ({ t, arquivado: false })), ...atual.turnosArquivados.map(t => ({ t, arquivado: true }))];
-    const usados = new Map<string, number>();
-    const novos: Turno[] = [];
-    for (const l of lida.turnos) {
-      const porCodigo = conhecidos.find(k => k.t.codigo && normalizarCodigo(k.t.codigo) === l.codigo && !usados.has(k.t.id));
-      const porNome = conhecidos.find(k => normalizar(k.t.nome) === normalizar(l.nome) && !usados.has(k.t.id));
-      const achado = porCodigo ?? porNome;
-      const id = achado?.t.id ?? opcoes.novoId('t');
-      if (achado) usados.set(achado.t.id, l.linha);
-      const t: Turno = { id, nome: l.nome, codigo: l.codigo, inicio: l.inicio, fim: l.fim, pausaMin: l.pausaMin };
-      // Cor e base do turno de antes continuam (o motor e a escala usam).
-      if (achado?.t.cor) t.cor = achado.t.cor;
-      if (achado?.t.base) t.base = achado.t.base;
-      // Hora da pausa: sem a coluna, a de antes continua (a volta acompanha a pausa nova); em branco, sai.
-      const pausaInicio = l.pausaInicio === undefined ? achado?.t.pausaInicio : l.pausaInicio;
-      if (pausaInicio) t.pausaInicio = pausaInicio;
-      novos.push(t);
-      conferirTurno(t, opcoes.pacote).forEach(a => erros.push(`Linha ${l.linha}: ${a.mensagem}`));
-      if (!achado) turnos.push({ tipo: 'novo', turno: t });
-      else {
-        const m = mudancasDoTurno(achado.t, t);
-        if (achado.arquivado) turnos.push({ tipo: 'volta', turno: t, mudancas: m });
-        else turnos.push(m.length ? { tipo: 'alterado', turno: t, mudancas: m } : { tipo: 'igual', turno: t });
-      }
-    }
-    conferirCodigos(novos).forEach(e => erros.push(`Turnos: ${e}`));
-    const nomes = new Map<string, string>();
-    novos.forEach(t => { const k = normalizar(t.nome); if (nomes.has(k)) erros.push(`Turnos: dois turnos com o nome "${t.nome}". Use nomes diferentes.`); nomes.set(k, t.nome); });
-    for (const t of atual.turnos) {
-      if (!usados.has(t.id)) turnos.push({ tipo: 'arquivado', turno: t, pessoas: ativos.filter(p => p.turnoPadrao === t.id).length });
-    }
-    nova.turnos = novos;
-  }
-
-  // Setores: pelo nome. Fora da planilha: sem ninguém sai; com pessoas fica.
+  // Setores: pelo nome. Fora da planilha: sem ninguém sai; com pessoas fica. Vêm antes dos turnos, que
+  // podem dizer os setores deles pelo nome (também um setor novo da mesma planilha).
   let setores: MudancaDeSetor[] | null = null;
   if (lida.setores) {
     setores = [];
@@ -484,6 +453,59 @@ export function planejarConfig(
     // Setor que saiu também sai das datas especiais que ficam.
     const ficam = new Set(novos.map(x => x.id));
     datasDaConfig(nova).forEach(x => { x.minimos = Object.fromEntries(Object.entries(x.minimos).filter(([id]) => ficam.has(id))); });
+  }
+
+  // Turnos: pelo código, depois pelo nome; os arquivados também contam (voltam com o mesmo id).
+  let turnos: MudancaDeTurno[] | null = null;
+  if (lida.turnos) {
+    turnos = [];
+    const conhecidos = [...atual.turnos.map(t => ({ t, arquivado: false })), ...atual.turnosArquivados.map(t => ({ t, arquivado: true }))];
+    const usados = new Map<string, number>();
+    const novos: Turno[] = [];
+    for (const l of lida.turnos) {
+      const porCodigo = conhecidos.find(k => k.t.codigo && normalizarCodigo(k.t.codigo) === l.codigo && !usados.has(k.t.id));
+      const porNome = conhecidos.find(k => normalizar(k.t.nome) === normalizar(l.nome) && !usados.has(k.t.id));
+      const achado = porCodigo ?? porNome;
+      const id = achado?.t.id ?? opcoes.novoId('t');
+      if (achado) usados.set(achado.t.id, l.linha);
+      let semLer = false;
+      const t: Turno = { id, nome: l.nome, codigo: l.codigo, inicio: l.inicio, fim: l.fim, pausaMin: l.pausaMin };
+      // Cor e base do turno de antes continuam (o motor e a escala usam).
+      if (achado?.t.cor) t.cor = achado.t.cor;
+      if (achado?.t.base) t.base = achado.t.base;
+      // Hora da pausa: sem a coluna, a de antes continua (a volta acompanha a pausa nova); em branco, sai.
+      const pausaInicio = l.pausaInicio === undefined ? achado?.t.pausaInicio : l.pausaInicio;
+      if (pausaInicio) t.pausaInicio = pausaInicio;
+      // Setores do turno: sem a coluna, ficam os de antes (menos o que saiu da loja); em branco, todos.
+      if (l.setores === undefined) { if (achado?.t.setores) t.setores = [...achado.t.setores]; } else {
+        const lidos = lerSetoresDoTurno(l.setores, nova.setores, normalizar);
+        if (lidos.desconhecidos.length) { semLer = true; erros.push(`Linha ${l.linha} (turno ${l.nome}): na coluna Setores, ${lidos.desconhecidos.map(x => `"${x}"`).join(', ')} não ${lidos.desconhecidos.length === 1 ? 'existe' : 'existem'} na loja${lida.setores ? ' (nem na parte SETORES da planilha)' : ''}. Setores: ${nova.setores.map(x => x.nome).join(', ')}.`); }
+        if (lidos.ids) t.setores = lidos.ids;
+      }
+      const soEste = { turnos: [t], setores: nova.setores };
+      arrumarSetoresDosTurnos(soEste);
+      if (!semLer && conferirSetoresDosTurnos(soEste).length) erros.push(`Linha ${l.linha} (turno ${l.nome}): os setores deste turno saem da loja pela planilha. Escreva na coluna Setores quem trabalha nele (em branco = todos).`);
+      if (opcoes.podeMudarSetores === false && (nomesDosSetores(achado?.t ?? t, achado ? atual.setores : []) || 'todos') !== (nomesDosSetores(t, nova.setores) || 'todos')) erros.push(`Linha ${l.linha} (turno ${l.nome}): só o dono muda os setores de um turno. Deixe a coluna Setores como estava ou peça ao dono.`);
+      novos.push(t);
+      conferirTurno(t, opcoes.pacote).forEach(a => erros.push(`Linha ${l.linha}: ${a.mensagem}`));
+      if (!achado) turnos.push({ tipo: 'novo', turno: t });
+      else {
+        const m = mudancasDoTurno(achado.t, t, atual.setores, nova.setores);
+        if (achado.arquivado) turnos.push({ tipo: 'volta', turno: t, mudancas: m });
+        else turnos.push(m.length ? { tipo: 'alterado', turno: t, mudancas: m } : { tipo: 'igual', turno: t });
+      }
+    }
+    conferirCodigos(novos).forEach(e => erros.push(`Turnos: ${e}`));
+    const nomes = new Map<string, string>();
+    novos.forEach(t => { const k = normalizar(t.nome); if (nomes.has(k)) erros.push(`Turnos: dois turnos com o nome "${t.nome}". Use nomes diferentes.`); nomes.set(k, t.nome); });
+    for (const t of atual.turnos) {
+      if (!usados.has(t.id)) turnos.push({ tipo: 'arquivado', turno: t, pessoas: ativos.filter(p => p.turnoPadrao === t.id).length });
+    }
+    nova.turnos = novos;
+  } else if (lida.setores) {
+    // Sem a parte TURNOS: o setor que saiu da loja sai também dos turnos, que ficam.
+    arrumarSetoresDosTurnos(nova);
+    erros.push(...conferirSetoresDosTurnos(nova));
   }
 
   // Datas especiais: a parte da planilha é a lista inteira (a data que não estiver nela sai). O setor
@@ -557,7 +579,7 @@ export function abaLoja(nomeLoja: string, config: Pick<ConfigLoja, 'dias' | 'tur
     ? `${TITULOS_DAS_PARTES.turnos} – a loja tem ${quantos} turnos e a planilha leva ${MAX_TURNOS}: os que ficarem de fora vão para os arquivados ao importar`
     : TITULOS_DAS_PARTES.turnos]);
   por(POSICOES.turnosCab, [...CABECALHOS.turnos]);
-  (config?.turnos ?? []).slice(0, MAX_TURNOS).forEach((t, i) => por(POSICOES.turnos[0] + i, [t.codigo, t.nome, t.inicio, t.fim, String(t.pausaMin), t.pausaInicio ?? '']));
+  (config?.turnos ?? []).slice(0, MAX_TURNOS).forEach((t, i) => por(POSICOES.turnos[0] + i, [t.codigo, t.nome, t.inicio, t.fim, String(t.pausaMin), t.pausaInicio ?? '', nomesDosSetores(t, config?.setores ?? [])]));
   por(POSICOES.setoresTitulo, [TITULOS_DAS_PARTES.setores]);
   por(POSICOES.setoresCab, [...CABECALHOS.setores, ...CABECALHOS.diasDoSetor]);
   (config?.setores ?? []).slice(0, MAX_SETORES).forEach((x, i) => por(POSICOES.setores[0] + i, [

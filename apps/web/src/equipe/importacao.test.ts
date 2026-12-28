@@ -416,3 +416,23 @@ describe('coluna Tipo: fixa ou folguista', () => {
     expect(TITULOS).toEqual(['Nome', 'Função', 'Setor', 'Turno', 'Sexo', 'Celular', 'CPF', 'Tipo']);
   });
 });
+
+describe('turnos só para alguns setores (Turno.setores)', () => {
+  const t = (id: string, setores?: string[]) => ({ id, nome: `Turno ${id}`, codigo: id.toUpperCase(), inicio: '07:00', fim: '15:20', pausaMin: 60, ...(setores ? { setores } : {}) });
+  const cfg = (liberado: boolean) => ({
+    setores: [{ id: 'cx', nome: 'Caixa', minimo: 1, modoMinimo: 'dia' as const }, { id: 'ac', nome: 'Açougue', minimo: 1, modoMinimo: 'turno' as const }],
+    turnos: liberado ? [t('t1', ['cx']), t('t2'), t('t3', ['ac'])] : [t('t1'), t('t2'), t('t3')],
+  });
+  const ler = (turno: string, liberado = true) => interpretar([['Nome', 'Função', 'Setor', 'Turno'], ['Ana Souza', 'Açougueira', 'Açougue', turno]], cfg(liberado));
+  it('turno que não atende o setor: grava como está na planilha, com aviso na prévia', () => {
+    const r = ler('T1');
+    expect(r.erros).toEqual([]);
+    expect(r.linhas[0]).toMatchObject({ turnoPadrao: 't1', aviso: 'O turno Turno t1 (T1) não atende o setor Açougue. Turnos do setor: Turno t2 (T2), Turno t3 (T3).' });
+    expect(ler('T3').linhas[0]).not.toHaveProperty('aviso');
+  });
+  it('turno em branco: o primeiro que atende o setor; sem setores escolhidos, o primeiro da loja (como antes)', () => {
+    expect(ler('').linhas[0]?.turnoPadrao).toBe('t2');
+    expect(ler('', false).linhas[0]?.turnoPadrao).toBe('t1');
+    expect(ler('T1', false).linhas[0]).not.toHaveProperty('aviso');
+  });
+});

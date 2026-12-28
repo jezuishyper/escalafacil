@@ -245,6 +245,11 @@ input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .
 /* Hora da pausa (opcional), embaixo do turno: rótulos sempre à mostra. */
 .ln.pausa-hora { grid-template-columns: 200px 140px; }
 .lines > div:nth-child(n) .ln.pausa-hora .field > span { position: static; width: auto; height: auto; clip-path: none; font-size: 13px; }
+/* Setores do turno: "Todos" ou a lista para marcar. */
+.ln.setores-turno { grid-template-columns: 200px minmax(0, 1fr); align-items: start; }
+.lines > div:nth-child(n) .ln.setores-turno .field > span { position: static; width: auto; height: auto; clip-path: none; font-size: 13px; }
+.setores-escolha { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 14px; padding: 8px 12px; border-radius: 14px; background: var(--bg); }
+.setores-escolha .check span { min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
 .ln.sector { grid-template-columns: minmax(0, 1fr) 124px 44px; }
 .ln.sector.per { grid-template-columns: minmax(0, 1fr) 96px 140px 44px; }
 .ln .btn.icon { height: 48px; }
@@ -419,6 +424,8 @@ details > summary::-webkit-details-marker { display: none; }
   .ln.shift .codigo { grid-column: 3; grid-row: 1; }
   .ln.shift > .btn.icon { grid-column: 3; grid-row: 3; justify-self: end; }
   .ln.pausa-hora { grid-template-columns: 1fr 1fr; }
+  .ln.setores-turno { grid-template-columns: minmax(0, 1fr); }
+  .setores-escolha { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
   .ln.sector { grid-template-columns: minmax(0, 1fr) 112px 44px; }
   .ln.sector.per { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; }
   .ln.sector.per > .field:first-child { grid-column: 1 / -1; }

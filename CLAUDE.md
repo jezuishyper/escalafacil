@@ -104,7 +104,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 | Auditoria | E/auditoria/{id} | servidor | `functions/src/auditoria.ts` · `telas/historico.ts` |
 | Loja | L | servidor | `functions/src/lojas.ts` · `telas/loja.ts` |
 | Configuração | L/config/atual | dono, supervisor | `telas/loja.ts` · `apps/web/src/loja/salvar-config.ts` · `apps/web/src/loja/minimos-do-dia.ts` |
-| Colaboradores | L/colaboradores/{colab} | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/cadastro.ts` (o que a tela grava: lista explícita, a mesma das regras) |
+| Colaboradores | L/colaboradores/{colab} | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/cadastro.ts` (o que a tela grava: lista explícita, a mesma das regras) · `apps/web/src/equipe/domingos-antes.ts` |
 | Documentos | L/documentos/{colab} | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/importacao.ts` · `packages/motor/src/cpf.ts` · `firestore.rules` |
 | Férias | L/ferias/{id} | servidor | `functions/src/ferias.ts` · `packages/motor/src/ferias.ts` · `apps/web/src/telas/ferias.ts` |
 | Semanas | L/semanas/{semana} | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
@@ -136,4 +136,21 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 10. Ao ler a configuração do Auth ou de qualquer serviço (dev ou prod), peça **só os campos necessários**: `fields=` na leitura (ex.: `.../config?fields=mfa,authorizedDomains,client.permissions`) e `updateMask=` na gravação. **Nunca mostre** `hashConfig`, `signerKey`, `saltSeparator`, chave de API, token, senha ou qualquer segredo, nem na saída de um comando: filtre antes de imprimir.
 
 ## Andamento
-Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). No prod desde 21/12/2026 (02:21 de Brasília) como **`etapa-7.6`** (#50 a #53: textos e feriado à mostra, hora da pausa, folguista pelo painel do dia e renomear empresa e loja), sobre a **`etapa-7.5`** (mínimos de setor por dia da semana e por data especial, #46 e #47, sobre a `etapa-7.4`: importar a configuração da loja por planilha, #44, e o folguista, #45, sobre a `etapa-7.3`: a `etapa-7.1` de 18/12, com a auditoria antes do prod, os feriados de PE e Gravatá e o e-mail de suporte; mais o código do turno e o "Mesmo horário todos os dias", `etapa-7.2`; e a correção da digitação nos formulários, #42). Histórico das etapas, ambientes, PRs, pendências e decisões: `docs/estado-atual.md`.
+Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). Situação em 28/12/2026:
+- **Prod:** **`etapa-7.6.3`** (`9afec5f`), desde 28/12/2026, 18:30 de Brasília.
+- **Dev:** `main` em `9afec5f`, desde 28/12/2026, 18:18 (o mesmo código do prod).
+
+O que cada versão trouxe depois da etapa 7:
+| Tag | O que entrou |
+|---|---|
+| `etapa-7.1` | auditoria antes do prod, feriados de PE e Gravatá, e-mail de suporte |
+| `etapa-7.2` | código do turno e "Mesmo horário todos os dias" (#39) |
+| `etapa-7.3` | correção da digitação nos formulários (#42) |
+| `etapa-7.4` | importar a configuração da loja por planilha (#44) e folguista (#45) |
+| `etapa-7.5` | mínimos de setor por dia da semana e por data especial (#46, #47) |
+| `etapa-7.6` | textos e feriado à mostra, hora da pausa, folguista pelo painel do dia, renomear empresa e loja (#50 a #53) |
+| `etapa-7.6.1` | turno do cadastro: sem o primeiro turno em silêncio e "Usar o turno do cadastro" (#56); coluna "Saída para a pausa" na planilha (#54) |
+| `etapa-7.6.2` | nome do turno numa linha só na grade e distância entre o Antes e o Depois (#57) |
+| `etapa-7.6.3` | campo "Domingos seguidos antes do sistema" na Equipe (#58) |
+
+Histórico das etapas, ambientes, PRs, pendências e decisões: `docs/estado-atual.md`.

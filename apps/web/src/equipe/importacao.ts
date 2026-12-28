@@ -5,6 +5,7 @@
 import { cpfValido, MENSAGEM_CPF_INVALIDO, normalizarCpf } from '@escalafacil/motor';
 import type { Colaborador, ConfigLoja, Sexo, TipoColaborador, Turno } from '@escalafacil/tipos';
 import { semVazios } from '../dados/campos.js';
+import { turnosDoSetor, turnosParaEscolher } from '../loja/setores-do-turno.js';
 
 export type Existente = { id: string; dados: Colaborador; cpf?: string; telefone?: string };
 export type LinhaLida = {
@@ -20,6 +21,8 @@ export type LinhaLida = {
   cpf: string;
   /** Coluna Tipo: Fixa ou Folguista. undefined = coluna vazia: mantém o que já estava (pessoa nova = fixa). */
   tipo: TipoColaborador | undefined;
+  /** Não impede de gravar: o turno escrito não atende o setor da pessoa (a prévia mostra). */
+  aviso?: string;
 };
 export type ErroDeLinha = { linha: number; mensagem: string };
 
@@ -150,11 +153,17 @@ export function interpretar(tabela: string[][], config: Pick<ConfigLoja, 'setore
     else if (setores.length === 1) setor = setores[0]?.id ?? '';
     else problemas.push('Falta o setor. (Só o folguista pode ficar sem setor: escreva Folguista na coluna Tipo.)');
 
-    let turnoPadrao = folguista ? '' : config.turnos[0]?.id ?? '';
+    // Turno em branco: o primeiro da loja (o primeiro que atende o setor, se os turnos têm setores escolhidos).
+    let turnoPadrao = folguista ? '' : turnosParaEscolher(config.turnos, setor)[0]?.id ?? '';
+    let aviso = '';
     const turnoTexto = v('turno');
     if (turnoTexto) {
       const r = acharTurno(turnoTexto, config.turnos);
-      if ('turno' in r) turnoPadrao = r.turno.id;
+      if ('turno' in r) {
+        turnoPadrao = r.turno.id;
+        const doSetor = turnosDoSetor(config.turnos, setor);
+        if (!doSetor.includes(r.turno)) aviso = `O turno ${nomeECodigo(r.turno)} não atende o setor ${setores.find(x => x.id === setor)?.nome ?? ''}.${doSetor.length ? ` Turnos do setor: ${doSetor.map(nomeECodigo).join(', ')}.` : ''}`;
+      }
       else problemas.push(r.problema);
     }
 
@@ -182,7 +191,7 @@ export function interpretar(tabela: string[][], config: Pick<ConfigLoja, 'setore
     }
 
     if (problemas.length) { erros.push({ linha, mensagem: problemas.join(' ') }); return; }
-    const lida: LinhaLida = { linha, nome, funcao, setor, turnoPadrao, sexo, telefone, cpf, tipo };
+    const lida: LinhaLida = { linha, nome, funcao, setor, turnoPadrao, sexo, telefone, cpf, tipo, ...(aviso ? { aviso } : {}) };
     if (cpf) porCpf.set(cpf, linha);
     porNome.set(`${normalizar(nome)}|${normalizar(funcao)}`, lida);
     linhas.push(lida);

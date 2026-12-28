@@ -1,7 +1,7 @@
 ESCALAFÁCIL - ETAPA A: DOIS AJUSTES NAS PLANILHAS, NUM PR SEPARADO (#60)
 Data: 28/12/2026 (horários lidos do relógio, em Brasília)
 Branch: turno-setores    PR: #60 (aberto, não juntado)
-ATENÇÃO: o PR #59 foi juntado às 20:41, com o que a branch tinha até ali (4409245). Os ajustes foram enviados às 20:47 e
+ATENÇÃO: o PR #59 foi juntado às 20:41, com o que a branch tinha até ali (4409245). Os ajustes foram enviados às 20:48 e
 não entraram nele. Por isso há o PR #60, só com eles.
 
 1. PEDIDO

@@ -1,4 +1,4 @@
-Última atualização: bfa9e52
+Última atualização: 3775bd8
 
 # Estado atual do EscalaFácil
 
@@ -104,6 +104,8 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 ## Pendências, em ordem
 1. **Antes do treino de segunda, 21/12/2026 (bloqueia o piloto):**
    - **Santana: rascunho de 21/12 com todo mundo no T1** (investigação só de leitura, `docs/resumos/2026-12-21-santana-rascunho-todos-no-t1.txt`): a correção (#56) está no prod desde a `etapa-7.6.1` (21/12/2026, 05:05). **Falta o Jezuis** usar "Usar o turno do cadastro" na semana de 21/12, com o login do dono (hoje a segunda ainda entra; a partir de 22/12 fica como está); 28/12 já está certa; 14/12 fica como foi publicada.
+   - **Nome do turno numa linha só na grade da Escala** (pedido do Jezuis em 28/12/2026, com print do prod: "09h36–20h" e "07h00–17h24" quebravam no traço): branch `nome-do-turno-numa-linha`, PR aberto, com a distância entre o Antes e o Depois na janela de mudança. Só tela (CSS, `telas/escala.ts` e `escala/nome-na-celula.ts`); testado no app local com o emulador; **não publicado** no dev nem no prod.
+   - **Folga das mulheres no motor** (pedido do Jezuis em 28/12/2026: "atualize o motor com as novas regras de folga das mulheres"): **nada mudado**, à espera da fonte ou da orientação do advogado. O motor já dá folga em domingos alternados à mulher e a quem está sem sexo informado (`domingosSeguidos.mulher: 1`, no pacote de Regras). Na pesquisa de 28/12 não apareceu lei nova; o que se discute é se a convenção coletiva pode mudar a quinzena do art. 386 da CLT (decisões do STF em casos concretos). [A confirmar]
    - **Próximo PR:** a janela de Publicar listar, como ponto de atenção, quem está ativo e ficou sem linha por estar num turno que a loja (ou a semana) não tem (hoje só a faixa de cima da Escala avisa; o motor pula quem não tem linha).
    - **Testar a `etapa-7.6` no prod, pelo Jezuis** (login do dono): faixa "e mais N faltas", coluna do feriado, "Atualizar para a configuração de hoje", hora da pausa no turno e no PDF, folguista pelo painel do dia e "Renomear" na tela Empresa (o Santana pode corrigir o nome por ali). Nada foi configurado no Santana pelo Claude.
    - **PR 2b** (branch `pausa-na-planilha`): coluna "Saída para a pausa" na parte TURNOS da aba Loja. **PR 5** (branch `auditoria-baixos`): os baixos da auditoria (#19 a #24) juntos, só até o dev; o prod e o TTL do prod ficam para quinta, 24/12, com o Jezuis (o teste do admin precisa do login dele).

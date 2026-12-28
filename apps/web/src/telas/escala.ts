@@ -709,7 +709,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     <h3>${esc(titulo)}</h3>
     <div class="stack" style="gap:6px">
       <div class="muted">Antes</div>${quadros(c, antes)}<span class="sr">${esc(semanaEmTexto(antes))}</span>
-      <div class="muted">Depois (as mudanças estão destacadas)</div>${quadros(c, depois, antes)}<span class="sr">${esc(semanaEmTexto(depois))}</span>
+      <div class="muted" style="margin-top:18px">Depois (as mudanças estão destacadas)</div>${quadros(c, depois, antes)}<span class="sr">${esc(semanaEmTexto(depois))}</span>
     </div>`;
 
   /** O Escaleto propõe a correção; só grava depois que a pessoa vê o antes e o depois e confirma. */

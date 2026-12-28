@@ -1,0 +1,113 @@
+ESCALAFÁCIL - ETAPA A: TURNO SÓ PARA ALGUNS SETORES
+Data: 28/12/2026 (horários lidos do relógio, em Brasília)
+Branch: turno-setores    PR: #59 (aberto, não juntado)
+
+1. PEDIDO
+Etapa A da frente "escala por turno e gerente de turno", com o plano da etapa 0 aprovado:
+- motor (três contas), tipos, tela Loja, Equipe, coluna "Setores" na parte TURNOS da planilha e prévia do
+  "Atualizar para a configuração de hoje";
+- provas: 27 cenários dourados iguais sem o campo; simulação do Santana (só leitura) com sha256 idênticos; teste
+  novo do motor que falha sem a mudança; teste no emulador de que o banco aceita o campo;
+- dev com prints no computador e no celular (412 px);
+- parar no fim e esperar o ok. Prod só quando o Jezuis pedir, com backup manual novo antes.
+
+2. O QUE MUDOU
+Dado novo: turno.setores (lista de ids de setor, opcional). Sem o campo = todos os setores, como hoje.
+
+Motor
+- O mínimo contado POR TURNO só é cobrado nos turnos liberados para o setor. São três contas, todas pela mesma
+  função: as faltas, a montagem e a busca de combinação (correções).
+- O mínimo POR DIA não mudou.
+- Quem está num turno que não é do setor continua sendo escalado no turno dele: nada é apagado nem trocado.
+- Lista vazia ou fora do formato no banco = todos os setores.
+
+Tela Loja
+- Em cada turno: "Setores deste turno: Todos ou Escolher", com as caixas dos setores. Só o dono muda; o supervisor vê.
+- Aparece quando a loja tem 2 turnos e 2 setores ou mais.
+- Nenhum setor marcado: não salva e diz por quê.
+- Setor que ficou fora de todos os turnos: avisa e pergunta antes de salvar.
+- Setor que é o único de um turno: não pode ser tirado da loja antes de mudar o turno.
+- Aviso, com os nomes, de quem tem aquele turno de costume e é de um setor que ele não atende.
+
+Equipe
+- O campo "Turno de costume" oferece só os turnos do setor escolhido.
+- Quem já está num turno fora do setor continua nele: aparece um aviso no alto da tela com o nome, e no cadastro o
+  turno vem marcado "fora do setor". Abrir e salvar não troca o turno de ninguém.
+- Ao trocar o setor, se o turno de antes não serve, o campo fica em "Escolha" (nunca o primeiro turno em silêncio).
+  Com um turno só, ele já vem escolhido. Voltar ao setor do cadastro devolve o turno.
+
+Planilhas
+- Aba Loja, parte TURNOS: coluna opcional "Setores" (nomes separados por vírgula). Em branco ou "Todos" = todos;
+  sem a coluna = fica como está; nome que não existe recusa a planilha e diz a linha.
+- Aba Equipe: turno fora do setor grava, com aviso na prévia; turno em branco usa o primeiro que atende o setor.
+- O modelo (docs/piloto/modelo-importacao.xlsx) foi gerado de novo com a coluna.
+
+Prévia do "Atualizar para a configuração de hoje": mostra "só para ..." ou "todos os setores" quando isso muda.
+
+3. PROVAS
+Teste novo do motor (packages/motor/testes/setores-do-turno.test.ts), com um setor liberado só no T1 e no T3:
+- sem falta no T2 e no T4; falta no T1 e no T3 quando falta gente;
+- SEM a mudança no motor: 3 testes falham, um para cada conta. COM a mudança: passam todos.
+27 cenários dourados: iguais sem o campo e também com todos os setores marcados.
+Santana (prod, SÓ LEITURA, 20:20): motor da etapa-7.6.3 (o que está no prod) x motor da branch, mesmos dados, nas 2
+  lojas: 18 de 18 simulações com sha256 idênticos. Nada foi gravado.
+Emulador: o banco aceita o campo, a semana publica com ele guardado no retrato e "Todos" tira o campo.
+  firestore.rules não mudou.
+
+Bateria completa (terminou às 20:25): motor 270, servidor 199, app 243, scripts 64, regras 146. Typecheck e lint limpos.
+  Depois dela entrou um ajuste pequeno na Equipe; os testes do app, o typecheck e o lint do app rodaram de novo e
+  passaram (243), e a bateria inteira rodou outra vez dentro da publicação no dev (seção 4).
+
+App local (emulador, pessoas inventadas), computador 1366 px e celular 412 px, 0 erros de página:
+- Açougue com mínimo de 1 por turno em 4 turnos: 9 faltas na semana. Liberado só na Abertura e na Tarde: ficam 2, as
+  duas verdadeiras (outros setores, no sábado). As 7 faltas falsas do Açougue (Meio e Apoio) somem sem refazer a escala.
+- Loja, Equipe, planilha certa e planilha com setor que não existe: conferidas.
+- Sem rolagem para o lado no celular (telas Loja e Escala).
+- Prints: C:\Users\jezui\Documents\prints-etapa-a-setores-local (CPF e celular inventados foram tapados).
+
+4. DEV
+Publicada a branch turno-setores (commit 1aae961) no escalafacil-dev, de 20:29 a 20:36: "tudo certo", 34 funções ACTIVE.
+Bateria dentro da publicação: motor 270, servidor 199, app 243, scripts 64, regras 146.
+Site publicado: os textos novos da Loja e da Equipe e o estilo novo estão nos arquivos.
+CI do PR #59: passou (commit 1aae961).
+PRINTS POR DENTRO DO DEV: NÃO FEITOS. A sessão da conta de ensaio venceu. Abri uma janela do Chrome na tela de entrada
+para o Jezuis entrar, e ela foi fechada sem login. O roteiro dos prints está pronto (Loja Ensaio B, computador e
+celular; no fim, a configuração da loja volta ao que era).
+
+5. COMMITS
+a84b648 (20:15) motor
+f3b9d86 (20:20) app, planilhas, modelo e teste no emulador
+665364f (20:28) ajuste na Equipe
+1aae961 (20:28) contexto e respostas do plano
+
+6. ARQUIVOS MUDADOS (24 até o commit 1aae961, mais este resumo)
+packages/motor/src: tipos.ts, montagem.ts, visao.ts, index.ts    packages/tipos/src/index.ts
+packages/motor/testes/setores-do-turno.test.ts (novo)
+apps/web/src/loja: setores-do-turno.ts e o teste (novos), importar-config.ts e o teste
+apps/web/src/telas: loja.ts, equipe.ts    apps/web/src/estilo.css
+apps/web/src/equipe: importacao.ts e o teste, modelo-planilha.ts
+apps/web/src/escala: atualizacao.ts e o teste
+tests/regras/app-edicoes.test.ts    docs/piloto/modelo-importacao.xlsx
+.claude/rules: app-web.md, caixas.md, lei-e-motor.md    docs/estado-atual.md
+
+7. NÃO TESTADO
+- As telas por dentro do dev (falta o login, seção 4). Os prints que existem são do app local, com o mesmo código.
+- A janela "Atualizar para a configuração de hoje" na tela, com setores mudados: só o teste automático do texto.
+- A tela Loja aberta por um supervisor (a trava da tela foi feita, mas não aberta com essa conta).
+- A planilha da Equipe com turno fora do setor: só nos testes automáticos, não na tela.
+- Aparelho de verdade e Safari: o celular foi simulado no Chrome.
+
+8. DECISÕES TOMADAS SEM PERGUNTAR
+- A tela nunca grava lista vazia: marcar todos os setores é o mesmo que "Todos".
+- Setor sem nenhum turno liberado: a Equipe mostra todos os turnos, com uma explicação, para ninguém ficar travado.
+- O supervisor vê os setores do turno, mas a tela e a planilha não deixam que ele mude. A trava no banco fica para a
+  etapa C, como no plano: até lá, ela vale só na tela.
+- Turno fora do setor, na planilha da Equipe, avisa e deixa gravar (o cadastro é permitido, só não conta no mínimo).
+
+9. PENDÊNCIAS
+- Ordem aprovada: A > B > PR 5 (#55) > C. Ao atualizar o PR 5, as regras dele têm de aceitar turno.setores, com teste.
+- Conferir CPF repetido pelo servidor (para a etapa C). Anotado no docs/estado-atual.md.
+- PDF e publicação separados por turno: fora do escopo por enquanto.
+
+10. PRÓXIMO PASSO
+Parado, esperando o ok do Jezuis. PR #59 não juntado. Nada publicado no prod e nada mexido no Santana.

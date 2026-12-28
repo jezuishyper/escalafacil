@@ -1,6 +1,8 @@
-ESCALAFÁCIL - ETAPA A: DOIS AJUSTES NAS PLANILHAS, ANTES DE JUNTAR O PR #59
+ESCALAFÁCIL - ETAPA A: DOIS AJUSTES NAS PLANILHAS, NUM PR SEPARADO (#60)
 Data: 28/12/2026 (horários lidos do relógio, em Brasília)
-Branch: turno-setores    PR: #59 (aberto, não juntado)
+Branch: turno-setores    PR: #60 (aberto, não juntado)
+ATENÇÃO: o PR #59 foi juntado às 20:41, com o que a branch tinha até ali (4409245). Os ajustes foram enviados às 20:47 e
+não entraram nele. Por isso há o PR #60, só com eles.
 
 1. PEDIDO
 Etapa A aprovada; os prints por dentro do dev foram dispensados (o Jezuis confere com o dono). Dois ajustes na mesma
@@ -24,7 +26,7 @@ Quando os setores não mudam, continua "só para Frente de caixa".
 3. TESTES
 - 4 testes escritos antes da mudança: falharam com o código antigo e passam com o novo.
 - Testes que já existiam e tinham linhas sem turno (assunto deles: CPF, repetição, celular) receberam o turno na linha.
-- Bateria completa (dentro da publicação): motor 270, servidor 199, app 245, scripts 64, regras 146. CI do PR #59: passou.
+- Bateria completa (dentro da publicação): motor 270, servidor 199, app 245, scripts 64, regras 146. CI do commit 7d448a5: passou.
 - App local, computador e celular 412 px: as duas prévias abertas com planilhas de teste, 0 erros de página, sem rolagem
   para o lado. Prints: C:\Users\jezui\Documents\prints-etapa-a-setores-local (9-importar-equipe e 7-importar).
 
@@ -51,4 +53,4 @@ docs/piloto/modelo-importacao.xlsx    .claude/rules/app-web.md    docs/estado-at
 - Folguista já cadastrado, com o Tipo em branco e o turno em branco: também é recusado; basta escrever Folguista.
 
 9. PRÓXIMO PASSO
-O Jezuis junta o #59. Depois, começa a etapa B (escala por turno). Nada publicado no prod, nada mexido no Santana.
+O Jezuis junta o #60. Depois, começa a etapa B (escala por turno). Nada publicado no prod, nada mexido no Santana.

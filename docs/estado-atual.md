@@ -1,4 +1,4 @@
-Última atualização: 4cbc990
+Última atualização: 8d7567a
 
 # Estado atual do EscalaFácil
 
@@ -108,7 +108,7 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 1. **Antes do treino de segunda, 21/12/2026 (bloqueia o piloto):**
    - **Santana: rascunho de 21/12 com todo mundo no T1** (investigação só de leitura, `docs/resumos/2026-12-21-santana-rascunho-todos-no-t1.txt`): a correção (#56) está no prod desde a `etapa-7.6.1` (21/12/2026, 05:05). **Falta o Jezuis** usar "Usar o turno do cadastro" na semana de 21/12, com o login do dono (hoje a segunda ainda entra; a partir de 22/12 fica como está); 28/12 já está certa; 14/12 fica como foi publicada.
    - **Conferir a `etapa-7.6.2` no prod, pelo Jezuis** (Safari, recarregando a página): nome do turno numa linha só na grade e a distância entre o Antes e o Depois na janela de mudança.
-   - **Domingos trabalhados antes do sistema:** a tela Equipe não tem campo para informar (o motor e o cadastro já têm `domingosSeguidosAntes`); sem ele, a alternância da mulher começa do que está no sistema (rascunho também conta). Opcional, só com o pedido do Jezuis.
+   - **Domingos seguidos antes do sistema** (pedido do Jezuis em 28/12/2026): campo novo na Equipe, branch `domingos-antes-do-sistema`, PR aberto; testado no app local com o emulador; **não publicado**. Depois de publicado, o Jezuis preenche no Santana quem trabalhou no último domingo antes da primeira escala.
    - **Próximo PR:** a janela de Publicar listar, como ponto de atenção, quem está ativo e ficou sem linha por estar num turno que a loja (ou a semana) não tem (hoje só a faixa de cima da Escala avisa; o motor pula quem não tem linha).
    - **Testar a `etapa-7.6` no prod, pelo Jezuis** (login do dono): faixa "e mais N faltas", coluna do feriado, "Atualizar para a configuração de hoje", hora da pausa no turno e no PDF, folguista pelo painel do dia e "Renomear" na tela Empresa (o Santana pode corrigir o nome por ali). Nada foi configurado no Santana pelo Claude.
    - **PR 2b** (branch `pausa-na-planilha`): coluna "Saída para a pausa" na parte TURNOS da aba Loja. **PR 5** (branch `auditoria-baixos`): os baixos da auditoria (#19 a #24) juntos, só até o dev; o prod e o TTL do prod ficam para quinta, 24/12, com o Jezuis (o teste do admin precisa do login dele).

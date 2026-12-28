@@ -1,0 +1,58 @@
+ESCALAFÁCIL - CAMPO "DOMINGOS SEGUIDOS ANTES DO SISTEMA" NA EQUIPE
+28/12/2026, terminado às 17:19 (horário de Brasília, lido do relógio)
+
+1. PEDIDO DO JEZUIS
+"Crie o campo", em resposta à pergunta: criar na tela Equipe o campo para informar os domingos trabalhados antes
+de a pessoa entrar no sistema.
+
+2. PARA QUE SERVE
+O motor dá à mulher folga em domingos alternados (CLT, art. 386) contando pela escala do sistema. Na primeira
+escala não há semana anterior, e ele achava que ninguém tinha trabalhado no domingo passado. Com o campo, quem
+trabalhou folga no próximo. Vale também para os homens (no comércio, 2 domingos seguidos no máximo).
+
+3. COMO USAR (Equipe > Editar ou Adicionar pessoa)
+- "Domingos seguidos antes do sistema": Nenhum, 1, 2, 3 ou 4.
+- Escolhendo 1 ou mais, aparece "O último foi no domingo": o da semana passada ou o desta semana.
+- Exemplo: trabalhou no domingo 27/12 e tinha folgado no 20/12 = "1 domingo", "27/12 (semana passada)".
+- Rascunho já montado não muda sozinho: a Escala passa a avisar o que saiu da regra, e o Refazer usa o dado novo.
+
+4. O QUE FOI FEITO (branch domingos-antes-do-sistema)
+- apps/web/src/equipe/domingos-antes.ts (novo): opções da tela e o que grava.
+- apps/web/src/equipe/cadastro.ts: a gravação do cadastro passa a usar essa função.
+- apps/web/src/telas/equipe.ts: os dois campos no formulário (não aparecem para folguista).
+- Testes: apps/web/src/equipe/domingos-antes.test.ts (14 novos) e tests/regras/app-edicoes.test.ts (1 novo).
+- Motor, regras do banco e functions: sem mudança. Já aceitavam os dois dados (domingosSeguidosAntes e
+  semanaDoHistorico).
+- Contexto: .claude/rules/app-web.md e docs/estado-atual.md.
+
+5. TESTES
+- Bateria: motor 229, servidor 199, app 224, scripts 64, regras 145; compilação do motor, tipos e lint sem erro.
+- Na 1ª rodada, 1 teste antigo das regras falhou: ele lia o cache deixado pelo teste novo, que roda antes. Passou a
+  esperar a leitura do banco (só o teste mudou) e as regras rodaram de novo: 145 de 145.
+- Com o motor e as Regras de verdade: a mulher marcada com 1 domingo folga no próximo e a colega cobre; escalada
+  mesmo assim, a semana sai da regra; na semana seguinte ela volta a poder trabalhar; também com a primeira
+  escala só na semana que vem.
+- App local com o emulador, no Chrome: gravou 1 domingo, reabriu com o valor, sumiu para folguista e voltou para
+  Nenhum sem deixar nada no banco. Sem rolagem para o lado em 1366 e 412px; 0 erros de página (1 aviso de arquivo
+  404 do ambiente local, não investigado).
+
+6. PRINTS
+C:\Users\jezui\Documents\prints-domingos-antes-local (campo-1366 e campo-412, pessoa fictícia da semente; o
+rótulo foi encurtado depois dos prints, de "Domingos seguidos trabalhados antes do sistema").
+
+7. NÃO TESTADO
+- Dev, prod e Safari. Nada publicado; o Santana não foi lido nem alterado.
+- O rótulo mais curto não foi visto na tela.
+
+8. DECISÕES TOMADAS SEM PERGUNTAR
+- Dois campos (quantos e até quando): sem a data, o motor não sabe de onde seguir a conta.
+- Só domingos: os dias seguidos de antes do sistema continuam sem campo na tela.
+- Mudar a data apaga os dias seguidos informados antes (contavam até a data antiga).
+- A planilha de importação não ganhou essa coluna.
+
+9. LIMITE
+O motor usa o maior entre o informado e o que está na escala. Se um rascunho diz que a pessoa trabalhou num
+domingo e ela não trabalhou, o campo não desconta: é preciso corrigir a semana na Escala.
+
+10. PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: juntar o PR e dizer onde publicar. Depois, preencher no Santana.

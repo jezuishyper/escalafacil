@@ -611,6 +611,21 @@ details > summary::-webkit-details-marker { display: none; }
 .board .fechado { background: #F2F6F3; }
 .board td.fechado .shut { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .board thead th.fechado b { font-size: 16px; }
+/* Nome do turno numa linha só: a letra encolhe com a largura do quadro (--larg = largura do nome em "em", de
+   escala/nome-na-celula.ts; .97 é o letter-spacing). Com nomes longos os dias ganham espaço, e no tablet em pé a
+   grade rola um pouco. Só um nome muito comprido, que pediria menos de 10px, termina em reticências (inteiro no title). */
+.board .cell.com-turno { padding-inline: 1px; }
+.board .cell.com-turno .bar { margin-inline: 6px; }
+.nome-turno { display: block; container-type: inline-size; }
+.nome-turno > span { --letra: calc(100cqi / (var(--larg, 7) * .97)); display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; letter-spacing: -.02em; font-size: clamp(10px, var(--letra), 14px); }
+.board .cell small .nome-turno > span, .board .cell.fora .nome-turno > span { font-size: clamp(10px, var(--letra), 12px); }
+.board.nomes-longos td:not(:last-child) { padding-inline: 3px; }
+.board.nomes-longos thead th:first-child { width: 18%; }
+.board.nomes-longos.com-fechado thead th:first-child { width: 22%; }
+@media (min-width: 768px) and (max-width: 1023px), (min-width: 1200px) and (max-width: 1339px) { .board.nomes-longos th:first-child { padding-left: 16px; } }
+.board .cell.gap { padding-inline: 1px; }
+.board .cell.gap small { hyphens: auto; overflow-wrap: break-word; } /* nome do feriado no "Escalado" com a loja fechada */
+@media (min-width: 768px) and (max-width: 1023px) { .board.nomes-longos { min-width: max(700px, calc((var(--larg) * 10px + 12px) * 9.4)); } }
 .state.neutro { background: var(--soft); color: var(--ink2); }
 details.nota > summary { min-height: 36px; width: max-content; max-width: 100%; padding: 0 14px; border-radius: 999px; background: var(--soft); font-size: 14px; color: var(--ink2); text-decoration: none; }
 details.nota > summary:hover { background: #DFE7E2; }

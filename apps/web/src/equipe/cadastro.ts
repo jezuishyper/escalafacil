@@ -3,6 +3,7 @@
 // (keys().hasOnly). Nunca espalha o documento lido: o que vem do banco pela tela traz o id e pode
 // trazer outros campos, e qualquer campo fora da lista faz o banco recusar a gravação inteira.
 import type { Colaborador, Sexo, TipoColaborador } from '@escalafacil/tipos';
+import { historicoParaGravar, type DomingosAntes } from './domingos-antes.js';
 
 /** Os campos que o banco aceita no cadastro (firestore.rules, colaboradorValido). Um teste confere as duas listas. */
 export const CAMPOS_DO_CADASTRO = [
@@ -24,11 +25,11 @@ export type CamposDoFormulario = {
   consentimentoWhatsApp: boolean;
   /** Fixa (padrão) ou folguista (autônomo, contrato por dia: setor e turno preferidos, opcionais). */
   tipo: TipoColaborador;
-};
+} & DomingosAntes;
 
 /**
  * Cadastro a gravar. `antes` é a pessoa como a tela leu (ou undefined, se é nova); dele só saem os
- * campos que o formulário não mostra (histórico de lojas e o histórico de dias e domingos seguidos).
+ * campos que o formulário não mostra (histórico de lojas e dias seguidos) ou que ele não mudou.
  * `ativo`: false = desligar; sem valor, fica como estava (pessoa nova entra ativa).
  * `temTelefone`: a autorização de WhatsApp só vale com celular.
  */
@@ -46,8 +47,9 @@ export function cadastroParaGravar(
     historicoLojas: antes?.historicoLojas ?? [],
     tipo: f.tipo,
   };
-  if (antes?.diasSeguidosAntes !== undefined) c.diasSeguidosAntes = antes.diasSeguidosAntes;
-  if (antes?.domingosSeguidosAntes !== undefined) c.domingosSeguidosAntes = antes.domingosSeguidosAntes;
-  if (antes?.semanaDoHistorico !== undefined) c.semanaDoHistorico = antes.semanaDoHistorico;
+  const h = historicoParaGravar(antes, f);
+  if (h.diasSeguidosAntes !== undefined) c.diasSeguidosAntes = h.diasSeguidosAntes;
+  if (h.domingosSeguidosAntes !== undefined) c.domingosSeguidosAntes = h.domingosSeguidosAntes;
+  if (h.semanaDoHistorico !== undefined) c.semanaDoHistorico = h.semanaDoHistorico;
   return c;
 }

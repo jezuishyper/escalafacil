@@ -1,0 +1,53 @@
+ESCALAFÁCIL - ETAPA 7.6.2 NO PROD (NOME DO TURNO NUMA LINHA E ANTES E DEPOIS)
+28/12/2026, das 16:14 às 16:26 (horário de Brasília, lido do relógio)
+
+1. PEDIDO DO JEZUIS
+"Juntei no GitHub" e "Publique no prod", em resposta à pergunta que já dizia: backup manual novo antes e tag
+etapa-7.6.2 na main.
+
+2. O QUE FOI FEITO
+- PR #57 conferido no GitHub: MERGED às 16:14:49, main em 4cbc990. O código é o mesmo que foi para o dev
+  (3f42bd9); a diferença são 2 arquivos de documentação.
+- Backup manual (exportação do Firestore), 16:15 a 16:16:
+  gs://escalafacil-prod-83fed-backups/manual-2026-12-28-antes-etapa-7.6.2, SUCCESSFUL, 166 documentos.
+- Santana antes, só leitura (16:16): impressão sha256 de 152 documentos.
+- Tag etapa-7.6.2 (anotada) em 4cbc990, criada e enviada às 16:16:45.
+- bash scripts/producao/deploy.sh prod --confirmo-producao, de 16:16:51 a 16:25:26 (saída 0).
+
+3. RESULTADO
+- Bateria do deploy: motor 229, servidor 199, app 210, scripts 64, regras 144.
+- conferir.sh: "tudo certo", sem FALHOU.
+- 34 funções ACTIVE (as mesmas); 5 índices READY; 0 erros nos registros desde 16:16.
+- Regras do Firestore e do Storage no prod iguais às da main (não mudaram desde a 7.6.1).
+- Arquivos do site no ar conferidos: nome do turno sem quebra e 18px a mais acima do Depois.
+- Santana: 152 documentos antes e depois; 0 diferentes, 0 novos, 0 apagados.
+
+4. O QUE MUDA PARA QUEM USA
+- Na grade da Escala, o nome do turno fica numa linha só dentro do quadro.
+- Nas janelas de mudança, há mais espaço entre o Antes e o Depois.
+- Quem estiver com o app aberto precisa recarregar a página para ver.
+
+5. ARQUIVOS MUDADOS AGORA
+Este resumo e docs/estado-atual.md, na branch prod-etapa-7.6.2 (sem PR: vai junto com o próximo PR de trabalho).
+Sem prints novos.
+
+6. NÃO TESTADO
+- As telas por dentro no dev e no prod (o Claude está sem sessão e não digita senha); no app local, com o mesmo
+  código, foram medidas no Chrome.
+- Safari de verdade.
+
+7. DECISÕES TOMADAS SEM PERGUNTAR
+- Publicar com o CI do último commit ainda rodando: ele só tinha documentação, o CI do commit do código
+  (3f42bd9) passou e o deploy repetiu a bateria inteira.
+
+8. VOLTA PARA A 7.6.1 (SE PRECISAR, SÓ COM O PEDIDO DO JEZUIS)
+Só o app mudou, então basta o site: num clone à parte, na tag etapa-7.6.1, depois de npm ci e npm run build,
+    firebase deploy --project escalafacil-prod-83fed --only hosting
+Nenhum dado precisa voltar.
+
+9. PENDÊNCIAS
+- Jezuis: recarregar o app no Safari e olhar a grade e a janela "Mudar a semana".
+- Jezuis: mandar a fonte da regra de folga das mulheres (o motor não mudou).
+- Semana de 28/12 do Santana com 3 folgas para muita gente, vista no print: não investigada.
+- Janela de Publicar: listar quem ficou sem linha por estar num turno que não existe.
+- PR #55 (auditoria, achados baixos): precisa de data nova e de trazer a main.

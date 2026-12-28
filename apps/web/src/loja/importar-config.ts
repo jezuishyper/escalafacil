@@ -326,8 +326,9 @@ export async function lerXlsxLoja(dados: ArrayBuffer): Promise<string[][]> {
 export type MudancaDeTurno =
   | { tipo: 'novo'; turno: Turno }
   | { tipo: 'igual'; turno: Turno }
-  | { tipo: 'alterado'; turno: Turno; mudancas: string[] }
-  | { tipo: 'volta'; turno: Turno; mudancas: string[] }
+  /** `setores`: "todos → Caixa, Açougue", só quando os setores do turno mudam. */
+  | { tipo: 'alterado'; turno: Turno; mudancas: string[]; setores?: string }
+  | { tipo: 'volta'; turno: Turno; mudancas: string[]; setores?: string }
   /** Não está na planilha: vai para os arquivados. `pessoas` = quantas têm este turno de costume. */
   | { tipo: 'arquivado'; turno: Turno; pessoas: number };
 export type MudancaDeSetor =
@@ -360,16 +361,24 @@ export type PessoaDaLoja = { ativo: boolean; setor: string; turnoPadrao: string 
 
 const textoDia = (d: DiaFuncionamento | undefined) => (!d ? '—' : d.aberto ? `${d.inicio} às ${d.fim}` : 'Fechada');
 
-function mudancasDoTurno(antes: Turno, depois: Turno, setoresAntes: Setor[], setoresDepois: Setor[]): string[] {
+function mudancasDoTurno(antes: Turno, depois: Turno): string[] {
   const m: string[] = [];
   if (antes.codigo !== depois.codigo) m.push(`código ${antes.codigo || '—'} → ${depois.codigo}`);
   if (antes.nome !== depois.nome) m.push(`nome ${antes.nome} → ${depois.nome}`);
   if (antes.inicio !== depois.inicio || antes.fim !== depois.fim) m.push(`horário ${antes.inicio}–${antes.fim} → ${depois.inicio}–${depois.fim}`);
   if (antes.pausaMin !== depois.pausaMin) m.push(`pausa ${antes.pausaMin} → ${depois.pausaMin} min`);
   if ((antes.pausaInicio ?? '') !== (depois.pausaInicio ?? '')) m.push(`saída para a pausa ${antes.pausaInicio ?? 'sem hora'} → ${depois.pausaInicio ?? 'sem hora'}`);
-  const a = nomesDosSetores(antes, setoresAntes) || 'todos', d = nomesDosSetores(depois, setoresDepois) || 'todos';
-  if (a !== d) m.push(`setores ${a} → ${d}`);
   return m;
+}
+function mudancaDosSetoresDoTurno(antes: Turno, depois: Turno, setoresAntes: Setor[], setoresDepois: Setor[]): { setores?: string } {
+  const a = nomesDosSetores(antes, setoresAntes) || 'todos', d = nomesDosSetores(depois, setoresDepois) || 'todos';
+  return a !== d ? { setores: `${a} → ${d}` } : {};
+}
+/** A linha do turno na prévia. Os setores aparecem uma vez só: "só para ..." quando não mudam, "antes → depois" quando mudam. */
+export function textoDoTurno(x: MudancaDeTurno, setores: Setor[]): string {
+  const t = x.turno, mudou = 'setores' in x ? x.setores : undefined, nomes = mudou ? '' : nomesDosSetores(t, setores);
+  const mudancas = 'mudancas' in x && x.mudancas.length ? `: ${x.mudancas.join('; ')}` : '';
+  return `${t.nome} (${t.codigo || '—'}) ${t.inicio}–${t.fim}, pausa ${t.pausaMin} min${nomes ? `, só para ${nomes}` : ''}${mudancas}${mudou ? `. Setores: ${mudou}` : ''}`;
 }
 function mudancasDoSetor(antes: Setor, depois: Setor): string[] {
   const m: string[] = [];
@@ -490,9 +499,9 @@ export function planejarConfig(
       conferirTurno(t, opcoes.pacote).forEach(a => erros.push(`Linha ${l.linha}: ${a.mensagem}`));
       if (!achado) turnos.push({ tipo: 'novo', turno: t });
       else {
-        const m = mudancasDoTurno(achado.t, t, atual.setores, nova.setores);
-        if (achado.arquivado) turnos.push({ tipo: 'volta', turno: t, mudancas: m });
-        else turnos.push(m.length ? { tipo: 'alterado', turno: t, mudancas: m } : { tipo: 'igual', turno: t });
+        const m = mudancasDoTurno(achado.t, t), s = mudancaDosSetoresDoTurno(achado.t, t, atual.setores, nova.setores);
+        if (achado.arquivado) turnos.push({ tipo: 'volta', turno: t, mudancas: m, ...s });
+        else turnos.push(m.length || s.setores ? { tipo: 'alterado', turno: t, mudancas: m, ...s } : { tipo: 'igual', turno: t });
       }
     }
     conferirCodigos(novos).forEach(e => erros.push(`Turnos: ${e}`));

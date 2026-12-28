@@ -5,7 +5,7 @@
 import { cpfValido, MENSAGEM_CPF_INVALIDO, normalizarCpf } from '@escalafacil/motor';
 import type { Colaborador, ConfigLoja, Sexo, TipoColaborador, Turno } from '@escalafacil/tipos';
 import { semVazios } from '../dados/campos.js';
-import { turnosDoSetor, turnosParaEscolher } from '../loja/setores-do-turno.js';
+import { turnosDoSetor } from '../loja/setores-do-turno.js';
 
 export type Existente = { id: string; dados: Colaborador; cpf?: string; telefone?: string };
 export type LinhaLida = {
@@ -153,8 +153,9 @@ export function interpretar(tabela: string[][], config: Pick<ConfigLoja, 'setore
     else if (setores.length === 1) setor = setores[0]?.id ?? '';
     else problemas.push('Falta o setor. (Só o folguista pode ficar sem setor: escreva Folguista na coluna Tipo.)');
 
-    // Turno em branco: o primeiro da loja (o primeiro que atende o setor, se os turnos têm setores escolhidos).
-    let turnoPadrao = folguista ? '' : turnosParaEscolher(config.turnos, setor)[0]?.id ?? '';
+    // Turno em branco, como na tela da Equipe: com um turno só para o setor, é ele; com mais de um, a linha é
+    // recusada (nunca o primeiro da lista em silêncio).
+    let turnoPadrao = '';
     let aviso = '';
     const turnoTexto = v('turno');
     if (turnoTexto) {
@@ -165,6 +166,10 @@ export function interpretar(tabela: string[][], config: Pick<ConfigLoja, 'setore
         if (!doSetor.includes(r.turno)) aviso = `O turno ${nomeECodigo(r.turno)} não atende o setor ${setores.find(x => x.id === setor)?.nome ?? ''}.${doSetor.length ? ` Turnos do setor: ${doSetor.map(nomeECodigo).join(', ')}.` : ''}`;
       }
       else problemas.push(r.problema);
+    } else if (!folguista && setor && config.turnos.length) {
+      const doSetor = turnosDoSetor(config.turnos, setor);
+      if (doSetor.length === 1) turnoPadrao = doSetor[0]?.id ?? '';
+      else problemas.push(doSetor.length ? 'Informe o turno: este setor tem mais de um turno.' : 'Informe o turno: nenhum turno atende este setor.');
     }
 
     const sexoTexto = normalizar(v('sexo'));

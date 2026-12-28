@@ -38,7 +38,7 @@ const CSV = [
   'Nome;Função;Setor;Turno;Sexo;Telefone;CPF',
   `Ana Souza;Operadora de caixa;Caixa;Manhã;F;(81) 90000-0002;${formatarCpf(CPF_A)}`,
   'Bruno Lima;Açougueiro;açougue;T;M;;',
-  `Carla Dias;Operadora de caixa;Caixa;;;;${formatarCpf(CPF_B)}`,
+  `Carla Dias;Operadora de caixa;Caixa;M;;;${formatarCpf(CPF_B)}`,
   '"Dias, Elisa";Fiscal;Caixa;Tarde;feminino;;',
 ].join('\r\n');
 
@@ -113,10 +113,10 @@ describe('planilha modelo (docs/piloto/modelo-importacao.xlsx)', () => {
     }
     expect(ehLinhaDeExemplo('Ana Exemplo')).toBe(false);
     const r = interpretar(lerCsv([
-      'Nome;Função;Setor',
-      'Exemplo – Ana Souza Lima;Operadora de caixa;Caixa',
-      ' EXEMPLO – Bruno Ferreira Alves;Açougueiro;Açougue',
-      'Ana Exemplo;Operadora de caixa;Caixa',
+      'Nome;Função;Setor;Turno',
+      'Exemplo – Ana Souza Lima;Operadora de caixa;Caixa;M',
+      ' EXEMPLO – Bruno Ferreira Alves;Açougueiro;Açougue;M',
+      'Ana Exemplo;Operadora de caixa;Caixa;M',
     ].join('\n')), config);
     expect(r.erros).toEqual([2, 3].map(linha => ({ linha, mensagem: 'Linha de exemplo do modelo: apague esta linha antes de importar.' })));
     expect(r.linhas.map(l => l.nome)).toEqual(['Ana Exemplo']);
@@ -129,12 +129,12 @@ describe('planilha modelo (docs/piloto/modelo-importacao.xlsx)', () => {
 
   it('sem o prefixo EXEMPLO, as mesmas linhas entram (o formato do exemplo é o certo)', async () => {
     const wb = planilhaModelo(XLSX);
-    const semPrefixo = EXEMPLO.map(([nome = '', ...resto]) => [nome.replace(/^EXEMPLO – /, ''), ...resto.slice(0, 5), '']);
+    const semPrefixo = EXEMPLO.map(([nome = '', ...resto]) => [nome.replace(/^EXEMPLO – /, ''), ...resto.slice(0, 5), '', resto[6] ?? '']);
     XLSX.utils.sheet_add_aoa(wb.Sheets.Equipe as XLSX.WorkSheet, semPrefixo, { origin: 'A2' });
     const { linhas, erros } = interpretar(await ler(wb), configDoExemplo);
     expect(erros).toEqual([]);
     expect(linhas.map(l => [l.nome, l.setor, l.turnoPadrao, l.telefone])).toEqual([
-      ['Ana Souza Lima', 's0', 'a', '81900000001'], ['Bruno Ferreira Alves', 's1', 'f', undefined], ['Carla Dias', 's2', 'a', undefined],
+      ['Ana Souza Lima', 's0', 'a', '81900000001'], ['Bruno Ferreira Alves', 's1', 'f', undefined], ['Carla Dias', 's2', '', undefined],
     ]);
   });
 
@@ -184,10 +184,10 @@ describe('importar o mesmo arquivo duas vezes não duplica ninguém', () => {
 
   it('XLSX: o mesmo vale para a planilha do Excel (CPF como número perde o zero da frente e é recuperado)', async () => {
     const tabela = await lerXlsx(xlsxDe([
-      ['Nome', 'Função', 'Setor', 'CPF'],
-      ['Ana Souza', 'Operadora de caixa', 'Caixa', Number(CPF_A)],
-      ['Davi Rocha', 'Operador de caixa', 'Caixa', Number(CPF_ZERO)],
-      ['Bruno Lima', 'Açougueiro', 'Açougue', ''],
+      ['Nome', 'Função', 'Setor', 'CPF', 'Turno'],
+      ['Ana Souza', 'Operadora de caixa', 'Caixa', Number(CPF_A), 'M'],
+      ['Davi Rocha', 'Operador de caixa', 'Caixa', Number(CPF_ZERO), 'M'],
+      ['Bruno Lima', 'Açougueiro', 'Açougue', '', 'T'],
     ]));
     expect(interpretar(tabela, config).linhas[1]?.cpf).toBe(CPF_ZERO);
     const primeira = importar(tabela, []);
@@ -212,7 +212,7 @@ describe('reconhecer a pessoa', () => {
     { id: 'j1', dados: pessoa('João Silva', 'Repositor', 'cx') },
     { id: 'j2', dados: pessoa('JOÃO  SILVA', 'repositor', 'ac', false) },
   ];
-  const plano = (linhas: string[], b = banco) => planejar(interpretar(lerCsv(['Nome;Função;Setor;CPF', ...linhas].join('\n')), config).linhas, b);
+  const plano = (linhas: string[], b = banco) => planejar(interpretar(lerCsv(['Nome;Função;Setor;CPF;Turno', ...linhas.map(l => `${l};M`)].join('\n')), config).linhas, b);
 
   it('pelo CPF, mesmo com o nome escrito de outro jeito (e mantém a autorização de WhatsApp)', () => {
     const p = plano([`Ana Souza Lima;Operadora de caixa;Caixa;${CPF_A}`]);
@@ -246,13 +246,13 @@ describe('relatório de erros por linha', () => {
     const r = interpretar(lerCsv([
       'Nome;Função;Setor;Turno;Sexo;CPF',
       'Ana;Caixa;Caixa;Manhã;F;123.456.789-00',
-      ';Caixa;Caixa;;;',
+      ';Caixa;Caixa;M;;',
       'Bia;;Padaria;Noite;X;',
       '',
-      'Carla;Fiscal;Caixa;;;',
-      'Carla;Fiscal;Caixa;;;',
-      `Duda;Fiscal;Caixa;;;${formatarCpf(CPF_A)}`,
-      `Duda 2;Fiscal;Caixa;;;${CPF_A}`,
+      'Carla;Fiscal;Caixa;M;;',
+      'Carla;Fiscal;Caixa;M;;',
+      `Duda;Fiscal;Caixa;M;;${formatarCpf(CPF_A)}`,
+      `Duda 2;Fiscal;Caixa;M;;${CPF_A}`,
     ].join('\n')), config);
     expect(r.erros).toEqual([
       { linha: 2, mensagem: 'CPF inválido: confira os números.' },
@@ -289,7 +289,7 @@ describe('relatório de erros por linha', () => {
   });
 
   it('importação: as 10 sequências repetidas viram "CPF inválido", com ou sem pontos', () => {
-    const linhas = REPETIDOS.map((cpf, i) => `Pessoa ${i};Caixa;Caixa;;;${i % 2 ? cpf : formatarCpf(cpf)}`);
+    const linhas = REPETIDOS.map((cpf, i) => `Pessoa ${i};Caixa;Caixa;M;;${i % 2 ? cpf : formatarCpf(cpf)}`);
     const r = interpretar(lerCsv(['Nome;Função;Setor;Turno;Sexo;CPF', ...linhas].join('\n')), config);
     expect(r.linhas).toEqual([]);
     expect(r.erros).toEqual(REPETIDOS.map((_, i) => ({ linha: i + 2, mensagem: 'CPF inválido: confira os números.' })));
@@ -385,14 +385,14 @@ describe('coluna Tipo: fixa ou folguista', () => {
       'Nome;Função;Setor;Turno;Tipo',
       'Zeca Lima;Operador de caixa;;;Folguista',
       'Lia Souza;Repositora;Caixa;T;extra',
-      'Ana Fixa;Caixa;Caixa;;',
-      'Dora;Caixa;Caixa;;Temporária',
+      'Ana Fixa;Caixa;Caixa;M;',
+      'Dora;Caixa;Caixa;M;Temporária',
     ].join('\n')), config);
     expect(r.linhas.map(l => [l.nome, l.tipo, l.setor, l.turnoPadrao])).toEqual([
       ['Zeca Lima', 'folguista', '', ''], ['Lia Souza', 'folguista', 'cx', 't'], ['Ana Fixa', undefined, 'cx', 'm'],
     ]);
     expect(r.erros).toEqual([{ linha: 5, mensagem: 'Tipo "Temporária" não reconhecido. Use Fixa ou Folguista (ou deixe em branco para fixa).' }]);
-    const { gravacoes } = importar(lerCsv('Nome;Função;Setor;Tipo\nZeca Lima;Operador de caixa;;Folguista\nAna Fixa;Caixa;Caixa;\n'), []);
+    const { gravacoes } = importar(lerCsv('Nome;Função;Setor;Tipo;Turno\nZeca Lima;Operador de caixa;;Folguista;\nAna Fixa;Caixa;Caixa;;M\n'), []);
     expect(gravacoes.map(g => [g.dados.nome, g.dados.tipo, g.dados.setor])).toEqual([['Zeca Lima', 'folguista', ''], ['Ana Fixa', 'fixa', 'cx']]);
   });
 
@@ -430,9 +430,27 @@ describe('turnos só para alguns setores (Turno.setores)', () => {
     expect(r.linhas[0]).toMatchObject({ turnoPadrao: 't1', aviso: 'O turno Turno t1 (T1) não atende o setor Açougue. Turnos do setor: Turno t2 (T2), Turno t3 (T3).' });
     expect(ler('T3').linhas[0]).not.toHaveProperty('aviso');
   });
-  it('turno em branco: o primeiro que atende o setor; sem setores escolhidos, o primeiro da loja (como antes)', () => {
-    expect(ler('').linhas[0]?.turnoPadrao).toBe('t2');
-    expect(ler('', false).linhas[0]?.turnoPadrao).toBe('t1');
+  it('turno em branco com mais de um turno para o setor: a linha é recusada, com o número dela (nunca o primeiro em silêncio)', () => {
+    const recusa = [{ linha: 2, mensagem: 'Informe o turno: este setor tem mais de um turno.' }];
+    expect(ler('')).toEqual({ linhas: [], erros: recusa });
+    // Sem setores escolhidos nos turnos, todos atendem: também recusa.
+    expect(ler('', false)).toEqual({ linhas: [], erros: recusa });
+    // Planilha sem a coluna Turno é o mesmo que em branco.
+    expect(interpretar([['Nome', 'Função', 'Setor'], ['Ana Souza', 'Açougueira', 'Açougue']], cfg(true)).erros).toEqual(recusa);
     expect(ler('T1', false).linhas[0]).not.toHaveProperty('aviso');
+  });
+  it('turno em branco com um turno só para o setor: usa esse; as outras linhas da planilha seguem', () => {
+    const c = cfg(true);
+    const soUm = { ...c, turnos: [t('t1', ['cx']), t('t2', ['cx']), t('t3', ['ac'])] };
+    const r = interpretar([['Nome', 'Função', 'Setor', 'Turno'], ['Ana Souza', 'Açougueira', 'Açougue', ''], ['Bia Lima', 'Operadora', 'Caixa', ''], ['Caio Reis', 'Operador', 'Caixa', 'T2']], soUm);
+    expect(r.linhas.map(l => [l.nome, l.turnoPadrao])).toEqual([['Ana Souza', 't3'], ['Caio Reis', 't2']]);
+    expect(r.erros).toEqual([{ linha: 3, mensagem: 'Informe o turno: este setor tem mais de um turno.' }]);
+    expect(interpretar([['Nome', 'Função', 'Setor', 'Turno'], ['Ana Souza', 'Açougueira', 'Açougue', '']], { ...c, turnos: [t('t1')] }).linhas[0]?.turnoPadrao).toBe('t1');
+  });
+  it('turno em branco num setor que nenhum turno atende: recusa e diz por quê; folguista em branco passa', () => {
+    const c = { ...cfg(true), turnos: [t('t1', ['cx']), t('t2', ['cx'])] };
+    const r = interpretar([['Nome', 'Função', 'Setor', 'Turno', 'Tipo'], ['Ana Souza', 'Açougueira', 'Açougue', '', ''], ['Zeca Lima', 'Açougueiro', 'Açougue', '', 'Folguista']], c);
+    expect(r.erros).toEqual([{ linha: 2, mensagem: 'Informe o turno: nenhum turno atende este setor.' }]);
+    expect(r.linhas.map(l => [l.nome, l.turnoPadrao])).toEqual([['Zeca Lima', '']]);
   });
 });

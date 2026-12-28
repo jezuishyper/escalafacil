@@ -1,9 +1,10 @@
 // Semana reaberta: ela guarda os horários de quando foi publicada. Aqui, o que muda se o gestor
 // escolher atualizar para a configuração de hoje. Funções puras; quem grava é o servidor.
-import { datasEspeciaisValidas, formatarHoras, NOMES_DIAS_COMPLETOS, somarDias, type SaidaValidacao } from '@escalafacil/motor';
-import type { ConfigLoja, RegraFeriado, RetratoDaConfig, Turno } from '@escalafacil/tipos';
+import { datasEspeciaisValidas, formatarHoras, NOMES_DIAS_COMPLETOS, setoresDoTurno, somarDias, type SaidaValidacao } from '@escalafacil/motor';
+import type { ConfigLoja, RegraFeriado, RetratoDaConfig, Setor, Turno } from '@escalafacil/tipos';
 import { resumoDosDias } from '../loja/minimos-do-dia.js';
 import { horarioDoTurno } from '../loja/hora-da-pausa.js';
+import { nomesDosSetores } from '../loja/setores-do-turno.js';
 
 export type Mudanca = { item: string; antes: string; depois: string };
 type Config = Pick<ConfigLoja, 'dias' | 'turnos' | 'modo' | 'setores' | 'feriados' | 'anteciparFase40h' | 'datasEspeciais'>;
@@ -11,7 +12,9 @@ type Config = Pick<ConfigLoja, 'dias' | 'turnos' | 'modo' | 'setores' | 'feriado
 const REGRA: Record<RegraFeriado, string> = { CLOSED: 'loja fechada', OPEN_COMP: 'aberta, conta como feriado', OPEN_NORMAL: 'dia normal' };
 /** "2026-12-24" -> "24/12". */
 const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-const doTurno = (t: Turno) => `${t.nome}, ${horarioDoTurno(t)}, ${t.pausaMin} min de pausa`;
+/** Os setores do turno entram no texto só quando um dos dois lados tem setores escolhidos. */
+const doTurno = (t: Turno, setores: Setor[], comSetores: boolean) =>
+  `${t.nome}, ${horarioDoTurno(t)}, ${t.pausaMin} min de pausa${comSetores ? `, ${nomesDosSetores(t, setores) ? `só para ${nomesDosSetores(t, setores)}` : 'todos os setores'}` : ''}`;
 
 /** O que é diferente entre a configuração guardada na semana e a de hoje, só no que mexe nesta semana. */
 export function oQueMudou(guardada: RetratoDaConfig, hoje: Config, segunda: string): Mudanca[] {
@@ -20,7 +23,12 @@ export function oQueMudou(guardada: RetratoDaConfig, hoje: Config, segunda: stri
   const cada = <X extends { id: string }>(a: X[], b: X[], f: (x: X | undefined, y: X | undefined) => void) =>
     new Set([...a, ...b].map(x => x.id)).forEach(id => f(a.find(x => x.id === id), b.find(x => x.id === id)));
 
-  cada(guardada.turnos, hoje.turnos, (a, b) => por(`Turno ${(a ?? b)?.nome ?? ''}`, a ? doTurno(a) : 'não existia', b ? doTurno(b) : 'saiu da loja'));
+  // O nome do setor é o de hoje (setor renomeado não vira mudança no turno); o que saiu da loja, o guardado.
+  const setores = [...hoje.setores, ...guardada.setores.filter(x => !hoje.setores.some(y => y.id === x.id))];
+  cada(guardada.turnos, hoje.turnos, (a, b) => {
+    const comSetores = !!((a && setoresDoTurno(a)) ?? (b && setoresDoTurno(b)));
+    por(`Turno ${(a ?? b)?.nome ?? ''}`, a ? doTurno(a, setores, comSetores) : 'não existia', b ? doTurno(b, setores, comSetores) : 'saiu da loja');
+  });
   NOMES_DIAS_COMPLETOS.forEach((nome, d) => {
     const texto = (c: Config) => { const x = c.dias[d]; return !x || !x.aberto ? 'fechada' : `${x.inicio} às ${x.fim}`; };
     por(`Loja ${d > 4 ? 'no' : 'na'} ${nome.toLowerCase()}`, texto(guardada), texto(hoje));

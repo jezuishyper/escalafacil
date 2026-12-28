@@ -18,6 +18,7 @@ import { avisar, confirmar } from '../ui/avisos.js';
 import { baixarArquivo, nomeDeArquivo } from '../ui/baixar.js';
 import { ICONE, carregando, esc, falhou, se, vazio } from '../ui/html.js';
 import { horarioDoTurno } from '../loja/hora-da-pausa.js';
+import { pessoasForaDosTurnosDoSetor, turnosDoSetor, turnosParaEscolher } from '../loja/setores-do-turno.js';
 
 type Formulario = {
   id?: string;
@@ -67,13 +68,16 @@ export function telaEquipe(lojaId: string): Tela {
   const nomeSetor = (id: string) => s.config?.setores.find(x => x.id === id)?.nome ?? 'Sem setor';
   const nomeTurno = (id: string) => s.config?.turnos.find(x => x.id === id)?.nome ?? '';
 
+  /** O setor tem turnos escolhidos na tela Loja (nem todos servem para ele)? */
+  const temTurnoAEscolher = (setor: string) => { const t = s.config?.turnos ?? []; return turnosParaEscolher(t, setor).length < t.length; };
+
   // ---------- formulário ----------
   function abrirForm(c?: ColaboradorComId): void {
     const cfg = s.config;
     s.imp = null;
     s.form = c
       ? { id: c.id, nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, telefone: s.docs[c.id]?.telefone ?? '', cpf: cpfDe(c.id) ? formatarCpf(cpfDe(c.id)) : '', consentimentoWhatsApp: c.consentimentoWhatsApp, tipo: c.tipo ?? 'fixa', ...domingosDoCadastro(c, estado.hoje), erro: '' }
-      : { nome: '', funcao: '', setor: cfg?.setores[0]?.id ?? '', turnoPadrao: cfg?.turnos[0]?.id ?? '', sexo: '', telefone: '', cpf: '', consentimentoWhatsApp: false, tipo: 'fixa', ...domingosDoCadastro(undefined, estado.hoje), erro: '' };
+      : { nome: '', funcao: '', setor: cfg?.setores[0]?.id ?? '', turnoPadrao: turnosParaEscolher(cfg?.turnos ?? [], cfg?.setores[0]?.id ?? '')[0]?.id ?? '', sexo: '', telefone: '', cpf: '', consentimentoWhatsApp: false, tipo: 'fixa', ...domingosDoCadastro(undefined, estado.hoje), erro: '' };
     redesenhar();
     document.getElementById('f-nome')?.focus();
   }
@@ -91,6 +95,7 @@ export function telaEquipe(lojaId: string): Tela {
     // Lista explícita de campos (a mesma das regras do banco): a pessoa lida traz o id, que o banco recusa.
     const antes = s.equipe?.find(c => c.id === f.id);
     const dados = cadastroParaGravar(antes, f, { ...(ativo !== undefined ? { ativo } : {}), temTelefone: !!telefone });
+    if (ativo !== false && f.tipo !== 'folguista' && !f.turnoPadrao && temTurnoAEscolher(f.setor)) { f.erro = `Escolha o turno: o de antes não atende o setor ${nomeSetor(f.setor)}.`; redesenhar(); return; }
     s.salvando = true; redesenhar();
     try {
       await salvarColaborador(org, lojaId, f.id, dados, { cpf, telefone });
@@ -105,6 +110,13 @@ export function telaEquipe(lojaId: string): Tela {
     const campo = (k: 'nome' | 'funcao' | 'telefone' | 'cpf', rotulo: string, extra: string, dica = '') =>
       `<label class="field">${rotulo}<input id="f-${k}" class="in" value="${esc(f[k])}" data-mudar="campo" data-campo="${k}" ${extra}/>${dica ? `<small>${dica}</small>` : ''}</label>`;
     const antes = s.equipe?.find(c => c.id === f.id);
+    // Só os turnos do setor escolhido. O turno que a pessoa já tinha fora dele continua na lista, marcado:
+    // abrir e salvar o cadastro não troca o turno de ninguém.
+    const doSetor = turnosParaEscolher(cfg?.turnos ?? [], f.setor);
+    const turnosDaLista = (cfg?.turnos ?? []).filter(x => doSetor.includes(x) || x.id === f.turnoPadrao);
+    const fora = turnosDaLista.length > doSetor.length;
+    const falta = f.tipo !== 'folguista' && !f.turnoPadrao && temTurnoAEscolher(f.setor);
+    const semTurno = !!f.setor && !!cfg?.turnos.length && !turnosDoSetor(cfg.turnos, f.setor).length;
     return `
       <form class="card pad stack" data-acao="salvar" aria-labelledby="formTitulo">
         <div class="between"><h2 id="formTitulo">${f.id ? `Editar ${esc(antes?.nome ?? '')}` : 'Adicionar pessoa'}</h2>
@@ -119,9 +131,13 @@ export function telaEquipe(lojaId: string): Tela {
           <label class="field">${f.tipo === 'folguista' ? 'Setor preferido' : 'Setor'}<select id="f-setor" class="in" data-mudar="campo" data-campo="setor" ${f.tipo === 'folguista' ? '' : 'required'}>
             ${f.tipo === 'folguista' ? `<option value="" ${se(!f.setor, 'selected')}>Qualquer setor</option>` : ''}
             ${(cfg?.setores ?? []).map(x => `<option value="${esc(x.id)}" ${se(x.id === f.setor, 'selected')}>${esc(x.nome)}</option>`).join('')}</select></label>
-          <label class="field">${f.tipo === 'folguista' ? 'Turno preferido' : 'Turno de costume'}<select id="f-turnoPadrao" class="in" data-mudar="campo" data-campo="turnoPadrao">
+          <label class="field">${f.tipo === 'folguista' ? 'Turno preferido' : 'Turno de costume'}<select id="f-turnoPadrao" class="in" data-mudar="campo" data-campo="turnoPadrao" ${se(falta, 'required')}>
+            ${falta ? '<option value="" selected>Escolha o turno</option>' : ''}
             ${f.tipo === 'folguista' ? `<option value="" ${se(!f.turnoPadrao, 'selected')}>Sem preferência</option>` : ''}
-            ${(cfg?.turnos ?? []).map(x => `<option value="${esc(x.id)}" ${se(x.id === f.turnoPadrao, 'selected')}>${esc(x.nome)} (${horarioDoTurno(x)})</option>`).join('')}</select></label>
+            ${turnosDaLista.map(x => `<option value="${esc(x.id)}" ${se(x.id === f.turnoPadrao, 'selected')}>${esc(x.nome)} (${horarioDoTurno(x)})${doSetor.includes(x) ? '' : ' – fora do setor'}</option>`).join('')}</select>
+            ${fora ? `<small>O turno de hoje não atende o setor ${esc(nomeSetor(f.setor))}. Troque aqui, ou libere o setor nesse turno na tela Loja.</small>`
+              : semTurno ? `<small>Nenhum turno está liberado para ${esc(nomeSetor(f.setor))}: por isso aparecem todos. O dono escolhe os setores de cada turno na tela Loja.</small>`
+                : temTurnoAEscolher(f.setor) ? `<small>Só os turnos do setor ${esc(nomeSetor(f.setor))}.</small>` : ''}</label>
         </div>
         <div class="two">
           <label class="field">Sexo<select id="f-sexo" class="in" data-mudar="campo" data-campo="sexo">
@@ -221,6 +237,7 @@ export function telaEquipe(lojaId: string): Tela {
     }
     const conta = (t: ItemDoPlano['tipo']) => imp.plano.filter(i => i.tipo === t).length;
     const duvidas = imp.plano.filter((i): i is Extract<ItemDoPlano, { tipo: 'duvida' }> => i.tipo === 'duvida');
+    const avisos = imp.plano.map(i => i.linha).filter(l => l.aviso);
     const faltam = duvidas.filter(d => !imp.escolhas[d.linha.linha]).length;
     const { gravacoes } = gravacoesDaImportacao(imp.plano, imp.existentes, imp.escolhas);
     const resumo = [
@@ -236,6 +253,7 @@ export function telaEquipe(lojaId: string): Tela {
         <table class="people"><thead><tr><th scope="col" style="width:80px">Linha</th><th scope="col">O que corrigir</th></tr></thead>
         <tbody>${imp.erros.map(e => `<tr><td>${e.linha}</td><td>${esc(e.mensagem)}</td></tr>`).join('')}</tbody></table>
         <p class="muted">Corrija na planilha e importe de novo: quem já entrou não duplica.</p></details>` : ''}
+      ${avisos.length ? `<div class="alert" role="status"><b>Confira antes de gravar (não impede):</b><ul>${avisos.map(l => `<li>Linha ${l.linha}: ${esc(l.nome)}. ${esc(l.aviso ?? '')}</li>`).join('')}</ul></div>` : ''}
       ${duvidas.map(d => `
         <fieldset class="option stack" style="gap:8px">
           <legend><b>Linha ${d.linha.linha}: ${esc(d.linha.nome)}, ${esc(d.linha.funcao)}</b></legend>
@@ -255,6 +273,15 @@ export function telaEquipe(lojaId: string): Tela {
         ${faltam ? `<span class="muted">Responda ${faltam === 1 ? 'a dúvida' : `as ${faltam} dúvidas`} para gravar.</span>` : ''}
       </div>
     </section>`;
+  }
+
+  /** Cadastros com um turno que não atende o setor da pessoa: os nomes, sem mudar nada. */
+  function avisoForaDoSetor(): string {
+    const fora = s.config ? pessoasForaDosTurnosDoSetor(s.equipe ?? [], s.config) : [];
+    if (!fora.length) return '';
+    return `<div class="alert" role="status"><b>${fora.length === 1 ? 'Uma pessoa está' : `${fora.length} pessoas estão`} num turno que não atende o setor dela${fora.length === 1 ? '' : 's'}:</b>
+      ${esc(fora.map(p => `${p.nome} (${nomeSetor(p.setor)}, ${nomeTurno(p.turnoPadrao)})`).join(', '))}.
+      Nada foi mudado: a escala continua com ${fora.length === 1 ? 'ela' : 'elas'} nesse turno. ${podeEditar() ? 'Para acertar, abra "Editar" e troque o turno, ou o dono libera o setor nesse turno na tela Loja.' : 'Quem acerta é o gerente ou o dono: troca o turno aqui na Equipe ou libera o setor na tela Loja.'}</div>`;
   }
 
   // ---------- lista ----------
@@ -314,6 +341,7 @@ export function telaEquipe(lojaId: string): Tela {
         </div>
         ${!lojaGravavel(s.loja) ? '<div class="alert" role="status">A assinatura desta loja não está em dia: a equipe fica só para consulta.</div>' : ''}
         ${!veCpf() ? '<p class="muted">Você vê a equipe para consulta. Quem cadastra é o dono ou o gerente da loja.</p>' : ''}
+        ${avisoForaDoSetor()}
         ${s.imp ? painelImportacao(s.imp) : ''}
         ${s.form ? formulario(s.form) : ''}
         ${s.equipe.length ? lista() : vazio('Nenhuma pessoa cadastrada', 'Adicione uma a uma ou importe a planilha que você já usa.',
@@ -343,11 +371,20 @@ export function telaEquipe(lojaId: string): Tela {
         if (k === 'tipo') {
           s.form.tipo = v === 'folguista' ? 'folguista' : 'fixa';
           // Fixa precisa de setor e turno: volta para o primeiro da loja se estavam em "qualquer".
-          if (s.form.tipo === 'fixa') { s.form.setor ||= s.config?.setores[0]?.id ?? ''; s.form.turnoPadrao ||= s.config?.turnos[0]?.id ?? ''; }
+          if (s.form.tipo === 'fixa') { s.form.setor ||= s.config?.setores[0]?.id ?? ''; s.form.turnoPadrao ||= turnosParaEscolher(s.config?.turnos ?? [], s.form.setor)[0]?.id ?? ''; }
           redesenhar();
           return;
         }
         (s.form as Record<typeof k, string>)[k] = v;
+        if (k === 'setor') {
+          // O turno de antes não serve para o setor novo: com um turno só, já vai ele; com mais, a pessoa
+          // escolhe (nunca o primeiro da lista em silêncio). Voltar ao setor do cadastro volta ao turno dele.
+          const antes = s.equipe?.find(c => c.id === s.form?.id);
+          const turnos = turnosParaEscolher(s.config?.turnos ?? [], v);
+          if (antes?.setor === v && !s.form.turnoPadrao) s.form.turnoPadrao = antes.turnoPadrao;
+          else if (temTurnoAEscolher(v) && !turnos.some(t => t.id === s.form?.turnoPadrao)) s.form.turnoPadrao = turnos.length === 1 && s.form.tipo !== 'folguista' ? turnos[0]?.id ?? '' : '';
+        }
+        if (k === 'setor' || k === 'turnoPadrao') redesenhar();
         if (k === 'telefone') redesenhar(); // liga ou desliga a autorização de WhatsApp
       },
       domingos: el => {

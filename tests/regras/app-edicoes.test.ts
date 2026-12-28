@@ -55,6 +55,7 @@ const { gravacoesDaImportacao, planejar } = await import('../../apps/web/src/equ
 const { lerAbaLoja, planejarConfig } = await import('../../apps/web/src/loja/importar-config.js');
 const { arrumarDatasEspeciais, conferirMinimosDoDia, mudarMinimoDaData, mudarMinimoDoDia, novaDataEspecial } = await import('../../apps/web/src/loja/minimos-do-dia.js');
 const { conferirHoraDaPausa, mudarHoraDaPausa } = await import('../../apps/web/src/loja/hora-da-pausa.js');
+const { arrumarSetoresDosTurnos, conferirSetoresDosTurnos, marcarSetorNoTurno } = await import('../../apps/web/src/loja/setores-do-turno.js');
 const { paraHorario, paraMinutos } = await import('@escalafacil/motor');
 
 const HOST_DB = process.env.FIRESTORE_EMULATOR_HOST ?? '';
@@ -474,6 +475,38 @@ describe('Loja: editar a configuração', () => {
     const limpa = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`) as ConfigLoja;
     expect(limpa.turnos[0]).not.toHaveProperty('pausaInicio');
     expect(limpa.turnos[0]?.pausaMin).toBe(60);
+  });
+
+  it('turno só para alguns setores: o banco aceita o campo, a semana publica com ele no retrato, e "Todos" tira o campo', async () => {
+    const cfg = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`) as ConfigLoja;
+    const geral = cfg.setores[0];
+    if (!geral) throw new Error('configuração sem setor');
+    await db.doc(`orgs/${ORG}/lojas/${L1}/config/atual`).update({ setores: [geral, { id: 'ac', nome: 'Açougue', minimo: 1, modoMinimo: 'turno' }] });
+    await entrar('dono');
+    const antes = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro), c => !!c?.setores.some(x => x.id === 'ac'));
+    if (!antes) throw new Error('sem configuração');
+    const rascunho: ConfigLoja = JSON.parse(JSON.stringify(antes)) as ConfigLoja;
+    const [turno] = rascunho.turnos;
+    if (!turno) throw new Error('configuração sem turno');
+    marcarSetorNoTurno(rascunho, turno, 'ac', false);
+    expect(conferirSetoresDosTurnos(rascunho)).toEqual([]);
+    await salvarConfig(ORG, L1, configParaSalvar(antes, rascunho, HOJE));
+    const salva = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`) as ConfigLoja;
+    expect(salva.turnos[0]?.setores).toEqual([geral.id]);
+    expect(salva.historico.at(-1)?.turnos[0]).not.toHaveProperty('setores');
+
+    await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
+    await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/linhas/ana`).set({ dias: CINCO_DIAS, ausencias: [], versao: 1, atualizadoPor: 'g1' });
+    expect(await funcoesDoApp.publicarSemana(ORG, L1, SEMANA)).toMatchObject({ publicacaoId: `${SEMANA}_v1` });
+    expect((await lerNoBanco(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}`))?.retrato.turnos[0].setores).toEqual([geral.id]);
+
+    const depois = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro), c => !!c?.turnos[0]?.setores);
+    if (!depois) throw new Error('sem configuração');
+    const todos: ConfigLoja = JSON.parse(JSON.stringify(depois)) as ConfigLoja;
+    if (todos.turnos[0]) marcarSetorNoTurno(todos, todos.turnos[0], 'ac', true);
+    arrumarSetoresDosTurnos(todos);
+    await salvarConfig(ORG, L1, configParaSalvar(depois, todos, HOJE));
+    expect((await lerNoBanco(`orgs/${ORG}/lojas/${L1}/config/atual`) as ConfigLoja).turnos[0]).not.toHaveProperty('setores');
   });
 
   it('importar a configuração pela planilha: lê do banco (com um campo a mais), grava T1 a T4 e arquiva o turno antigo', async () => {

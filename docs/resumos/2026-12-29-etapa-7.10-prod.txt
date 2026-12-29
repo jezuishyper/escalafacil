@@ -1,0 +1,63 @@
+ESCALAFÁCIL - C2 NO PROD (etapa-7.10): CPF E CELULAR SÓ DO TURNO
+Data: 29/12/2026, 03:21 a 03:36 (horários lidos do relógio, em Brasília)
+
+1. PEDIDO
+Subir a C2 depois do merge do #64: backup novo, sha256 antes, simulação do Santana, tag, deploy com as regras por último, conferência
+(36 funções), sha256 depois, teste de dono e comando de volta para a etapa-7.9. O dev não tinha rastro do teste dos 5 passos; o
+Jezuis foi avisado e decidiu "Subir sem o teste".
+
+2. O QUE FOI FEITO
+- 03:23:49  o Jezuis juntou o #64 (cb134a1). Diferença de código para o que está no dev (63f8dea): nenhuma.
+- 03:25:02  backup manual pronto: gs://escalafacil-prod-83fed-backups/manual-2026-12-29-antes-etapa-7.10, SUCCESSFUL, 414 documentos.
+- Simulação do Santana (motor da 7.9 x motor da main, mesmos dados, só leitura): sha256 idênticos, 18 de 18.
+- 03:25:38  sha256 de antes: 414 documentos.
+- Tag etapa-7.10 (anotada) em cb134a1, criada e enviada.
+- 03:25:48 a 03:34:26  deploy.sh prod --confirmo-producao, saída 0, "tudo certo". Pré-checagem: 35 no projeto, 36 no código, 1 a
+  criar (conferirCpf). Funções e site primeiro, regras por último.
+- Bateria do deploy: motor 271, servidor 222, app 305, scripts 73, regras 204. CI do #64 verde.
+
+3. CONFERÊNCIA
+- 36 funções, todas ACTIVE. A conferirCpf recusa quem não tem login (401).
+- Regras do banco (03:34:13) e do Storage iguais às da main. Site igual ao gerado aqui (sha256 do arquivo principal).
+- 0 erros nos registros desde as 03:25.
+- sha256 depois (03:34): 414 documentos, 0 novos, 0 apagados.
+  - Santana e as caixas gerais: 0 mudanças.
+  - Outra empresa: 4 documentos mudados entre 03:33:26 e 03:33:55, por uso do app durante o deploy: a configuração, 2 linhas da semana
+    de 28/12 (rascunho, gravadas pelo dono) e o resumo dessa semana, que o servidor refaz sozinho. O deploy não grava nessas caixas.
+- Mínimos dessa loja: o 1º setor voltou para 1. O 8º era 3 no backup das 02:48 e agora está em 2. Não mexi.
+- Nada foi configurado no Santana e nenhum gerente de turno foi designado.
+
+4. TESTE DO JEZUIS NO PROD, COM O LOGIN DE DONO (na outra empresa)
+Até as 03:12 ninguém no prod tinha CPF nem celular, então o teste começa cadastrando um. Use o seu próprio. Recarregue a página antes.
+ 1. Equipe: edite uma pessoa, preencha CPF e celular e salve.
+ 2. Recarregue a página e abra a mesma pessoa: os dois têm de aparecer.
+ 3. Acrescente " teste" na função e salve. Abra de novo: CPF e celular iguais.
+ 4. Volte a função e salve. Abra de novo: CPF e celular iguais.
+ 5. Em outra pessoa, tente o mesmo CPF: tem de recusar e dizer de quem é. Feche sem salvar.
+ 6. Na primeira pessoa, apague o CPF e o celular de teste e salve.
+
+5. GERENTE DE TURNO NO SANTANA
+A C2 está no prod, então a condição foi cumprida. Quem designa é o Jezuis. Antes, a pessoa deve recarregar a página, ou entrar de novo,
+para não usar a tela antiga.
+
+6. COMANDO DE VOLTA PARA A etapa-7.9
+Cópia pronta, na tag etapa-7.9: C:/Users/jezui/AppData/Local/Temp/claude/s/417677591104/scratchpad/volta-79
+No Git Bash, dentro dela:
+  firebase functions:delete conferirCpf --region southamerica-east1 --project escalafacil-prod-83fed --force
+  bash scripts/producao/deploy.sh prod --confirmo-producao
+Se a cópia não existir mais: git clone C:/Users/jezui/Documents/escalafacil volta && cd volta && git checkout -B main etapa-7.9 && npm ci
+Na 7.9, um gerente de turno volta a ler os documentos da loja inteira.
+
+7. NÃO TESTADO
+- C e C2 no dev com login (decisão do Jezuis) e a C2 no prod com login (é o teste do item 4).
+- O comando de volta não foi executado.
+
+8. DECISÕES TOMADAS SEM PERGUNTAR
+- Este resumo fica na branch registro-etapa-7.10, enviada e sem PR, para ir junto com o próximo trabalho.
+
+9. PENDÊNCIAS
+- Limite diário do conferirCpf por pessoa: falta o Jezuis dizer o número por dia.
+- Avisar o supervisor do Santana que a tela Loja virou só consulta para ele.
+
+10. ARQUIVOS MUDADOS
+CLAUDE.md, docs/estado-atual.md e este resumo. Nenhum código.

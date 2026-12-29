@@ -4,7 +4,8 @@
 import { cpfValido, MENSAGEM_CPF_INVALIDO, normalizarCpf } from '@escalafacil/motor';
 import type { ConfigLoja, DocumentoColaborador, Sexo, TipoColaborador } from '@escalafacil/tipos';
 import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
-import { importarColaboradores, observarDocumentos, observarEquipe, salvarColaborador, type ColaboradorComId } from '../dados/equipe.js';
+import { conferirCpf } from '../dados/funcoes.js';
+import { importarColaboradores, observarDocumentos, observarDocumentosDe, observarEquipe, salvarColaborador, type ColaboradorComId } from '../dados/equipe.js';
 import { observarFerias, type FeriasComId } from '../dados/ferias.js';
 import { cadastroParaGravar } from '../equipe/cadastro.js';
 import { domingosDoCadastro, opcoesDeDomingo, opcoesDeQuantos, type DomingosAntes } from '../equipe/domingos-antes.js';
@@ -52,8 +53,10 @@ export function telaEquipe(lojaId: string): Tela {
     config: undefined as ConfigLoja | null | undefined,
     equipe: undefined as ColaboradorComId[] | undefined,
     ferias: [] as FeriasComId[],
-    /** CPF e celular (só dono e gerente leem). */
+    /** CPF e celular (só dono e gerente leem; o gerente de turno, só das pessoas dele). */
     docs: {} as Record<string, DocumentoColaborador>,
+    /** A lista da loja inteira já chegou (dono e gerente da loja inteira). */
+    docsProntos: false,
     erro: '',
     busca: '',
     desligados: false,
@@ -69,6 +72,11 @@ export function telaEquipe(lojaId: string): Tela {
   const podeEditar = () => ['dono', 'supervisor', 'gerente'].includes(papel()) && lojaGravavel(s.loja);
   /** Cadastro e férias desta pessoa (o gerente de turno, só de quem é do turno dele). */
   const podeMexer = (c: ColaboradorComId | undefined) => podeEditar() && ehDoMeuTurno(c, meus());
+  /** O gerente de turno ouve o documento de cada pessoa dele; os outros, a lista. */
+  let docsDoTurno: ReturnType<typeof observarDocumentosDe> | undefined;
+  const pedirDocs = () => docsDoTurno?.ver((s.equipe ?? []).filter(c => ehDoMeuTurno(c, meus())).map(c => c.id));
+  /** Já se sabe o CPF e o celular desta pessoa (ou que ela não tem)? Sem saber, salvar apagaria os dois. */
+  const docConhecido = (id: string) => !veCpf() || (meus() ? id in s.docs : s.docsProntos);
   /** A planilha traz CPF, celular e a loja inteira: só o dono e o gerente da loja inteira. */
   const podeImportar = () => podeEditar() && veCpf() && !meus();
   const proximasFerias = (id: string) => s.ferias.find(f => f.colaboradorId === id);
@@ -101,7 +109,8 @@ export function telaEquipe(lojaId: string): Tela {
     // CPF é opcional: vazio passa; preenchido, tem de ser válido (validador único, do motor; o banco confere de novo).
     const cpf = normalizarCpf(f.cpf);
     if (cpf && !cpfValido(cpf)) { f.erro = MENSAGEM_CPF_INVALIDO; redesenhar(); return; }
-    const outro = cpf ? Object.entries(s.docs).find(([id, x]) => x.cpf === cpf && id !== f.id) : undefined;
+    // Quem lê a loja inteira vê de quem é. Para o gerente de turno, só o servidor confere (abaixo) e nunca diz o nome.
+    const outro = cpf && !meus() ? Object.entries(s.docs).find(([id, x]) => x.cpf === cpf && id !== f.id) : undefined;
     if (outro) { f.erro = `Este CPF já é de ${s.equipe?.find(c => c.id === outro[0])?.nome ?? 'outra pessoa'} nesta loja.`; redesenhar(); return; }
     const telefone = f.telefone.replace(/\D/g, '');
     if (telefone && (telefone.length < 10 || telefone.length > 13)) { f.erro = 'Telefone deve ter DDD e número.'; redesenhar(); return; }
@@ -112,10 +121,22 @@ export function telaEquipe(lojaId: string): Tela {
     const dados = cadastroParaGravar(antes, veCpf() ? f : { ...f, consentimentoWhatsApp: antes?.consentimentoWhatsApp ?? false }, { ...(ativo !== undefined ? { ativo } : {}), temTelefone: !veCpf() || !!telefone });
     if (ativo !== false && f.tipo !== 'folguista' && !f.turnoPadrao && temTurnoAEscolher(f.setor)) { f.erro = `Escolha o turno: o de antes não atende o setor ${nomeSetor(f.setor)}.`; redesenhar(); return; }
     s.salvando = true; redesenhar();
+    // CPF novo ou trocado: o servidor confere na loja inteira, sem dizer de quem é.
+    if (veCpf() && cpf && cpf !== cpfDe(f.id ?? '')) {
+      let recusa = '';
+      try {
+        if ((await conferirCpf(org, lojaId, cpf, f.id)).repetido) recusa = 'Este CPF já está cadastrado na loja.';
+      } catch (e) {
+        // Quem lê a lista inteira já conferiu por ela, logo acima; o gerente de turno não tem como.
+        if (meus() || !s.docsProntos) recusa = `Não deu para conferir se o CPF já está na loja. ${mensagemDeErro(e)}`;
+      }
+      if (recusa) { f.erro = recusa; s.salvando = false; redesenhar(); return; }
+    }
     try {
       await salvarColaborador(org, lojaId, f.id, dados, veCpf() ? { cpf, telefone } : null);
       avisar(ativo === false ? `${dados.nome} foi desligada da equipe. O histórico fica guardado.` : f.id ? 'Cadastro atualizado.' : `${dados.nome} entrou na equipe.`);
       s.form = null;
+      pedirDocs(); // pessoa nova: antes de gravar, o banco ainda recusava ler o documento dela
     } catch (e) { f.erro = mensagemDeErro(e); }
     s.salvando = false; redesenhar();
   }
@@ -377,20 +398,27 @@ export function telaEquipe(lojaId: string): Tela {
           podeEditar() ? `<div class="row">${podeImportar() ? '<button type="button" class="btn main" data-acao="importar">Importar planilha</button>' : ''}<button type="button" class="btn ${se(!podeImportar(), 'main')}" data-acao="novo">Adicionar pessoa</button></div>` : '')}`;
     },
     ligar() {
+      if (veCpf() && meus()) docsDoTurno = observarDocumentosDe(org, lojaId, d => { s.docs = d; redesenhar(); });
       const desligar = [
         observarLoja(org, lojaId, l => { s.loja = l; redesenhar(); }),
         observarConfig(org, lojaId, c => { s.config = c; redesenhar(); }, falhar),
-        observarEquipe(org, lojaId, e => { s.equipe = e; redesenhar(); }, falhar),
+        observarEquipe(org, lojaId, e => { s.equipe = e; pedirDocs(); redesenhar(); }, falhar),
         observarFerias(org, lojaId, estado.hoje, f => { s.ferias = f; redesenhar(); }, falhar),
         // CPF e celular: só quem pode ver pede (para os outros o banco recusaria).
-        ...(veCpf() ? [observarDocumentos(org, lojaId, d => { s.docs = d; redesenhar(); }, () => { s.docs = {}; })] : []),
+        ...(docsDoTurno ? [docsDoTurno.desligar]
+          : veCpf() ? [observarDocumentos(org, lojaId, d => { s.docs = d; s.docsProntos = true; redesenhar(); }, () => { s.docs = {}; s.docsProntos = false; redesenhar(); })] : []),
       ];
       return () => desligar.forEach(f => f());
     },
     acoes: {
       'ir-loja': () => ir({ org, loja: lojaId, tela: 'loja' }),
       novo: () => { if (podeEditar() && turnosDaPessoa().length) abrirForm(); },
-      editar: el => { const c = s.equipe?.find(x => x.id === el.dataset.id); if (c && podeMexer(c)) abrirForm(c); },
+      editar: el => {
+        const c = s.equipe?.find(x => x.id === el.dataset.id);
+        if (!c || !podeMexer(c)) return;
+        if (!docConhecido(c.id)) { pedirDocs(); avisar('O CPF e o celular desta pessoa ainda não chegaram. Confira a internet e tente de novo.'); return; }
+        abrirForm(c);
+      },
       ferias: el => { const c = s.equipe?.find(x => x.id === el.dataset.id); if (c && podeMexer(c)) abrirMarcarFerias(org, lojaId, c, s.ferias); },
       fechar: () => { s.form = null; s.imp = null; redesenhar(); },
       campo: el => {
@@ -437,7 +465,11 @@ export function telaEquipe(lojaId: string): Tela {
       religar: () => salvar(true),
       busca: el => { s.busca = (el as HTMLInputElement).value; redesenhar(); },
       desligados: el => { s.desligados = (el as HTMLInputElement).checked; redesenhar(); },
-      importar: () => { if (!podeImportar()) return; s.form = null; s.imp = { etapa: 'escolher', arquivo: '', erros: [], plano: [], existentes: [], escolhas: {} }; redesenhar(); },
+      importar: () => {
+        if (!podeImportar()) return;
+        if (!s.docsProntos) { avisar('Os CPFs da equipe ainda não chegaram. Confira a internet e tente de novo.'); return; }
+        s.form = null; s.imp = { etapa: 'escolher', arquivo: '', erros: [], plano: [], existentes: [], escolhas: {} }; redesenhar();
+      },
       'outro-arquivo': () => { s.imp = { etapa: 'escolher', arquivo: '', erros: [], plano: [], existentes: [], escolhas: {} }; redesenhar(); },
       arquivo: el => { const a = (el as HTMLInputElement).files?.[0]; if (a) void lerArquivo(a); },
       escolha: el => { if (s.imp) { s.imp.escolhas[Number(el.dataset.linha)] = (el as HTMLInputElement).value; redesenhar(); } },

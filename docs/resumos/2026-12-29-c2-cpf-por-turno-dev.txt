@@ -1,0 +1,71 @@
+ESCALAFÁCIL - C2: CPF E CELULAR SÓ DO TURNO, ATÉ O DEV
+Data: 29/12/2026, 02:12 a 02:49, mais o fechamento depois do prod da C (horários lidos do relógio, em Brasília)
+Branch: cpf-por-turno, em cima da etapa C. Código no dev: 63f8dea
+Prod: a C2 NÃO foi para o prod. Só com o pedido do Jezuis.
+
+1. PEDIDO
+No banco, e não só na tela, o gerente de turno lê CPF e celular só das pessoas do turno dele. O aviso de CPF repetido passa para o
+servidor, sem dizer de quem é. Testes por caso, limite de contas das regras, teste de forma, investigar o 404 e parar no dev.
+
+2. O QUE MUDOU
+Banco (firestore.rules)
+- Gerente de turno lê o documento de uma pessoa por vez, e só se ela é de um turno dele. A lista da loja e a busca por CPF ficam com
+  o dono e o gerente da loja inteira, como hoje. O supervisor continua sem ler.
+- Pessoa que muda de turno: o gerente antigo deixa de ler e o novo passa a ler.
+Servidor (função nova conferirCpf; o projeto passa de 35 para 36 funções)
+- Responde só "repetido" ou "não repetido". Nunca devolve nome, id nem CPF. Conta também quem foi desligado.
+- Fechei um atalho: informando uma pessoa de outro turno, a resposta mudaria e contaria de quem é o CPF. O servidor recusa.
+Tela Equipe
+- Gerente de turno: "Este CPF já está cadastrado na loja.", sem nome. Sem internet, ele não consegue trocar um CPF.
+- Dono e gerente da loja inteira: continuam vendo de quem é. O servidor também confere, e sem internet vale a lista, como hoje.
+
+3. RISCO ANTIGO ACHADO E CORRIGIDO
+Se o CPF e o celular não carregassem (falha de rede ou de permissão) e alguém salvasse o cadastro, a gravação apagava os dois. Isso
+existe hoje no prod, para o dono e o gerente. Agora o cadastro não abre enquanto eles não chegam, e a importação também espera. Não
+conferi se já aconteceu com alguém.
+Prova: sem a trava, 2 testes falham; com ela, passam.
+Por causa disso, a C2 tem de estar no prod ANTES de designar gerente de turno. Se alguém ficar com o site antigo aberto depois da
+C2, precisa recarregar a página.
+
+4. O 404 DO CONSOLE
+É o navegador pedindo o ícone da aba (/favicon.ico), que o app nunca teve. Aparece uma vez por navegador e só no app local; no dev e
+no prod o Hosting responde com a página do app. Não envolve função nem dado. A primeira hipótese (função ainda não carregada no
+emulador) foi testada e descartada. Não criei ícone.
+
+5. TESTES
+- Bateria completa no deploy do dev: motor 271, servidor 222, app 305, scripts 73, regras 204. Tipos e lint limpos.
+- Casos do pedido no emulador: do turno dele (lê), de outro turno (não), lista da loja (não), busca por CPF (não), dono e gerente da
+  loja inteira como hoje, supervisor sem ler. Também: folguista sem turno preferido e lista de turnos vazia (não lê).
+- Limite de contas (1000 por pedido): sobram 820 na leitura por pessoa e 844 na lista de uma loja com 300 pessoas. As gravações não
+  mudaram: o pior caso segue com 89.
+- Teste de forma com as formas de hoje do prod e valores falsos: 18 de 18
+  (3 lojas, 86 pessoas). O gerente de turno leu só os documentos do turno dele (1 de 23, 19 de 19 e 20 de 44) e os outros foram
+  recusados.
+  Documentos (CPF e celular) nunca são lidos do prod: no teste são inventados. A cópia temporária foi apagada.
+- App local com dono e gerente de turno: CPF repetido sem nome, CPF livre, pessoa nova com CPF e nome visível para o dono.
+
+6. DEV
+- 1ª tentativa, às 02:26: parou na bateria e nada foi publicado. Um teste antigo do servidor exige o validador de CPF em todo
+  arquivo que cita "cpf", e o index.ts citava o nome do arquivo novo. Renomeei o arquivo para conferir-documento.ts.
+- 2ª tentativa, de 02:40:35 a 02:49:42: "tudo certo", saída 0. 36 funções ACTIVE. Regras do banco e do Storage iguais às da branch.
+- Depois, a branch recebeu a main com o #63 juntado: nenhuma diferença de código para o que está no dev.
+
+7. NÃO TESTADO
+- As telas da C2 dentro do dev, com login.
+- Envio pelo WhatsApp de uma pessoa de outro turno pelo gerente de turno: abre sem o número (só conferido no código).
+
+8. DECISÕES TOMADAS SEM PERGUNTAR
+- Dono e gerente da loja inteira continuam vendo o nome no aviso, porque já leem a lista toda.
+- O gerente de turno recebe o aviso sem nome mesmo quando a outra pessoa é do turno dele.
+
+9. PENDÊNCIAS
+- O gerente de turno pode perguntar ao servidor se um CPF qualquer está na loja (sim ou não). É inerente ao aviso.
+- Se um gerente da loja inteira virar gerente de turno, o aparelho dele pode guardar no cache CPFs que ele já tinha lido. A tela não
+  os mostra. Ao designar, o mais seguro é ele usar um navegador limpo ou limpar os dados do site.
+
+10. TESTE SUGERIDO NO DEV (Loja Ensaio B, dono e gerente de turno da Abertura)
+ 1. Dono: ponha um CPF de teste válido em alguém do Fechamento.
+ 2. Gerente de turno: edite alguém da Abertura e use o mesmo CPF. Deve recusar com "Este CPF já está cadastrado na loja.", sem nome.
+ 3. Gerente de turno: feche sem salvar e abra de novo. O CPF e o celular dessa pessoa continuam os de antes.
+ 4. Dono: tente o mesmo CPF em outra pessoa. Deve recusar e dizer de quem é.
+ 5. Dono: apague o CPF de teste.

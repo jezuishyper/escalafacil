@@ -41,7 +41,7 @@ vi.mock('../../apps/web/src/dados/firebase.js', () => ({
   fb: () => { if (!app.conexao) throw new Error('Ninguém entrou.'); return app.conexao; },
 }));
 
-const { importarColaboradores, observarDocumentos, observarEquipe, salvarColaborador, lerDocumento } = await import('../../apps/web/src/dados/equipe.js');
+const { importarColaboradores, observarDocumentos, observarDocumentosDe, observarEquipe, salvarColaborador, lerDocumento } = await import('../../apps/web/src/dados/equipe.js');
 const { desmarcarTurnoPronto, gravarLinha, marcarTurnoPronto, observarSemana, observarTurnosProntos } = await import('../../apps/web/src/dados/escala.js');
 const funcoesDoApp = await import('../../apps/web/src/dados/funcoes.js');
 const { observarCoberturas } = await import('../../apps/web/src/dados/coberturas.js');
@@ -595,5 +595,25 @@ describe('Etapa C: supervisor na Equipe e gerente de turno, pelas funções da t
     await expect(marcarTurnoPronto(ORG, L1, SEMANA, 'tarde', { porNome: 'g1', versaoDaSemana: 1, linhas: {} })).rejects.toMatchObject({ code: 'permission-denied' });
     await desmarcarTurnoPronto(ORG, L1, SEMANA, 'manha');
     expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/turnosProntos/manha`)).toBeUndefined();
+  });
+
+  it('C2: o gerente de turno recebe o CPF e o celular só das pessoas dele; o de pessoa nova chega ao pedir de novo', async () => {
+    await db.doc(`orgs/${ORG}/members/g1`).update({ turnosPorLoja: { [L1]: ['manha'] } });
+    await db.doc(`orgs/${ORG}/lojas/${L1}/colaboradores/bruno`).update({ turnoPadrao: 'tarde' });
+    await entrar('g1');
+    // A lista: o banco recusa (antes da recusa pode vir o que o aparelho já tinha guardado).
+    await expect(new Promise((_ok, erro) => { observarDocumentos(ORG, L1, () => undefined, erro); })).rejects.toMatchObject({ code: 'permission-denied' });
+    let vistos: Record<string, object> = {};
+    const o = observarDocumentosDe(ORG, L1, d => { vistos = d; });
+    const esperar = (f: () => void) => vi.waitFor(f, { timeout: 8000, interval: 50 });
+    o.ver(['ana', 'bruno', 'nova']);
+    const daAna = await lerNoBanco(`orgs/${ORG}/lojas/${L1}/documentos/ana`);
+    await esperar(() => { expect(vistos).toEqual({ ana: daAna ?? {} }); });
+    await db.doc(`orgs/${ORG}/lojas/${L1}/colaboradores/nova`).set({ ...(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/ana`)), nome: 'Nova' });
+    o.ver(['ana', 'nova']);
+    await esperar(() => { expect(vistos).toEqual({ ana: daAna ?? {}, nova: {} }); });
+    o.ver(['nova']);
+    expect(vistos).toEqual({ nova: {} });
+    o.desligar();
   });
 });

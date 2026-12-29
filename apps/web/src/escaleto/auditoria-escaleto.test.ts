@@ -354,7 +354,7 @@ describe('OK: o Escaleto só enxerga o que o papel de quem abre a tela pode ver'
     expect(fonteDaTela).toContain("import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';");
     expect(fonteDaTela).not.toMatch(/observarDocumentos|lerDocumento|documentos|\bcpf\b/i);
     // O único "telefone" da tela é a permissão que vai para o envio do PDF (só dono e gerente), não para o Escaleto.
-    expect([...fonteDaTela.matchAll(/.*telefone.*/gi)].map(m => m[0].trim())).toEqual(["veTelefone: ['dono', 'gerente'].includes(estado.membro?.papel ?? ''),"]);
+    expect([...fonteDaTela.matchAll(/.*telefone.*/gi)].map(m => m[0].trim())).toEqual(["veTelefone: ['dono', 'gerente'].includes(estado.membro?.papel ?? '') && ehDoMeuTurno(p, meus()),"]);
     // Os nomes que o Escaleto usa saem dessa equipe, da loja aberta.
     expect(fonteDaTela).toContain('const nomes = Object.fromEntries(equipe.map(c => [c.id, c.nome]));');
   });

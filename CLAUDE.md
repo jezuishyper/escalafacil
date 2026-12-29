@@ -106,7 +106,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 | Loja | L | servidor | `functions/src/lojas.ts` · `telas/loja.ts` |
 | Configuração | L/config/atual | dono | `telas/loja.ts` · `apps/web/src/loja/salvar-config.ts` · `apps/web/src/loja/minimos-do-dia.ts` |
 | Colaboradores | L/colaboradores/{colab} | gerente, supervisor, dono | `telas/equipe.ts` · `apps/web/src/equipe/cadastro.ts` (o que a tela grava: lista explícita, a mesma das regras) · `apps/web/src/equipe/domingos-antes.ts` |
-| Documentos | L/documentos/{colab} | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/importacao.ts` · `packages/motor/src/cpf.ts` · `firestore.rules` |
+| Documentos | L/documentos/{colab} | gerente, dono | `telas/equipe.ts` · `functions/src/conferir-documento.ts` · `apps/web/src/equipe/importacao.ts` · `packages/motor/src/cpf.ts` · `firestore.rules` |
 | Férias | L/ferias/{id} | servidor | `functions/src/ferias.ts` · `packages/motor/src/ferias.ts` · `apps/web/src/telas/ferias.ts` |
 | Semanas | L/semanas/{semana} | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
 | Linhas da semana | L/semanas/{semana}/linhas/{colab} | gerente, só em rascunho | `telas/escala.ts` · `packages/motor` |
@@ -140,8 +140,8 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 
 ## Andamento
 Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). Situação em 29/12/2026:
-- **Prod:** **`etapa-7.8`** (`8384ce6`), desde 29/12/2026, 01:10 de Brasília.
-- **Dev:** etapa C (branch `gerente-de-turno`, PR #63), desde 29/12/2026, 02:03. Ainda não está na `main` nem no prod.
+- **Prod:** **`etapa-7.9`** (`6ff6d96`), desde 29/12/2026, 03:00 de Brasília.
+- **Dev:** C2, CPF e celular só do turno (branch `cpf-por-turno`), desde 29/12/2026, 02:49. Ainda não está na `main` nem no prod.
 
 O que cada versão trouxe depois da etapa 7:
 | Tag | O que entrou |
@@ -157,5 +157,6 @@ O que cada versão trouxe depois da etapa 7:
 | `etapa-7.6.3` | campo "Domingos seguidos antes do sistema" na Equipe (#58) |
 | `etapa-7.7` | setores do turno (#59, #60) e escala por turno (#61) |
 | `etapa-7.8` | achados baixos da auditoria (PR 5, #55, com #19 a #24): link do PDF opaco, coberturas de quem saiu, assinatura suspensa, deploy em duas etapas |
+| `etapa-7.9` | gerente de turno, turno pronto, supervisor sem a configuração (#63) |
 
 Histórico das etapas, ambientes, PRs, pendências e decisões: `docs/estado-atual.md`.

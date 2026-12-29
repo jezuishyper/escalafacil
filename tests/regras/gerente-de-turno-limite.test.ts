@@ -3,7 +3,7 @@
 // 29/12/2026: sobram 198 contas (pessoa do turno) e 89 (folguista sem turno preferido). O último teste gasta 60 a mais.
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, writeBatch } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { CPF_BIA, SEMANA, colaborador, criarAmbiente, semear } from './ambiente.js';
 
@@ -43,6 +43,28 @@ describe('limite de contas das regras com a regra por turno', () => {
     lote.set(doc(db, `${L}/documentos/nova`), { cpf: CPF_BIA, telefone: '81990000002' });
     await assertSucceeds(lote.commit());
     await assertSucceeds(getDoc(doc(db, `${L}/documentos/nova`)));
+  });
+  it('C2: ler CPF e celular gasta pouco: sobram pelo menos 700 contas por pessoa e na lista da loja, com 300 pessoas (medido: 820 e 844)', async () => {
+    const regras = readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+    const leitura = /allow (get|list): if temPapelNaLoja\(org, loja, \['dono', 'gerente'\]\) && /g;
+    if (regras.match(leitura)?.length !== 2) throw new Error('a leitura de Documentos mudou de forma: ajuste este teste.');
+    const cem = `[${Array(100).fill('1').join(',')}].size() > 0 && `;
+    const [host = '127.0.0.1', port = '8080'] = (process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080').split(':');
+    await amb.withSecurityRulesDisabled(async c => {
+      const lote = writeBatch(c.firestore());
+      for (let i = 0; i < 300; i++) lote.set(doc(c.firestore(), `${L}/documentos/x${i}`), { telefone: '81990000001' });
+      await lote.commit();
+    });
+    const mais = await initializeTestEnvironment({
+      projectId: 'demo-escalafacil', firestore: { rules: regras.replace(leitura, m => m + cem.repeat(7)), host, port: Number(port) },
+    });
+    try {
+      await assertSucceeds(getDoc(doc(mais.authenticatedContext('ger_t').firestore(), `${L}/documentos/fixa`)));
+      await assertSucceeds(getDocs(collection(mais.authenticatedContext('ger1').firestore(), `${L}/documentos`)));
+    } finally {
+      await mais.cleanup();
+      amb = await criarAmbiente();
+    }
   });
   it('sobram pelo menos 60 contas: quem mexer nestas regras descobre aqui, e não no banco', async () => {
     const regras = readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8').replaceAll('\r\n', '\n');

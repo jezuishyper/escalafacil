@@ -1,0 +1,51 @@
+ESCALAFÁCIL - ETAPA C NO PROD (etapa-7.9): GERENTE DE TURNO, TURNO PRONTO E SUPERVISOR
+Data: 29/12/2026, 02:47 a 03:01 (horários lidos do relógio, em Brasília)
+
+1. PEDIDO
+Subir a C depois do teste do Jezuis no dev (13 passos, todos certos) e do merge do #63: backup novo, sha256 antes, simulação do
+Santana, tag, deploy com as regras por último, conferência, sha256 depois, teste do dono e comando de volta para a etapa-7.8.
+
+2. O QUE FOI FEITO
+- 02:47:01  o Jezuis juntou o #63 (6ff6d96). Diferença de código para o que foi testado no dev (14985b8): nenhuma.
+- 02:48:04 a 02:49:02  backup manual: gs://escalafacil-prod-83fed-backups/manual-2026-12-29-antes-etapa-7.9, SUCCESSFUL, 414
+  documentos.
+- 02:50  simulação do Santana (motor da 7.8 x motor da main, mesmos dados, só leitura): sha256 idênticos, 18 de 18.
+- 02:50:39  sha256 de antes: 414 documentos. Última gravação no banco: 02:45:09, antes do backup.
+- Tag etapa-7.9 (anotada) em 6ff6d96, criada e enviada.
+- 02:50:56 a 03:00:18  deploy.sh prod --confirmo-producao, saída 0, "tudo certo": funções e site primeiro, regras por último.
+- Bateria do deploy: motor 271, servidor 217, app 298, scripts 73, regras 198.
+
+3. CONFERÊNCIA
+- 35 funções no projeto e no código, todas ACTIVE. Nenhuma função nova.
+- Regras do banco (03:00:06) e do Storage iguais às da main. Site igual ao gerado aqui (sha256 do arquivo principal).
+- 0 erros nos registros desde as 02:50 (lidos às 03:00).
+- sha256 depois (03:00): 414 documentos, 0 diferentes, 0 novos, 0 apagados.
+- Nada foi configurado no Santana e nenhum gerente de turno foi designado.
+
+4. O QUE MUDOU PARA O SANTANA DESDE JÁ
+- Há 1 supervisor ativo no Santana. Ele não muda mais a tela Loja (só consulta) e, na Equipe, não vê nem muda CPF, celular e
+  autorização de WhatsApp, nem importa planilha. Avise essa pessoa.
+- Turno pronto já aparece na Escala, no rascunho.
+
+5. TESTE DO JEZUIS NO PROD, COM O LOGIN DE DONO
+Recarregue a página antes de começar.
+ 1. Loja: anote o mínimo de um setor, aumente em 1 e salve. Recarregue: tem de estar com o número novo.
+ 2. Loja: volte ao número anotado e salve. Recarregue e confira.
+ 3. Equipe: abra um colaborador e confira se o CPF e o celular aparecem. Anote a função, acrescente " teste" e salve.
+ 4. Equipe: abra a mesma pessoa, volte a função e salve. O CPF e o celular têm de continuar iguais.
+Se der erro, pare e mande o print. Depois do teste eu comparo o banco com o sha256 de depois do deploy, só por leitura.
+
+6. COMANDO DE VOLTA PARA A etapa-7.8
+Cópia pronta, na tag etapa-7.8: C:/Users/jezui/AppData/Local/Temp/claude/s/417677591104/scratchpad/volta-78
+No Git Bash, dentro dela:
+  bash scripts/producao/deploy.sh prod --confirmo-producao
+As funções são as mesmas 35, então não precisa apagar nenhuma antes.
+Se a cópia não existir mais: git clone C:/Users/jezui/Documents/escalafacil volta && cd volta && git checkout -B main etapa-7.8 && npm ci
+Na 7.8 o campo de turnos do acesso é ignorado: um gerente de turno passaria a ser gerente da loja inteira. Hoje não há nenhum.
+
+7. NÃO TESTADO
+- As telas da C dentro do prod, com login (é o teste do item 5).
+- O comando de volta não foi executado.
+
+8. DECISÕES TOMADAS SEM PERGUNTAR
+- Este resumo vai no PR da C2, sem PR só de documentação.

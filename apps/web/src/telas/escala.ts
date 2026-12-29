@@ -243,7 +243,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     return {
       org, loja: lojaId, semana: segunda, nomeLoja: s.loja?.nome ?? 'Loja',
       ...(colab ? { pessoa: { id: colab, nome: p?.nome ?? 'Pessoa', consentimentoWhatsApp: !!p?.consentimentoWhatsApp } } : {}),
-      veTelefone: ['dono', 'gerente'].includes(estado.membro?.papel ?? ''),
+      veTelefone: ['dono', 'gerente'].includes(estado.membro?.papel ?? '') && ehDoMeuTurno(p, meus()),
     };
   };
   const pessoaDe = (id: string) => s.equipe?.find(x => x.id === id);

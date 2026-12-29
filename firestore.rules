@@ -223,8 +223,18 @@ service cloud.firestore {
             || getAfter(/databases/$(database)/documents/orgs/$(org)/lojas/$(loja)/colaboradores/$(colab)).data.turnoPadrao in meus;
         }
 
+        // Leitura: o cadastro como está no banco (get), sem lote. Pessoa que não existe = erro = negado.
+        function leDocumentoDoMeuTurno(org, loja, colab) {
+          let meus = turnosDoGerente(org, loja);
+          return meus == null
+            || get(/databases/$(database)/documents/orgs/$(org)/lojas/$(loja)/colaboradores/$(colab)).data.turnoPadrao in meus;
+        }
+
         match /documentos/{colab} {
-          allow read: if temPapelNaLoja(org, loja, ['dono', 'gerente']);
+          // Gerente de turno: um por um, só das pessoas dele. A lista da loja inteira (e a busca por CPF) é só do dono
+          // e do gerente da loja inteira; CPF repetido, quem confere é o servidor (conferirCpf).
+          allow get: if temPapelNaLoja(org, loja, ['dono', 'gerente']) && leDocumentoDoMeuTurno(org, loja, colab);
+          allow list: if temPapelNaLoja(org, loja, ['dono', 'gerente']) && turnosDoGerente(org, loja) == null;
           allow create, update: if temPapelNaLoja(org, loja, ['dono', 'gerente'])
             && lojaAtiva(org, loja)
             // Só de quem está na equipe: CPF e celular sem a pessoa não ficam guardados (achado 2.6). existsAfter

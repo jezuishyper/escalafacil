@@ -16,13 +16,35 @@ export function observarEquipe(org: string, loja: string, aoMudar: (c: Colaborad
     aoFalhar);
 }
 
-/** CPF e celular da equipe (id → documento). Só para dono e gerente: para os outros, o banco recusa. */
+/** CPF e celular da equipe (id → documento). Só para dono e gerente da loja inteira: para os outros, o banco recusa. */
 export function observarDocumentos(org: string, loja: string, aoMudar: (c: Record<string, DocumentoColaborador>) => void, aoFalhar: (e: unknown) => void): Unsubscribe {
   return onSnapshot(collection(fb().db, documentos(org, loja)),
     s => aoMudar(Object.fromEntries(s.docs.map(d => [d.id, d.data() as DocumentoColaborador]))), aoFalhar);
 }
 
-/** CPF e celular de uma pessoa (só dono e gerente). */
+/**
+ * CPF e celular só de algumas pessoas, um documento por vez: é como o gerente de turno lê (o banco recusa a lista).
+ * `ver` troca as pessoas (pode chamar de novo com as mesmas: refaz só as que falharam). Pessoa sem documento chega como
+ * {}; pessoa que ainda não respondeu, ou que o banco recusou, fica fora do resultado.
+ */
+export function observarDocumentosDe(org: string, loja: string, aoMudar: (c: Record<string, DocumentoColaborador>) => void): { ver: (ids: string[]) => void; desligar: () => void } {
+  const ouvindo = new Map<string, Unsubscribe>();
+  const lidos: Record<string, DocumentoColaborador> = {};
+  const largar = (id: string) => { ouvindo.get(id)?.(); ouvindo.delete(id); Reflect.deleteProperty(lidos, id); };
+  return {
+    ver(ids) {
+      const sairam = [...ouvindo.keys()].filter(id => !ids.includes(id));
+      sairam.forEach(largar);
+      if (sairam.length) aoMudar({ ...lidos });
+      ids.filter(id => !ouvindo.has(id)).forEach(id => ouvindo.set(id, onSnapshot(doc(fb().db, documentos(org, loja), id),
+        d => { lidos[id] = (d.data() ?? {}) as DocumentoColaborador; aoMudar({ ...lidos }); },
+        () => { largar(id); aoMudar({ ...lidos }); })));
+    },
+    desligar() { [...ouvindo.keys()].forEach(largar); },
+  };
+}
+
+/** CPF e celular de uma pessoa (dono, gerente da loja inteira e gerente do turno dela). */
 export async function lerDocumento(org: string, loja: string, id: string): Promise<DocumentoColaborador> {
   return ((await getDoc(doc(fb().db, documentos(org, loja), id))).data() ?? {}) as DocumentoColaborador;
 }

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { deleteApp as fecharAdmin, initializeApp as iniciarAdmin } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { montarSemana, paraEntrada, paraPacote, type Celula } from '@escalafacil/motor';
-import type { Colaborador, ConfigLoja, LinhaDaSemana, Loja, RetratoDaConfig } from '@escalafacil/tipos';
+import type { Colaborador, ConfigLoja, LinhaDaSemana, Loja, RetratoDaConfig, TurnoPronto } from '@escalafacil/tipos';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { conectarNoEmulador, PROJETO_DE_TESTE, type ConexaoDeTeste } from '../../apps/web/testes/emulador.js';
 import { REGRAS } from '../../scripts/sementes/regras.js';
@@ -25,10 +25,12 @@ const app = vi.hoisted(() => {
 vi.mock('../../apps/web/src/dados/firebase.js', () => ({ fb: () => app.conexao }));
 
 const { observarEquipe, salvarColaborador } = await import('../../apps/web/src/dados/equipe.js');
-const { garantirRascunho, gravarLinha, lerLinha } = await import('../../apps/web/src/dados/escala.js');
+const { garantirRascunho, gravarLinha, lerLinha, marcarTurnoPronto, observarTurnosProntos } = await import('../../apps/web/src/dados/escala.js');
 const { observarConfig, salvarConfig } = await import('../../apps/web/src/dados/lojas.js');
 const { cadastroParaGravar } = await import('../../apps/web/src/equipe/cadastro.js');
 const { domingosDoCadastro } = await import('../../apps/web/src/equipe/domingos-antes.js');
+const { ehDoMeuTurno, possoGravar } = await import('../../apps/web/src/escala/gerente-de-turno.js');
+const { linhasDoTurno } = await import('../../apps/web/src/escala/turno-pronto.js');
 const { linhaNova } = await import('../../apps/web/src/escala/gravacoes.js');
 const { configParaSalvar } = await import('../../apps/web/src/loja/salvar-config.js');
 const { lerAbaLoja, planejarConfig } = await import('../../apps/web/src/loja/importar-config.js');
@@ -57,6 +59,9 @@ const EXEMPLO: FormaDaLoja[] = [{
   },
 }];
 const LOJAS = process.env.FORMAS ? JSON.parse(readFileSync(process.env.FORMAS, 'utf8')) as FormaDaLoja[] : EXEMPLO;
+
+/** O turno do gerente de turno de cada loja: o da primeira pessoa da equipe fixa que tem um. */
+const turnoDoGerente = (l: FormaDaLoja) => String(Object.values(l.colaboradores).find(c => c.tipo !== 'folguista' && c.turnoPadrao)?.turnoPadrao ?? '');
 
 const HOST = process.env.FIRESTORE_EMULATOR_HOST ?? '';
 const admin = iniciarAdmin({ projectId: PROJETO_DE_TESTE }, 'servidor-formas');
@@ -95,6 +100,7 @@ beforeAll(async () => {
     const L = `orgs/${ORG}/lojas/l${i}`;
     void w.set(db.doc(`orgs/${ORG}/members/sup${i}`), { uid: `sup${i}`, nome: 's', email: '', papel: 'supervisor', lojas: [`l${i}`], ativo: true });
     void w.set(db.doc(`orgs/${ORG}/members/ger${i}`), { uid: `ger${i}`, nome: 'g', email: '', papel: 'gerente', lojas: [`l${i}`], ativo: true });
+    void w.set(db.doc(`orgs/${ORG}/members/gt${i}`), { uid: `gt${i}`, nome: 'gt', email: '', papel: 'gerente', lojas: [`l${i}`], ativo: true, turnosPorLoja: { [`l${i}`]: [turnoDoGerente(l)] } });
     void w.set(db.doc(L), { nome: 'L', cidade: 'C', cidadeId: 'c', uf: 'PE', segmento: 'comercio', cnpj: '', fuso: 'America/Recife', assinatura: { status: 'ativa', plano: 'mensal' } } satisfies Loja);
     if (l.config) void w.set(db.doc(`${L}/config/atual`), comCarimbo(l.config) as Doc);
     for (const [id, c] of Object.entries(l.colaboradores)) void w.set(db.doc(`${L}/colaboradores/${id}`), comCarimbo(c) as Doc);
@@ -150,6 +156,20 @@ describe.each(LOJAS.map((l, i) => ({ l, i, loja: `l${i}` })))('Forma dos documen
     }]))).toBe(equipe.length);
   }, 180_000);
 
+  it('Equipe: o supervisor edita cada pessoa sem documento; o gerente de turno, só as do turno dele', async () => {
+    const meus = [turnoDoGerente(l)];
+    for (const uid of [`sup${i}`, `gt${i}`]) {
+      entrar(uid);
+      const equipe = await primeira<(Colaborador & { id: string })[]>((ok, erro) => observarEquipe(ORG, loja, ok, erro), e => e.length === Object.keys(l.colaboradores).length);
+      await semRecusa(equipe.map((c, n) => [`${uid.slice(0, 2)}, pessoa ${n}`, l.colaboradores[c.id], async () => {
+        const f = { nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, consentimentoWhatsApp: c.consentimentoWhatsApp, tipo: c.tipo ?? 'fixa' as const, ...domingosDoCadastro(c, HOJE) };
+        const gravacao = salvarColaborador(ORG, loja, c.id, cadastroParaGravar(c, f, { temTelefone: true }), null);
+        if (uid.startsWith('sup') || ehDoMeuTurno(c, meus)) await gravacao;
+        else await expect(gravacao).rejects.toMatchObject({ code: 'permission-denied' });
+      }]));
+    }
+  }, 180_000);
+
   it('Escala: mudar um dia em cada linha de cada semana; a publicada recusa e, reaberta, aceita', async () => {
     entrar(`ger${i}`);
     for (const [semana, x] of Object.entries(l.semanas)) {
@@ -175,6 +195,24 @@ describe.each(LOJAS.map((l, i) => ({ l, i, loja: `l${i}` })))('Forma dos documen
     await semRecusa(linhas.map(([id, dias], n) => [`linha nova ${n}`, l.colaboradores[id], () => gravarLinha(ORG, loja, linhaNova(NOVA, id, dias, undefined))]));
     const gravadas = await db.collection(`orgs/${ORG}/lojas/${loja}/semanas/${NOVA}/linhas`).get();
     expect(gravadas.size).toBe(linhas.length);
+    // Gerente de turno: muda a segunda de cada linha para folga; o banco aceita só o que a tela deixa. Depois, marca o turno pronto.
+    entrar(`gt${i}`);
+    const meu = turnoDoGerente(l);
+    let dele = 0;
+    await semRecusa(linhas.map(([id, dias], n) => [`gerente de turno, linha ${n}`, l.colaboradores[id], async () => {
+      const novos = dias.map((c, d): Celula => (d === 0 ? { ...FOLGA, manual: true } : c));
+      const pode = possoGravar(l.colaboradores[id] as unknown as Colaborador, dias, novos, [meu]);
+      if (!pode) { await expect(mudarUmDia(loja, NOVA, id)).rejects.toMatchObject({ code: 'permission-denied' }); return; }
+      dele++;
+      await mudarUmDia(loja, NOVA, id);
+    }]));
+    if (meu) {
+      const agora = Object.fromEntries((await db.collection(`orgs/${ORG}/lojas/${loja}/semanas/${NOVA}/linhas`).get()).docs.map(d => [d.id, d.data() as LinhaDaSemana]));
+      const pessoas = Object.entries(l.colaboradores).map(([id, c]) => ({ id, turnoPadrao: String(c.turnoPadrao ?? '') }));
+      await marcarTurnoPronto(ORG, loja, NOVA, meu, { porNome: 'gt', versaoDaSemana: 1, linhas: linhasDoTurno(pessoas, meu, agora) });
+      await primeira<Record<string, TurnoPronto>>(ok => observarTurnosProntos(ORG, loja, NOVA, ok), m => !!m[meu]);
+    }
+    if (process.env.FORMAS) console.warn(`loja ${i}, gerente de turno: ${dele} linha(s) dele, ${linhas.length - dele} recusada(s)`);
     if (process.env.FORMAS) console.warn(`loja ${i}: ${Object.keys(l.colaboradores).length} pessoas, ${Object.keys(l.semanas).length} semanas, ${linhas.length} linhas montadas e gravadas`);
   }, 180_000);
 });

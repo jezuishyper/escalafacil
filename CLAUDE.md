@@ -102,6 +102,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 | Jornadas | E/jornadas/{lojaBase_colab_semana} | servidor | `functions/src/coberturas.ts` · `functions/src/entrada.ts` (`idDaJornada`) |
 | Coberturas | E/coberturas/{id} | servidor | `functions/src/coberturas.ts` · `telas/coberturas.ts` |
 | Disponibilidade | E/disponibilidade/{loja_semana} | servidor | `functions/src/coberturas.ts` |
+| Consultas de CPF | E/consultasCpf/{uid} | servidor | `functions/src/conferir-documento.ts` |
 | Auditoria | E/auditoria/{id} | servidor | `functions/src/auditoria.ts` · `telas/historico.ts` |
 | Loja | L | servidor | `functions/src/lojas.ts` · `telas/loja.ts` |
 | Configuração | L/config/atual | dono | `telas/loja.ts` · `apps/web/src/loja/salvar-config.ts` · `apps/web/src/loja/minimos-do-dia.ts` |
@@ -140,8 +141,8 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 
 ## Andamento
 Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). Situação em 29/12/2026:
-- **Prod:** **`etapa-7.9`** (`6ff6d96`), desde 29/12/2026, 03:00 de Brasília.
-- **Dev:** C2, CPF e celular só do turno (branch `cpf-por-turno`), desde 29/12/2026, 02:49. Ainda não está na `main` nem no prod.
+- **Prod:** **`etapa-7.10`** (`cb134a1`), desde 29/12/2026, 03:34 de Brasília.
+- **Dev:** o mesmo código do prod (`63f8dea`), desde 29/12/2026, 02:49.
 
 O que cada versão trouxe depois da etapa 7:
 | Tag | O que entrou |
@@ -158,5 +159,6 @@ O que cada versão trouxe depois da etapa 7:
 | `etapa-7.7` | setores do turno (#59, #60) e escala por turno (#61) |
 | `etapa-7.8` | achados baixos da auditoria (PR 5, #55, com #19 a #24): link do PDF opaco, coberturas de quem saiu, assinatura suspensa, deploy em duas etapas |
 | `etapa-7.9` | gerente de turno, turno pronto, supervisor sem a configuração (#63) |
+| `etapa-7.10` | gerente de turno lê CPF e celular só do turno dele; CPF repetido conferido pelo servidor (#64) |
 
 Histórico das etapas, ambientes, PRs, pendências e decisões: `docs/estado-atual.md`.

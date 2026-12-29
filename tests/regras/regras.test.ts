@@ -171,7 +171,7 @@ describe('6. papel leitura não escreve', () => {
 describe('7. ninguém grava coberturas, jornadas, resumos, publicações, envios ou auditoria pelo navegador', () => {
   const caixasDoServidor = [
     'orgs/A/coberturas/c2', 'orgs/A/coberturas/c1', 'orgs/A/jornadas/ana_2026-12-21', 'orgs/A/disponibilidade/loja1_2026-12-14',
-    'orgs/A/auditoria/a2', L('loja1', `/resumos/${SEMANA}`), L('loja1', '/publicacoes/p2'), L('loja1', '/publicacoes/p1'),
+    'orgs/A/auditoria/a2', 'orgs/A/consultasCpf/ger1', L('loja1', `/resumos/${SEMANA}`), L('loja1', '/publicacoes/p2'), L('loja1', '/publicacoes/p1'),
     L('loja1', '/envios/e1'), L('loja1', '/envios/novo'),
     'orgs/A', L('loja1'),
   ];
@@ -181,6 +181,9 @@ describe('7. ninguém grava coberturas, jornadas, resumos, publicações, envios
       await assertFails(setDoc(doc(c, caminho), { status: 'aprovada', lojaBase: 'loja1', assinatura: { status: 'ativa', plano: 'x' } }));
       await assertFails(deleteDoc(doc(c, caminho)));
     }
+  });
+  it('consultas de CPF do dia: nem a própria pessoa nem o dono leem', async () => {
+    for (const uid of ['ger1', 'dono_a']) await assertFails(getDoc(doc(db(uid), 'orgs/A/consultasCpf/ger1')));
   });
   it('ninguém muda plano nem status da assinatura (nem reativa loja suspensa)', async () => {
     for (const uid of ['dono_a', 'sup_a', 'ger1', 'ger3']) {

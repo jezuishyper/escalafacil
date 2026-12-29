@@ -1,7 +1,8 @@
 // C2: CPF repetido conferido pelo servidor, sem dizer de quem é.
 import { digitosVerificadoresCpf } from '@escalafacil/motor';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { conferirCpf } from '../src/conferir-documento.js';
+import { conferirCpf, CONSULTAS_DE_CPF_POR_DIA } from '../src/conferir-documento.js';
+import { hojeNoFuso } from '../src/comum.js';
 import { ctx, db, falha, limpar } from './ambiente.js';
 
 // Nenhum CPF válido escrito no código: os dígitos são calculados.
@@ -51,6 +52,37 @@ describe('conferirCpf', () => {
     expect(await perguntar('ger2', DA_ANA, undefined, 'l2')).toEqual({ repetido: false });
     expect(await perguntar('ger', `${DA_ANA.slice(0, 3)}.${DA_ANA.slice(3, 6)}.${DA_ANA.slice(6, 9)}-${DA_ANA.slice(9)}`)).toEqual({ repetido: true });
     for (const cpf of ['11111111111', '123', '', 5]) await falha(perguntar('ger', cpf), 'invalid-argument');
+  });
+  describe('limite por dia', () => {
+    const consultas = (uid: string) => db.doc(`orgs/E/consultasCpf/${uid}`);
+    const hoje = hojeNoFuso(ctx('gt').agora);
+    it('conta uma por pergunta respondida, e guarda só o dia e quantas', async () => {
+      await perguntar('gt', DO_BRUNO);
+      await perguntar('gt', LIVRE);
+      await falha(perguntar('gt', '123'), 'invalid-argument');
+      await falha(perguntar('gt', DO_BRUNO, 'bruno'), 'permission-denied');
+      await falha(perguntar('sup', LIVRE), 'permission-denied');
+      expect((await consultas('gt').get()).data()).toEqual({ dia: hoje, quantos: 2 });
+      expect((await consultas('sup').get()).exists).toBe(false);
+    });
+    it('a de número 100 responde; a seguinte é recusada, com CPF repetido ou livre, e não atrapalha outra pessoa', async () => {
+      await consultas('gt').set({ dia: hoje, quantos: CONSULTAS_DE_CPF_POR_DIA - 1 });
+      expect(await perguntar('gt', DO_BRUNO)).toEqual({ repetido: true });
+      for (const cpf of [DO_BRUNO, LIVRE]) await falha(perguntar('gt', cpf), 'resource-exhausted', 'Você já conferiu 100 CPFs hoje. Tente de novo amanhã.');
+      expect((await consultas('gt').get()).data()).toEqual({ dia: hoje, quantos: CONSULTAS_DE_CPF_POR_DIA });
+      expect(await perguntar('ger', LIVRE)).toEqual({ repetido: false });
+    });
+    it('no dia seguinte, a conta recomeça', async () => {
+      await consultas('gt').set({ dia: '2020-01-01', quantos: CONSULTAS_DE_CPF_POR_DIA });
+      expect(await perguntar('gt', LIVRE)).toEqual({ repetido: false });
+      expect((await consultas('gt').get()).data()).toEqual({ dia: hoje, quantos: 1 });
+    });
+    it('perguntas ao mesmo tempo não passam do limite', async () => {
+      await consultas('gt').set({ dia: hoje, quantos: CONSULTAS_DE_CPF_POR_DIA - 2 });
+      const r = await Promise.allSettled(Array.from({ length: 5 }, () => perguntar('gt', LIVRE)));
+      expect(r.filter(x => x.status === 'fulfilled')).toHaveLength(2);
+      expect((await consultas('gt').get()).data()).toEqual({ dia: hoje, quantos: CONSULTAS_DE_CPF_POR_DIA });
+    });
   });
   it('supervisor, leitura, gerente de outra loja e quem não é da empresa não perguntam', async () => {
     for (const uid of ['sup', 'leit', 'ger2', 'ninguem']) await falha(perguntar(uid, DA_ANA), 'permission-denied');

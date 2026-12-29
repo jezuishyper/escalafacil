@@ -82,6 +82,12 @@ describe('Gerente de turno', () => {
     expect(d.perguntas).toHaveLength(1);
     expect(d.salvou[0]?.[4]).toEqual({ cpf: DA_ANA, telefone: '81900000001' });
   });
+  it('passou do limite de consultas do dia: mostra o motivo e não grava', async () => {
+    d.conferir = () => Promise.reject(Object.assign(new Error('Você já conferiu 100 CPFs hoje. Tente de novo amanhã.'), { code: 'functions/resource-exhausted' }));
+    abrir(['t1']); editar('ana'); mudarCpf(NOVO); salvar();
+    await vi.waitFor(() => { expect(alerta()).toBe('Não deu para conferir se o CPF já está na loja. Você já conferiu 100 CPFs hoje. Tente de novo amanhã.'); });
+    expect(d.salvou).toEqual([]);
+  });
   it('o CPF e o celular ainda não chegaram: não abre o cadastro (salvar apagaria os dois) e pede de novo', () => {
     d.porPessoa = {};
     abrir(['t1']); editar('ana');

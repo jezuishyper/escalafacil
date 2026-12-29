@@ -1,0 +1,34 @@
+ESCALAFÁCIL - TESTE DE DONO DA etapa-7.10 NO PROD: O QUE OS REGISTROS MOSTRAM
+Data: 29/12/2026, 03:42 a 03:44 (horários lidos do relógio, em Brasília). Só leitura no prod e só contagens.
+
+1. PEDIDO
+O Jezuis informou que o teste de dono com CPF e celular (6 passos) passou. Conferi nos registros do prod.
+
+2. O QUE APARECE, das 03:34 às 03:42
+- Uso normal da outra empresa: 2 documentos criados (1 colaborador e 1 linha de semana) e gravações em cadastros, linhas e resumos.
+- Essa loja foi de 44 para 45 pessoas, com 43 ativas (antes, 44). As funções do servidor responderam 200.
+- 0 erros nos registros. Nenhuma recusa das regras do banco até as 03:40.
+- Santana: 0 mudanças.
+
+3. O QUE NÃO APARECE
+- Nenhuma chamada à conferirCpf feita pelo app. As duas que existem, às 03:34 e 03:35, são da minha conferência. Salvar um CPF novo
+  chama essa função sempre.
+- Nenhum documento de CPF e celular criado, e nenhuma exclusão no banco. O passo 1 cria um e o passo 6 apaga.
+- Às 03:42 ninguém no prod tinha CPF nem celular.
+Então a parte do CPF e celular não chegou ao prod. Os contadores podem atrasar alguns minutos, mas a leitura direta do banco e o
+registro das chamadas dizem o mesmo.
+
+4. NÃO É DEFEITO DE ACESSO
+Abri o site do prod sem login e chamei a conferirCpf pelo navegador: chegou ao servidor, que recusou por falta de login (401), como
+deve. Nada foi gravado.
+
+5. SITUAÇÃO
+- Salvar na versão nova funciona, e nada deu erro.
+- CPF e celular na C2, com login, no dev ou no prod: sem confirmação. Passaram nos testes automáticos e no app local.
+- Hoje não há risco de perder dado: ninguém no prod tem CPF ou celular.
+
+6. ARQUIVOS MUDADOS
+docs/estado-atual.md e este resumo. Nenhum código, nenhuma publicação, nenhuma gravação no prod.
+
+7. DECISÕES TOMADAS SEM PERGUNTAR
+- Registrar o teste como não confirmado, em vez de aprovado.

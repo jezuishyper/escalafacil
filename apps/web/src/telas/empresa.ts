@@ -37,9 +37,11 @@ export function telaEmpresa(): Tela {
         <p class="muted">A loja nova começa em teste, com horário e turnos padrão: ajuste em Loja.</p>
         <div class="row"><button type="submit" class="btn main" ${se(n.enviando, 'disabled')}>${n.enviando ? 'Criando...' : 'Criar loja'}</button><button type="button" class="btn bare" data-acao="fechar-loja">Cancelar</button></div>
       </form>` : ''}
-      ${lojas.map(l => `<div class="line between"><div><b>${esc(l.nome)}</b><div class="muted">${esc(l.cidade)}/${esc(l.uf)}</div></div>
-        <div class="row"><span class="tag ${se(!['teste', 'ativa'].includes(l.assinatura.status), 'warn')}">${status[l.assinatura.status]}</span>
-        ${['teste', 'ativa'].includes(l.assinatura.status) ? `<button type="button" class="link" data-acao="renomear-loja" data-loja="${esc(l.id)}" aria-label="Renomear a loja ${esc(l.nome)}">Renomear</button>` : ''}</div></div>`).join('')}
+      <div class="linhas">${lojas.map(l => {
+        const funciona = ['teste', 'ativa'].includes(l.assinatura.status);
+        return `<div class="line loja-linha"><div><b>${esc(l.nome)}</b><div class="muted">${esc(l.cidade)}/${esc(l.uf)}${funciona ? ` · ${status[l.assinatura.status]}` : ''}</div></div>
+          ${funciona ? `<button type="button" class="link" data-acao="renomear-loja" data-loja="${esc(l.id)}" aria-label="Renomear a loja ${esc(l.nome)}">Renomear</button>` : `<span class="tag warn">${status[l.assinatura.status]}</span>`}</div>`;
+      }).join('')}</div>
     </section>`;
   }
 
@@ -73,6 +75,7 @@ export function telaEmpresa(): Tela {
   }
 
   return {
+    larga: true,
     desenhar() {
       if (estado.membro?.papel !== 'dono') return vazio('Só o dono vê esta parte', 'Aqui ficam as pessoas com acesso, as lojas e os grupos da empresa.');
       const e = estado.empresa;

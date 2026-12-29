@@ -366,7 +366,7 @@ export function telaEquipe(lojaId: string): Tela {
             <td class="c-turno">${esc(nomeTurno(c.turnoPadrao))}</td>
             <td class="c-zap">${zap}</td>
             ${veCpf() ? `<td class="c-cpf">${!ehDoMeuTurno(c, meus()) ? '<span class="muted">Outro turno</span>' : cpfDe(c.id) ? esc(formatarCpf(cpfDe(c.id))) : '<span class="muted">—</span>'}</td>` : ''}
-            <td class="c-acoes"><div class="row" style="justify-content:flex-end">${podeMexer(c) && c.ativo ? `<button type="button" class="btn" data-acao="ferias" data-id="${esc(c.id)}" aria-label="Marcar férias de ${esc(c.nome)}">Férias</button>` : ''}${podeMexer(c) ? `<button type="button" class="btn" data-acao="editar" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.nome)}">Editar</button>` : ''}</div></td>
+            <td class="c-acoes"><div class="row" style="justify-content:flex-end">${podeMexer(c) && c.ativo ? `<button type="button" class="btn bare" data-acao="ferias" data-id="${esc(c.id)}" aria-label="Marcar férias de ${esc(c.nome)}">Férias</button>` : ''}${podeMexer(c) ? `<button type="button" class="btn" data-acao="editar" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.nome)}">Editar</button>` : ''}</div></td>
           </tr>`;
           }).join('')}</tbody>`).join('')}
       </table></div>` : `<p class="text">Ninguém encontrado${termo ? ` para "${esc(s.busca)}"` : ''}.</p>`}`;
@@ -375,6 +375,7 @@ export function telaEquipe(lojaId: string): Tela {
   const falhar = (e: unknown) => { s.erro = mensagemDeErro(e); redesenhar(); };
 
   return {
+    larga: true,
     desenhar() {
       if (s.erro) return falhou(s.erro);
       if (s.loja === null) return falhou('Loja não encontrada ou sem acesso.');

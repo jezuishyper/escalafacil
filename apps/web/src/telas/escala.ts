@@ -842,7 +842,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   function cabecalho(c: Calculo | null): string {
     const sem = s.semana?.semana;
     const status = sem?.status === 'publicada' ? `<span class="tag">Publicada · versão ${sem.versao}</span>`
-      : sem ? `<span class="tag warn">Rascunho${sem.versao > 1 ? ` · versão ${sem.versao}` : ''}</span>` : '';
+      : sem ? `<span class="tag neutro">Rascunho${sem.versao > 1 ? ` · versão ${sem.versao}` : ''}</span>` : '';
     const ocupado = se(s.ocupado, 'disabled');
     const turno = turnoParaMontar();
     const doTurno = c && turno ? pedidoDoTurno(c.entrada, turno.id).gravar : [];

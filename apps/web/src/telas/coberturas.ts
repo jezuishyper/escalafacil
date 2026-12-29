@@ -181,7 +181,7 @@ export function telaCoberturas(): Tela {
         <ul class="lista-cob">${doDia.map(c => {
           const turno = c.turno ?? s.configs.get(c.lojaDestino)?.turnos.find(x => x.id === c.turnoId);
           const acoes = [
-            responde(c) ? `<button type="button" class="btn main" data-acao="aprovar" data-id="${esc(c.id)}">Aprovar</button>
+            responde(c) ? `<button type="button" class="btn suave" data-acao="aprovar" data-id="${esc(c.id)}">Aprovar</button>
               <button type="button" class="btn bare" data-acao="recusar" data-id="${esc(c.id)}">Recusar</button>` : '',
             lojaDoEnvio(c) ? `<button type="button" class="btn zap" data-acao="enviar-aviso" data-id="${esc(c.id)}" title="${ROTULO_DO_AVISO[c.status]} pelo WhatsApp" aria-label="${ROTULO_DO_AVISO[c.status]} de ${esc(nomePessoa(c))} pelo WhatsApp">${ICONE.enviar}<span>${ROTULO_DO_AVISO[c.status]}</span></button>` : '',
             cancela(c) ? `<button type="button" class="btn bare" data-acao="cancelar" data-id="${esc(c.id)}">${c.status === 'aprovada' ? 'Cancelar' : 'Cancelar o pedido'}</button>` : '',
@@ -198,6 +198,7 @@ export function telaCoberturas(): Tela {
   }
 
   return {
+    larga: true,
     desenhar() {
       if (estado.empresa?.modoEquipe !== 'compartilhada') {
         return vazio('Coberturas entre lojas estão desligadas', 'Elas existem no modo de equipe compartilhada, que o dono liga em Empresa.');
@@ -205,8 +206,8 @@ export function telaCoberturas(): Tela {
       if (s.erro) return falhou(s.erro);
       const lista = s.lista;
       return `
-        <h1>Coberturas</h1>
-        <p class="muted">Alguém de outra loja do grupo cobre um turno aqui. As horas contam para a pessoa nas duas lojas.</p>
+        <div><h1>Coberturas</h1>
+          <p class="muted">Alguém de outra loja do grupo cobre um turno aqui. As horas contam para a pessoa nas duas lojas.</p></div>
         ${formulario()}
         <section class="card pad stack" aria-labelledby="cLista">
           <h2 id="cLista">De hoje em diante</h2>

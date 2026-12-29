@@ -272,7 +272,7 @@ export function telaLoja(lojaId: string): Tela {
       </div>
       <div class="lines">${c.turnos.map((t, i) => {
         const alertas = pacote ? conferirTurno(t, pacote) : [];
-        return `<div class="stack" style="gap:6px">
+        return `<div class="turno-caixa">
           <div class="ln shift">
             <label class="field"><span>Nome</span><input id="tn${i}" class="in" value="${esc(t.nome)}" maxlength="30" data-mudar="turno" data-i="${i}" data-campo="nome" ${ro()}/></label>
             <label class="field codigo"><span>Código</span><input id="tc${i}" class="in" value="${esc(t.codigo)}" maxlength="3" autocapitalize="characters" autocomplete="off" spellcheck="false" data-mudar="turno" data-i="${i}" data-campo="codigo" ${ro()}/></label>
@@ -378,6 +378,7 @@ export function telaLoja(lojaId: string): Tela {
   const mexer = (f: (c: ConfigLoja) => void) => { if (s.rascunho && pode()) { f(s.rascunho); s.problemas = []; redesenhar(); } };
 
   return {
+    larga: true,
     desenhar() {
       if (s.erro) return falhou(s.erro);
       if (s.loja === null) return falhou('Loja não encontrada ou sem acesso.');
@@ -388,12 +389,12 @@ export function telaLoja(lojaId: string): Tela {
       return `
         <div class="between">
           <div><h1>${esc(l.nome)}</h1><p class="muted">${esc(l.cidade)}/${esc(l.uf)} · ${l.segmento === 'comercio' ? 'Comércio' : 'Serviços'}${l.cnpj ? ` · CNPJ ${esc(l.cnpj)}` : ''}</p></div>
-          <span class="tag ${se(!lojaGravavel(l), 'warn')}">${{ teste: 'Em teste', ativa: 'Assinatura ativa', suspensa: 'Assinatura suspensa', cancelada: 'Assinatura cancelada' }[l.assinatura.status]}</span>
+          <div class="row"><span class="tag ${se(!lojaGravavel(l), 'warn')}">${{ teste: 'Em teste', ativa: 'Assinatura ativa', suspensa: 'Assinatura suspensa', cancelada: 'Assinatura cancelada' }[l.assinatura.status]}</span>
+            ${pode() && !s.imp ? '<button type="button" class="btn" data-acao="importar-config">Importar configuração</button>' : ''}</div>
         </div>
         ${!lojaGravavel(l) ? '<div class="alert" role="status">Com a assinatura fora do ar, a configuração fica só para consulta.</div>' : ''}
         ${estado.membro?.papel !== 'dono' ? '<p class="muted">Você vê a configuração para consulta. Quem muda é o dono da empresa.</p>' : ''}
         ${s.mudouFora && sujo() ? '<div class="alert" role="status">Outra pessoa salvou a configuração enquanto você editava. Se você salvar, a sua versão fica valendo.</div>' : ''}
-        ${pode() && !s.imp ? '<div class="row"><button type="button" class="btn" data-acao="importar-config">Importar configuração</button></div>' : ''}
         ${s.imp ? painelImportacao(s.imp) : ''}
         ${s.problemas.length ? `<div class="alert" role="alert"><b>Antes de salvar:</b><br>${s.problemas.map(esc).join('<br>')}</div>` : ''}
         ${s.imp ? '' : `${horario(c)}${turnos(c)}${setores(c)}${datasEspeciais(c)}${feriados(c)}${regras(c)}`}

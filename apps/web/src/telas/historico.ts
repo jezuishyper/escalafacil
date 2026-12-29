@@ -83,6 +83,7 @@ export function telaHistorico(): Tela {
   }
 
   return {
+    larga: true,
     desenhar() {
       const opcoes = [...(dono ? [{ id: '', nome: 'Todas as lojas' }] : []), ...lojas];
       return `

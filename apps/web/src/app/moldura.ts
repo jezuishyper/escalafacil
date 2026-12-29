@@ -56,7 +56,7 @@ function molduraAdmin(tela: Tela): string {
         ${ITENS_ADMIN.map(i => `<a class="navlink" href="#/admin${i.parte ? `/${i.parte}` : ''}" ${i.parte === atual ? 'aria-current="page"' : ''}>${i.icone}${esc(i.rotulo)}</a>`).join('')}
       </nav>` : ''}
       <details class="conta">
-        <summary aria-label="Sua conta"><span aria-hidden="true">${esc(iniciais(nome))}</span></summary>
+        <summary aria-label="${esc(iniciais(nome))}, sua conta"><span aria-hidden="true">${esc(iniciais(nome))}</span></summary>
         <div class="folha">
           <p><b>${esc(nome)}</b><small>Admin da plataforma</small></p>
           <a href="#/admin/seguranca">Segurança e códigos</a>
@@ -104,7 +104,7 @@ export function moldura(tela: Tela): string {
         </details>` : ''}
       </nav>
       <details class="conta">
-        <summary aria-label="Sua conta"><span aria-hidden="true">${esc(iniciais(nome))}</span></summary>
+        <summary aria-label="${esc(iniciais(nome))}, sua conta"><span aria-hidden="true">${esc(iniciais(nome))}</span></summary>
         <div class="folha">
           <p><b>${esc(nome)}</b><small>${esc(estado.empresa?.nome ?? '')}</small></p>
           ${varias ? '<a href="#/empresas">Trocar de empresa</a>' : ''}

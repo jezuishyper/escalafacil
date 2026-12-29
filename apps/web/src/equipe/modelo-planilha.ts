@@ -73,7 +73,7 @@ const COMO_PREENCHER: string[][] = [
   ['Coluna', 'Precisa?', 'Como preencher'],
   ['Nome', 'Sim', 'Nome completo da pessoa.'],
   ['Função', 'Sim', 'O cargo (ex.: Operador de caixa). Ajuda a reconhecer a pessoa quando não há CPF.'],
-  ['Setor', 'Sim*', 'Escolha na lista: vem dos setores da aba Loja. Se a loja tiver um setor só, pode deixar em branco. *Folguista: é o setor preferido e pode ficar em branco.'],
+  ['Setor', 'Sim*', 'Escolha na lista: vem dos setores da aba Loja. *Pode ficar em branco: para quem já está cadastrado (fica com o setor que tem), se a loja tiver um setor só, e para o folguista (é o setor preferido).'],
   ['Turno', 'Não', 'Escolha o código na lista: vem dos turnos da aba Loja. Em branco: quem já está cadastrado fica com o turno que tem; pessoa nova só entra quando um turno só atende o setor dela (com mais de um, a linha é recusada).'],
   ['Sexo', 'Não', 'M ou F. Serve para a regra do domingo das mulheres (folga a cada 15 dias). Em branco, o sistema usa a regra que mais protege.'],
   ['Celular', 'Não', 'Com DDD. Serve para mandar a escala pelo WhatsApp. Só o dono e o gerente da loja veem.'],

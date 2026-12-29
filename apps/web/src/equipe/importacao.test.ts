@@ -461,7 +461,7 @@ describe('turnos só para alguns setores (Turno.setores)', () => {
     expect(r.linhas.map(l => [l.nome, l.turnoPadrao])).toEqual([['Zeca Lima', '']]);
   });
 
-  describe('pessoa já cadastrada: Turno e Tipo em branco ficam como estão', () => {
+  describe('pessoa já cadastrada: Setor, Turno e Tipo em branco ficam como estão', () => {
     const pessoa = (id: string, nome: string, mais: Partial<Existente['dados']> = {}, resto: Partial<Existente> = {}): Existente => ({
       id, dados: { nome, funcao: 'Açougueira', setor: 'ac', turnoPadrao: 't3', sexo: 'F', consentimentoWhatsApp: true, ativo: true, historicoLojas: [], ...mais }, ...resto });
     const ana = pessoa('a', 'Ana Souza', {}, { telefone: '81900000001' });
@@ -485,11 +485,40 @@ describe('turnos só para alguns setores (Turno.setores)', () => {
     it('folguista cadastrado com Tipo, Turno e Setor em branco: atualiza sem erro e continua folguista', () => {
       const r = previa([['Zeca Lima', 'Açougueira', '', '', '', '81900000009']], cfg(true), [zeca], ['Nome', 'Função', 'Setor', 'Turno', 'Tipo', 'Celular']);
       expect(r.erros).toEqual([]);
-      expect(r.plano[0]).toMatchObject({ tipo: 'atualizar', mudancas: ['telefone'], fica: ['turno: fica como está (sem turno)', 'tipo: fica como está (folguista)'] });
+      expect(r.plano[0]).toMatchObject({ tipo: 'atualizar', mudancas: ['telefone'], fica: ['setor: fica como está (sem setor)', 'turno: fica como está (sem turno)', 'tipo: fica como está (folguista)'] });
       expect(gravar(r, [zeca]).gravacoes[0]?.dados).toEqual(zeca.dados);
       // Com setor e turno preferidos: também ficam.
       const lia = pessoa('l', 'Lia Reis', { tipo: 'folguista', setor: 'cx', turnoPadrao: 't1' });
       expect(previa([['Lia Reis', 'Açougueira', '', '']], cfg(true), [lia]).plano[0]).toMatchObject({ tipo: 'igual', linha: { setor: 'cx', turnoPadrao: 't1' } });
+    });
+    it('fixo com Setor, Turno e Tipo em branco: atualiza só o celular', () => {
+      const r = previa([['Ana Souza', 'Açougueira', '', '', '', '81900000009']], cfg(true), [ana], ['Nome', 'Função', 'Setor', 'Turno', 'Tipo', 'Celular']);
+      expect(r.erros).toEqual([]);
+      expect(r.plano[0]).toMatchObject({ tipo: 'atualizar', id: 'a', mudancas: ['telefone'], fica: ['setor: fica como está (Açougue)', 'turno: fica como está (Turno t3)', 'tipo: fica como está (fixa)'] });
+      expect(gravar(r, [ana]).gravacoes).toEqual([{ id: 'a', telefone: '81900000009', dados: ana.dados }]);
+    });
+    it('planilha só com Nome, Função e Celular: atualiza fixos e folguistas; recusa só os novos', () => {
+      const banco = [ana, zeca, pessoa('b', 'Bruno Lima', { setor: 'cx', turnoPadrao: 't1' })];
+      const novo = ['Nina Nova', 'Açougueira', '81900000014'];
+      const linhas = [['Ana Souza', 'Açougueira', '81900000011'], ['Zeca Lima', 'Açougueira', '81900000012'], ['Bruno Lima', 'Açougueira', '81900000013'], novo];
+      const r = previa(linhas, cfg(true), banco, ['Nome', 'Função', 'Celular']);
+      expect(r.erros).toEqual([{ linha: 5, mensagem: 'Falta o setor. (Só o folguista pode ficar sem setor: escreva Folguista na coluna Tipo.)' }]);
+      expect(gravar(r, banco).gravacoes).toEqual(banco.map((e, i) => ({ id: e.id, telefone: `8190000001${i + 1}`, dados: e.dados })));
+      // Loja com um setor só: a pessoa nova já tem setor, mas ele tem mais de um turno.
+      const c = cfg(false);
+      const umSetor = { ...c, setores: c.setores.slice(1) };
+      expect(previa([novo], umSetor, banco, ['Nome', 'Função', 'Celular']).erros).toEqual([{ linha: 2, mensagem: MAIS_DE_UM }]);
+    });
+    it('setor em branco e turno escrito que não atende o setor que fica: grava, com o aviso', () => {
+      const r = previa([['Ana Souza', 'Açougueira', '', 'T1']], cfg(true), [ana]);
+      expect(r.erros).toEqual([]);
+      expect(r.plano[0]).toMatchObject({ mudancas: ['turno'], linha: { setor: 'ac', turnoPadrao: 't1', aviso: 'O turno Turno t1 (T1) não atende o setor Açougue. Turnos do setor: Turno t2 (T2), Turno t3 (T3).' } });
+    });
+    it('setor que a loja não tem mais: fica como está, e a prévia avisa', () => {
+      const velha = pessoa('v', 'Vera Dias', { setor: 'antigo' });
+      const r = previa([['Vera Dias', 'Açougueira', '', 'T1']], cfg(true), [velha]);
+      expect(r.plano[0]).toMatchObject({ linha: { setor: 'antigo' }, fica: ['setor: fica como está (um setor que a loja não tem mais)', 'tipo: fica como está (fixa)'] });
+      expect(r.linhas[0]).not.toHaveProperty('aviso');
     });
     it('turno que a loja arquivou: fica como está, e a prévia avisa que a loja não tem mais', () => {
       const velha = pessoa('v', 'Vera Dias', { turnoPadrao: 'antigo' });

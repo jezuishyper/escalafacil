@@ -228,7 +228,7 @@ export function telaEquipe(lojaId: string): Tela {
         <p class="text">Uma linha por pessoa, com títulos na primeira linha: <b>Nome</b> e <b>Função</b> (obrigatórios), <b>Setor</b>, <b>Turno</b>, <b>Sexo</b>, <b>Telefone</b> e <b>CPF</b>.
           Nada é gravado antes de você ver a prévia.</p>
         <p class="text">O modelo é uma planilha só, com as abas <b>Loja</b> (horário, turnos e setores, já com os desta loja), <b>Equipe</b> (setor e turno em listas) e <b>Como preencher</b>. A aba Loja é importada na tela Loja, em "Importar configuração".</p>
-        <p class="text">Quem já está cadastrado é reconhecido pelo CPF, ou por nome e função quando não há CPF. Importar a mesma planilha de novo não duplica ninguém. Turno ou Tipo em branco: quem já está cadastrado fica como está.</p>
+        <p class="text">Quem já está cadastrado é reconhecido pelo CPF, ou por nome e função quando não há CPF. Importar a mesma planilha de novo não duplica ninguém. Setor, Turno ou Tipo em branco: quem já está cadastrado fica como está.</p>
         <div class="row">
           <label class="btn main" for="arquivo">${imp.etapa === 'lendo' ? 'Lendo...' : 'Escolher arquivo (CSV ou XLSX)'}</label>
           <input id="arquivo" type="file" class="sr" accept=".csv,.xlsx,.xls,.ods,text/csv" data-mudar="arquivo" ${se(imp.etapa === 'lendo', 'disabled')}/>
@@ -247,7 +247,7 @@ export function telaEquipe(lojaId: string): Tela {
     });
     const avisos = prontas.map(p => p.linha).filter(l => l.aviso);
     const ficam = (campo: string) => prontas.filter(p => p.fica.some(f => f.startsWith(campo))).length;
-    const emBranco = ([['turno', ficam('turno:')], ['tipo', ficam('tipo:')]] as const).filter(([, n]) => n).map(([c, n]) => `${c} de ${n} ${n === 1 ? 'pessoa' : 'pessoas'}`);
+    const emBranco = ([['setor', ficam('setor:')], ['turno', ficam('turno:')], ['tipo', ficam('tipo:')]] as const).filter(([, n]) => n).map(([c, n]) => `${c} de ${n} ${n === 1 ? 'pessoa' : 'pessoas'}`);
     const faltam = duvidas.filter(d => !imp.escolhas[d.linha.linha]).length;
     const { gravacoes } = gravacoesDaImportacao(imp.plano, imp.existentes, imp.escolhas);
     const resumo = [
@@ -265,7 +265,7 @@ export function telaEquipe(lojaId: string): Tela {
         <table class="people"><thead><tr><th scope="col" style="width:80px">Linha</th><th scope="col">O que corrigir</th></tr></thead>
         <tbody>${imp.erros.map(e => `<tr><td>${e.linha}</td><td>${esc(e.mensagem)}</td></tr>`).join('')}</tbody></table>
         <p class="muted">Corrija na planilha e importe de novo: quem já entrou não duplica.</p></details>` : ''}
-      ${emBranco.length ? `<p class="text"><b>Em branco na planilha, fica como está no cadastro:</b> ${emBranco.join(' e ')}.</p>` : ''}
+      ${emBranco.length ? `<p class="text"><b>Em branco na planilha, fica como está no cadastro:</b> ${emBranco.join(', ').replace(/, ([^,]*)$/, ' e $1')}.</p>` : ''}
       ${avisos.length ? `<div class="alert" role="status"><b>Confira antes de gravar (não impede):</b><ul>${avisos.map(l => `<li>Linha ${l.linha}: ${esc(l.nome)}. ${esc(l.aviso ?? '')}</li>`).join('')}</ul></div>` : ''}
       ${duvidas.map(d => `
         <fieldset class="option stack" style="gap:8px">

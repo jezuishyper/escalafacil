@@ -198,14 +198,13 @@ export type Pronta = { linha: LinhaLida; fica: string[] };
 export type Resposta = Pronta | { problema: string };
 
 /**
- * Setor, turno e tipo em branco. Pessoa JÁ cadastrada (`antes`): turno e tipo ficam como estão; o setor
- * também, para o folguista (ele pode não ter). Pessoa NOVA (ou sem turno no cadastro), como na tela da
- * Equipe: com um turno só para o setor, é ele; com mais de um ou nenhum, a linha é recusada (nunca o
+ * Setor, turno e tipo em branco. Pessoa JÁ cadastrada (`antes`): os três ficam como estão. Pessoa NOVA
+ * (ou sem setor ou turno no cadastro): precisa do setor, e o turno segue a tela da Equipe: com um turno só para o setor, é ele; com mais de um ou nenhum, a linha é recusada (nunca o
  * primeiro da lista em silêncio).
  */
 function completar(l: LinhaLida, config: ConfigDaImportacao, antes?: Colaborador): Resposta {
   const folguista = (l.tipo ?? antes?.tipo) === 'folguista';
-  const setor = l.setor || (folguista ? antes?.setor ?? '' : config.setores.length === 1 ? config.setores[0]?.id ?? '' : '');
+  const setor = l.setor || antes?.setor || (!folguista && config.setores.length === 1 ? config.setores[0]?.id ?? '' : '');
   if (!setor && !folguista) return { problema: 'Falta o setor. (Só o folguista pode ficar sem setor: escreva Folguista na coluna Tipo.)' };
   const doSetor = turnosDoSetor(config.turnos, setor);
   let turnoPadrao = l.turnoPadrao || antes?.turnoPadrao || '';
@@ -214,10 +213,12 @@ function completar(l: LinhaLida, config: ConfigDaImportacao, antes?: Colaborador
     turnoPadrao = doSetor[0]?.id ?? '';
   }
   const turno = config.turnos.find(t => t.id === turnoPadrao);
+  const nomeDoSetor = config.setores.find(x => x.id === setor)?.nome;
   // Aviso só do que a planilha mexe (turno escrito ou setor trocado); o resto a tela Equipe já mostra no alto.
-  const avisa = turno && setor && !doSetor.includes(turno) && (l.turnoPadrao || setor !== antes?.setor);
-  const aviso = avisa ? `O turno ${nomeECodigo(turno)} não atende o setor ${config.setores.find(x => x.id === setor)?.nome ?? ''}.${doSetor.length ? ` Turnos do setor: ${doSetor.map(nomeECodigo).join(', ')}.` : ''}` : '';
+  const avisa = turno && nomeDoSetor !== undefined && !doSetor.includes(turno) && (l.turnoPadrao || setor !== antes?.setor);
+  const aviso = avisa ? `O turno ${nomeECodigo(turno)} não atende o setor ${nomeDoSetor}.${doSetor.length ? ` Turnos do setor: ${doSetor.map(nomeECodigo).join(', ')}.` : ''}` : '';
   const fica: string[] = [];
+  if (antes && !l.setor && setor === antes.setor) fica.push(`setor: fica como está (${nomeDoSetor ?? (setor ? 'um setor que a loja não tem mais' : 'sem setor')})`);
   if (antes && !l.turnoPadrao && turnoPadrao === antes.turnoPadrao) fica.push(`turno: fica como está (${turno ? turno.nome : turnoPadrao ? 'um turno que a loja não tem mais' : 'sem turno'})`);
   if (antes && !l.tipo) fica.push(`tipo: fica como está (${folguista ? 'folguista' : 'fixa'})`);
   return { linha: { ...l, setor, turnoPadrao, ...(aviso ? { aviso } : {}) }, fica };

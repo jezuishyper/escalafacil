@@ -248,3 +248,39 @@ describe('Campos novos depois de 18/12 com as regras do #19: o banco aceita o qu
     }));
   });
 });
+
+// Os campos que entraram na main desde 21/12 (#54 a #61). O git diff de packages/tipos mostra um campo novo (turno.setores);
+// os outros dois já existiam nos tipos e passaram a ser usados pela tela.
+describe('Campos em uso desde 21/12 com as regras do #19: o banco aceita o que o app grava', () => {
+  const dias = Array.from({ length: 7 }, (_, dia) => ({ dia, aberto: true, inicio: '07:00', fim: '22:00' }));
+  const base = { dias, turnos: [], modo: 'turnos', setores: [], feriados: [], turnosArquivados: [], pacoteRegras: '2026-12', anteciparFase40h: false, historico: [] };
+  const turno = { id: 'sh_m', nome: 'Manhã', codigo: 'T1', inicio: '07:00', fim: '15:20', pausaMin: 60 };
+
+  it('domingos seguidos antes do sistema (#58): a quantidade e a segunda-feira passam; quantidade fora do formato ou dia que não é segunda, não', async () => {
+    const ref = doc(db('ger1'), L('loja1', '/colaboradores/d1'));
+    for (const domingosSeguidosAntes of [1, 2, 4]) await assertSucceeds(setDoc(ref, { ...colaborador, tipo: 'fixa', domingosSeguidosAntes, semanaDoHistorico: '2026-12-28' }));
+    // "O último antes da primeira escala": quantidade sem a semana.
+    await assertSucceeds(setDoc(ref, { ...colaborador, tipo: 'fixa', domingosSeguidosAntes: 1 }));
+    // Junto com os dias seguidos, que já estavam no cadastro, e voltando a "nenhum" (os campos saem).
+    await assertSucceeds(setDoc(ref, { ...colaborador, tipo: 'fixa', domingosSeguidosAntes: 1, diasSeguidosAntes: 3, semanaDoHistorico: '2026-12-28' }));
+    await assertSucceeds(setDoc(ref, { ...colaborador, tipo: 'fixa' }));
+    for (const errado of [{ domingosSeguidosAntes: '1' }, { domingosSeguidosAntes: -1 }, { domingosSeguidosAntes: 61 }, { domingosSeguidosAntes: 1, semanaDoHistorico: '2026-12-29' }]) {
+      await assertFails(setDoc(ref, { ...colaborador, tipo: 'fixa', ...errado }));
+    }
+  });
+  it('setores do turno (#59): passa no turno, no turno arquivado e no histórico, junto com a hora da pausa', async () => {
+    await semRegras(d => setDoc(doc(d, L('loja1', '/config/atual')), base));
+    const comSetores = { ...turno, pausaInicio: '11:00', setores: ['sec_1', 'sec_2'] };
+    for (const uid of ['dono_a', 'sup_a']) {
+      const ref = doc(db(uid), L('loja1', '/config/atual'));
+      await assertSucceeds(setDoc(ref, { ...base, turnos: [comSetores, { ...turno, id: 'sh_t' }], turnosArquivados: [{ ...comSetores, id: 'sh_x' }], historico: [{ ate: '2026-12-27', dias, turnos: [comSetores], modo: 'turnos' }] }));
+    }
+    await assertFails(setDoc(doc(db('ger1'), L('loja1', '/config/atual')), { ...base, turnos: [comSetores] }));
+  });
+  it('turno na cobertura (#61): quem é das lojas do pedido lê o turno; pelo navegador ninguém grava nem troca', async () => {
+    await semRegras(d => updateDoc(doc(d, 'orgs/A/coberturas/c1'), { status: 'aprovada', dia: '2026-12-19', turnoId: 'sh_m', setor: 'sec_1', turno: { nome: 'Manhã', inicio: '07:00', fim: '15:20', pausaMin: 60 } }));
+    const lidas = await assertSucceeds(getDocs(query(collection(db('ger2'), 'orgs/A/coberturas'), where('lojaDestino', '==', 'loja2'))));
+    expect(lidas.docs.map(d => d.data().turnoId)).toEqual(['sh_m']);
+    for (const uid of ['dono_a', 'sup_a', 'ger1', 'ger2']) await assertFails(updateDoc(doc(db(uid), 'orgs/A/coberturas/c1'), { turnoId: 'sh_t' }));
+  });
+});

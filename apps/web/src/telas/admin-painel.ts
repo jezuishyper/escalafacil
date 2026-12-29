@@ -67,18 +67,18 @@ export function telaVisaoGeral(): Tela {
       const maior = Math.max(1, ...ORDEM.map(x => v.porStatus[x]));
       return `${topo}
         <div class="tiles" role="status">
-          <div class="tile"><p><b class="num">${v.empresas}</b>${v.empresas === 1 ? 'empresa' : 'empresas'}</p><small>${plural(v.lojas, 'loja', 'lojas')} no total</small></div>
-          <div class="tile"><p><b class="num">${v.pessoasAtivas}</b>${v.pessoasAtivas === 1 ? 'funcionário ativo' : 'funcionários ativos'}</p><small>somando todas as lojas</small></div>
-          <div class="tile"><p><b class="num">${esc(reais(v.receitaPrevista))}</b>por mês</p><small>receita prevista: ativas e atrasadas</small></div>
-          <div class="tile"><p><b class="num">${esc(reais(v.receitaEmTeste))}</b>em teste</p><small>se ${plural(emTeste, 'empresa em teste virar cliente', 'empresas em teste virarem clientes')}</small></div>
+          <div class="tile"><p>Empresas</p><b class="num">${v.empresas}</b><small>${plural(v.lojas, 'loja', 'lojas')} no total</small></div>
+          <div class="tile"><p>Funcionários ativos</p><b class="num">${v.pessoasAtivas}</b><small>somando todas as lojas</small></div>
+          <div class="tile"><p>Receita prevista por mês</p><b class="num">${esc(reais(v.receitaPrevista))}</b><small>empresas ativas e atrasadas</small></div>
+          <div class="tile"><p>Receita em teste por mês</p><b class="num">${esc(reais(v.receitaEmTeste))}</b><small>se ${plural(emTeste, 'empresa em teste virar cliente', 'empresas em teste virarem clientes')}</small></div>
         </div>
         ${v.testeVencido ? `<div class="alert" role="status">${v.testeVencido === 1 ? '1 empresa está' : `${v.testeVencido} empresas estão`} com o teste vencido e continua${v.testeVencido === 1 ? '' : 'm'} funcionando. Na ficha, estenda o teste, mude o plano ou suspenda.</div>` : ''}
         <section class="card pad stack" aria-labelledby="porStatus">
           <div class="between"><h2 id="porStatus">Empresas por situação</h2><a class="link" href="#/admin/empresas">Ver todas</a></div>
           <ul class="por-status">${ORDEM.map(x => `<li><a href="#/admin/empresas" data-acao="filtrar-status" data-status="${x}">
-            ${etiqueta(x)}<span class="meter" aria-hidden="true"><i style="width:${Math.round(v.porStatus[x] / maior * 100)}%"></i></span>
+            <span class="sit ${STATUS[x].cor}">${STATUS[x].rotulo}</span><span class="meter" aria-hidden="true"><i style="width:${Math.round(v.porStatus[x] / maior * 100)}%"></i></span>
             <b>${v.porStatus[x]}</b></a></li>`).join('')}</ul>
-          <p class="muted">Preços pela tabela em <code>functions/src/precos.json</code>, com os descontos em vigor. Isentas, suspensas e canceladas não entram na receita.</p>
+          <p class="muted">Receita pela tabela de preços, com os descontos em vigor. Isentas, suspensas e canceladas não entram na receita.</p>
         </section>`;
     },
     ligar() {
@@ -133,7 +133,8 @@ export function telaEmpresasAdmin(): Tela {
             <button type="button" class="chip" aria-pressed="${!f.status}" data-acao="status" data-status="">Todas <small>${todas.length}</small></button>
             ${ORDEM.filter(x => conta(x)).map(x => `<button type="button" class="chip" aria-pressed="${f.status === x}" data-acao="status" data-status="${x}">${STATUS[x].rotulo} <small>${conta(x)}</small></button>`).join('')}
           </div>
-          ${lista.length ? `<ul class="card adm-lista" aria-label="Empresas">${lista.map(linha).join('')}</ul>`
+          ${lista.length ? `<div class="card adm-lista"><div class="adm-linha adm-cab" aria-hidden="true"><span>Empresa</span><span>Situação</span><span>Valor</span><span>Entrou em</span><span>Acesso do dono</span></div>
+            <ul aria-label="Empresas">${lista.map(linha).join('')}</ul></div>`
             : `<p class="muted" role="status">Nenhuma empresa ${f.busca ? `com "${esc(f.busca)}" no nome` : ''}${f.status ? ` ${STATUS[f.status].rotulo.toLowerCase()}` : ''}.</p>`}
         </div>`;
     },
@@ -176,9 +177,9 @@ export function telaFichaAdmin(org: string): Tela {
         <thead><tr><th scope="col">Semana</th><th scope="col">Escalas publicadas</th><th scope="col">Bloqueios por lei</th><th scope="col">PDFs enviados</th></tr></thead>
         <tbody>${[...f.uso].reverse().map(u => `<tr>
           <th scope="row">${esc(diaMes(u.semana))} a ${esc(diaMes(somarDias(u.semana, 6)))}</th>
-          <td><span class="uso-pub"><span class="meter" aria-hidden="true"><i style="width:${Math.round(u.publicadas / lojas * 100)}%"></i></span>${u.publicadas} de ${f.lojas}</span></td>
-          <td>${u.bloqueios ? `<span class="tag warn">${u.bloqueios}</span>` : '0'}</td>
-          <td>${u.pdfsEnviados}</td></tr>`).join('')}</tbody>
+          <td data-rotulo="Publicadas"><span class="uso-pub"><span class="meter" aria-hidden="true"><i style="width:${Math.round(u.publicadas / lojas * 100)}%"></i></span>${u.publicadas} de ${f.lojas}</span></td>
+          <td data-rotulo="Bloqueios por lei">${u.bloqueios ? `<span class="tag warn">${u.bloqueios}</span>` : '0'}</td>
+          <td data-rotulo="PDFs enviados">${u.pdfsEnviados}</td></tr>`).join('')}</tbody>
       </table></div>
       <p class="muted">Publicadas: lojas com a escala da semana publicada. Bloqueios: problemas que impedem publicar, no resumo de cada semana. PDFs: envios feitos pelo app.</p>
     </section>`;
@@ -223,7 +224,7 @@ export function telaFichaAdmin(org: string): Tela {
 
   function lojasHtml(f: FichaDaEmpresa): string {
     return `<section class="card pad stack adm-lojas" aria-labelledby="fLojas">
-      <h2 id="fLojas">${plural(f.lojas, 'loja', 'lojas')}</h2>
+      <h2 id="fLojas">Lojas</h2>
       ${f.lojasDetalhe.map(l => `<div class="line adm-loja">
         <div><b>${esc(l.nome)}</b><div class="muted">${esc(l.cidade)}/${esc(l.uf)}</div></div>
         <span class="tag neutro">${esc(l.faixa)}</span>
@@ -292,9 +293,9 @@ export function telaFichaAdmin(org: string): Tela {
           ${etiqueta(f.status)}
         </div>
         <div class="tiles" role="status">
-          <div class="tile"><p><b class="num">${esc(reais(f.valor))}</b>${legendaDoValor(f.status)}</p><small>${esc(f.nomePlano)}${f.desconto?.emVigor ? ` · ${f.desconto.percentual}% de desconto` : ''}</small></div>
-          <div class="tile"><p><b class="num">${f.lojas}</b>${f.lojas === 1 ? 'loja' : 'lojas'}</p><small>${esc(f.lojasDetalhe.filter(l => l.status === 'suspensa' || l.status === 'cancelada').length ? 'só para consulta' : 'funcionando')}</small></div>
-          <div class="tile ${se(!f.ultimoAcessoDono, 'warn')}"><p><b class="num">${esc(acesso(f.ultimoAcessoDono))}</b></p><small>último acesso do dono</small></div>
+          <div class="tile"><p>Mensalidade <span class="muted">(${legendaDoValor(f.status)})</span></p><b class="num">${esc(reais(f.valor))}</b><small>${esc(f.nomePlano)}${f.desconto?.emVigor ? ` · ${f.desconto.percentual}% de desconto` : ''}</small></div>
+          <div class="tile"><p>Lojas</p><b class="num">${f.lojas}</b><small>${esc(f.lojasDetalhe.filter(l => l.status === 'suspensa' || l.status === 'cancelada').length ? 'só para consulta' : 'funcionando')}</small></div>
+          <div class="tile ${se(!f.ultimoAcessoDono, 'warn')}"><p>Último acesso do dono</p><b class="num">${esc(acesso(f.ultimoAcessoDono))}</b></div>
         </div>
         <div class="empresa-grade">
           <div class="stack">${lojasHtml(f)}${usoHtml(f)}${historicoHtml(f)}</div>
@@ -331,14 +332,14 @@ export function telaSaude(): Tela {
       const projeto = fb().auth.app.options.projectId ?? '';
       return `${topo}
         <div class="tiles" role="status">
-          <div class="tile ${se(dia, 'warn')}"><p><b class="num">${dia}</b>${dia === 1 ? 'erro' : 'erros'}</p><small>nas últimas 24 horas</small></div>
-          <div class="tile ${se(semana, 'warn')}"><p><b class="num">${semana}</b>${semana === 1 ? 'erro' : 'erros'}</p><small>nos últimos 7 dias</small></div>
+          <div class="tile ${se(dia, 'warn')}"><p>Erros nas últimas 24 horas</p><b class="num">${dia}</b></div>
+          <div class="tile ${se(semana, 'warn')}"><p>Erros nos últimos 7 dias</p><b class="num">${semana}</b></div>
         </div>
         <section class="card pad stack" aria-labelledby="sFuncoes">
           <h2 id="sFuncoes">Por função</h2>
           ${nomes.length ? `<div class="scroll"><table class="people">
             <thead><tr><th scope="col">Função</th><th scope="col">24 horas</th><th scope="col">7 dias</th></tr></thead>
-            <tbody>${nomes.map(n => `<tr><th scope="row"><code>${esc(n)}</code></th><td>${h.ultimas24h[n] ?? 0}</td><td>${h.ultimos7dias[n] ?? 0}</td></tr>`).join('')}</tbody>
+            <tbody>${nomes.map(n => `<tr><th scope="row"><code>${esc(n)}</code></th><td data-rotulo="24 horas">${h.ultimas24h[n] ?? 0}</td><td data-rotulo="7 dias">${h.ultimos7dias[n] ?? 0}</td></tr>`).join('')}</tbody>
           </table></div>` : `<p class="lc-ok">${ICONE.ok}Nenhuma função registrou erro nos últimos 7 dias.</p>`}
           ${projeto ? `<a class="link" href="https://console.cloud.google.com/errors?project=${encodeURIComponent(projeto)}" target="_blank" rel="noopener">Ver os detalhes no Google Cloud</a>` : ''}
         </section>`;

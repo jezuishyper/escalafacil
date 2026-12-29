@@ -8,6 +8,11 @@ Carrega ao abrir qualquer arquivo do app. Vite + TypeScript, sem framework; tela
 
 ## Visual e telas
 Manter a identidade do legado: cores `--pine #063729`, `--pine2 #0E4636`, `--lime #8EEB5B`, `--off #DDF8CB`, `--bg #F6F8F6`, `--line #DDE5E0`, `--warn #FFE6D1`, `--warnInk #5E2503`; fontes Plus Jakarta Sans (texto) e Urbanist 800 (títulos); logo de barras do legado.
+- **Medidas** (topo do `estilo.css`, variáveis no `:root`): espaços de 4 em 4; raio `--raio` 16 no cartão, `--raioM` 12 na caixa dentro dele, `--raioP` 10 em botão e campo; letras 12, 13, 14, 15, 18 (título de cartão) e 30 (título da tela, 24 no celular). Mude o valor na regra que existe, sem criar outra camada por cima.
+- **Um botão escuro (`.btn.main`) por área**, para o que pede ação; ação repetida em lista ou cartão usa `.btn`, `.btn.bare` ou `.btn.suave`. Cor cheia só para estado: verde = folga ou certo, laranja = pede atenção; "Rascunho" é cinza.
+- **Número de painel** (`.tile`): `<p>` rótulo, `<b class="num">` número, nota, meta ou link, nessa ordem; `subgrid` deixa os números da fileira na mesma altura. O mesmo vale para o cartão da loja (`.loja-card`: cabeçalho, números, avisos, botão), que no celular vira uma linha.
+- **Mesma margem do menu em toda tela** (1440px): `larga: true` nas telas de lista, painel e Loja; sem ela, só o conteúdo é limitado a 880px. Tabela dentro de `.pad` encosta na linha do título; no celular, coluna sem cabeçalho leva `data-rotulo`.
+- Alvo de toque de 44px até 1023px; no computador com mouse, botões de 40px (fim do `estilo.css`).
 - Mobile first. Toda tela com estados vazio, carregando, erro e sucesso. Textos simples, sem jargão.
 - O Escaleto **explica**; quem decide se algo está certo é o motor. A IA (fase 2) nunca grava sozinha.
 - A janela de Corrigir lista o que fica resolvido e o que ainda falta pelo motor (`efeitoDaCorrecao`, 4.2). Com jornada em outra loja sem horário (o app só recebe os minutos) ou sem as horas de fora, a faixa, o painel e a janela de publicar avisam que o descanso entre lojas fica com o servidor (`CONFERENCIA_INCOMPLETA`, 4.1).

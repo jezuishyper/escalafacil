@@ -127,6 +127,16 @@ export async function membroAtivo(ctx: Contexto, org: string, fonte: Leitor = ct
 
 export const acessaLoja = (m: Membro, loja: string): boolean => m.papel === 'dono' || m.lojas.includes(loja);
 
+/** Gerente de turno: os turnos dele nesta loja. undefined = não é gerente de turno (vale a loja inteira). */
+export const turnosDoGerente = (m: Membro, loja: string): string[] | undefined => (m.papel === 'gerente' ? m.turnosPorLoja?.[loja] : undefined);
+
+/** Recusa o gerente de turno no que mexe na loja inteira (publicar, reabrir, atualizar a configuração da semana). */
+export function recusarGerenteDeTurno(m: Membro, loja: string, oQue: string): void {
+  if (turnosDoGerente(m, loja)) {
+    throw erro('permission-denied', `Você cuida só de alguns turnos desta loja. ${oQue} é com o dono, o supervisor ou o gerente da loja inteira.`);
+  }
+}
+
 /** Membro ativo com um dos papéis e acesso à loja (quando informada), ou erro. */
 export async function exigirPapel(ctx: Contexto, org: string, papeis: Papel[], loja?: string, fonte: Leitor = ctx.db): Promise<Membro> {
   const m = await membroAtivo(ctx, org, fonte);

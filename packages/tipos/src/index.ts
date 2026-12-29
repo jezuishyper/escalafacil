@@ -36,6 +36,11 @@ export type Membro = {
   lojas: string[];
   ativo: boolean;
   /**
+   * Gerente de turno: loja → turnos de que a pessoa cuida (pelo menos um). Só vale para o papel gerente. Loja fora
+   * daqui (ou sem o campo) = a loja inteira, como sempre foi.
+   */
+  turnosPorLoja?: Record<string, string[]>;
+  /**
    * Convite ainda não aceito: a pessoa não tem acesso (ativo: false) até aceitar ao entrar, com a conta
    * dela (aceitarConvite). Guarda o nome da empresa porque, antes de aceitar, ela não lê a empresa.
    */
@@ -132,6 +137,11 @@ export type Loja = {
   cnpj: string;
   fuso: string;
   assinatura: { status: StatusAssinatura; plano: string };
+  /**
+   * Turnos que têm gerente de turno com acesso ativo. O servidor mantém junto com o acesso, porque só o dono lê o
+   * acesso dos outros. Sem o campo = nenhum: a loja não tem "turno pronto".
+   */
+  turnosComGerente?: string[];
 };
 
 export type DiaFuncionamento = { dia: number; aberto: boolean; inicio: Horario; fim: Horario };
@@ -157,7 +167,7 @@ export type DataEspecial = { data: DataIso; nome: string; minimos: Record<string
 export type RegraFeriado = 'CLOSED' | 'OPEN_COMP' | 'OPEN_NORMAL';
 export type FeriadoDaLoja = { id: string; data: DataIso; nome: string; regra: RegraFeriado; abrangencia: 'NACIONAL' | 'ESTADUAL' | 'MUNICIPAL' };
 
-/** orgs/{org}/lojas/{loja}/config/atual — escreve: dono, supervisor. */
+/** orgs/{org}/lojas/{loja}/config/atual — escreve: dono. */
 export type ConfigLoja = {
   dias: DiaFuncionamento[];
   turnos: Turno[];
@@ -183,7 +193,7 @@ export type Sexo = 'M' | 'F' | '';
  */
 export type TipoColaborador = 'fixa' | 'folguista';
 
-/** orgs/{org}/lojas/{loja}/colaboradores/{colab} — escreve: gerente, dono. */
+/** orgs/{org}/lojas/{loja}/colaboradores/{colab} — escreve: dono, supervisor (menos a autorização de WhatsApp), gerente (o de turno, só as pessoas do turno dele). */
 export type Colaborador = {
   nome: string;
   funcao: string;
@@ -255,6 +265,21 @@ export type LinhaDaSemana = {
   /** Sobe 1 a cada gravação: avisa quando outro gerente mudou antes. */
   versao: number;
   atualizadoPor: string;
+};
+
+/**
+ * orgs/{org}/lojas/{loja}/semanas/{segunda}/turnosProntos/{turno} — quem cuida do turno avisa que terminou.
+ * Escreve: gerente (o de turno, só o dele), supervisor, dono; o servidor apaga quando as férias mudam. A marca só vale
+ * enquanto a versão da semana e as linhas do turno forem as mesmas (apps/web/src/escala/turno-pronto.ts).
+ */
+export type TurnoPronto = {
+  por: string;
+  /** O supervisor não lê o acesso dos outros: o nome vai junto (as regras conferem). */
+  porNome: string;
+  em: Carimbo;
+  versaoDaSemana: number;
+  /** colaboradorId → versão da linha quando o turno foi marcado (0 = estava sem linha). */
+  linhas: Record<string, number>;
 };
 
 /**

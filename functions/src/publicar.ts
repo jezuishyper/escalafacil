@@ -4,7 +4,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { configComRetrato, escolherPacote, retratoDaConfig, temPacote, validarSemana, type EntradaMotor, type Linhas } from '@escalafacil/motor';
 import type { RetratoDaConfig, Semana } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
-import { erro, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, lojaGravavel, type Contexto } from './comum.js';
+import { erro, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, lojaGravavel, recusarGerenteDeTurno, type Contexto } from './comum.js';
 import { lerDadosDaLoja, montarEntrada, type DadosDaLoja } from './entrada.js';
 import { lerFolha } from './folha.js';
 
@@ -57,7 +57,7 @@ export async function publicarSemana(ctx: Contexto, dados: Pedido) {
   const loja = exigirTexto(dados.loja, 'a loja', 60);
   const semana = exigirSegunda(dados.semana);
   return ctx.db.runTransaction(async tx => {
-    await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], loja, tx);
+    recusarGerenteDeTurno(await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], loja, tx), loja, 'Publicar a semana');
     const lojaDoc = await lojaGravavel(ctx, org, loja, tx);
     const semanaRef = ctx.db.doc(`orgs/${org}/lojas/${loja}/semanas/${semana}`);
     const atual = (await tx.get(semanaRef)).data() as Semana | undefined;
@@ -115,7 +115,7 @@ export async function reabrirSemana(ctx: Contexto, dados: Pedido & { motivo?: un
   const semana = exigirSegunda(dados.semana);
   const motivo = exigirTexto(dados.motivo, 'o motivo da mudança', 500);
   return ctx.db.runTransaction(async tx => {
-    await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], loja, tx);
+    recusarGerenteDeTurno(await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], loja, tx), loja, 'Reabrir a semana');
     await lojaGravavel(ctx, org, loja, tx);
     const ref = ctx.db.doc(`orgs/${org}/lojas/${loja}/semanas/${semana}`);
     const atual = (await tx.get(ref)).data() as Semana | undefined;
@@ -136,7 +136,7 @@ export async function atualizarHorarios(ctx: Contexto, dados: Pedido) {
   const loja = exigirTexto(dados.loja, 'a loja', 60);
   const semana = exigirSegunda(dados.semana);
   return ctx.db.runTransaction(async tx => {
-    await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], loja, tx);
+    recusarGerenteDeTurno(await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], loja, tx), loja, 'Atualizar a semana para a configuração de hoje');
     await lojaGravavel(ctx, org, loja, tx);
     const ref = ctx.db.doc(`orgs/${org}/lojas/${loja}/semanas/${semana}`);
     const atual = (await tx.get(ref)).data() as Semana | undefined;

@@ -38,6 +38,21 @@ service cloud.firestore {
       return acessaLoja(org, loja) && papel(org) in papeis;
     }
 
+    // Gerente de turno: gerente com turnos escolhidos pelo dono para esta loja (turnosPorLoja no acesso, que só o
+    // servidor grava). Devolve a lista de turnos dele; null = não é gerente de turno (vale a loja inteira). Lista
+    // vazia ou turno que saiu da loja = ninguém para mexer: nunca volta sozinho para a loja inteira.
+    function turnosDoGerente(org, loja) {
+      let m = get(caminhoMembro(org)).data;
+      return m.papel == 'gerente' && loja in m.get('turnosPorLoja', {}) ? m.turnosPorLoja[loja] : null;
+    }
+
+    // O mesmo que temPapelNaLoja, lendo o acesso uma vez só (sem o acesso, get() dá erro e a regra nega). Para a
+    // linha da semana, que fica perto do limite de 1.000 contas por gravação.
+    function podeNaLoja(org, loja, papeis) {
+      let m = get(caminhoMembro(org)).data;
+      return m.ativo == true && m.papel in papeis && (m.papel == 'dono' || loja in m.lojas);
+    }
+
     // Loja com assinatura suspensa ou cancelada fica só em leitura.
     function lojaAtiva(org, loja) {
       return get(/databases/$(database)/documents/orgs/$(org)/lojas/$(loja)).data.assinatura.status in ['teste', 'ativa'];
@@ -130,7 +145,8 @@ service cloud.firestore {
         match /config/{doc} {
           allow read: if acessaLoja(org, loja);
           allow write: if doc == 'atual'
-            && temPapelNaLoja(org, loja, ['dono', 'supervisor'])
+            // Só o dono configura a loja (etapa C): o supervisor e o gerente consultam.
+            && temPapelNaLoja(org, loja, ['dono'])
             && lojaAtiva(org, loja)
             && request.resource.data.keys().hasOnly([
               'dias', 'turnos', 'modo', 'setores', 'feriados', 'turnosArquivados',
@@ -152,10 +168,24 @@ service cloud.firestore {
 
         match /colaboradores/{colab} {
           allow read: if acessaLoja(org, loja);
-          allow create, update: if temPapelNaLoja(org, loja, ['dono', 'gerente'])
+          allow create, update: if temPapelNaLoja(org, loja, ['dono', 'supervisor', 'gerente'])
             && lojaAtiva(org, loja)
-            && colaboradorValido(request.resource.data);
+            && colaboradorValido(request.resource.data)
+            && pessoaDoMeuTurno(turnosDoGerente(org, loja))
+            && (papel(org) != 'supervisor' || mesmaAutorizacao());
           allow delete: if false; // desligar = ativo: false, para manter o histórico
+        }
+
+        // Gerente de turno: a pessoa tem de ser de um turno dele antes e depois da mudança. Folguista sem turno
+        // preferido não é de turno nenhum: ele escala, mas não edita o cadastro.
+        function pessoaDoMeuTurno(meus) {
+          return meus == null || (request.resource.data.turnoPadrao in meus
+            && (resource == null || resource.data.turnoPadrao in meus));
+        }
+        // O supervisor não vê o celular, então não mexe na autorização de WhatsApp (LGPD).
+        function mesmaAutorizacao() {
+          return request.resource.data.get('consentimentoWhatsApp', false)
+            == (resource == null ? false : resource.data.get('consentimentoWhatsApp', false));
         }
 
         // Férias por período: só o servidor grava (marcarFerias e cancelarFerias), porque podem
@@ -185,6 +215,14 @@ service cloud.firestore {
           return int(c[9]) == d1 && int(c[10]) == d2;
         }
 
+        // Gerente de turno: CPF e celular só das pessoas de um turno dele. getAfter: o cadastro pode ir no mesmo
+        // lote (e a regra do cadastro já confere que a pessoa era dele antes).
+        function documentoDoMeuTurno(org, loja, colab) {
+          let meus = turnosDoGerente(org, loja);
+          return meus == null
+            || getAfter(/databases/$(database)/documents/orgs/$(org)/lojas/$(loja)/colaboradores/$(colab)).data.turnoPadrao in meus;
+        }
+
         match /documentos/{colab} {
           allow read: if temPapelNaLoja(org, loja, ['dono', 'gerente']);
           allow create, update: if temPapelNaLoja(org, loja, ['dono', 'gerente'])
@@ -192,12 +230,14 @@ service cloud.firestore {
             // Só de quem está na equipe: CPF e celular sem a pessoa não ficam guardados (achado 2.6). existsAfter
             // vale também quando o cadastro e o documento vão juntos no mesmo lote.
             && existsAfter(/databases/$(database)/documents/orgs/$(org)/lojas/$(loja)/colaboradores/$(colab))
+            && documentoDoMeuTurno(org, loja, colab)
             && request.resource.data.keys().hasOnly(['cpf', 'telefone'])
             && request.resource.data.keys().size() > 0
             // CPF é opcional (sem o campo, passa); se vier, só os 11 números e válido.
             && (!('cpf' in request.resource.data) || cpfValido(request.resource.data.cpf))
             && (!('telefone' in request.resource.data) || (request.resource.data.telefone is string && request.resource.data.telefone.matches('^[0-9]{10,13}$')));
-          allow delete: if temPapelNaLoja(org, loja, ['dono', 'gerente']) && lojaAtiva(org, loja);
+          allow delete: if temPapelNaLoja(org, loja, ['dono', 'gerente']) && lojaAtiva(org, loja)
+            && documentoDoMeuTurno(org, loja, colab);
         }
 
         match /semanas/{semana} {
@@ -224,15 +264,39 @@ service cloud.firestore {
 
           match /linhas/{colab} {
             allow read: if acessaLoja(org, loja);
-            allow create, update: if temPapelNaLoja(org, loja, ['dono', 'supervisor', 'gerente'])
+            allow create, update: if logado() && podeNaLoja(org, loja, ['dono', 'supervisor', 'gerente'])
               && lojaAtiva(org, loja)
               && semanaEmRascunho(org, loja, semana)
               && linhaValida(request.resource.data)
               && request.resource.data.atualizadoPor == request.auth.uid
-              && request.resource.data.versao == (resource == null ? 1 : resource.data.versao + 1);
+              && request.resource.data.versao == (resource == null ? 1 : resource.data.versao + 1)
+              && linhaDoMeuTurno(org, loja, colab);
             allow delete: if temPapelNaLoja(org, loja, ['dono', 'supervisor', 'gerente'])
               && lojaAtiva(org, loja)
-              && semanaEmRascunho(org, loja, semana);
+              && semanaEmRascunho(org, loja, semana)
+              && (turnosDoGerente(org, loja) == null
+                || cadastroDe(org, loja, colab).turnoPadrao in turnosDoGerente(org, loja));
+          }
+
+          // Turno pronto: quem cuida do turno avisa que terminou. A marca guarda a versão de cada linha do turno e a da
+          // semana; o app só a mostra como pronta enquanto forem as mesmas (mudou uma linha, a marca cai).
+          match /turnosProntos/{turno} {
+            allow read: if acessaLoja(org, loja);
+            allow create, update: if temPapelNaLoja(org, loja, ['dono', 'supervisor', 'gerente'])
+              && lojaAtiva(org, loja)
+              && semanaEmRascunho(org, loja, semana)
+              && turnoEhMeu(org, loja, turno)
+              && request.resource.data.keys().hasOnly(['por', 'porNome', 'em', 'versaoDaSemana', 'linhas'])
+              && request.resource.data.por == request.auth.uid
+              // O nome vai junto porque o supervisor não lê o acesso dos outros: tem de ser o do próprio acesso.
+              && request.resource.data.porNome == get(caminhoMembro(org)).data.nome
+              && request.resource.data.em == request.time
+              && request.resource.data.versaoDaSemana == get(/databases/$(database)/documents/orgs/$(org)/lojas/$(loja)/semanas/$(semana)).data.versao
+              && request.resource.data.linhas is map && request.resource.data.linhas.size() <= 500;
+            allow delete: if temPapelNaLoja(org, loja, ['dono', 'supervisor', 'gerente'])
+              && lojaAtiva(org, loja)
+              && semanaEmRascunho(org, loja, semana)
+              && turnoEhMeu(org, loja, turno);
           }
         }
 
@@ -284,10 +348,12 @@ service cloud.firestore {
     // setor). A marca `ferias` não entra: as férias vêm da caixa Férias, gravada pelo servidor
     // (achado 2.1 da auditoria; o servidor também tira a marca).
     function celulaValida(c) {
-      return c is map && c.keys().hasOnly(['tipo', 'turnoId', 'manual', 'setorId'])
+      // Escrito curto de propósito: roda 7 vezes por linha, e a gravação tem o limite de 1.000 contas. Dia que não
+      // é um mapa dá erro em keys() e a regra nega.
+      return c.keys().hasOnly(['tipo', 'turnoId', 'manual', 'setorId'])
         && c.tipo in ['TURNO', 'FOLGA', 'AUSENCIA'] && c.turnoId is string
-        && (!('manual' in c) || c.manual is bool)
-        && (!('setorId' in c) || texto(c.setorId, 60));
+        && c.get('manual', false) is bool
+        && texto(c.get('setorId', ''), 60);
     }
 
     function linhaValida(d) {
@@ -298,6 +364,41 @@ service cloud.firestore {
         && celulaValida(d.dias[6])
         && (!('ausencias' in d) || (d.ausencias is list && d.ausencias.size() <= 7))
         && d.versao is int;
+    }
+
+    function cadastroDe(org, loja, colab) {
+      return get(/databases/$(database)/documents/orgs/$(org)/lojas/$(loja)/colaboradores/$(colab)).data;
+    }
+
+    function turnoEhMeu(org, loja, turno) {
+      let meus = turnosDoGerente(org, loja);
+      return meus == null || turno in meus;
+    }
+
+    // Gerente de turno: só a linha de quem é de um turno dele, ou do folguista sem turno preferido. Os 7 dias são
+    // conferidos de uma vez, e não um por um: o banco aceita até 1.000 contas por gravação, e a linha já usa boa
+    // parte (testes: tests/regras/gerente-de-turno-limite.test.ts).
+    function linhaDoMeuTurno(org, loja, colab) {
+      let meus = turnosDoGerente(org, loja);
+      return meus == null
+        || diasDoMeuTurno(meus.concat(['']), cadastroDe(org, loja, colab), request.resource.data.dias, resource == null ? [0, 0, 0, 0, 0, 0, 0] : resource.data.dias);
+    }
+
+    // `meus` com '' no fim: folga e ausência não têm turno. Cada dia que mudou fica em folga, ausência ou num turno
+    // dele; o que está igual pode ser de outro turno (o supervisor pode ter posto a pessoa lá um dia). Do folguista
+    // sem turno preferido, o dia que já estava em outro turno não muda.
+    function diasDoMeuTurno(meus, pessoa, novos, antes) {
+      return turnosDosDiasMudados(novos, antes).hasOnly(meus)
+        && (pessoa.turnoPadrao != ''
+          ? pessoa.turnoPadrao in meus
+          : (pessoa.get('tipo', 'fixa') == 'folguista' && (resource == null || turnosDosDiasMudados(antes, novos).hasOnly(meus))));
+    }
+
+    function turnosDosDiasMudados(a, b) {
+      return [
+        a[0] == b[0] ? '' : a[0].turnoId, a[1] == b[1] ? '' : a[1].turnoId, a[2] == b[2] ? '' : a[2].turnoId,
+        a[3] == b[3] ? '' : a[3].turnoId, a[4] == b[4] ? '' : a[4].turnoId, a[5] == b[5] ? '' : a[5].turnoId,
+        a[6] == b[6] ? '' : a[6].turnoId];
     }
 
     function semanaEmRascunho(org, loja, semana) {

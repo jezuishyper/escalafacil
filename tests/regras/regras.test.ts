@@ -399,11 +399,12 @@ describe('formato do que o navegador grava', () => {
     await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/f3')), { ...colaborador, tipo: 'extra' }));
     await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/f3')), { ...colaborador, tipo: true }));
   });
-  it('configuração: só dono e supervisor; gerente não', async () => {
+  it('configuração: só o dono; supervisor e gerente não', async () => {
     const config = { dias: Array.from({ length: 7 }, (_, d) => ({ dia: d, aberto: true, inicio: '08:00', fim: '18:00' })), turnos: [], modo: 'unico', setores: [] };
-    await assertSucceeds(setDoc(doc(db('sup_a'), L('loja1', '/config/atual')), config));
+    await assertSucceeds(setDoc(doc(db('dono_a'), L('loja1', '/config/atual')), config));
+    await assertFails(setDoc(doc(db('sup_a'), L('loja1', '/config/atual')), config));
     await assertFails(setDoc(doc(db('ger1'), L('loja1', '/config/atual')), config));
-    await assertFails(setDoc(doc(db('sup_a'), L('loja1', '/config/outra')), config));
+    await assertFails(setDoc(doc(db('dono_a'), L('loja1', '/config/outra')), config));
   });
   it('regras e feriados: só o admin da plataforma grava, e só com as duas etapas', async () => {
     await assertFails(setDoc(doc(db('dono_a'), 'regras/x'), { conjunto: 'x' }));
@@ -458,9 +459,9 @@ describe('configuração: mínimos de setor em dias atípicos', () => {
   const data = (i: number) => ({ data: `2027-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`, nome: `Data ${i}`, minimos: { cx: 4 } });
   const datas = (n: number) => Array.from({ length: n }, (_, i) => data(i));
 
-  it('dono e supervisor gravam o mínimo por dia da semana e até 60 datas especiais', async () => {
-    await assertSucceeds(setDoc(doc(db('sup_a'), L('loja1', '/config/atual')), config));
-    await assertSucceeds(setDoc(doc(db('sup_a'), L('loja1', '/config/atual')), { ...config, datasEspeciais: datas(1) }));
+  it('o dono grava o mínimo por dia da semana e até 60 datas especiais', async () => {
+    await assertSucceeds(setDoc(doc(db('dono_a'), L('loja1', '/config/atual')), config));
+    await assertSucceeds(setDoc(doc(db('dono_a'), L('loja1', '/config/atual')), { ...config, datasEspeciais: datas(1) }));
     await assertSucceeds(setDoc(doc(db('dono_a'), L('loja1', '/config/atual')), { ...config, datasEspeciais: datas(60) }));
     await assertSucceeds(setDoc(doc(db('dono_a'), L('loja1', '/config/atual')), { ...config, datasEspeciais: [] }));
   });

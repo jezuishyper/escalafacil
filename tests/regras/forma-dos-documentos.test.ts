@@ -116,9 +116,9 @@ const mudarUmDia = async (loja: string, semana: string, colab: string) => {
 };
 
 describe.each(LOJAS.map((l, i) => ({ l, i, loja: `l${i}` })))('Forma dos documentos, loja $i: as regras aceitam o que o app grava', ({ l, i, loja }) => {
-  it.runIf(l.config)('Loja: importar a configuração e salvar, com o dono e com o supervisor', async () => {
+  it.runIf(l.config)('Loja: importar a configuração e salvar, com o dono', async () => {
     let n = 0;
-    for (const uid of ['dono', `sup${i}`]) {
+    for (const uid of ['dono']) {
       entrar(uid);
       const antes = await lerConfig(loja);
       const lida = lerAbaLoja([

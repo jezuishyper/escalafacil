@@ -99,7 +99,7 @@ describe('ACHADO 3.3 (parte do banco): empresa com todas as lojas suspensas ou c
 describe('OK: cada papel grava só o que a tabela de papéis permite (loja ativa)', () => {
   const esperado: Record<string, string[]> = {
     dono_a: ['configuracao', 'criar colaborador', 'editar colaborador', 'gravar documento', 'apagar documento', 'criar semana', 'mudar semana', 'gravar linha', 'apagar linha'],
-    sup_a: ['configuracao', 'criar semana', 'mudar semana', 'gravar linha', 'apagar linha'],
+    sup_a: ['criar colaborador', 'editar colaborador', 'criar semana', 'mudar semana', 'gravar linha', 'apagar linha'],
     ger1: ['criar colaborador', 'editar colaborador', 'gravar documento', 'apagar documento', 'criar semana', 'mudar semana', 'gravar linha', 'apagar linha'],
     leit1: [],
     desligado: [],

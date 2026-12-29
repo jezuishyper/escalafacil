@@ -84,11 +84,11 @@ describe('CORRIGIDO 2.3 (parte do banco): cadastro e configuração conferem tip
     }));
     await assertSucceeds(setDoc(doc(g, L('loja1', '/colaboradores/x5')), { ...colaborador, semanaDoHistorico: '' }));
   });
-  it('configuração: o supervisor não troca o pacote de regras, nem grava feriados, histórico ou a antecipação fora do tipo', async () => {
+  it('configuração: nem o dono troca o pacote de regras, nem grava feriados, histórico ou a antecipação fora do tipo', async () => {
     const dias = Array.from({ length: 7 }, () => ({ abre: '07:00', fecha: '22:00' }));
     const valida = { dias, turnos: [], modo: 'unico', setores: [], feriados: [], pacoteRegras: '2026-12', anteciparFase40h: false, historico: [] };
     await semRegras(d => setDoc(doc(d, L('loja1', '/config/atual')), valida));
-    const s = db('sup_a');
+    const s = db('dono_a');
     await assertFails(setDoc(doc(s, L('loja1', '/config/atual')), { ...valida, pacoteRegras: 'qualquer-um' }));
     await assertFails(setDoc(doc(s, L('loja1', '/config/atual')), { ...valida, anteciparFase40h: 'sim' }));
     await assertFails(setDoc(doc(s, L('loja1', '/config/atual')), { ...valida, feriados: 'nenhum' }));
@@ -179,7 +179,7 @@ describe('OK: o que só o servidor grava continua fechado (caixas que nenhum tes
     for (const uid of ['dono_a', 'sup_a']) await assertFails(deleteDoc(doc(db(uid), L('loja1', '/config/atual'))));
     await assertFails(setDoc(doc(db('leit1'), L('loja1', '/config/atual')), config));
     await assertFails(setDoc(doc(db('dono_a'), L('loja3', '/config/atual')), config));
-    await assertFails(setDoc(doc(db('sup_a'), L('loja1', '/config/atual')), { ...config, extra: 1 }));
+    await assertFails(setDoc(doc(db('dono_a'), L('loja1', '/config/atual')), { ...config, extra: 1 }));
   });
   it('grupos: só o dono grava e apaga', async () => {
     await semRegras(d => setDoc(doc(d, 'orgs/A/grupos/g1'), { nome: 'Grupo', lojas: ['loja1'] }));
@@ -214,7 +214,7 @@ describe('Campos novos depois de 18/12 com as regras do #19: o banco aceita o qu
   const base = { dias, turnos: [], modo: 'unico', setores: [], feriados: [], pacoteRegras: '2026-12', anteciparFase40h: false, historico: [] };
   const turno = { id: 'sh_m', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 };
   const setor = { id: 'sec_1', nome: 'Caixa', minimo: 2, modoMinimo: 'dia' };
-  const comConfig = async () => { await semRegras(d => setDoc(doc(d, L('loja1', '/config/atual')), base)); return doc(db('sup_a'), L('loja1', '/config/atual')); };
+  const comConfig = async () => { await semRegras(d => setDoc(doc(d, L('loja1', '/config/atual')), base)); return doc(db('dono_a'), L('loja1', '/config/atual')); };
 
   it('colaborador folguista (#45): tipo "folguista" sem setor nem turno passa; "fixa" passa; outro tipo não', async () => {
     const g = db('ger1');
@@ -271,7 +271,7 @@ describe('Campos em uso desde 21/12 com as regras do #19: o banco aceita o que o
   it('setores do turno (#59): passa no turno, no turno arquivado e no histórico, junto com a hora da pausa', async () => {
     await semRegras(d => setDoc(doc(d, L('loja1', '/config/atual')), base));
     const comSetores = { ...turno, pausaInicio: '11:00', setores: ['sec_1', 'sec_2'] };
-    for (const uid of ['dono_a', 'sup_a']) {
+    for (const uid of ['dono_a']) {
       const ref = doc(db(uid), L('loja1', '/config/atual'));
       await assertSucceeds(setDoc(ref, { ...base, turnos: [comSetores, { ...turno, id: 'sh_t' }], turnosArquivados: [{ ...comSetores, id: 'sh_x' }], historico: [{ ate: '2026-12-27', dias, turnos: [comSetores], modo: 'turnos' }] }));
     }

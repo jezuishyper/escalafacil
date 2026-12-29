@@ -11,7 +11,7 @@ import { mensagemDeErro } from '../dados/erros.js';
 import { lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
 import {
   formatarCpf, gravacoesDaImportacao, interpretar, lerCsv, lerXlsx, normalizar, planejar,
-  type ErroDeLinha, type Escolhas, type Existente, type ItemDoPlano,
+  type ErroDeLinha, type Escolhas, type Existente, type ItemDoPlano, type Pronta,
 } from '../equipe/importacao.js';
 import { abrirMarcarFerias, periodo } from './ferias.js';
 import { avisar, confirmar } from '../ui/avisos.js';
@@ -183,7 +183,8 @@ export function telaEquipe(lojaId: string): Tela {
       const tabela = /\.(xlsx|xls|ods)$/i.test(arquivo.name) ? await lerXlsx(buf) : lerCsv(decodificar(buf));
       const r = interpretar(tabela, cfg);
       const ex = existentes();
-      s.imp = { etapa: 'previa', arquivo: arquivo.name, erros: r.erros, plano: planejar(r.linhas, ex), existentes: ex, escolhas: {}, ...(r.geral ? { geral: r.geral } : {}) };
+      const { plano, erros } = planejar(r.linhas, ex, cfg);
+      s.imp = { etapa: 'previa', arquivo: arquivo.name, erros: [...r.erros, ...erros].sort((a, b) => a.linha - b.linha), plano, existentes: ex, escolhas: {}, ...(r.geral ? { geral: r.geral } : {}) };
     } catch (e) {
       s.imp = { etapa: 'escolher', arquivo: '', erros: [], plano: [], existentes: [], escolhas: {}, geral: e instanceof Error && !('code' in e) ? e.message : 'Não deu para ler o arquivo. Salve como CSV ou XLSX e tente de novo.' };
     }
@@ -227,7 +228,7 @@ export function telaEquipe(lojaId: string): Tela {
         <p class="text">Uma linha por pessoa, com títulos na primeira linha: <b>Nome</b> e <b>Função</b> (obrigatórios), <b>Setor</b>, <b>Turno</b>, <b>Sexo</b>, <b>Telefone</b> e <b>CPF</b>.
           Nada é gravado antes de você ver a prévia.</p>
         <p class="text">O modelo é uma planilha só, com as abas <b>Loja</b> (horário, turnos e setores, já com os desta loja), <b>Equipe</b> (setor e turno em listas) e <b>Como preencher</b>. A aba Loja é importada na tela Loja, em "Importar configuração".</p>
-        <p class="text">Quem já está cadastrado é reconhecido pelo CPF, ou por nome e função quando não há CPF. Importar a mesma planilha de novo não duplica ninguém.</p>
+        <p class="text">Quem já está cadastrado é reconhecido pelo CPF, ou por nome e função quando não há CPF. Importar a mesma planilha de novo não duplica ninguém. Turno ou Tipo em branco: quem já está cadastrado fica como está.</p>
         <div class="row">
           <label class="btn main" for="arquivo">${imp.etapa === 'lendo' ? 'Lendo...' : 'Escolher arquivo (CSV ou XLSX)'}</label>
           <input id="arquivo" type="file" class="sr" accept=".csv,.xlsx,.xls,.ods,text/csv" data-mudar="arquivo" ${se(imp.etapa === 'lendo', 'disabled')}/>
@@ -237,7 +238,16 @@ export function telaEquipe(lojaId: string): Tela {
     }
     const conta = (t: ItemDoPlano['tipo']) => imp.plano.filter(i => i.tipo === t).length;
     const duvidas = imp.plano.filter((i): i is Extract<ItemDoPlano, { tipo: 'duvida' }> => i.tipo === 'duvida');
-    const avisos = imp.plano.map(i => i.linha).filter(l => l.aviso);
+    // Como cada linha fica: as com dúvida, pela resposta já dada.
+    const prontas = imp.plano.flatMap((i): Pronta[] => {
+      if (i.tipo === 'nova') return [{ linha: i.linha, fica: [] }];
+      if (i.tipo !== 'duvida') return [i];
+      const r = i.respostas[imp.escolhas[i.linha.linha] ?? ''];
+      return r && 'linha' in r ? [r] : [];
+    });
+    const avisos = prontas.map(p => p.linha).filter(l => l.aviso);
+    const ficam = (campo: string) => prontas.filter(p => p.fica.some(f => f.startsWith(campo))).length;
+    const emBranco = ([['turno', ficam('turno:')], ['tipo', ficam('tipo:')]] as const).filter(([, n]) => n).map(([c, n]) => `${c} de ${n} ${n === 1 ? 'pessoa' : 'pessoas'}`);
     const faltam = duvidas.filter(d => !imp.escolhas[d.linha.linha]).length;
     const { gravacoes } = gravacoesDaImportacao(imp.plano, imp.existentes, imp.escolhas);
     const resumo = [
@@ -245,6 +255,8 @@ export function telaEquipe(lojaId: string): Tela {
       [duvidas.length, 'com dúvida'], [imp.erros.length, 'com erro (ficam de fora)'],
     ] as const;
     const pessoa = (e: Existente) => `${esc(e.dados.nome)} · ${esc(e.dados.funcao)} · ${esc(nomeSetor(e.dados.setor))}${e.dados.ativo ? '' : ' · desligada'}${veCpf() && e.cpf ? ` · CPF ${formatarCpf(e.cpf)}` : ''}`;
+    /** Por que esta resposta não serve (a planilha não diz o turno, por exemplo); vazio = serve. */
+    const semResposta = (d: (typeof duvidas)[number], id: string) => { const r = d.respostas[id]; return r && 'problema' in r ? ` <small>(não dá com esta linha: ${esc(r.problema)})</small>` : ''; };
     return `<section class="card pad stack" aria-labelledby="impTitulo">${cab}
       <p class="muted">Arquivo: ${esc(imp.arquivo)}</p>
       ${imp.geral ? `<div class="alert" role="alert">${esc(imp.geral)}</div>` : ''}
@@ -253,18 +265,19 @@ export function telaEquipe(lojaId: string): Tela {
         <table class="people"><thead><tr><th scope="col" style="width:80px">Linha</th><th scope="col">O que corrigir</th></tr></thead>
         <tbody>${imp.erros.map(e => `<tr><td>${e.linha}</td><td>${esc(e.mensagem)}</td></tr>`).join('')}</tbody></table>
         <p class="muted">Corrija na planilha e importe de novo: quem já entrou não duplica.</p></details>` : ''}
+      ${emBranco.length ? `<p class="text"><b>Em branco na planilha, fica como está no cadastro:</b> ${emBranco.join(' e ')}.</p>` : ''}
       ${avisos.length ? `<div class="alert" role="status"><b>Confira antes de gravar (não impede):</b><ul>${avisos.map(l => `<li>Linha ${l.linha}: ${esc(l.nome)}. ${esc(l.aviso ?? '')}</li>`).join('')}</ul></div>` : ''}
       ${duvidas.map(d => `
         <fieldset class="option stack" style="gap:8px">
           <legend><b>Linha ${d.linha.linha}: ${esc(d.linha.nome)}, ${esc(d.linha.funcao)}</b></legend>
           <span class="text">Há mais de uma pessoa cadastrada com este nome e função. Quem é?</span>
-          ${d.candidatos.map(c => `<label class="check"><input type="radio" name="d${d.linha.linha}" value="${esc(c.id)}" data-mudar="escolha" data-linha="${d.linha.linha}" ${se(imp.escolhas[d.linha.linha] === c.id, 'checked')}/><span>${pessoa(c)}</span></label>`).join('')}
-          <label class="check"><input type="radio" name="d${d.linha.linha}" value="nova" data-mudar="escolha" data-linha="${d.linha.linha}" ${se(imp.escolhas[d.linha.linha] === 'nova', 'checked')}/><span>É outra pessoa: cadastrar nova</span></label>
+          ${d.candidatos.map(c => `<label class="check"><input type="radio" name="d${d.linha.linha}" value="${esc(c.id)}" data-mudar="escolha" data-linha="${d.linha.linha}" ${se(imp.escolhas[d.linha.linha] === c.id, 'checked')} ${se(!!semResposta(d, c.id), 'disabled')}/><span>${pessoa(c)}${semResposta(d, c.id)}</span></label>`).join('')}
+          <label class="check"><input type="radio" name="d${d.linha.linha}" value="nova" data-mudar="escolha" data-linha="${d.linha.linha}" ${se(imp.escolhas[d.linha.linha] === 'nova', 'checked')} ${se(!!semResposta(d, 'nova'), 'disabled')}/><span>É outra pessoa: cadastrar nova${semResposta(d, 'nova')}</span></label>
         </fieldset>`).join('')}
       ${imp.plano.some(i => i.tipo === 'nova' || i.tipo === 'atualizar') ? `<details><summary><b>Ver quem entra e quem muda</b></summary>
         <table class="people"><thead><tr><th scope="col" style="width:80px">Linha</th><th scope="col">Pessoa</th><th scope="col">O que acontece</th></tr></thead><tbody>
         ${imp.plano.filter(i => i.tipo === 'nova' || i.tipo === 'atualizar').map(i => `<tr><td>${i.linha.linha}</td><td>${esc(i.linha.nome)} · ${esc(i.linha.funcao)}</td>
-          <td>${i.tipo === 'nova' ? 'Entra na equipe' : `Muda ${esc(i.mudancas.join(', '))}`}</td></tr>`).join('')}
+          <td>${i.tipo === 'nova' ? 'Entra na equipe' : `Muda ${esc(i.mudancas.join(', '))}${i.fica.length ? `<br><small class="muted">${esc(i.fica.join('; '))}</small>` : ''}`}</td></tr>`).join('')}
         </tbody></table></details>` : ''}
       <div class="row">
         <button type="button" class="btn main" data-acao="gravar-importacao" ${se(faltam || imp.etapa === 'gravando' || !gravacoes.length, 'disabled')}>

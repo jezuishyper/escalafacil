@@ -74,7 +74,7 @@ const COMO_PREENCHER: string[][] = [
   ['Nome', 'Sim', 'Nome completo da pessoa.'],
   ['Função', 'Sim', 'O cargo (ex.: Operador de caixa). Ajuda a reconhecer a pessoa quando não há CPF.'],
   ['Setor', 'Sim*', 'Escolha na lista: vem dos setores da aba Loja. Se a loja tiver um setor só, pode deixar em branco. *Folguista: é o setor preferido e pode ficar em branco.'],
-  ['Turno', 'Não', 'Escolha o código na lista: vem dos turnos da aba Loja. Em branco, só vale quando um turno só atende o setor da pessoa; com mais de um, a linha é recusada.'],
+  ['Turno', 'Não', 'Escolha o código na lista: vem dos turnos da aba Loja. Em branco: quem já está cadastrado fica com o turno que tem; pessoa nova só entra quando um turno só atende o setor dela (com mais de um, a linha é recusada).'],
   ['Sexo', 'Não', 'M ou F. Serve para a regra do domingo das mulheres (folga a cada 15 dias). Em branco, o sistema usa a regra que mais protege.'],
   ['Celular', 'Não', 'Com DDD. Serve para mandar a escala pelo WhatsApp. Só o dono e o gerente da loja veem.'],
   ['CPF', 'Não', 'Ajuda a reconhecer a pessoa. Só o dono e o gerente da loja veem. Não vai no PDF da escala.'],

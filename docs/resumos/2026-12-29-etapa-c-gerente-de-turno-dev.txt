@@ -39,12 +39,12 @@ Dados: turnosPorLoja (acesso) e turnosComGerente (loja), só o servidor grava; t
 4. TESTES
 - Bateria completa, 01:44 a 01:50: motor 271, servidor 217, app 298, scripts 73, regras 198. Tudo passou.
   Antes da etapa C: 271, 206, 281, 73 e 159.
-- Testes antigos que mudaram de propósito: 16, os que deixavam o supervisor gravar a configuração ou o impediam de cadastrar.
+- Testes antigos que mudaram de propósito: 15, os que deixavam o supervisor gravar a configuração ou o impediam de cadastrar.
 - Teste de forma, 01:50, com as formas de hoje do prod e valores falsos: 15 de 15. São 3 lojas, 84 pessoas e 9 semanas. Entraram
   o supervisor editando a Equipe e o gerente de turno (39 linhas dele aceitas, 44 de outros turnos recusadas).
   A cópia temporária foi apagada. CPF e celular não foram lidos.
-- App local com dados de exemplo (loja de 46 pessoas) e três contas, no computador e no celular (390 px): 23 conferências certas.
-  Uma 24ª, a lista de acessos com o nome do turno, falhou por espera curta do roteiro e passou ao repetir.
+- App local com dados de exemplo (loja de 46 pessoas) e três contas, no computador e no celular (390 px): 21 conferências certas.
+  A 22ª, a lista de acessos com o nome do turno, falhou por espera curta do roteiro e passou ao repetir.
   1 aviso de 404 no console do dono, que não se repetiu; não achei a causa.
 - Prints (dados inventados): C:\Users\jezui\Documents\prints-etapa-c-local
 

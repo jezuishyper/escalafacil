@@ -1,4 +1,4 @@
-Última atualização: d32b5a2
+Última atualização: db5224f
 
 # Estado atual do EscalaFácil
 
@@ -122,7 +122,8 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 - **Simulação do #26 no prod** (só leitura): empresa `GC7ZeESW1nDIcEdTYLil` "Supermercado Santana" (loja "Santana Centro", Gravatá), 55 documentos, 0 arquivos, sem assinatura, 2 contas (dono e gerente, nenhuma é admin).
 
 ## Pendências, em ordem
-- **Visual dos painéis e das telas** (pedido do Jezuis em 29/12/2026): PR aberto da branch `visual-paineis`, só app (`estilo.css` e o HTML de 9 telas e do menu; nenhuma regra, dado ou função). Falta o Jezuis juntar e pedir o dev. Resumo: `docs/resumos/2026-12-29-visual-paineis.txt`. Depois dele, escolher o que fazer do diagnóstico (`docs/visual/2026-12-29/diagnostico.md`, 14 pontos; o 2, aviso "perto do limite", precisa de decisão do Jezuis).
+- **Visual dos painéis e das telas** (pedido do Jezuis em 29/12/2026): PR aberto da branch `visual-paineis`, só app (`estilo.css` e o HTML de 9 telas e do menu; nenhuma regra, dado ou função). Falta o Jezuis juntar e pedir o dev. Resumo: `docs/resumos/2026-12-29-visual-paineis.txt`. CI verde.
+- **Os 14 pontos do diagnóstico** (Jezuis, 29/12/2026: "faça todos"): PR da branch `diagnostico-melhorias`, feita em cima da `visual-paineis` (juntar a #66 primeiro). Só app, sem regra, dado ou função. O que mudou em cada ponto está no alto de `docs/visual/2026-12-29/diagnostico.md`; resumo em `docs/resumos/2026-12-29-diagnostico-melhorias.txt`. Falta o Jezuis juntar e pedir o dev, e testar lá.
 0. **Frente nova: escala por turno e gerente de turno** (pedido do Jezuis em 28/12/2026). Etapa 0 (plano, sem código) entregue: `docs/resumos/2026-12-28-plano-escala-por-turno.txt`. Etapas, um PR cada, parando no fim de cada uma: **A** turno só para alguns setores (motor, Loja, Equipe, planilha), **B** Escala por turno (só app), **C** papéis, turno pronto e publicação (regras do banco e servidor).
    - **Etapa A aprovada pelo Jezuis em 28/12/2026** (PR #59, juntado às 20:41, `main` em `dbcb762`; os ajustes das planilhas no PR #60, juntado às 21:29, `main` em `8ea9845`). Resumos: `docs/resumos/2026-12-28-etapa-a-setores-do-turno.txt` e `docs/resumos/2026-12-28-etapa-a-ajustes-planilhas.txt`, `docs/resumos/2026-12-28-planilha-cadastrados-em-branco.txt`, `docs/resumos/2026-12-28-planilha-setor-em-branco.txt`.
    - **Etapa B juntada pelo Jezuis em 28/12/2026, 22:38** (PR #61, `main` em `93f849f`; só app). O teste que faltava entrou pelo PR #62, juntado em 28/12/2026, 23:15 (`main` em `4accaa4`; só teste, sem deploy). Resumos: `docs/resumos/2026-12-28-etapa-b-escala-por-turno.txt` e `docs/resumos/2026-12-28-etapa-b-ajustes.txt`.
@@ -214,6 +215,8 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 ## Decisões
 | Data | Decisão | Motivo | Fonte |
 |---|---|---|---|
+| 29/12/2026 | Aviso "perto do limite da semana" só para quem faz mais que a semana cheia do turno de costume ou tem horas em outra loja; o bloqueio acima do limite não muda | Quem faz 5 dias de 8h24 fecha 42h, e o aviso saía para quase toda a loja | Recomendação do diagnóstico, aceita pelo Jezuis ("faça todos"); PR da `diagnostico-melhorias` |
+| 29/12/2026 | Abertura com várias abas fica como está | Medido com o app compilado: o tempo é dos dados no cache dividido entre as abas; mudar arrisca o trabalho sem internet | `docs/visual/2026-12-29/diagnostico.md`, ponto 12 |
 | 29/12/2026 | `conferirCpf`: 100 consultas por pessoa, empresa e dia | Sobra para cadastrar uma loja grande e impede testar CPFs em série | Jezuis, 29/12; PR #65 |
 | 29/12/2026 | C2: o gerente de turno lê CPF e celular só das pessoas do turno dele, e o aviso de CPF repetido vem do servidor, sem dizer de quem é; nenhum gerente de turno no Santana antes da C2 no prod | O banco, e não só a tela, protege os documentos | Jezuis, 29/12; `docs/resumos/2026-12-29-c2-cpf-por-turno-dev.txt` |
 | 29/12/2026 | Etapa C, detalhes: supervisor não muda a autorização de WhatsApp nem importa a planilha da Equipe; gerente de turno não marca férias que reabririam semana publicada; marcar ou cancelar férias apaga o "pronto" dos turnos da pessoa; dono, supervisor e gerente da loja inteira também marcam "pronto"; turno que sai da loja sai do acesso do gerente quando o dono salva o acesso | Autorização e planilha envolvem CPF e celular; reabrir mexe na loja inteira | Jezuis, 29/12; PR #63 |

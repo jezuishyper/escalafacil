@@ -1,0 +1,58 @@
+RESUMO: OS 14 PONTOS DO DIAGNÓSTICO
+Data: 29/12/2026, 07:26 (horário de Brasília, lido do relógio)
+Branch: diagnostico-melhorias, feita em cima da visual-paineis (PR 66, ainda aberto)
+Nada foi publicado: nem no dev, nem no prod. Nenhuma regra do banco, dado, função do servidor ou conta da lei mudou.
+
+1. PEDIDO
+"faça todos": fazer os 14 pontos de docs/visual/2026-12-29/diagnostico.md. O ponto 2 seguiu a recomendação que estava escrita lá.
+
+2. O QUE MUDOU
+1) Janela que espera o servidor: mostra "Aprovando...", trava o segundo clique e só fecha com a resposta. Passou de 10 s, dá para fechar e seguir. Vale em Coberturas, Férias, Empresa, Pessoas (Desligar), Escala (Publicar, Reabrir, Atualizar) e ações do admin.
+2) "Perto do limite da semana" só para quem faz mais que a semana cheia do turno de costume ou tem horas em outra loja. O bloqueio acima do limite é o mesmo de antes.
+3) Texto do Escaleto por papel (dono, loja inteira, gerente de turno, consulta).
+4) Mesmo problema em várias pessoas: um item só, com os nomes e "Corrigir todas", com antes e depois de cada pessoa. Só grava ao confirmar.
+5) A tecla Tab fica dentro da janela.
+6) Loja: atalhos no alto (Horário, Turnos, Setores, Datas, Feriados, Regras).
+7) Coberturas: marcar várias e aprovar juntas, com andamento e o motivo de cada recusa.
+8) Painel: diz quem pediu e quem cede ("pediu 5 coberturas" / "5 coberturas de gente daqui em outra loja").
+9) Escala no celular: título "28/12 a 3/1" e faixa de uma linha que abre no toque.
+10) Pessoas e acessos: busca e grupos por loja, com mais de 6 pessoas.
+11) Telas menos usadas baixadas depois. Antes: 981 kB (300 kB comprimido) num arquivo só. Agora: 141 kB do app (47 comprimido) e 661 kB do Firebase (196 comprimido), em arquivos separados; as outras telas têm de 5 a 31 kB cada.
+12) Várias abas: medido e deixado como está (item 4).
+13) "Ano-Novo" na coluna estreita; nome inteiro no Escaleto e ao passar o mouse.
+14) 65 regras sem uso fora do estilo.css (79,5 mil para 74,2 mil caracteres).
+Achado no caminho: a impressão pelo navegador (Ctrl+P) saía em branco. Agora imprime a grade, sem menu nem botões. O PDF do sistema é outra coisa e não mudou.
+
+3. BATERIA COMPLETA
+- Compilar o motor, tipos e lint: certo.
+- Motor 271, servidor 226, app 335, scripts 73, regras do banco 205. Total: 1110 testes, todos passando (29 a mais que no PR 66).
+- Prova dos testes: desfiz a correção de propósito e o teste falhou, em 4 casos: espera da janela, foco preso, texto do gerente de turno e aviso de limite. Depois restaurei.
+
+4. USO NO EMULADOR (dados de exemplo, Chrome)
+- Corrigir todas: prévia de 4 pessoas em 0,2 s; aplicado, o problema sumiu.
+- Aprovar 1 cobertura com o servidor lento: 1 chamada só, mesmo clicando de novo.
+- Aprovar 3 juntas: 1 aprovada e 2 recusadas pelo servidor (deixariam a pessoa com 1 folga); as 2 continuam marcadas, com o motivo.
+- Papéis: gerente de turno, supervisor e consulta leem o texto certo.
+- Sem internet: Coberturas abre depois de baixada. Arquivo que não vem: mensagem com o botão de recarregar.
+- 5 telas do admin abrem. Auditoria de acessibilidade sem falha grave nova: 1 alerta de contraste no menu, falso (foto no meio da troca de cor), e 1 leve na janela, que já existia. Sem rolagem para o lado em 320 px, fora os atalhos da Loja, que rolam de propósito.
+- Abas, com o app compilado: 1 aba em 1,2 s; 7 abertas no mesmo instante, cerca de 12 s; uma depois da outra, 1,5 s a primeira e 2,5 a 3,5 s as outras; trocar de semana, 1 s na principal e 3 a 4 s nas outras. O código abre em 0,6 s em todos os casos: o que demora são os dados, no cache sem internet dividido entre as abas.
+
+5. IMAGENS
+docs/visual/2026-12-29/melhorias/ (7 imagens, dados de exemplo). A de Pessoas foi tirada antes de o número ao lado do grupo subir de 10,8 para 12 px.
+
+6. NÃO TESTADO
+- Dev e prod. Safari, iPhone de verdade, leitor de tela de verdade e internet lenta de verdade.
+- Impressão em papel: conferi só a imagem na tela em modo de impressão, não o PDF gerado nem uma impressora. Ela não tem teste automático.
+- O aviso de 10 s só no teste automático, não no uso.
+
+7. DECISÕES TOMADAS SEM PERGUNTAR
+- Branch e PR separados do 66, para poder juntar um sem o outro (o 66 primeiro).
+- Coberturas em lote vão uma por vez ao servidor, para cada uma contar com a anterior.
+- Apagar grupo de lojas ficou sem a espera, porque grava direto no banco e funciona sem internet.
+- Busca e grupos em Pessoas só com mais de 6 pessoas.
+- Não mexer no cache das abas: mudar arrisca perder mudança feita sem internet.
+
+8. PENDÊNCIAS
+- Jezuis juntar o PR 66 e depois este, e pedir a publicação no dev.
+- Risco raro, não mexido: numa volta de versão, uma aba antiga que peça uma tela ainda não baixada pode guardar a resposta errada; recarregar pode não bastar. Já existia no leitor de planilhas. Dá para resolver na configuração da hospedagem.
+- Os testes que já esperavam o Jezuis continuam em docs/estado-atual.md.

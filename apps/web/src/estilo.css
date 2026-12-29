@@ -836,7 +836,7 @@ form.card[data-acao=salvar] { width: 100%; max-width: 960px; }
 .acessos .c-papel { width: 112px; }
 .people.acessos th, .people.acessos td { padding-block: 8px; overflow-wrap: normal; }
 .people.acessos .grupo th { padding: 16px 0 6px; font-size: 13px; font-weight: 700; color: var(--pine); }
-.acessos .grupo small { margin-left: 4px; font-weight: 600; color: var(--ink3); }
+.acessos .grupo small { margin-left: 4px; font-size: 12px; font-weight: 600; color: var(--ink3); }
 .acessos .nome-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .acessos .nome-linha .tag { min-height: 20px; padding: 0 8px; }
 

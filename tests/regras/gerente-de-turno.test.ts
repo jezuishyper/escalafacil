@@ -1,7 +1,7 @@
 // Etapa C: gerente de turno (turnosPorLoja no acesso), supervisor na Equipe e "turno pronto". Um teste por caso
 // decidido pelo Jezuis em 28/12/2026 (docs/resumos/2026-12-28-plano-escala-por-turno.txt).
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { possoGravar } from '../../apps/web/src/escala/gerente-de-turno.js';
 import type { Celula } from '@escalafacil/motor';
@@ -145,6 +145,33 @@ describe('Equipe: gerente de turno e supervisor', () => {
     lote.set(doc(b, `${L}/colaboradores/caio`), { ...colaborador, turnoPadrao: 't1' });
     lote.set(doc(b, `${L}/documentos/caio`), { cpf: CPF_BIA });
     await assertFails(lote.commit());
+  });
+  it('C2: o gerente de turno lê CPF e celular só das pessoas dele, um por um; nunca a lista nem a busca por CPF', async () => {
+    const ler = (uid: string, id: string) => getDoc(doc(db(uid), `${L}/documentos/${id}`));
+    const lista = (uid: string) => getDocs(collection(db(uid), `${L}/documentos`));
+    const busca = (uid: string) => getDocs(query(collection(db(uid), `${L}/documentos`), where('cpf', '==', CPF_BIA)));
+    expect((await assertSucceeds(ler('t1', 'bia'))).data()).toEqual({ telefone: '81990000001' });
+    await assertSucceeds(ler('t1', 'extra1')); // do turno dele e sem documento: vazio, sem erro
+    await assertSucceeds(ler('t1t2', 'caio'));
+    // De outro turno, folguista sem preferência, fixa sem turno e quem não existe.
+    for (const id of ['caio', 'extra2', 'livre', 'semturno', 'ninguem']) await assertFails(ler('t1', id));
+    for (const uid of ['t1', 't1t2', 'vazio']) { await assertFails(lista(uid)); await assertFails(busca(uid)); }
+    for (const uid of ['vazio', 'saiu']) await assertFails(ler(uid, 'bia'));
+  });
+  it('C2: dono e gerente da loja inteira leem como antes; supervisor, leitura e outra loja, nada', async () => {
+    for (const uid of ['dono_a', 'ger1', 'outra']) {
+      await assertSucceeds(getDocs(collection(db(uid), `${L}/documentos`)));
+      await assertSucceeds(getDoc(doc(db(uid), `${L}/documentos/caio`)));
+    }
+    for (const uid of ['sup_a', 'leit1', 'ger2', 'dono_b']) {
+      await assertFails(getDocs(collection(db(uid), `${L}/documentos`)));
+      await assertFails(getDoc(doc(db(uid), `${L}/documentos/bia`)));
+    }
+  });
+  it('C2: a pessoa mudou de turno: quem lia deixa de ler, e o gerente do turno novo passa a ler', async () => {
+    await assertSucceeds(cadastro('sup_a', 'bia', { turnoPadrao: 't2' }));
+    await assertFails(getDoc(doc(db('t1'), `${L}/documentos/bia`)));
+    await assertSucceeds(getDoc(doc(db('t1t2'), `${L}/documentos/bia`)));
   });
   it('supervisor cadastra e edita qualquer um, sem ler nem gravar CPF e celular', async () => {
     await assertSucceeds(cadastro('sup_a', 'nova', { turnoPadrao: 't2' }));

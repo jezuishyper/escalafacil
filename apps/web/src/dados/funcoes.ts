@@ -34,6 +34,9 @@ export const marcarFerias = (org: string, loja: string, d: { colaboradorId: stri
 export const cancelarFerias = (org: string, loja: string, id: string, reabrir: boolean) =>
   chamar<object, ResultadoDasFerias>('cancelarFerias', { org, loja, id, reabrir });
 /** Modo compartilhada: só os totais de minutos e dias de cada pessoa em outras lojas. */
+/** O CPF já é de outra pessoa da loja? O servidor não diz de quem. */
+export const conferirCpf = (org: string, loja: string, cpf: string, colaboradorId?: string) =>
+  chamar<object, { repetido: boolean }>('conferirCpf', { org, loja, cpf, ...(colaboradorId ? { colaboradorId } : {}) });
 export const horasEmOutrasLojas = (org: string, loja: string, semana: string) =>
   chamar<object, { semanas: HorasEmOutrasLojas }>('horasEmOutrasLojas', { org, loja, semana });
 /** Modo compartilhada: quem das outras lojas do grupo pode vir cobrir o dia, só com nome, função e como está no dia. */

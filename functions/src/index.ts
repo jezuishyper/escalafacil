@@ -14,6 +14,7 @@ import type { Contexto } from './comum.js';
 import { acaoDoAdmin as acaoAdm, fichaDaEmpresa as fichaEmp, listarEmpresas as listarEmp, saudeDasFuncoes as saudeFn, visaoGeral as visaoGer } from './admin.js';
 import { correioDoFirebase, noEmulador, projetoAtual, saudePeloMonitoring } from './google.js';
 import { aoDesligarColaborador, aprovarCobertura as aprovar, cancelarCobertura as cancelarCob, disponiveisParaCobrir as disponiveis, horasEmOutrasLojas as horasFora, pedirCobertura as pedir } from './coberturas.js';
+import { conferirCpf as conferirCpfDaLoja } from './cpf.js';
 import { alterarModoEquipe as alterarModo, criarEmpresa as criarEmp, renomear as renomearEmpLoja } from './empresa.js';
 import { registrarEnvio as registrarEnv } from './envios.js';
 import { cancelarFerias as cancelarFer, marcarFerias as marcarFer, semanasDoPeriodo } from './ferias.js';
@@ -41,7 +42,7 @@ const FUNCOES = [
   'atualizarHorarios', 'marcarFerias', 'cancelarFerias', 'pedirCobertura', 'disponiveisParaCobrir', 'aprovarCobertura', 'cancelarCobertura',
   'horasEmOutrasLojas', 'registrarEnvio', 'linkDoPdf', 'baixarPdf', 'gerarPdf', 'gerarPdfs', 'gerarResumoDaCobertura', 'cancelarCoberturasDeQuemSaiu',
   'gerarResumoDasFerias', 'gerarResumo', 'gerarResumoDaLinha', 'adminVisaoGeral', 'adminEmpresas', 'adminFicha', 'adminAcao', 'adminSaude',
-  'adminCodigos', 'recuperarDuasEtapas',
+  'adminCodigos', 'recuperarDuasEtapas', 'conferirCpf',
 ];
 const correio = correioDoFirebase();
 /**
@@ -78,6 +79,7 @@ export const disponiveisParaCobrir = chamavel(disponiveis);
 export const aprovarCobertura = chamavel(aprovar);
 export const cancelarCobertura = chamavel(cancelarCob);
 export const horasEmOutrasLojas = chamavel(horasFora);
+export const conferirCpf = chamavel(conferirCpfDaLoja);
 export const registrarEnvio = chamavel(registrarEnv);
 // Painel do admin da plataforma (só com a verificação em duas etapas): números agregados, nunca dados de funcionário.
 export const adminVisaoGeral = chamavel(visaoGer);

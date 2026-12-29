@@ -10,6 +10,7 @@ import type { CoberturaComId } from '../dados/coberturas.js';
 import type { ColaboradorComId } from '../dados/equipe.js';
 import type { EstadoSemana } from '../dados/escala.js';
 import type { LojaComId } from '../dados/lojas.js';
+import { fecharJanela, janelaAberta } from '../ui/avisos.js';
 import { telaEscala } from './escala.js';
 
 const SEG = '2027-01-11';
@@ -184,6 +185,7 @@ describe('"Corrigir todas" na Escala', () => {
   const seis = (turnoId: string): LinhaDaSemana => ({ ...linha(turnoId), dias: linha(turnoId).dias.map((d, i): Celula => (i === 5 ? { tipo: 'TURNO', turnoId } : d)) });
   const botao = (texto: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === texto);
   it('mostra o antes e o depois das duas pessoas e só grava ao confirmar', async () => {
+    if (janelaAberta()) fecharJanela(false); // a do teste anterior
     dados.gravou = [];
     Object.assign(estado, { usuario: { uid: 'todas' } });
     Object.assign(dados.semana, { linhas: { a: seis('t1'), b: seis('t2') } });

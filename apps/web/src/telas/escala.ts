@@ -29,13 +29,14 @@ import { lerPacotes, lojaGravavel, observarConfig, observarLoja, type LojaComId 
 import { montarForaDaTela } from '../escala/montagem.js';
 import { faltasNoTurno, pedidoDoTurno, pessoasNoTurno, quemVemNoTurno, soAsLinhas, turnosSemEscala } from '../escala/por-turno.js';
 import { efeitoDaAtualizacao, oQueMudou } from '../escala/atualizacao.js';
+import { nomeCurtoDoFeriado } from '../escala/nome-do-feriado.js';
 import { larguraDaGrade, larguraNaCelula, NOME_CURTO } from '../escala/nome-na-celula.js';
 import { ehDoMeuTurno, possoEscalar, possoGravar, turnosDoGerente } from '../escala/gerente-de-turno.js';
 import { linhasDoTurno, situacaoDosTurnos, turnosPorMarcar } from '../escala/turno-pronto.js';
 import { pessoasEmTurnoFora, trocasParaOCadastro } from '../escala/turno-do-cadastro.js';
 import { abrirCancelarFerias, abrirMarcarFerias, blocoDeFerias } from './ferias.js';
 import { avisar, confirmar } from '../ui/avisos.js';
-import { ESPERA, ICONE, diaMes, esc, esqueleto, falhou, noDia, nomeDaSemana, se } from '../ui/html.js';
+import { ESPERA, ICONE, diaMes, esc, esqueleto, falhou, noDia, nomeDaSemana, se, semanaCurta } from '../ui/html.js';
 
 type Painel =
   /** `setorId`: setor escolhido no painel para o folguista trabalhar no dia. */
@@ -108,6 +109,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     ocupado: '',
     /** Semana vazia: a pessoa preferiu preencher à mão em vez de montar. */
     aMao: false,
+    /** Celular: a faixa de aviso aberta (texto inteiro e botão) em vez de uma linha. */
+    faixaAberta: false,
     diaCelular: Math.max(0, Math.min(6, Math.round((Date.parse(estado.hoje) - Date.parse(segunda)) / 86400000))),
   };
   let cache: { chave: string; vizinhas: SemanasVizinhas; calc: Calculo } | undefined;
@@ -491,7 +494,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
               const tag = d.feriado && !d.fechado ? (d.feriadoQueConta ? '<small>Feriado</small>' : '<small class="muted">Feriado (normal)</small>')
                 : d.dataEspecial && !d.fechado ? `<small title="${esc(d.dataEspecial)}: mínimo próprio">${esc(d.dataEspecial)}</small>` : '';
               const fechado = estreito[i] ? ` title="${esc(`${d.feriado?.nome ?? NOMES_DIAS_COMPLETOS[i] ?? ''}: loja fechada`)}"` : '';
-              return `<th scope="col" class="${se(d.data === estado.hoje, 'today')} ${se(estreito[i], 'fechado')}"${fechado}><span>${NOMES_DIAS[i] ?? ''}<b>${Number(d.data.slice(8))}</b></span>${tag}${estreito[i] ? `${d.feriado ? `<small class="fechado-nome">${esc(d.feriado.nome)}</small>` : ''}<small class="fechado-nome muted">fechada</small>` : ''}</th>`;
+              return `<th scope="col" class="${se(d.data === estado.hoje, 'today')} ${se(estreito[i], 'fechado')}"${fechado}><span>${NOMES_DIAS[i] ?? ''}<b>${Number(d.data.slice(8))}</b></span>${tag}${estreito[i] ? `${d.feriado ? `<small class="fechado-nome">${esc(nomeCurtoDoFeriado(d.feriado.nome))}</small>` : ''}<small class="fechado-nome muted">fechada</small>` : ''}</th>`;
             }).join('')}
             <th scope="col">Horas</th>
           </tr></thead>
@@ -795,7 +798,9 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         : `<div class="state neutro" role="status"><strong>${ICONE.escala}<span>Semana ainda não montada.</span></strong></div>`;
     }
     const mais = eMais(importantes.slice(1));
-    return `<div class="state bad" role="status"><strong>${ICONE.alerta}<span>${esc(mais ? primeiro.titulo.replace(/\.$/, '') : primeiro.titulo)}${mais ? `, ${esc(mais)}` : ''}</span></strong>
+    // No celular a faixa ocupa uma linha só: o toque abre o texto inteiro e o botão.
+    return `<div class="state bad ${se(s.faixaAberta, 'aberta')}" role="status"><strong>${ICONE.alerta}<span>${esc(mais ? primeiro.titulo.replace(/\.$/, '') : primeiro.titulo)}${mais ? `, ${esc(mais)}` : ''}</span></strong>
+      <button type="button" class="btn icon ver-faixa" data-acao="abrir-faixa" aria-expanded="${s.faixaAberta}" aria-label="${s.faixaAberta ? 'Fechar o aviso' : 'Ver o aviso inteiro'}">${ICONE.abrir}</button>
       ${primeiro.acao && podeAcao(primeiro.acao) ? `<button type="button" class="btn main" data-acao="escaleto" data-item="${esc(primeiro.chave)}">${esc(primeiro.acao.rotulo)}</button>` : ''}</div>`;
   }
 
@@ -861,7 +866,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       <div class="between">
         <div class="week">
           <button type="button" class="btn icon" aria-label="Semana anterior" data-acao="semana" data-passo="-7">${ICONE.anterior}</button>
-          <h1>${esc(nomeDaSemana(segunda, estado.hoje))}</h1>
+          <h1><span class="no-pc">${esc(nomeDaSemana(segunda, estado.hoje))}</span><span class="no-celular">${esc(semanaCurta(segunda, estado.hoje))}</span></h1>
           <button type="button" class="btn icon" aria-label="Próxima semana" data-acao="semana" data-passo="7">${ICONE.proxima}</button>
         </div>
         <div class="row tools">
@@ -1365,6 +1370,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       'ir-loja': () => ir({ org, loja: lojaId, tela: 'loja' }),
       'dia-celular': el => { s.diaCelular = Number(el.dataset.dia); redesenhar(); },
       'ver-turno': el => { turnoEscolhido.set(chaveDoTurno(), el.dataset.turno ?? ''); s.painel = null; redesenhar(); },
+      'abrir-faixa': () => { s.faixaAberta = !s.faixaAberta; redesenhar(); },
       'a-mao': () => { s.aMao = true; redesenhar(); },
       'fechar-painel': () => { s.painel = null; redesenhar(); },
       dia: el => abrirPainel({ tipo: 'dia', colab: el.dataset.colab ?? '', dia: Number(el.dataset.dia) }),

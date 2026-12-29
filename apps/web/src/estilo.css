@@ -117,6 +117,7 @@ input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .
 .state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; min-height: 60px; padding: 10px 16px; border: 1px solid #C6EDAE; border-radius: var(--raioM); background: var(--offClaro); }
 .state > strong { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; line-height: 1.4; flex: 1 1 260px; }
 .state svg { flex-shrink: 0; }
+.ver-faixa, .no-celular { display: none; }
 .state.bad { border-color: var(--warn2); background: var(--warnClaro); color: var(--warnInk); }
 .split { display: flex; align-items: flex-start; gap: 20px; }
 .split > .stack { flex: 1 1 0; gap: 20px; }
@@ -263,6 +264,12 @@ input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .
 .sec [id^=actions_] { margin-top: 6px; padding-top: 20px; border-top: 1px solid var(--edge); }
 .sec > div:first-child { display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--ink3); }
 .sec h2 { color: var(--pine); }
+.sec h2:focus { outline: 0; }
+.sec { scroll-margin-top: 72px; }
+/* Atalhos da tela Loja: ficam à mão no alto enquanto a página rola; no celular, uma linha que rola para o lado. */
+.atalhos { position: sticky; top: 0; z-index: 4; display: flex; gap: 8px; margin: 0 -4px; padding: 8px 4px; overflow-x: auto; background: var(--bg); scrollbar-width: none; }
+.atalhos::-webkit-scrollbar { display: none; }
+.atalhos .chip { flex: 0 0 auto; }
 .hour { display: grid; grid-template-columns: minmax(150px, 1fr) auto; align-items: center; gap: 4px 12px; }
 .mesmo { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px 16px; padding: 16px; border-radius: var(--raioM); background: var(--bg); }
 .mesmo small { display: block; margin-top: 2px; color: var(--ink3); font-size: 13px; }
@@ -432,7 +439,20 @@ details > summary::-webkit-details-marker { display: none; }
   .tools { gap: 6px; }
   .tools .btn { padding-inline: 10px; font-size: 14px; white-space: nowrap; }
   .tools select { flex: 1 1 100%; max-width: none; }
+  .no-pc { display: none; }
+  .no-celular { display: inline; }
   .state { padding: 14px; }
+  /* Faixa de aviso em uma linha; o toque abre o texto inteiro e o botão. */
+  .state.bad { flex-wrap: nowrap; gap: 4px; min-height: 48px; padding: 2px 2px 2px 14px; }
+  .state.bad > strong { flex: 1 1 0; min-width: 0; }
+  .state.bad > strong > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .state.bad > .btn.main { display: none; }
+  .ver-faixa { display: grid; flex: 0 0 44px; border: 0; background: transparent; color: inherit; }
+  .state.bad.aberta { flex-wrap: wrap; padding: 2px 2px 14px 14px; }
+  .state.bad.aberta > strong { padding-block: 11px; align-items: flex-start; }
+  .state.bad.aberta > strong > span { white-space: normal; }
+  .state.bad.aberta > .btn.main { display: inline-flex; flex: 1 1 100%; margin-right: 12px; }
+  .state.bad.aberta .ver-faixa svg { transform: rotate(180deg); }
   .state .row, .state .row .btn { flex: 1 1 auto; }
   #toast { bottom: 96px; }
   .pad { padding: 16px; }
@@ -876,6 +896,8 @@ form.card[data-acao=salvar] { width: 100%; max-width: 960px; }
 .acessos thead .c-nome { width: 36%; }
 .acessos .c-papel { width: 112px; }
 .people.acessos th, .people.acessos td { padding-block: 8px; overflow-wrap: normal; }
+.people.acessos .grupo th { padding: 16px 0 6px; font-size: 13px; font-weight: 700; color: var(--pine); }
+.acessos .grupo small { margin-left: 4px; font-weight: 600; color: var(--ink3); }
 .acessos .nome-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .acessos .nome-linha .tag { min-height: 20px; padding: 0 8px; }
 
@@ -892,6 +914,7 @@ form.card[data-acao=salvar] { width: 100%; max-width: 960px; }
   .people.acessos, .people.acessos tbody { display: block; width: 100%; }
   .people.acessos tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 12px 0; }
   .people.acessos tbody tr > th, .people.acessos tbody tr > td { padding: 0; }
+  .people.acessos tbody tr.grupo { display: block; padding: 16px 0 6px; }
   .acessos .nome-linha .who-name { flex: 0 1 auto; }
   .people.acessos tbody tr td.c-papel { grid-column: 2; grid-row: 1; }
   .people.acessos tbody tr td.c-lojas { grid-column: 1 / -1; font-size: 13px; }

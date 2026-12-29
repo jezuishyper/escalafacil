@@ -48,6 +48,13 @@ export function nomeDaSemana(segunda: string, hoje: string): string {
   const inicio = a.m === b.m ? `${a.d}` : `${a.d} de ${MESES[a.m] ?? ''}`;
   return `${inicio} a ${b.d} de ${MESES[b.m] ?? ''}${ano}`;
 }
+/** "28/12 a 3/1": o título da semana no celular. O ano entra só quando a semana inteira é de outro ano. */
+export function semanaCurta(segunda: string, hoje: string): string {
+  const a = partes(segunda);
+  const b = partes(somarDias(segunda, 6));
+  const outroAno = a.a !== partes(hoje).a && b.a !== partes(hoje).a;
+  return `${a.d}/${a.m + 1} a ${b.d}/${b.m + 1}${outroAno ? `/${b.a}` : ''}`;
+}
 /** "na segunda" / "no sábado". */
 export const noDia = (d: number): string => `${d > 4 ? 'no' : 'na'} ${(NOMES_DIAS_COMPLETOS[d] ?? '').toLowerCase()}`;
 /** "16/12" */

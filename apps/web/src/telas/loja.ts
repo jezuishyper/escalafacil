@@ -218,9 +218,12 @@ export function telaLoja(lojaId: string): Tela {
   // ---------- desenho ----------
   const secao = (id: string, titulo: string, texto: string, miolo: string) => `
     <section class="card sec" aria-labelledby="${id}">
-      <div><h2 id="${id}">${titulo}</h2>${texto}</div>
+      <div><h2 id="${id}" tabindex="-1">${titulo}</h2>${texto}</div>
       <div class="blocks">${miolo}</div>
     </section>`;
+  /** A tela é longa (sobretudo no celular): atalhos para cada parte. Botões, porque o endereço depois do # é o das telas. */
+  const ATALHOS = [['sHorario', 'Horário'], ['sTurnos', 'Turnos'], ['sSetores', 'Setores'], ['sDatas', 'Datas'], ['sFeriados', 'Feriados'], ['sRegras', 'Regras']] as const;
+  const atalhos = () => `<nav class="atalhos" aria-label="Partes desta tela">${ATALHOS.map(([id, nome]) => `<button type="button" class="chip" data-acao="ir-para" data-id="${id}">${nome}</button>`).join('')}</nav>`;
   const ro = () => se(!pode(), 'disabled');
 
   function horario(c: ConfigLoja): string {
@@ -397,7 +400,7 @@ export function telaLoja(lojaId: string): Tela {
         ${s.mudouFora && sujo() ? '<div class="alert" role="status">Outra pessoa salvou a configuração enquanto você editava. Se você salvar, a sua versão fica valendo.</div>' : ''}
         ${s.imp ? painelImportacao(s.imp) : ''}
         ${s.problemas.length ? `<div class="alert" role="alert"><b>Antes de salvar:</b><br>${s.problemas.map(esc).join('<br>')}</div>` : ''}
-        ${s.imp ? '' : `${horario(c)}${turnos(c)}${setores(c)}${datasEspeciais(c)}${feriados(c)}${regras(c)}`}
+        ${s.imp ? '' : `${atalhos()}${horario(c)}${turnos(c)}${setores(c)}${datasEspeciais(c)}${feriados(c)}${regras(c)}`}
         ${pode() && !s.imp ? (sujo() || s.salvando ? `<div class="barra-salvar" role="region" aria-label="Mudanças não salvas">
           <span>Há mudanças não salvas.</span>
           <div class="row"><button type="button" class="btn bare" data-acao="desfazer" ${se(s.salvando, 'disabled')}>Desfazer</button>
@@ -421,6 +424,11 @@ export function telaLoja(lojaId: string): Tela {
       return () => { desligar.forEach(f => f()); window.removeEventListener('beforeunload', sair); };
     },
     acoes: {
+      'ir-para': el => {
+        const titulo = document.getElementById(el.dataset.id ?? '');
+        titulo?.closest('section')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+        titulo?.focus({ preventScroll: true });
+      },
       'dia-aberto': el => mexer(c => { const d = c.dias[Number(el.dataset.dia)]; if (d) d.aberto = (el as HTMLInputElement).checked; }),
       'mesmo-hora': el => {
         const m = s.mesmo ?? (s.rascunho ? horarioSugerido(s.rascunho.dias) : { inicio: '', fim: '' });

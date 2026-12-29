@@ -274,7 +274,7 @@ describe('Equipe: atualizar pela planilha', () => {
     await entrar('g1');
     const existentes = await existentesLidos();
     expect(existentes.find(e => e.id === 'bruno')?.dados).toHaveProperty('apelido', 'Bruninho');
-    const plano = planejar([linha], existentes);
+    const { plano } = planejar([linha], existentes, { setores: [{ id: 'geral', nome: 'Geral', minimo: 1, modoMinimo: 'dia' }], turnos: [] });
     expect(plano[0]).toMatchObject({ tipo: 'atualizar', id: 'bruno', mudancas: ['telefone'] });
     const { gravacoes } = gravacoesDaImportacao(plano, existentes, {});
     expect(await importarColaboradores(ORG, L1, gravacoes)).toBe(1);

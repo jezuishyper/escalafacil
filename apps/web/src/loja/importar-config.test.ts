@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
 import { interpretar, lerXlsx } from '../equipe/importacao.js';
 import { ABAS, arquivoDoModelo, listasDaEquipe, planilhaModelo, TITULOS } from '../equipe/modelo-planilha.js';
-import { abaLoja, CABECALHOS, lerAbaLoja, lerHora, lerXlsxLoja, planejarConfig, POSICOES, type PessoaDaLoja } from './importar-config.js';
+import { abaLoja, CABECALHOS, lerAbaLoja, lerHora, lerXlsxLoja, planejarConfig, POSICOES, textoDoTurno, type PessoaDaLoja } from './importar-config.js';
 import { configParaSalvar } from './salvar-config.js';
 
 /** Pacote da fase de hoje (42h, 8h24 por dia), como na semente (scripts/sementes/regras.ts). */
@@ -254,10 +254,20 @@ describe('importar configuração: coluna "Setores" dos turnos', () => {
     expect(r.erros).toEqual([]);
     expect(doTurno(r, 'm')?.setores).toEqual(['cx', 'fi']);
     expect(doTurno(r, 't')).not.toHaveProperty('setores');
-    expect(r.plano?.turnos?.flatMap(x => ('mudancas' in x ? x.mudancas : []))).toContain('setores todos → Caixa, Fiscal');
+    // Os setores aparecem uma vez só na linha do turno.
+    const textos = (p: typeof r) => (p.plano?.turnos ?? []).map(x => textoDoTurno(x, p.plano?.nova.setores ?? []));
+    // Linha com o mesmo horário e a mesma pausa de antes: só os setores mudam.
+    const IGUAL = ['M', 'Manhã', '09:36', '13:00', '30', ''];
+    const so = planejar(comSetores(), [[...CABECALHOS.turnos], [...IGUAL, 'fiscal, CAIXA'], [...T, '']]);
+    expect(textos(so)[0]).toBe('Manhã (M) 09:36–13:00, pausa 30 min. Setores: todos → Caixa, Fiscal');
+    expect(so.plano?.turnos?.[0]?.tipo).toBe('alterado');
     const volta = planejar(comSetores(['cx']), [[...CABECALHOS.turnos], [...M, ''], [...T, 'Todos']]);
     expect(doTurno(volta, 'm')).not.toHaveProperty('setores');
-    expect(volta.plano?.turnos?.flatMap(x => ('mudancas' in x ? x.mudancas : []))).toContain('setores Caixa → todos');
+    // Com outra mudança junto; e sem mudar os setores, a linha diz de quem é o turno.
+    const outra = planejar(comSetores(['cx']), [[...CABECALHOS.turnos], ['M', 'Manhã', '09:36', '14:00', '30', '', ''], [...T, '']]);
+    expect(textos(outra)[0]).toBe('Manhã (M) 09:36–14:00, pausa 30 min: horário 09:36–13:00 → 09:36–14:00. Setores: Caixa → todos');
+    const mesmos = planejar(comSetores(['cx']), [[...CABECALHOS.turnos], ['M', 'Manhã', '09:36', '14:00', '30', '', 'Caixa'], [...T, '']]);
+    expect(textos(mesmos)[0]).toBe('Manhã (M) 09:36–14:00, pausa 30 min, só para Caixa: horário 09:36–13:00 → 09:36–14:00');
   });
   it('coluna ausente: os setores de cada turno ficam como estão', () => {
     const r = planejar(comSetores(['cx']), [CABECALHOS.turnos.slice(0, 6), M, T]);

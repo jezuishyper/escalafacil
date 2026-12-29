@@ -1,0 +1,56 @@
+ESCALAFÁCIL - ETAPA A: DOIS AJUSTES NAS PLANILHAS, NUM PR SEPARADO (#60)
+Data: 28/12/2026 (horários lidos do relógio, em Brasília)
+Branch: turno-setores    PR: #60 (aberto, não juntado)
+ATENÇÃO: o PR #59 foi juntado às 20:41, com o que a branch tinha até ali (4409245). Os ajustes foram enviados às 20:48 e
+não entraram nele. Por isso há o PR #60, só com eles.
+
+1. PEDIDO
+Etapa A aprovada; os prints por dentro do dev foram dispensados (o Jezuis confere com o dono). Dois ajustes na mesma
+branch, bateria, publicar a branch no dev e avisar para juntar:
+(1) planilha da Equipe com turno em branco: não escolher o turno em silêncio;
+(2) prévia da importação da configuração: não repetir os setores do turno.
+
+2. O QUE MUDOU
+(1) Planilha da Equipe, turno em branco (ou planilha sem a coluna Turno):
+- um turno só atende o setor: usa esse;
+- mais de um atende: a linha fica de fora e a prévia mostra o número dela e "Informe o turno: este setor tem mais de um
+  turno."; as outras linhas seguem;
+- nenhum turno atende o setor: a linha fica de fora, com "Informe o turno: nenhum turno atende este setor.";
+- folguista com o tipo escrito continua podendo ficar sem turno.
+A regra vale também na loja que não escolheu setores nos turnos: com 2 turnos ou mais, todos atendem, então o turno tem
+de vir escrito. Antes entrava o primeiro turno da loja.
+A explicação na aba "Como preencher" foi trocada e o modelo em docs/piloto foi gerado de novo.
+(2) Prévia da configuração. Exemplo: "Abertura (T1) 07:00-15:20, pausa 60 min. Setores: todos -> Frente de caixa, Açougue".
+Quando os setores não mudam, continua "só para Frente de caixa".
+
+3. TESTES
+- 4 testes escritos antes da mudança: falharam com o código antigo e passam com o novo.
+- Testes que já existiam e tinham linhas sem turno (assunto deles: CPF, repetição, celular) receberam o turno na linha.
+- Bateria completa (dentro da publicação): motor 270, servidor 199, app 245, scripts 64, regras 146. CI do commit 7d448a5: passou.
+- App local, computador e celular 412 px: as duas prévias abertas com planilhas de teste, 0 erros de página, sem rolagem
+  para o lado. Prints: C:\Users\jezui\Documents\prints-etapa-a-setores-local (9-importar-equipe e 7-importar).
+
+4. DEV
+Branch turno-setores (commit 7d448a5) publicada no escalafacil-dev, de 20:48 a 20:56: "tudo certo", 34 funções ACTIVE.
+O texto novo está nos arquivos do site publicado.
+
+5. COMMITS
+f5353e9 código, testes e modelo    7d448a5 contexto
+
+6. ARQUIVOS MUDADOS
+apps/web/src/equipe: importacao.ts e o teste, modelo-planilha.ts
+apps/web/src/loja: importar-config.ts e o teste    apps/web/src/telas/loja.ts
+docs/piloto/modelo-importacao.xlsx    .claude/rules/app-web.md    docs/estado-atual.md e este resumo
+
+7. NÃO TESTADO
+- Por dentro do dev (o Jezuis confere com o dono).
+- Celular de verdade e Safari.
+
+8. DECISÕES TOMADAS SEM PERGUNTAR
+- A mensagem para o setor que nenhum turno atende.
+- (Trocado depois, a pedido do Jezuis: ver 2026-12-28-planilha-cadastrados-em-branco.txt.) Pessoa já cadastrada com o turno em branco também era recusada (a regra pedida valia para toda linha).
+  O turno que ela já tem no cadastro não muda.
+- Folguista já cadastrado, com o Tipo em branco e o turno em branco: também é recusado; basta escrever Folguista.
+
+9. PRÓXIMO PASSO
+O Jezuis junta o #60. Depois, começa a etapa B (escala por turno). Nada publicado no prod, nada mexido no Santana.

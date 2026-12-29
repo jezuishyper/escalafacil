@@ -9,13 +9,13 @@ import { lerPacotes, lojaGravavel, observarConfig, observarLoja, salvarConfig, t
 import { codigoAoMudarNome, conferirCodigos, normalizarCodigo } from '../loja/codigo-turno.js';
 import { conferirHoraDaPausa, mudarHoraDaPausa, voltaDaPausa } from '../loja/hora-da-pausa.js';
 import { aplicarAosDiasAbertos, horarioSugerido } from '../loja/horario-loja.js';
-import { lerAbaLoja, lerXlsxLoja, MAX_TURNOS, planejarConfig, textoDosMinimos, type PlanoDaConfig } from '../loja/importar-config.js';
+import { lerAbaLoja, lerXlsxLoja, MAX_TURNOS, planejarConfig, textoDosMinimos, textoDoTurno, type PlanoDaConfig } from '../loja/importar-config.js';
 import {
   arrumarDatasEspeciais, conferirMinimosDoDia, datasDaConfig, MAX_DATAS_ESPECIAIS, mudarMinimoDaData, mudarMinimoDoDia, novaDataEspecial, resumoDosDias, ROTULOS_DOS_DIAS, SIGLAS, tirarSetorDasDatas,
 } from '../loja/minimos-do-dia.js';
 import { configParaSalvar } from '../loja/salvar-config.js';
 import {
-  arrumarSetoresDosTurnos, avisoDeSetoresSemTurno, conferirSetoresDosTurnos, marcarSetorNoTurno, nomesDosSetores, pessoasForaDosTurnosDoSetor, turnosSoDoSetor,
+  arrumarSetoresDosTurnos, avisoDeSetoresSemTurno, conferirSetoresDosTurnos, marcarSetorNoTurno, pessoasForaDosTurnosDoSetor, turnosSoDoSetor,
 } from '../loja/setores-do-turno.js';
 import { lerCsv } from '../equipe/importacao.js';
 import { avisar, confirmar } from '../ui/avisos.js';
@@ -172,16 +172,15 @@ export function telaLoja(lojaId: string): Tela {
       </section>`;
     }
     const p = imp.plano;
-    const soPara = (t: Turno, setores: Setor[]) => { const nomes = nomesDosSetores(t, setores); return nomes ? `, só para ${esc(nomes)}` : ''; };
     const lista = (itens: string[]) => (itens.length ? `<ul class="text">${itens.map(i => `<li>${i}</li>`).join('')}</ul>` : '<p class="muted">Sem mudança.</p>');
     const pessoas = (n: number) => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`;
     const horario = p.dias.length ? lista(p.dias.map(d => `<b>${esc(NOMES_DIAS_COMPLETOS[d.dia] ?? '')}:</b> ${esc(d.antes)} → ${esc(d.depois)}`)) : '<p class="muted">Sem mudança (ou a planilha não traz o horário).</p>';
     const turnos = p.turnos ? lista(p.turnos.map(t => {
-      const n = `${esc(t.turno.nome)} (${esc(t.turno.codigo || '—')}) ${esc(t.turno.inicio)}–${esc(t.turno.fim)}, pausa ${t.turno.pausaMin} min${soPara(t.turno, p.nova.setores)}`;
+      const n = esc(textoDoTurno(t, p.nova.setores));
       if (t.tipo === 'novo') return `<span class="tag ok">Novo</span> ${n}`;
       if (t.tipo === 'igual') return `<span class="tag neutro">Igual</span> ${n}`;
       if (t.tipo === 'arquivado') return `<span class="tag warn">Arquivado</span> ${n}${t.pessoas ? ` — ${pessoas(t.pessoas)} com este turno de costume: até você mudar na Equipe (ou importar a equipe), a montagem deixa essas pessoas de fora; nos rascunhos já montados, elas continuam com este turno até você usar "Usar o turno do cadastro" na Escala` : ''}`;
-      return `<span class="tag">${t.tipo === 'volta' ? 'Volta dos arquivados' : 'Alterado'}</span> ${n}${t.mudancas.length ? `: ${esc(t.mudancas.join('; '))}` : ''}`;
+      return `<span class="tag">${t.tipo === 'volta' ? 'Volta dos arquivados' : 'Alterado'}</span> ${n}`;
     })) : '<p class="muted">A planilha não traz turnos: ficam como estão.</p>';
     const setores = p.setores ? lista(p.setores.map(x => {
       const dias = resumoDosDias(x.setor);

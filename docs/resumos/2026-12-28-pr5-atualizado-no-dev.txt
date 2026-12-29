@@ -92,3 +92,28 @@ ARQUIVOS MUDADOS DESDE O MERGE
 apps/web/src/telas/escala.ts e escala-conferencia.test.ts; tests/regras/auditoria-gravacoes.test.ts e
 forma-dos-documentos.test.ts; scripts/producao/deploy.sh, conferir-funcoes.ts, forma.ts, formas.ts e os testes;
 .claude/rules/scripts-e-ambientes.md; docs.
+
+======================================================================
+COMPLEMENTO - 28/12/2026, 23:15 (horários lidos do relógio)
+======================================================================
+Pedido do Jezuis depois de juntar o #62 (main em 4accaa4, 23:15:01).
+
+1. Link vencido no dev: fica para o dia do prod do PR 5, logo antes do deploy, junto com o teste do admin com as duas etapas.
+   Anotado no plano (docs/estado-atual.md, item 3, passo c), com a ordem: entrar no dev, gerar o link, testar o admin enquanto
+   passam os 15 minutos, abrir o link vencido. Se um dos dois falhar, não publica.
+
+2. Cópias do teste de forma: NÃO tinham sido apagadas; apagadas às 23:16:59. Não era uma pasta própria, eram 4 arquivos soltos na
+   pasta temporária da sessão, C:\Users\jezui\AppData\Local\Temp\claude\s\417677591104\scratchpad:
+     formas-prod.json, formas-prod.log, formas-dev.json, formas-dev.log
+   Comando (Git Bash, com S = essa pasta):
+     rm -v "$S/formas-prod.json" "$S/formas-prod.log" "$S/formas-dev.json" "$S/formas-dev.log"
+   Conferido com find na pasta Temp e no projeto: 0 arquivos formas-*. Nunca entraram no git. Os .json só tinham valores
+   inventados; os .log, só contagens e nomes de campos.
+   Passou a ser regra no módulo de scripts: apagar no fim e registrar no resumo.
+
+3. CI do #55 no commit d9a1325: passou ("Tipos, lint e testes", de 23:12:54 a 23:16:12).
+
+4. Merge da main (#62) nesta branch, sem rebase: sem ele o #55 ficava em conflito no arquivo de estado, e com conflito o GitHub
+   não roda o CI. Entraram só um teste, um resumo e o estado; o código do app e do servidor é o mesmo do dev (22b7a04).
+
+O #55 continua aberto. Nada no prod, nada no Santana, nada publicado no dev.

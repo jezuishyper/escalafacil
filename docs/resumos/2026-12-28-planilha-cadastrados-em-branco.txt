@@ -53,7 +53,7 @@ tests/regras/app-edicoes.test.ts    docs/piloto/modelo-importacao.xlsx
 - Folguista sem turno que a planilha passa a Fixa: segue a regra de pessoa nova, porque não há turno para manter.
 - Setor trocado com o Turno em branco: o turno fica, com aviso se ele não atende o setor novo.
 
-9. PENDÊNCIA PARA O JEZUIS DECIDIR
+9. PENDÊNCIA PARA O JEZUIS DECIDIR (resolvida depois: ver 2026-12-28-planilha-setor-em-branco.txt)
 - Pessoa FIXA já cadastrada com o SETOR em branco (ou planilha sem a coluna Setor) continua recusada, com "Falta o
   setor", em loja com mais de um setor. O pedido falava só de Turno e Tipo, então não mudei.
 

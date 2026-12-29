@@ -6,22 +6,32 @@ import { conferirGuardadas } from './dados/escala.js';
 import { conectar } from './dados/firebase.js';
 import { lojasVisiveis } from './dados/lojas.js';
 import { observarSessao, sair } from './dados/sessao.js';
+import { abrirTela, baixarDepois } from './app/abrir-tela.js';
 import { itensDoMenu, moldura, precisaDuasEtapas, rotaDoAdmin } from './app/moldura.js';
 import { acaoGlobal, definirMoldura, estado, hojeEmSaoPaulo, ir, lerRota, ligarEventos, mostrar, redesenhar, type Tela } from './app/nucleo.js';
 import { avisar, fecharJanela, janelaAberta } from './ui/avisos.js';
-import { telaAdmin } from './telas/admin.js';
-import { telaDuasEtapas } from './telas/admin-duas-etapas.js';
-import { telaEmpresasAdmin, telaFichaAdmin, telaSaude, telaVisaoGeral } from './telas/admin-painel.js';
-import { telaCoberturas } from './telas/coberturas.js';
-import { telaEmpresa } from './telas/empresa.js';
 import { telaEntrar } from './telas/entrar.js';
-import { telaEquipe } from './telas/equipe.js';
 import { telaEscala } from './telas/escala.js';
-import { telaSeguranca } from './telas/admin-seguranca.js';
-import { telaHistorico } from './telas/historico.js';
 import { telaCarregando, telaConvites, telaEmpresas, telaErroGeral, telaLojas, telaSemEmpresa } from './telas/inicio.js';
-import { telaLoja } from './telas/loja.js';
 import { telaPainel } from './telas/painel-dono.js';
+
+/**
+ * Entrada, Escala e Painel vêm com o app; as outras telas o navegador baixa quando a pessoa abre (ou logo depois da
+ * primeira tela, para abrirem também se a internet cair). As do admin, só para o admin.
+ */
+const TELAS = {
+  equipe: () => import('./telas/equipe.js'),
+  loja: () => import('./telas/loja.js'),
+  coberturas: () => import('./telas/coberturas.js'),
+  empresa: () => import('./telas/empresa.js'),
+  historico: () => import('./telas/historico.js'),
+};
+const ADMIN = {
+  painel: () => import('./telas/admin-painel.js'),
+  cadastrar: () => import('./telas/admin.js'),
+  seguranca: () => import('./telas/admin-seguranca.js'),
+  duasEtapas: () => import('./telas/admin-duas-etapas.js'),
+};
 
 let desligarEmpresa: Unsubscribe[] = [];
 
@@ -99,16 +109,32 @@ async function rotear(): Promise<void> {
   const chave = `${r.org}/${r.loja}/${tela}/${r.semana}`;
   if (chave === ultimaChave) { redesenhar(); return; }
   ultimaChave = chave;
-  const fabricas: Record<string, () => Tela> = {
-    painel: telaPainel,
-    escala: () => telaEscala(r.loja, r.semana),
-    equipe: () => telaEquipe(r.loja),
-    loja: () => telaLoja(r.loja),
-    empresa: telaEmpresa,
-    historico: telaHistorico,
-    coberturas: telaCoberturas,
+  const fabricas: Record<string, () => Promise<Tela>> = {
+    equipe: () => TELAS.equipe().then(m => m.telaEquipe(r.loja)),
+    loja: () => TELAS.loja().then(m => m.telaLoja(r.loja)),
+    empresa: () => TELAS.empresa().then(m => m.telaEmpresa()),
+    historico: () => TELAS.historico().then(m => m.telaHistorico()),
+    coberturas: () => TELAS.coberturas().then(m => m.telaCoberturas()),
   };
-  mostrar((fabricas[tela] ?? telaLojas)());
+  const baixar = fabricas[tela];
+  if (baixar) await abrir(chave, baixar);
+  else mostrar(tela === 'painel' ? telaPainel() : tela === 'escala' ? telaEscala(r.loja, r.semana) : telaLojas());
+  baixarAsOutras();
+}
+
+const abrir = (chave: string, baixar: () => Promise<Tela>): Promise<void> => abrirTela({
+  baixar, valeAinda: () => ultimaChave === chave, abrir: mostrar, esperando: () => mostrar(telaCarregando()),
+  // Sem internet, ou o app foi atualizado com esta aba aberta e o arquivo antigo não existe mais.
+  falhou: () => { ultimaChave = ''; mostrar(telaErroGeral('Não deu para abrir esta tela. Confira a internet e recarregue a página: o sistema pode ter sido atualizado.')); },
+});
+
+let baixou = false;
+/** Uma vez, com o navegador parado: as telas do menu desta pessoa. */
+function baixarAsOutras(): void {
+  if (baixou) return;
+  baixou = true;
+  const doMenu = itensDoMenu().map(i => i.tela);
+  void baixarDepois(Object.entries(TELAS).filter(([t]) => doMenu.includes(t)).map(([, f]) => f), () => new Promise(ok => { setTimeout(ok, 1500); }));
 }
 
 /** Área do admin da plataforma (#/admin/...): só com a verificação em duas etapas. */
@@ -119,16 +145,16 @@ function rotearAdmin(): void {
   if (chave === ultimaChave) { redesenhar(); return; }
   ultimaChave = chave;
   fecharEmpresa();
-  if (precisaDuasEtapas()) { mostrar(telaDuasEtapas()); return; }
-  const telas: Record<string, () => Tela> = {
-    '': telaVisaoGeral,
-    empresas: telaEmpresasAdmin,
-    empresa: () => telaFichaAdmin(id),
-    saude: telaSaude,
-    cadastrar: telaAdmin,
-    seguranca: telaSeguranca,
+  if (precisaDuasEtapas()) { void abrir(chave, () => ADMIN.duasEtapas().then(m => m.telaDuasEtapas())); return; }
+  const telas: Record<string, () => Promise<Tela>> = {
+    '': () => ADMIN.painel().then(m => m.telaVisaoGeral()),
+    empresas: () => ADMIN.painel().then(m => m.telaEmpresasAdmin()),
+    empresa: () => ADMIN.painel().then(m => m.telaFichaAdmin(id)),
+    saude: () => ADMIN.painel().then(m => m.telaSaude()),
+    cadastrar: () => ADMIN.cadastrar().then(m => m.telaAdmin()),
+    seguranca: () => ADMIN.seguranca().then(m => m.telaSeguranca()),
   };
-  mostrar((telas[parte] ?? telaVisaoGeral)());
+  void abrir(chave, telas[parte] ?? (() => ADMIN.painel().then(m => m.telaVisaoGeral())));
 }
 
 async function iniciar(): Promise<void> {

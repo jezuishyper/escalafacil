@@ -11,6 +11,8 @@ export default defineConfig({
     outDir: 'dist',
     target: 'es2022',
     sourcemap: true,
+    // O Firebase fica num arquivo próprio: ele muda pouco, e uma publicação do app não faz baixar tudo de novo.
+    rollupOptions: { output: { manualChunks: id => (/node_modules[\\/](@firebase|firebase|idb|re2js)[\\/]/.test(id) ? 'firebase' : undefined) } },
   },
   test: {
     include: ['src/**/*.test.ts'],

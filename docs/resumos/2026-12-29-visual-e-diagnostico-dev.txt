@@ -30,7 +30,7 @@ Data: 29/12/2026, 07:28 a 07:54 (horários lidos do relógio, em Brasília)
  7. Gerente de turno: o Escaleto diz "marque o seu turno como pronto", e não "publique".
 
 5. NÃO TESTADO
-- As telas de dentro no dev, porque não há sessão aberta no navegador e eu não digito senha. Foram usadas no emulador, com o mesmo código.
+- As telas de dentro no dev, por mim: não há sessão aberta no navegador e eu não digito senha. Quem testou foi o Jezuis (item 9).
 - Safari, iPhone de verdade e impressora.
 
 6. DECISÕES TOMADAS SEM PERGUNTAR
@@ -39,8 +39,10 @@ Data: 29/12/2026, 07:28 a 07:54 (horários lidos do relógio, em Brasília)
 - Este resumo fica na branch registro-visual-no-dev, enviada e sem PR, para ir com o próximo trabalho.
 
 7. PENDÊNCIAS
-- O Jezuis testar no dev (item 4).
 - Prod só com o pedido do Jezuis; vai junto com o limite da conferirCpf (#65).
 
 8. ARQUIVOS MUDADOS
 CLAUDE.md, docs/estado-atual.md e este resumo. Nenhum código.
+
+9. TESTE DO JEZUIS NO DEV
+- 29/12/2026, registrado às 07:56: "Passou" (roteiro do item 4). Ele não detalhou passo a passo.

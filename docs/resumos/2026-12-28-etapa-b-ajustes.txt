@@ -1,0 +1,67 @@
+ESCALAFÁCIL - ETAPA B: PERGUNTA SOBRE A ANA E DOIS TESTES A MAIS
+Data: 28/12/2026 (horários lidos do relógio, em Brasília)
+Branch: escala-por-turno    PR: #61 (aberto, não juntado)
+
+1. PEDIDO
+Antes de juntar o #61: explicar as 7 folgas da Ana Teste num print; testar no app local a cobertura de outra loja e a semana
+publicada e reaberta, com um turno escolhido; bateria e dev.
+
+2. A ANA COM 7 FOLGAS: NÃO SAIU DA MONTAGEM
+Fui eu que gravei as 7 folgas direto no banco local, pelo roteiro do teste, para a tela ter uma pessoa fora da regra. As
+faltas do Açougue na quinta e no domingo vieram disso. Errei em não avisar quando mandei o print. A ordem dos prints:
+    pc-3-abertura-montada ..... logo depois de "Montar este turno": Ana com 5 dias, 36h40
+    pc-5-abertura ............. depois de eu gravar as 7 folgas: "Fora da regra", 0h
+    pc-8-abertura-refeita ..... depois de "Refazer este turno": nada a apontar
+    cel-abertura .............. feito depois do Refazer; por isso dizia "nada a apontar"
+Virou teste do projeto: em 12 lojas fictícias, montar o turno deixa todos com 5 dias, e refazer o turno arruma quem estava
+com 7 folgas.
+
+3. COBERTURA DE OUTRA LOJA COM UM TURNO ESCOLHIDO (app local, pedido e aprovação pelas funções do servidor)
+Cenário: Nina vem na quinta (Abertura) e na sexta (Tarde), Lia na terça (Meio), Otto tem pedido sem resposta no sábado (Meio).
+DEFEITO ACHADO E CORRIGIDO: com a Abertura escolhida, a linha da Nina escondia a sexta (o texto para leitor de tela dizia
+"Não vem na sexta"), mas somava as horas dos dois dias (14h40).
+Correção: a linha mostra a semana inteira de quem vem, como já era com a equipe da loja. A contagem de pessoas e o dia no
+celular são só do turno escolhido. O teste novo falha com o erro de volta.
+Ajuste vizinho, achado lendo o código: num setor em que o turno só tem gente de outra loja, a falta do mínimo "por dia" não
+aparecia no turno. Corrigido, sem teste próprio e sem cenário na tela.
+Depois da correção:
+- a cobertura aprovada da Lia tirou a falta do Meio na terça, no turno e em "Todos"; o pedido sem resposta não conta;
+- cada pessoa de fora aparece só nos turnos em que vem;
+- refazer a Abertura mudou só gente da Abertura (Ana e Bruno);
+- na loja da Nina, com o turno dela escolhido, os dois dias aparecem como "Outra loja".
+
+4. SEMANA PUBLICADA E REABERTA COM UM TURNO ESCOLHIDO (app local, publicada e reaberta de verdade)
+Depois de publicar, mudei a loja de propósito: o Meio foi para os arquivados, a Tarde mudou de horário, entrou a Noite, e o
+Bruno passou da Abertura para a Tarde no cadastro.
+- Publicada: o seletor, os horários e as faltas são os guardados na semana (Meio continua, Noite não aparece). Só leitura.
+- "De outro turno": Caio (um dia na Abertura) e Bruno (o cadastro mudou depois) com a marca na Abertura.
+- Reaberta: mesma visão, com "Refazer este turno" e os avisos que já existiam.
+- Refazer Abertura mudou Ana. Refazer Tarde mudou Bruno, Caio e Duda. Refazer Meio mudou Eva. Ninguém de outro turno mudou.
+- O dia do Caio na Abertura, marcado à mão, ficou. Bruno foi para a Tarde ao refazer a Tarde, porque é o turno dele hoje.
+- Numa rodada, a publicação foi recusada: o meu roteiro recriava a semana sem apagar a publicação da rodada anterior no
+  emulador. Sobra do teste, não defeito do app. Limpei e repeti a parte inteira.
+Nos dois casos: 0 erros de página e sem rolagem para o lado no celular (412 px).
+Prints: C:\Users\jezui\Documents\prints-etapa-b-local (a-... = cobertura, b-... = publicada e reaberta; 45 arquivos na pasta).
+
+5. TESTES E DEV
+- Bateria completa, rodada dentro da publicação: motor 270, servidor 199, app 272, scripts 64, regras 146. Typecheck e lint
+  limpos. CI do commit 004f44d: passou.
+- Dev: commit 004f44d publicado de 22:10 a 22:18, "tudo certo", 34 funções ACTIVE, site com o arquivo novo.
+
+6. ARQUIVOS MUDADOS
+apps/web/src/escala/por-turno.ts e o teste    apps/web/src/telas/escala.ts    .claude/rules/app-web.md
+docs/estado-atual.md e este resumo
+Motor, regras do banco e servidor: sem mudança em relação à main.
+
+7. NÃO TESTADO
+- Por dentro do dev (prints dispensados; o Jezuis confere com o dono).
+- Celular de verdade e Safari.
+- O ajuste vizinho do item 3 não tem teste nem print próprios.
+
+8. DECISÃO TOMADA SEM PERGUNTAR
+- Mostrar os dias em outro turno de quem vem de outra loja, em vez de somar só as horas do turno: é como a grade já faz com a
+  equipe da loja.
+
+9. PENDÊNCIAS
+- O Jezuis juntar o #61. Depois: atualizar o PR 5 (#55), só até o dev.
+- Nada no prod e nada no Santana.

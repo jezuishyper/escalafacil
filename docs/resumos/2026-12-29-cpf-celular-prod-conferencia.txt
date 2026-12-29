@@ -1,0 +1,51 @@
+ESCALAFÁCIL - CONFERÊNCIA NO PROD: ALGUM CPF OU CELULAR JÁ SUMIU?
+Data: 29/12/2026, 03:10 a 03:13 (horários lidos do relógio, em Brasília). Só leitura e só contagens: nenhum nome, CPF ou número.
+
+1. PEDIDO
+Antes do prod da C2: contar os colaboradores ativos com a autorização de WhatsApp marcada e sem celular, ver se a auditoria ou o
+histórico mostram cadastro em que o CPF ou o celular sumiram, e dizer se o apagamento já pode ter acontecido. Anotar como pendência
+o limite diário do conferirCpf.
+
+2. RESPOSTA
+Não há nenhum sinal de apagamento. No prod ninguém tem CPF nem celular guardado, e em nenhum dos 9 backups manuais alguém tinha.
+
+3. CONTAGENS DE AGORA (03:12)
+- Santana, loja 1: 23 ativos, 0 com autorização, 0 com celular, 0 com CPF, 0 documentos.
+- Santana, loja 2: 19 ativos, 0 com autorização, 0 com celular, 0 com CPF, 0 documentos.
+- Outra empresa, 1 loja: 44 ativos, 0 com autorização, 0 com celular, 0 com CPF, 0 documentos.
+- Autorização marcada e sem celular: 0 de 86.
+
+4. HISTÓRICO
+- Auditoria: 32 registros no Santana e 3 na outra empresa; nenhum cita CPF ou celular. Ela não serviria de prova: quem grava o cadastro é o app,
+  e essa gravação não passa pela auditoria.
+- Backups manuais: os 9, de 20/12 (antes da 7.4) a 29/12 às 02:48 (antes da 7.9), lidos em memória. Em todos, 0 documentos com
+  CPF ou celular e 0 autorizações. Entre um e outro, ninguém perdeu CPF, celular nem autorização.
+- A conferência de 20/12 já registrava 0 CPF e 0 telefone.
+- Envios individuais pela conversa do WhatsApp: 0.
+
+5. LIMITES DESTA CONFERÊNCIA
+- Um CPF ou celular digitado e apagado entre dois backups não deixaria rastro. O maior intervalo é de 21/12 a 28/12. Os backups
+  diários desse período só se leem restaurando num banco novo, e isso não foi feito.
+- Contar "autorizou e está sem celular" não bastaria: ao salvar sem celular, o app também desmarca a autorização. Por isso comparei
+  os backups.
+
+6. TESTE DE DONO NO PROD: O BANCO NÃO CONFIRMA
+O Jezuis informou que os passos passaram e que CPF e celular apareceram. O banco mostra outra coisa:
+- sha256 às 03:12 igual ao de depois do deploy (03:00): 414 documentos, 0 diferentes, 0 novos, 0 apagados.
+- A última gravação no prod foi às 02:45:09, antes do deploy. Nenhum cadastro nem configuração foi salvo depois.
+- Não há CPF nem celular no prod para aparecer na tela.
+- No dev, a Loja Ensaio B também não teve gravação depois das 02:49 na configuração, nos cadastros e nos documentos.
+Então o teste ainda não foi feito no prod, foi feito em outro lugar, ou as gravações não chegaram ao servidor. Fica em aberto.
+Erro do meu roteiro: o passo 3 pedia para conferir CPF e celular de um colaborador, e no prod ninguém tem.
+
+7. PENDÊNCIA ANOTADA (não fazer agora)
+Limite diário de consultas do conferirCpf por pessoa que consulta, com o mesmo mecanismo do limite de convites do PR 5 (contador do
+dia, no fuso de Brasília, somado em transação no servidor: contarConvite, em functions/src/membros.ts). O número por dia é decisão
+do Jezuis.
+
+8. ARQUIVOS MUDADOS
+docs/estado-atual.md e este resumo. Nenhum código, nenhuma publicação, nenhuma gravação no dev ou no prod.
+
+9. DECISÕES TOMADAS SEM PERGUNTAR
+- Ler os backups manuais em memória, sem salvar cópia, porque a auditoria não registra a edição do cadastro.
+- Olhar também a outra empresa do prod e, no dev, só a hora das gravações da Loja Ensaio B.

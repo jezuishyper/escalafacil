@@ -1,7 +1,7 @@
 // C2: CPF repetido conferido pelo servidor, sem dizer de quem é.
 import { digitosVerificadoresCpf } from '@escalafacil/motor';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { conferirCpf } from '../src/cpf.js';
+import { conferirCpf } from '../src/conferir-documento.js';
 import { ctx, db, falha, limpar } from './ambiente.js';
 
 // Nenhum CPF válido escrito no código: os dígitos são calculados.

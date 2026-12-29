@@ -106,7 +106,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 | Loja | L | servidor | `functions/src/lojas.ts` · `telas/loja.ts` |
 | Configuração | L/config/atual | dono | `telas/loja.ts` · `apps/web/src/loja/salvar-config.ts` · `apps/web/src/loja/minimos-do-dia.ts` |
 | Colaboradores | L/colaboradores/{colab} | gerente, supervisor, dono | `telas/equipe.ts` · `apps/web/src/equipe/cadastro.ts` (o que a tela grava: lista explícita, a mesma das regras) · `apps/web/src/equipe/domingos-antes.ts` |
-| Documentos | L/documentos/{colab} | gerente, dono | `telas/equipe.ts` · `functions/src/cpf.ts` · `apps/web/src/equipe/importacao.ts` · `packages/motor/src/cpf.ts` · `firestore.rules` |
+| Documentos | L/documentos/{colab} | gerente, dono | `telas/equipe.ts` · `functions/src/conferir-documento.ts` · `apps/web/src/equipe/importacao.ts` · `packages/motor/src/cpf.ts` · `firestore.rules` |
 | Férias | L/ferias/{id} | servidor | `functions/src/ferias.ts` · `packages/motor/src/ferias.ts` · `apps/web/src/telas/ferias.ts` |
 | Semanas | L/semanas/{semana} | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
 | Linhas da semana | L/semanas/{semana}/linhas/{colab} | gerente, só em rascunho | `telas/escala.ts` · `packages/motor` |

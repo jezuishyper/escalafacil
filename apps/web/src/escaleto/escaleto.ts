@@ -2,7 +2,7 @@
 // Camada 1: cada problema do motor em linguagem simples, com o botão para corrigir.
 // Camada 3: avisos de calendário (semana não publicada, feriado chegando, pessoa perto do limite).
 // Funções puras: recebem o que a tela já calculou.
-import { escolherPacote, formatarHoras, NOMES_DIAS_COMPLETOS, somarDias, type DiaDaLoja, type EntradaMotor, type Falta, type Problema, type ResumoSemana } from '@escalafacil/motor';
+import { escolherPacote, formatarHoras, NOMES_DIAS_COMPLETOS, somarDias, type DiaDaLoja, type EntradaMotor, type Falta, type Problema, type ResumoSemana, type Turno } from '@escalafacil/motor';
 import type { Semana } from '@escalafacil/tipos';
 
 /** O que o botão do item faz. A tela decide como executar. */
@@ -10,6 +10,7 @@ export type AcaoDoEscaleto =
   | { tipo: 'corrigir'; colaboradorId: string }
   | { tipo: 'revisar-turnos' }
   | { tipo: 'cobrir'; setorId: string; dia: number; turnoId: string }
+  | { tipo: 'montar-turno'; turnoId: string }
   | { tipo: 'publicar' };
 
 export type ItemDoEscaleto = {
@@ -83,9 +84,10 @@ export function textoParaPublicar(o: { alertas: number; semExternas: boolean }):
 /**
  * Faltas de gente por setor, como itens do Escaleto (com o botão de ver quem cobre). As faltas já vêm do
  * motor com o mínimo do dia (faltasDaSemana); com `dias` (diasDaSemana), o texto diz o mínimo do dia e,
- * quando é uma data especial, o nome dela.
+ * quando é uma data especial, o nome dela. `somando`: a tela mostra um turno só, e o mínimo "por dia" leva
+ * a observação de que soma todos.
  */
-export function explicarFaltas(faltas: Falta[], setores: Record<string, string>, turnos: Record<string, string>, dias: DiaDaLoja[] = []): ItemDoEscaleto[] {
+export function explicarFaltas(faltas: Falta[], setores: Record<string, string>, turnos: Record<string, string>, dias: DiaDaLoja[] = [], somando = false): ItemDoEscaleto[] {
   const texto = (f: Falta) => {
     const dia = dias[f.dia];
     const minimo = dia?.minimos[f.setorId];
@@ -97,9 +99,19 @@ export function explicarFaltas(faltas: Falta[], setores: Record<string, string>,
   return faltas.map(f => ({
     chave: `falta|${f.setorId}|${f.dia}|${f.turnoId}`,
     gravidade: 'alerta' as const,
-    titulo: `${f.falta > 1 ? `Faltam ${f.falta} pessoas` : 'Falta 1 pessoa'} em ${setores[f.setorId] ?? 'um setor'}${f.turnoId ? ` no turno ${turnos[f.turnoId] ?? ''}` : ''} ${noDia(f.dia)}`,
+    titulo: `${f.falta > 1 ? `Faltam ${f.falta} pessoas` : 'Falta 1 pessoa'} em ${setores[f.setorId] ?? 'um setor'}${f.turnoId ? ` no turno ${turnos[f.turnoId] ?? ''}` : ''} ${noDia(f.dia)}${somando && !f.turnoId ? ', somando todos os turnos' : ''}`,
     texto: texto(f),
     acao: { tipo: 'cobrir', setorId: f.setorId, dia: f.dia, turnoId: f.turnoId, rotulo: 'Ver quem pode cobrir' },
+  }));
+}
+
+/** Montando turno a turno, o que ainda falta montar: sem isso, a semana pareceria pronta só com os outros turnos. */
+export function explicarTurnosSemEscala(sem: { turno: Pick<Turno, 'id' | 'nome'>; pessoas: number }[]): ItemDoEscaleto[] {
+  return sem.map(({ turno, pessoas }) => ({
+    chave: `sem-escala|${turno.id}`, gravidade: 'alerta' as const,
+    titulo: `O turno ${turno.nome} ainda não foi montado (${pessoas} ${pessoas === 1 ? 'pessoa' : 'pessoas'})`,
+    texto: 'Ninguém deste turno tem escala nesta semana. Se publicar assim, essas pessoas ficam de fora.',
+    acao: { tipo: 'montar-turno', turnoId: turno.id, rotulo: `Montar o turno ${turno.nome}` },
   }));
 }
 

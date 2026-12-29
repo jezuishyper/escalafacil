@@ -137,9 +137,9 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 10. Ao ler a configuração do Auth ou de qualquer serviço (dev ou prod), peça **só os campos necessários**: `fields=` na leitura (ex.: `.../config?fields=mfa,authorizedDomains,client.permissions`) e `updateMask=` na gravação. **Nunca mostre** `hashConfig`, `signerKey`, `saltSeparator`, chave de API, token, senha ou qualquer segredo, nem na saída de um comando: filtre antes de imprimir.
 
 ## Andamento
-Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). Situação em 28/12/2026:
-- **Prod:** **`etapa-7.7`** (`4accaa4`), desde 28/12/2026, 23:44 de Brasília.
-- **Dev:** branch `auditoria-baixos` (PR 5, #55), código de `22b7a04`, desde 28/12/2026, 23:11.
+Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). Situação em 29/12/2026:
+- **Prod:** **`etapa-7.8`** (`8384ce6`), desde 29/12/2026, 01:10 de Brasília.
+- **Dev:** o mesmo código (`79c6389`, igual a `8384ce6`), desde 28/12/2026, 23:57.
 
 O que cada versão trouxe depois da etapa 7:
 | Tag | O que entrou |
@@ -154,5 +154,6 @@ O que cada versão trouxe depois da etapa 7:
 | `etapa-7.6.2` | nome do turno numa linha só na grade e distância entre o Antes e o Depois (#57) |
 | `etapa-7.6.3` | campo "Domingos seguidos antes do sistema" na Equipe (#58) |
 | `etapa-7.7` | setores do turno (#59, #60) e escala por turno (#61) |
+| `etapa-7.8` | achados baixos da auditoria (PR 5, #55, com #19 a #24): link do PDF opaco, coberturas de quem saiu, assinatura suspensa, deploy em duas etapas |
 
 Histórico das etapas, ambientes, PRs, pendências e decisões: `docs/estado-atual.md`.

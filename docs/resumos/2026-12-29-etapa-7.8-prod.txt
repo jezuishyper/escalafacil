@@ -1,0 +1,61 @@
+ESCALAFÁCIL - FASE 2 DA MADRUGADA: PR 5 (#55) NO PROD (etapa-7.8)
+Data: 28/12/2026, 23:48, a 29/12/2026, 01:22 (horários lidos do relógio, em Brasília)
+
+1. PEDIDO
+Fase 2 de 3: PR 5 no prod, com o Jezuis: main na branch, bateria, CI, dev; link vencido e admin com duas etapas no dev; merge pelo
+Jezuis; backup, sha256, simulação, tag, deploy com o deploy.sh novo, TTL, conferência; teste do Jezuis no prod; fechar #19 a #24.
+
+2. DEV
+- A branch já tinha a main (4accaa4). CI verde em 79c6389. Deploy no dev de 23:48 a 23:57:42: 35 funções, regras iguais às da branch.
+- O dev não tinha conta de admin (o plano não previa isso). Criada uma só no dev, com um e-mail próprio para o dev, a pedido do
+  Jezuis. O link de senha não foi mostrado.
+- Admin com duas etapas: passou. Autenticador cadastrado às 00:25:37 e novo login às 00:26:25.
+- Link do PDF, gerado pelo app às 00:39:27: 00:53:28 (14,0 min) abriu o PDF (200); 00:54:57 (15,5 min) recusado (410, "Este link
+  venceu").
+- Contratempo: a janela de login fechou antes da hora por erro do meu detector, que tomou outra tela por "entrou". Refeito: a
+  janela passou a vir com o e-mail de ensaio preenchido e a só fechar com o link gerado.
+
+3. PROD
+- 00:57:31  o Jezuis juntou o #55 (8384ce6). Diferença para o que foi testado no dev: nenhuma.
+- 00:59     backup manual: gs://escalafacil-prod-83fed-backups/manual-2026-12-29-antes-etapa-7.8, SUCCESSFUL, 410 documentos.
+- 00:58:16  simulação do Santana (motor da 7.7 x motor da main, só leitura): sha256 idênticos, 18 de 18.
+- 00:59 a 01:00:50  teste de forma repetido com as formas de hoje do prod x regras novas: 12 de 12. Cópias apagadas.
+- 01:01:10  tag etapa-7.8 (anotada) em 8384ce6, enviada. 01:01:16 sha256 de antes.
+- 01:01:16 a 01:10:50  deploy, saída 0, "tudo certo": funções e site primeiro, regras por último.
+- 01:10:54  TTL de linksPdf.expiraEm pedido; ACTIVE às 01:21.
+- Bateria do deploy: motor 271, servidor 206, app 281, scripts 73, regras 159.
+- 35 funções ACTIVE (nova: cancelarCoberturasDeQuemSaiu). Site desde 01:10:22, igual ao gerado aqui. Regras iguais às da main.
+  5 índices READY. Nenhum erro nos registros.
+- sha256 depois (01:11:07): 410 documentos, 0 diferentes, 0 novos, 0 apagados.
+- Os 8 documentos da outra empresa gravados até 23:59 de 28/12 (antes deste deploy) foram do Jezuis.
+
+4. TESTE DO JEZUIS NO PROD: os 3 passaram
+- Loja: mudou e voltou às 01:16:20. A configuração voltou igual (sha256).
+- Equipe: mudou e voltou às 01:17:06. Um cadastro ficou com 1 diferença: o campo "tipo" passou de ausente para "fixa". A tela
+  sempre grava esse campo ao salvar, e ausente já valia "fixa": a escala não muda. A função nova rodou nas 2 gravações, sem erro.
+- Admin com as duas etapas: passou.
+- Todo o resto do Santana e do banco: 0 mudanças.
+
+5. PRs #19 A #24
+Os 6 commits finais estão na main. Fechados com o comentário de que entraram pelo #55. As branches não foram apagadas.
+
+6. COMANDO DE VOLTA PARA A etapa-7.7
+Cópia pronta: C:/Users/jezui/AppData/Local/Temp/claude/s/417677591104/scratchpad/volta-77
+(se não existir: git clone da pasta do projeto, git checkout -B main etapa-7.7, npm ci). No Git Bash, dentro dela:
+  firebase functions:delete cancelarCoberturasDeQuemSaiu --region southamerica-east1 --project escalafacil-prod-83fed --force
+  bash scripts/producao/deploy.sh prod --confirmo-producao
+O TTL pode ficar. Para desligar:
+  gcloud firestore fields ttls update expiraEm --collection-group=linksPdf --disable-ttl --project=escalafacil-prod-83fed --database='(default)'
+Na volta, os links de PDF enviados pela 7.8 deixam de abrir e precisam ser gerados de novo.
+
+7. NÃO TESTADO
+- O comando de volta não foi executado.
+- Desligar uma pessoa de verdade no prod (a função nova só foi vista rodando sem nada a cancelar; o cancelamento tem teste).
+- O link vencido no prod (testado no dev, com o mesmo código).
+
+8. DECISÕES TOMADAS SEM PERGUNTAR
+- Repetir o teste de forma antes do deploy, porque a outra empresa tinha gravações novas.
+- Este resumo vai na branch da etapa C (gerente-de-turno), sem PR só de documentação.
+
+9. PENDÊNCIA
+- A conta de admin do dev fica lá, com o autenticador do Jezuis. Dizer se quer apagar depois.

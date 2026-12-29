@@ -6,7 +6,8 @@ import { mensagemDeErro } from '../dados/erros.js';
 import { alterarAcesso, convidarMembro } from '../dados/funcoes.js';
 import { lerConfig } from '../dados/lojas.js';
 import { avisar, confirmar } from '../ui/avisos.js';
-import { esc, se } from '../ui/html.js';
+import { agruparPessoas, buscarPessoas } from '../empresa/pessoas.js';
+import { ICONE, esc, se } from '../ui/html.js';
 import type { Acao } from '../app/nucleo.js';
 
 const PAPEIS: { v: Papel; rotulo: string; dica: string }[] = [
@@ -18,11 +19,23 @@ const PAPEIS: { v: Papel; rotulo: string; dica: string }[] = [
 export const nomeDoPapel = (p: Papel): string => PAPEIS.find(x => x.v === p)?.rotulo ?? p;
 const COR_DO_PAPEL: Record<Papel, string> = { dono: 'escuro', supervisor: 'info', gerente: 'ok', leitura: 'neutro' };
 
+/** Até este número de pessoas, a lista vai corrida, sem busca nem grupos. */
+const POUCAS = 6;
+
 type Form = { uid?: string; nome: string; email: string; papel: Papel; lojas: string[]; /** Só do gerente: loja → a escolha (sem a loja aqui = ainda não escolheu). */ turnos: Record<string, 'inteira' | string[]>; erro: string; enviando: boolean };
 
 export function secaoPessoas(membros: () => Membro[] | undefined) {
   let form: Form | null = null;
   let enviado = '';
+  let busca = '';
+  /** Pessoa com um pedido no servidor (cancelar convite, religar): os botões dela esperam a resposta. */
+  let esperando = '';
+  async function mudarAtivo(uid: string, ativo: boolean, feito: string): Promise<void> {
+    if (esperando) return;
+    esperando = uid; redesenhar();
+    try { await alterarAcesso(estado.org, uid, { ativo }); avisar(feito); } catch (e) { avisar(mensagemDeErro(e)); }
+    esperando = ''; redesenhar();
+  }
   const lojas = () => estado.lojas ?? [];
   /** Turnos de cada loja, lidos quando a tela precisa mostrar ou escolher. undefined = lendo; null = não deu. */
   const turnosDaLoja = new Map<string, Turno[] | null | undefined>();
@@ -107,32 +120,43 @@ export function secaoPessoas(membros: () => Membro[] | undefined) {
     </form>`;
   }
 
+  const linhaDaPessoa = (m: Membro): string => {
+    const eu = estado.usuario?.uid;
+    return `<tr>
+      <th scope="row"><span class="nome-linha"><span class="who-name">${esc(m.nome)}</span>${m.uid === eu ? '<span class="tag">Você</span>' : ''}${m.convitePendente ? '<span class="tag">Convite pendente</span>' : m.ativo ? '' : '<span class="tag warn">Desligada</span>'}</span><span class="email" title="${esc(m.email)}">${esc(m.email)}</span></th>
+      <td class="c-papel"><span class="tag ${COR_DO_PAPEL[m.papel]}">${esc(nomeDoPapel(m.papel))}</span></td>
+      <td class="c-lojas">${m.papel === 'dono' ? 'Todas' : esc(nomesDasLojas(m)) || '<span class="muted">Nenhuma</span>'}</td>
+      <td class="c-acoes">${m.uid === eu ? '' : `<div class="row" style="justify-content:flex-end">
+        ${m.convitePendente ? `<button type="button" class="btn" data-acao="p-editar" data-uid="${esc(m.uid)}">Alterar</button>
+          <button type="button" class="btn bare" data-acao="p-cancelar-convite" data-uid="${esc(m.uid)}" ${se(esperando === m.uid, 'disabled')}>${esperando === m.uid ? 'Cancelando...' : 'Cancelar convite'}</button>`
+          : m.ativo ? `<button type="button" class="btn" data-acao="p-editar" data-uid="${esc(m.uid)}">Alterar</button>
+          <button type="button" class="btn bare" data-acao="p-desligar" data-uid="${esc(m.uid)}">Desligar</button>`
+          : `<button type="button" class="btn" data-acao="p-religar" data-uid="${esc(m.uid)}" ${se(esperando === m.uid, 'disabled')}>${esperando === m.uid ? 'Religando...' : 'Religar'}</button>`}</div>`}</td>
+    </tr>`;
+  };
+
   return {
     desenhar(): string {
       const lista = membros();
-      const eu = estado.usuario?.uid;
+      // Poucas pessoas cabem numa olhada: a busca e os grupos só aparecem quando ajudam.
+      const emGrupos = (lista?.length ?? 0) > POUCAS;
+      const achadas = lista && emGrupos ? buscarPessoas(lista, busca, { papel: m => nomeDoPapel(m.papel), lojas: nomesDasLojas }) : lista ?? [];
+      const grupos = emGrupos ? agruparPessoas(achadas, lojas()) : [{ titulo: '', pessoas: [...achadas].sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome, 'pt-BR')) }];
       return `<section class="card pad stack" aria-labelledby="sPessoas">
         <div class="between"><h2 id="sPessoas">Pessoas e acessos</h2>${form ? '' : '<button type="button" class="btn main" data-acao="p-novo">Convidar pessoa</button>'}</div>
         <p class="muted">Quem entra no sistema: donos, supervisores, gerentes e quem só consulta. A equipe das escalas fica em Equipe.</p>
         ${enviado ? `<div class="good stack" role="status"><span>Convite enviado para <b>${esc(enviado)}</b>. Se a pessoa ainda não tem conta, ela recebe por e-mail o link para criar a senha. O acesso começa quando ela entrar e aceitar o convite.</span>
           <div class="row"><button type="button" class="link" data-acao="p-fechar-link">Pronto</button></div></div>` : ''}
         ${form ? formulario(form) : ''}
-        ${lista === undefined ? '<p class="muted">Carregando...</p>' : `<div class="scroll"><table class="people acessos">
+        ${emGrupos ? `<label class="field busca"><span class="sr">Buscar pessoa</span>${ICONE.busca}
+          <input id="p-busca" class="in" type="search" placeholder="Buscar por nome, e-mail, papel ou loja" value="${esc(busca)}" data-mudar="p-busca" data-ao-vivo autocomplete="off"/></label>` : ''}
+        ${lista === undefined ? '<p class="muted">Carregando...</p>' : !achadas.length ? `<p class="muted" role="status">Ninguém com "${esc(busca)}". Confira o nome ou apague a busca.</p>` : `<div class="scroll"><table class="people acessos">
           <thead><tr><th scope="col" class="c-nome">Pessoa</th><th scope="col" class="c-papel">Papel</th><th scope="col" class="c-lojas">Lojas</th><th scope="col" class="c-acoes"><span class="sr">Ações</span></th></tr></thead>
-          <tbody>${[...lista].sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome, 'pt-BR')).map(m => `<tr>
-            <th scope="row"><span class="nome-linha"><span class="who-name">${esc(m.nome)}</span>${m.uid === eu ? '<span class="tag">Você</span>' : ''}${m.convitePendente ? '<span class="tag">Convite pendente</span>' : m.ativo ? '' : '<span class="tag warn">Desligada</span>'}</span><span class="email" title="${esc(m.email)}">${esc(m.email)}</span></th>
-            <td class="c-papel"><span class="tag ${COR_DO_PAPEL[m.papel]}">${esc(nomeDoPapel(m.papel))}</span></td>
-            <td class="c-lojas">${m.papel === 'dono' ? 'Todas' : esc(nomesDasLojas(m)) || '<span class="muted">Nenhuma</span>'}</td>
-            <td class="c-acoes">${m.uid === eu ? '' : `<div class="row" style="justify-content:flex-end">
-              ${m.convitePendente ? `<button type="button" class="btn" data-acao="p-editar" data-uid="${esc(m.uid)}">Alterar</button>
-                <button type="button" class="btn bare" data-acao="p-cancelar-convite" data-uid="${esc(m.uid)}">Cancelar convite</button>`
-                : m.ativo ? `<button type="button" class="btn" data-acao="p-editar" data-uid="${esc(m.uid)}">Alterar</button>
-                <button type="button" class="btn bare" data-acao="p-desligar" data-uid="${esc(m.uid)}">Desligar</button>`
-                : `<button type="button" class="btn" data-acao="p-religar" data-uid="${esc(m.uid)}">Religar</button>`}</div>`}</td>
-          </tr>`).join('')}</tbody></table></div>`}
+          <tbody>${grupos.map(g => `${emGrupos ? `<tr class="grupo"><th colspan="4" scope="rowgroup">${esc(g.titulo)} <small>${g.pessoas.length}</small></th></tr>` : ''}${g.pessoas.map(linhaDaPessoa).join('')}`).join('')}</tbody></table></div>`}
       </section>`;
     },
     acoes: {
+      'p-busca': el => { busca = (el as HTMLInputElement).value; redesenhar(); },
       'p-novo': () => { enviado = ''; form = { nome: '', email: '', papel: 'gerente', lojas: [], turnos: {}, erro: '', enviando: false }; redesenhar(); document.getElementById('p-nome')?.focus(); },
       'p-editar': el => {
         const m = membros()?.find(x => x.uid === el.dataset.uid);
@@ -168,21 +192,17 @@ export function secaoPessoas(membros: () => Membro[] | undefined) {
         if (form && Array.isArray(agora)) form.turnos[loja] = (el as HTMLInputElement).checked ? [...new Set([...agora, id])] : agora.filter(x => x !== id);
       },
       'p-enviar': el => { if ((el as HTMLFormElement).reportValidity()) void enviar(); },
-      'p-cancelar-convite': async el => {
-        try { await alterarAcesso(estado.org, el.dataset.uid ?? '', { ativo: false }); avisar('Convite cancelado.'); } catch (e) { avisar(mensagemDeErro(e)); }
-      },
+      'p-cancelar-convite': el => mudarAtivo(el.dataset.uid ?? '', false, 'Convite cancelado.'),
       'p-desligar': el => {
         const m = membros()?.find(x => x.uid === el.dataset.uid);
         if (!m) return;
         confirmar({
           titulo: `Desligar o acesso de ${m.nome}?`,
           texto: 'A pessoa perde o acesso na hora, mesmo com o app aberto. O histórico do que ela fez fica guardado.',
-          acoes: [{ rotulo: 'Desligar', executar: async () => { try { await alterarAcesso(estado.org, m.uid, { ativo: false }); avisar('Acesso desligado.'); } catch (e) { avisar(mensagemDeErro(e)); } } }],
+          acoes: [{ rotulo: 'Desligar', espera: 'Desligando...', executar: async () => { try { await alterarAcesso(estado.org, m.uid, { ativo: false }); avisar('Acesso desligado.'); } catch (e) { avisar(mensagemDeErro(e)); } } }],
         });
       },
-      'p-religar': async el => {
-        try { await alterarAcesso(estado.org, el.dataset.uid ?? '', { ativo: true }); avisar('Acesso religado.'); } catch (e) { avisar(mensagemDeErro(e)); }
-      },
+      'p-religar': el => mudarAtivo(el.dataset.uid ?? '', true, 'Acesso religado.'),
     } satisfies Record<string, Acao>,
   };
 }

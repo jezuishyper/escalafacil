@@ -6,7 +6,7 @@ import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
 import { observarCoberturas, type CoberturaComId } from '../dados/coberturas.js';
 import { observarResumo } from '../dados/escala.js';
 import { lojaGravavel } from '../dados/lojas.js';
-import { ICONE, esc, nomeDaSemana, se, vazio } from '../ui/html.js';
+import { ICONE, esc, nomeDaSemana, se, vazio, semanaCurta } from '../ui/html.js';
 
 export function telaPainel(): Tela {
   const org = estado.org;
@@ -34,18 +34,23 @@ export function telaPainel(): Tela {
     const minutos = r ? Object.values(r.minutosPorColaborador).reduce((a, b) => a + b, 0) : 0;
     const tag = !carregou ? '<span class="tag" aria-label="Carregando">...</span>' : status === 'publicada' ? '<span class="tag">Publicada</span>'
       : status === 'rascunho' ? '<span class="tag neutro">Rascunho</span>' : '<span class="tag warn">Não montada</span>';
-    const pedidas = s.coberturas.filter(c => c.status === 'pedida' && (c.lojaDestino === id || c.lojaBase === id)).length;
+    // O mesmo pedido aparece nas duas lojas: cada cartão diz de que lado está, para 6 pedidos não parecerem 12.
+    const pedidas = s.coberturas.filter(c => c.status === 'pedida');
+    const receber = pedidas.filter(c => c.lojaDestino === id).length;
+    const ceder = pedidas.filter(c => c.lojaBase === id).length;
+    const coberturas = (n: number) => `${n} ${n === 1 ? 'cobertura' : 'coberturas'}`;
     const linhas = [
       r?.bloqueios ? `<li class="ruim">${r.bloqueios} ${r.bloqueios === 1 ? 'problema impede' : 'problemas impedem'} publicar</li>` : '',
       r?.alertas ? `<li>${r.alertas} ${r.alertas === 1 ? 'ponto' : 'pontos'} de atenção</li>` : '',
       r && r.coberturas ? `<li>${r.coberturas} ${r.coberturas === 1 ? 'cobertura de outra loja' : 'coberturas de outras lojas'}</li>` : '',
-      pedidas ? `<li>${pedidas} ${pedidas === 1 ? 'cobertura esperando resposta' : 'coberturas esperando resposta'}</li>` : '',
+      receber ? `<li>Pediu ${coberturas(receber)}, sem resposta ainda</li>` : '',
+      ceder ? `<li>${coberturas(ceder)} de gente daqui em outra loja, sem resposta ainda</li>` : '',
       !lojaGravavel(l) ? `<li class="ruim">Assinatura ${l.assinatura.status === 'cancelada' ? 'cancelada' : 'suspensa'}: só consulta</li>` : '',
     ].filter(Boolean);
     // No celular o cartão vira uma linha: nome, o mais importante numa frase curta, a etiqueta e a seta.
     const curta = [
       !carregou ? 'carregando' : status === 'vazia' ? 'ainda não montada'
-        : r?.bloqueios ? `${r.bloqueios} ${r.bloqueios === 1 ? 'problema' : 'problemas'}` : pedidas ? `${pedidas} esperando` : status === 'publicada' ? 'nada a apontar' : '',
+        : r?.bloqueios ? `${r.bloqueios} ${r.bloqueios === 1 ? 'problema' : 'problemas'}` : receber ? `pediu ${coberturas(receber)}` : ceder ? `${coberturas(ceder)} para responder` : status === 'publicada' ? 'nada a apontar' : '',
       status !== 'vazia' && carregou ? `${pessoas} ${pessoas === 1 ? 'pessoa' : 'pessoas'}` : '',
     ].filter(Boolean).join(' · ');
     return `
@@ -83,7 +88,7 @@ export function telaPainel(): Tela {
         <div class="between">
           <div class="week">
             <button type="button" class="btn icon" aria-label="Semana anterior" data-acao="semana" data-passo="-7">${ICONE.anterior}</button>
-            <h1>${esc(nomeDaSemana(s.semana, estado.hoje))}</h1>
+            <h1><span class="no-pc">${esc(nomeDaSemana(s.semana, estado.hoje))}</span><span class="no-celular">${esc(semanaCurta(s.semana, estado.hoje))}</span></h1>
             <button type="button" class="btn icon" aria-label="Próxima semana" data-acao="semana" data-passo="7">${ICONE.proxima}</button>
           </div>
           ${estaSemana ? '' : '<button type="button" class="btn" data-acao="esta-semana">Esta semana</button>'}

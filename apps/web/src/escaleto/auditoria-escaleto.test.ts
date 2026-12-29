@@ -139,6 +139,17 @@ describe('OK: os números do título saem do pacote da semana, não do texto', (
     const r = validarSemana(e);
     expect(avisosDaSemana({ entrada: e, resumo: r.resumo, dias: diasDaSemana(e), semana: null, temEscala: true, nomes }).find(i => i.chave.startsWith('limite'))).toBeUndefined();
   });
+  it('quem só faz a semana cheia do turno dela não recebe o aviso; com um dia num turno maior ou em outra loja, recebe', () => {
+    const avisoDe = (e: EntradaMotor) => avisosDaSemana({ entrada: e, resumo: validarSemana(e).resumo, dias: diasDaSemana(e), semana: null, temEscala: true, nomes }).find(i => i.chave === 'limite|ana');
+    // 5 × 8h24 = 42h de 42h, o turno do cadastro: jornada normal.
+    expect(avisoDe(entrada(cinco('x'), { pessoa: { turnoPadraoId: 'x' } }))).toBeUndefined();
+    // O mesmo total, mas o turno de costume é o de 7h20: fora da jornada normal.
+    expect(avisoDe(entrada(cinco('x')))?.texto).toContain('42h de 42h');
+    // 4 × 8h24 aqui e 8h em outra loja: 41h36.
+    const fora = paraHorasExternas({ '2027-01-04': { ana: { minutos: 480, dias: [{ data: '2027-01-08', minutos: 480 }] } } });
+    const e = entrada([T('x'), T('x'), T('x'), T('x'), F, F, F], { pessoa: { turnoPadraoId: 'x' }, externas: fora });
+    expect(avisoDe(e)?.texto).toContain('41h36 de 42h');
+  });
   it('com um pacote de números diferentes, o título acompanha o pacote', () => {
     const outro: PacoteRegras = { ...BASE, limiteSemanalMin: 44 * 60, descansoMin: { semFolga: 720, umaFolga: 2160, duasFolgas: 3600 } };
     const titulo = itensDe(entrada([T('n'), T('m'), T(), T(), T(), F, F], { pacotes: [outro] }))[0]?.titulo;
@@ -383,7 +394,7 @@ describe('OK: nenhuma sugestão ou correção do Escaleto grava sem um toque do 
     expect(c.indexOf('confirmar(')).toBeLessThan(aplicar);
     const p = corpo('function publicar(');
     expect(p.indexOf('await publicarSemana(')).toBeGreaterThan(p.indexOf('const rodar = async'));
-    expect(p).toMatch(/acoes: \[\{ rotulo: 'Publicar', executar: rodar \}\]/);
+    expect(p).toMatch(/acoes: \[\{ rotulo: 'Publicar', espera: 'Publicando...', executar: rodar \}\]/);
   });
   it('CORRIGIDO: a opção do dia e o "Escalar" de quem cobre só gravam depois da janela com o antes e o depois', () => {
     // Antes, o botão "aplicar" chamava aplicar() direto e gravava no primeiro toque.
@@ -403,7 +414,11 @@ describe('OK: nenhuma sugestão ou correção do Escaleto grava sem um toque do 
   it('toda gravação de linha na tela parte de um botão: a opção do dia, Corrigir, Montar, "Usar o turno do cadastro" (com prévia) e "refazer" a mudança guardada', () => {
     const chamadas = [...fonteDaTela.matchAll(/(?<!function )gravar\(|forEach\(gravar\)/g)].map(m => m.index);
     const dono = (i: number) => [...fonteDaTela.slice(0, i).matchAll(/\n {2}(?:async )?function (\w+)\(/g)].pop()?.[1];
-    expect(chamadas.map(i => dono(i ?? 0))).toEqual(['aplicar', 'corrigir', 'montar', 'usarTurnoDoCadastro', 'refazer']);
+    expect(chamadas.map(i => dono(i ?? 0))).toEqual(['aplicar', 'gravarCorrecoes', 'montar', 'usarTurnoDoCadastro', 'refazer']);
+    // gravarCorrecoes só é chamada de dentro dos botões "Aplicar" das duas janelas (uma pessoa e várias).
+    const onde = [...fonteDaTela.matchAll(/await gravarCorrecoes\(/g)].map(m => m.index ?? 0);
+    expect(onde.map(dono)).toEqual(['corrigir', 'corrigirVarias']);
+    for (const i of onde) expect(fonteDaTela.slice(i - 120, i)).toMatch(/rotulo: ['`]Aplicar [^\n]*executar: async \(\) => \{\s*const feito = $/);
   });
 });
 

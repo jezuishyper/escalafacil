@@ -8,6 +8,29 @@
 
 Gravidade: 3 = atrapalha de verdade, 2 = incomoda, 1 = acabamento. Esforço: P = pequeno, M = médio, G = grande.
 
+## Situação em 29/12/2026: os 14 pontos resolvidos na branch `diagnostico-melhorias`
+
+13 mudaram o app; o 12 era para medir antes de mexer, e a medida disse para não mexer. Nada publicado. Imagens em `melhorias/`.
+
+| # | O que ficou |
+|---|---|
+| 1 | A janela fica aberta com "Aprovando..." e travada até a resposta. Também em Recusar, Cancelar, Férias, Renomear, Desligar, Publicar, Reabrir, Atualizar, modo de equipe e ações do admin. Passou de 10 s: dá para fechar e seguir |
+| 2 | O aviso só sai para quem faz mais que a semana cheia do turno de costume ou tem horas em outra loja. O bloqueio acima de 42h não mudou |
+| 3 | Texto por papel: dono, loja inteira, gerente de turno e consulta |
+| 4 | Um item só para o mesmo problema, com os nomes e "Corrigir todas" (prévia de cada pessoa; cada correção conta com as outras) |
+| 5 | Tab dá a volta dentro da janela |
+| 6 | Atalhos no alto da Loja, que ficam à mão ao rolar |
+| 7 | Marcar e aprovar juntas, com o andamento e o motivo de cada recusa |
+| 8 | "Pediu 6 coberturas" numa loja e "4 coberturas de gente daqui em outra loja" na outra |
+| 9 | "28/12 a 3/1" e faixa de uma linha; os dias começam a 386 px, numa tela de 844 |
+| 10 | Busca por nome, e-mail, papel ou loja, e grupos por loja (com mais de 6 pessoas) |
+| 11 | De 300 kB para cerca de 47 kB do app mais 196 kB do Firebase, que fica guardado entre publicações |
+| 12 | Medido com o app compilado: o código abre em 0,6 s mesmo com 7 abas; o que demora são os dados. Abrindo uma aba depois da outra: 1,5 s na primeira e 2,5 a 3,5 s nas outras. Vem do cache sem internet, dividido entre as abas. Mudar arriscaria perder mudança feita sem internet, então ficou como está |
+| 13 | "Ano-Novo" na coluna estreita; o nome inteiro continua no Escaleto e ao passar o mouse |
+| 14 | 65 regras sem uso removidas. Uma delas deixava a impressão pelo navegador (Ctrl+P) em branco: agora imprime a grade |
+
+O texto abaixo é o diagnóstico como foi feito, antes das mudanças.
+
 ## Fazer primeiro
 
 ### 1. "Aprovar" cobertura não mostra que está trabalhando (gravidade 3, esforço P)

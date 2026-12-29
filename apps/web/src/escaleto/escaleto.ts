@@ -2,12 +2,13 @@
 // Camada 1: cada problema do motor em linguagem simples, com o botão para corrigir.
 // Camada 3: avisos de calendário (semana não publicada, feriado chegando, pessoa perto do limite).
 // Funções puras: recebem o que a tela já calculou.
-import { escolherPacote, formatarHoras, NOMES_DIAS_COMPLETOS, somarDias, validarSemana, type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type Problema, type ResumoSemana, type Turno } from '@escalafacil/motor';
+import { escolherPacote, formatarHoras, minutosLiquidos, NOMES_DIAS_COMPLETOS, somarDias, validarSemana, type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type Problema, type ResumoSemana, type Turno } from '@escalafacil/motor';
 import type { Semana } from '@escalafacil/tipos';
 
 /** O que o botão do item faz. A tela decide como executar. */
 export type AcaoDoEscaleto =
   | { tipo: 'corrigir'; colaboradorId: string }
+  | { tipo: 'corrigir-todas'; colaboradores: string[] }
   | { tipo: 'revisar-turnos' }
   | { tipo: 'cobrir'; setorId: string; dia: number; turnoId: string }
   | { tipo: 'montar-turno'; turnoId: string }
@@ -19,8 +20,16 @@ export type ItemDoEscaleto = {
   titulo: string;
   texto: string;
   baseLegal?: string;
+  /** Item de várias pessoas com o mesmo problema: o nome de cada uma. */
+  pessoas?: string[];
   acao?: { rotulo: string } & AcaoDoEscaleto;
 };
+
+/**
+ * Quem lê: muda só o texto, para não mandar a pessoa fazer o que ela não pode. Só o dono muda a Loja; o gerente
+ * de turno não publica; `leitura` só vê.
+ */
+export type QuemLe = 'dono' | 'loja' | 'turno' | 'leitura';
 
 const noDia = (d: number) => `${d > 4 ? 'no' : 'na'} ${(NOMES_DIAS_COMPLETOS[d] ?? '').toLowerCase()}`;
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -28,10 +37,31 @@ const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 /** Até este número de pessoas, um aviso para cada; acima disso, um aviso só para todas. */
 const MAX_AVISOS_IGUAIS = 3;
 
-/** Camada 1: problemas do motor, um item por pessoa e regra, os que bloqueiam primeiro. */
-export function explicarProblemas(problemas: Problema[], nomes: Record<string, string>): ItemDoEscaleto[] {
+/**
+ * Camada 1: problemas do motor, os que bloqueiam primeiro. Um item por pessoa e regra; quando duas pessoas ou mais
+ * têm o mesmo problema (mesma regra e mesma mensagem), um item só, com o nome de cada uma.
+ */
+export function explicarProblemas(problemas: Problema[], nomes: Record<string, string>, quem: QuemLe = 'dono'): ItemDoEscaleto[] {
+  const itens = umPorPessoa(problemas, nomes, quem);
+  const iguais = new Map<string, ItemDaPessoa[]>();
+  itens.forEach(i => iguais.set(i.mesmo, [...(iguais.get(i.mesmo) ?? []), i]));
+  return itens.flatMap(({ mesmo, id, nome, mensagem, item }): ItemDoEscaleto[] => {
+    const grupo = iguais.get(mesmo) ?? [];
+    if (!id || grupo.length < 2) return [item];
+    if (grupo[0]?.id !== id) return []; // já entrou com a primeira pessoa
+    return [{
+      ...item, chave: `iguais|${mesmo}`, titulo: comQuantas(grupo.length, nome, mensagem), pessoas: grupo.map(g => g.nome),
+      acao: { tipo: 'corrigir-todas', colaboradores: grupo.map(g => g.id), rotulo: 'Corrigir todas' },
+    }];
+  });
+}
+
+/** `id` vazio: problema do turno, que já aparece uma vez só. */
+type ItemDaPessoa = { mesmo: string; id: string; nome: string; mensagem: string; item: ItemDoEscaleto };
+
+function umPorPessoa(problemas: Problema[], nomes: Record<string, string>, quem: QuemLe): ItemDaPessoa[] {
   const vistos = new Set<string>();
-  const itens: ItemDoEscaleto[] = [];
+  const itens: ItemDaPessoa[] = [];
   for (const p of [...problemas].sort((a, b) => (a.gravidade === b.gravidade ? 0 : a.gravidade === 'bloqueia' ? -1 : 1))) {
     // Horas demais só por causa do horário do turno: o conserto é no turno, não na pessoa.
     const semanalDoTurno = p.regra === 'limite-semanal' && p.doTurno;
@@ -41,17 +71,17 @@ export function explicarProblemas(problemas: Problema[], nomes: Record<string, s
     if (vistos.has(chave)) continue;
     vistos.add(chave);
     const nome = nomes[p.colaboradorId] ?? 'Uma pessoa';
-    itens.push({
+    itens.push({ mesmo: `${p.gravidade}|${p.regra}|${p.mensagem}`, id: doTurno ? '' : p.colaboradorId, nome, mensagem: p.mensagem, item: {
       chave,
       gravidade: p.gravidade,
       titulo: semanalDoTurno ? comQuantas(problemas.filter(x => x.regra === p.regra && x.mensagem === p.mensagem).length, nome, p.mensagem)
         : doTurno ? p.mensagem : `${nome}: ${p.mensagem}`,
-      texto: semanalDoTurno ? 'O horário do turno passa do limite da lei, e assim a semana não pode ser publicada. Ajuste o turno em Loja e a semana de todos se acerta.' : p.explicacao,
+      texto: semanalDoTurno ? `O horário do turno passa do limite da lei, e assim a semana não pode ser publicada. ${quem === 'dono' ? 'Ajuste o turno em Loja e a semana de todos se acerta.' : 'Quem ajusta o horário do turno é o dono, em Loja.'}` : p.explicacao,
       baseLegal: p.baseLegal,
       acao: doTurno
         ? { tipo: 'revisar-turnos', rotulo: 'Revisar o turno' }
         : { tipo: 'corrigir', colaboradorId: p.colaboradorId, rotulo: `Corrigir a semana de ${nome.split(' ')[0] ?? nome}` },
-    });
+    } });
   }
   return itens;
 }
@@ -110,14 +140,15 @@ export function textoParaPublicar(o: { alertas: number; semExternas: boolean; fo
  * quando é uma data especial, o nome dela. `somando`: a tela mostra um turno só, e o mínimo "por dia" leva
  * a observação de que soma todos.
  */
-export function explicarFaltas(faltas: Falta[], setores: Record<string, string>, turnos: Record<string, string>, dias: DiaDaLoja[] = [], somando = false): ItemDoEscaleto[] {
+export function explicarFaltas(faltas: Falta[], setores: Record<string, string>, turnos: Record<string, string>, dias: DiaDaLoja[] = [], somando = false, quem: QuemLe = 'dono'): ItemDoEscaleto[] {
+  const cobrir = quem === 'leitura' ? '' : ' Veja quem pode cobrir sem sair da regra.';
   const texto = (f: Falta) => {
     const dia = dias[f.dia];
     const minimo = dia?.minimos[f.setorId];
     if (dia?.dataEspecial && minimo !== undefined) {
-      return `${dia.dataEspecial}: nesse dia o mínimo de ${setores[f.setorId] ?? 'o setor'} é ${minimo} ${minimo === 1 ? 'pessoa' : 'pessoas'}${f.turnoId ? ' por turno' : ''} (data especial em Loja). Veja quem pode cobrir sem sair da regra.`;
+      return `${dia.dataEspecial}: nesse dia o mínimo de ${setores[f.setorId] ?? 'o setor'} é ${minimo} ${minimo === 1 ? 'pessoa' : 'pessoas'}${f.turnoId ? ' por turno' : ''} (data especial em Loja).${cobrir}`;
     }
-    return 'O setor ficou abaixo do mínimo que você definiu em Loja. Veja quem pode cobrir sem sair da regra.';
+    return `O setor ficou abaixo do mínimo ${quem === 'dono' ? 'que você definiu' : 'definido'} em Loja.${cobrir}`;
   };
   return faltas.map(f => ({
     chave: `falta|${f.setorId}|${f.dia}|${f.turnoId}`,
@@ -140,9 +171,9 @@ export function explicarTurnosSemEscala(sem: { turno: Pick<Turno, 'id' | 'nome'>
 
 /** Camada 3: avisos de calendário para a semana aberta na tela. */
 export function avisosDaSemana(o: {
-  entrada: EntradaMotor; resumo: ResumoSemana; dias: DiaDaLoja[]; semana: Semana | null; temEscala: boolean; nomes: Record<string, string>;
+  entrada: EntradaMotor; resumo: ResumoSemana; dias: DiaDaLoja[]; semana: Semana | null; temEscala: boolean; nomes: Record<string, string>; quem?: QuemLe;
 }): ItemDoEscaleto[] {
-  const { entrada, resumo, dias, semana, temEscala, nomes } = o;
+  const { entrada, resumo, dias, semana, temEscala, nomes, quem = 'dono' } = o;
   const hoje = entrada.hoje;
   const itens: ItemDoEscaleto[] = [];
   const fim = somarDias(entrada.segunda, 6);
@@ -151,8 +182,8 @@ export function avisosDaSemana(o: {
     itens.push({
       chave: 'nao-publicada', gravidade: 'aviso',
       titulo: entrada.segunda <= hoje ? 'Esta semana ainda não foi publicada' : 'A próxima semana ainda não foi publicada',
-      texto: 'A equipe só recebe a escala depois de publicada. Confira os avisos e publique.',
-      acao: { tipo: 'publicar', rotulo: 'Publicar a semana' },
+      texto: `A equipe só recebe a escala depois de publicada. ${quem === 'turno' ? 'Quando terminar, marque o seu turno como pronto.' : quem === 'leitura' ? 'Quem publica é o gerente, o supervisor ou o dono.' : 'Confira os avisos e publique.'}`,
+      ...(quem === 'dono' || quem === 'loja' ? { acao: { tipo: 'publicar' as const, rotulo: 'Publicar a semana' } } : {}),
     });
   }
   // Feriado nesta semana, de hoje em diante.
@@ -162,19 +193,26 @@ export function avisosDaSemana(o: {
     itens.push({
       chave: `feriado|${d.data}`, gravidade: 'aviso',
       titulo: `${d.feriado.nome} ${noDia(i)} (${ddmm(d.data)})`,
-      texto: `Neste feriado ${como}. Você muda isso em Loja, nos feriados.`,
+      texto: `Neste feriado ${como}. ${quem === 'dono' ? 'Você muda isso em Loja, nos feriados.' : 'Quem muda isso é o dono, em Loja.'}`,
     });
   });
-  // Pessoa sem problema apontado, mas a 1 hora ou menos do limite semanal.
+  // Pessoa sem problema apontado, a 1 hora ou menos do limite semanal, e fora da jornada normal dela: quem faz só a semana
+  // cheia do turno de costume (5 × 8h24 = 42h) está onde devia, e o aviso repetido para a equipe toda esconderia o que importa.
   const pacote = escolherPacote(entrada.pacotes, entrada.segunda, { antecipar: !!entrada.loja.anteciparFase40h });
   // Folguista não tem limite da semana (só o do dia): não entra neste aviso.
   const folguistas = new Set(entrada.colaboradores.filter(c => c.folguista).map(c => c.id));
+  const diasNormais = 7 - pacote.folgasPorSemana;
+  const naJornadaNormal = (id: string, minutos: number) => {
+    if ((entrada.horasExternas[id] ?? []).some(j => j.data >= entrada.segunda && j.data <= fim)) return false;
+    const padrao = entrada.colaboradores.find(c => c.id === id)?.turnoPadraoId;
+    const turno = entrada.loja.turnos.find(t => t.id === padrao);
+    return !!turno && minutos <= diasNormais * minutosLiquidos(turno);
+  };
   const perto = Object.entries(resumo.porColaborador).filter(([id, r]) => {
-    if (folguistas.has(id)) return false;
+    if (folguistas.has(id) || naJornadaNormal(id, r.minutosTrabalhados)) return false;
     const sobra = pacote.limiteSemanalMin - r.minutosTrabalhados;
     return r.valido && sobra >= 0 && sobra <= 60;
   });
-  // No turno de 8h24, a equipe inteira fecha as 42h: um aviso por pessoa esconderia o que importa.
   if (perto.length > MAX_AVISOS_IGUAIS) {
     itens.push({
       chave: 'limite', gravidade: 'aviso',

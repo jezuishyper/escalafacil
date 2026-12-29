@@ -24,7 +24,7 @@ const app = vi.hoisted(() => {
 });
 vi.mock('../../apps/web/src/dados/firebase.js', () => ({ fb: () => app.conexao }));
 
-const { observarEquipe, salvarColaborador } = await import('../../apps/web/src/dados/equipe.js');
+const { lerDocumento, observarDocumentosDe, observarEquipe, salvarColaborador } = await import('../../apps/web/src/dados/equipe.js');
 const { garantirRascunho, gravarLinha, lerLinha, marcarTurnoPronto, observarTurnosProntos } = await import('../../apps/web/src/dados/escala.js');
 const { observarConfig, salvarConfig } = await import('../../apps/web/src/dados/lojas.js');
 const { cadastroParaGravar } = await import('../../apps/web/src/equipe/cadastro.js');
@@ -169,6 +169,25 @@ describe.each(LOJAS.map((l, i) => ({ l, i, loja: `l${i}` })))('Forma dos documen
       }]));
     }
   }, 180_000);
+
+  it('Documentos (C2): o gerente de turno lê só os das pessoas dele; o da loja inteira lê todos; o supervisor, nenhum', async () => {
+    const ids = Object.keys(l.colaboradores);
+    // Celular inventado: os Documentos de verdade nunca são lidos do prod.
+    await Promise.all(ids.map(id => db.doc(`orgs/${ORG}/lojas/${loja}/documentos/${id}`).set({ telefone: '81900000000' })));
+    const dele = ids.filter(id => ehDoMeuTurno(l.colaboradores[id] as unknown as Colaborador, [turnoDoGerente(l)]));
+    entrar(`gt${i}`);
+    let vistos: Record<string, object> = {};
+    const o = observarDocumentosDe(ORG, loja, d => { vistos = d; });
+    o.ver(ids);
+    await vi.waitFor(() => { expect(Object.keys(vistos).sort()).toEqual([...dele].sort()); }, { timeout: 20_000, interval: 50 });
+    o.desligar();
+    await semRecusa(ids.filter(id => !dele.includes(id)).map((id, n) => [`gerente de turno, documento ${n}`, l.colaboradores[id], () => expect(lerDocumento(ORG, loja, id)).rejects.toMatchObject({ code: 'permission-denied' })]));
+    entrar(`ger${i}`);
+    await semRecusa(ids.map((id, n) => [`gerente, documento ${n}`, l.colaboradores[id], () => lerDocumento(ORG, loja, id)]));
+    entrar(`sup${i}`);
+    await semRecusa(ids.map((id, n) => [`supervisor, documento ${n}`, l.colaboradores[id], () => expect(lerDocumento(ORG, loja, id)).rejects.toMatchObject({ code: 'permission-denied' })]));
+    if (process.env.FORMAS) console.warn(`loja ${i}, documentos: ${dele.length} lidos pelo gerente de turno, ${ids.length - dele.length} recusados`);
+  }, 120_000);
 
   it('Escala: mudar um dia em cada linha de cada semana; a publicada recusa e, reaberta, aceita', async () => {
     entrar(`ger${i}`);

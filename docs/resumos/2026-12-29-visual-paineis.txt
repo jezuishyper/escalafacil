@@ -1,0 +1,52 @@
+RESUMO: VISUAL DOS PAINÉIS E DAS TELAS + ANÁLISE DE PONTA A PONTA
+Data: 29/12/2026 (horário de Brasília, lido do relógio)
+Branch: visual-paineis (saiu de registro-limite-no-dev, que tinha 2 commits só de documentação: e1a9e9b e d32b5a2)
+Nada foi publicado: nem no dev, nem no prod.
+
+1. PEDIDOS
+a) "entra e arruma o visual e os cards. Foca no dashboards e na interface no padrão de SaaS, corrige textos fora de esquadro, alinhamento de grid, espaçamento interno (padding/gap), hierarquia tipográfica e excesso de ruído visual."
+b) "quando terminar vc vai fazer uma analise em tudo que você fez de ponta a ponta, fazer uma bateria completa de testes e trazer um diagnostico do que pode melhorar."
+
+2. O QUE MUDOU (só o app; nenhuma regra do banco, dado, função do servidor ou conta da lei)
+- Medidas únicas no topo do estilo.css: espaços de 4 em 4, 3 raios de canto, poucas letras (12, 13, 14, 15, 18 e título).
+- Painel do dono: número com rótulo em cima; números, avisos e botões na mesma altura entre cartões; nome da loja numa linha; "Nada a apontar" quando está certo; carregamento com esqueleto.
+- Um botão escuro por área. "Rascunho" virou cinza; laranja só para o que pede atenção.
+- Escala: seletor de turnos numa peça só (numa linha no celular de 360 e 390 px), grade mais compacta, cartões do Escaleto sem a tarja lateral.
+- Equipe, Loja, Coberturas, Histórico e Empresa: mesma margem do menu, colunas alinhadas, menos botões pesados. Loja: "Importar configuração" foi para o topo.
+- Painel do admin: mesmos cartões de número, situação com ponto de cor, lista com cabeçalho.
+- Celular: toque de 44 px, sem rolagem para o lado (também em 320 px; na tela Loja sobravam 21 px antes desta mudança).
+- Entrar: o e-mail de suporte não aparece mais com "5×2" trocado.
+Corrigido depois da análise: borda verde na faixa cinza, dois botões baixos no celular, seletor de turnos em duas linhas, nome do botão da conta para leitor de tela, cores repetidas trocadas pelas variáveis.
+
+Altura das páginas no celular (390 px), antes e depois: Escala 6556 e 5247; Equipe 7454 e 6535; Loja 6810 e 6284; Coberturas 4188 e 3129; Histórico 7028 e 5299; Empresa 4144 e 3730; Painel 1014 e 1054.
+Atenção: as fotos "depois" foram tiradas depois dos testes de uso, com 4 coberturas aprovadas e algumas correções feitas no emulador. Parte da diferença em Coberturas e nos números vem disso.
+
+3. BATERIA COMPLETA
+- Compilar o motor, tipos e lint: certo.
+- Motor 271, servidor 226, app 306, scripts 73, regras do banco 205. Total: 1081 testes, todos passando.
+- Servidor, scripts e regras rodaram antes dos últimos ajustes, que são só de aparência do app. App, tipos, lint e motor rodaram de novo depois deles.
+- Uma falha no caminho: "refazer o T1 muda 0 células" (por-turno.test.ts) falhou 1 vez, com tipos, lint e a auditoria rodando ao mesmo tempo. O motivo não ficou registrado; a suspeita é tempo esgotado com a máquina cheia. Sozinho, passou nas 2 rodadas seguintes.
+
+4. USO DE PONTA A PONTA NO EMULADOR (dados de exemplo)
+- Dono: senha errada, corrigir a semana, montar e publicar, buscar sem resultado, adicionar pessoa, salvar a Loja e recarregar, aprovar cobertura, abrir Renomear, filtrar o histórico: funcionaram.
+- Supervisor, gerente, gerente de turno e consulta: Escala, Equipe, Loja, Coberturas e início abrem com o que cada papel pode ver.
+- Aprovar cobertura não respondeu nas 2 primeiras tentativas. Na primeira, o emulador não conseguiu carregar a função. Na segunda, a causa não ficou provada: o roteiro esperou 3,5 s e fechou. Depois, 4 de 4 aprovações deram certo em cerca de 1 s. Isso levou ao achado 1 do diagnóstico.
+- Corrigir e montar também falharam na primeira rodada, com 7 abas abertas de uma vez; sozinhos, passaram (achado 12).
+- Acessibilidade automática (axe) em 13 telas, em 1366 e 390 px: sobra só um aviso leve, na janela de confirmação. O aviso de contraste no menu do celular era a foto no meio da troca de cor; aberto direto em 390 px, a cor está certa.
+- Nenhum erro de página nas fotos finais.
+
+5. DIAGNÓSTICO
+docs/visual/2026-12-29/diagnostico.md: 14 pontos, com gravidade, motivo, recomendação e esforço. Primeiros: resposta ao aprovar; aviso "perto do limite" para quase todos; texto do Escaleto por papel; agrupar erros iguais; teclado preso na janela.
+
+6. IMAGENS
+docs/visual/2026-12-29/: 10 pares antes e depois no computador e celular.jpg. Só dados de exemplo.
+
+7. NÃO TESTADO
+Dev e prod; Safari e iPhone real; leitor de tela real; internet lenta de verdade; impressão e PDF (não mexi neles); recusar cobertura, importar planilha e reabrir semana pela tela (cobertos só pelos testes automáticos, não clicados agora).
+
+8. DECIDIDO SEM PERGUNTAR
+Manter cores, fontes e logo; "Rascunho" cinza; "Importar configuração" no topo da Loja; deixar no diagnóstico, sem mexer, o que muda comportamento.
+
+9. PENDÊNCIAS
+- Jezuis juntar o PR e pedir o dev, se quiser ver lá.
+- Escolher o que fazer do diagnóstico. O item 2 (aviso do limite) precisa de decisão, porque é ligado à lei.

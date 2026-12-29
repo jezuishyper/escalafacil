@@ -1,0 +1,38 @@
+ESCALAFÁCIL - LIMITE DE CONSULTAS DE CPF NO DEV
+Data: 29/12/2026, 04:00 a 04:11 (horários lidos do relógio, em Brasília)
+
+1. PEDIDO
+Publicar no dev o limite diário da conferirCpf depois do merge do #65. O prod não entra: segue na etapa-7.10.
+
+2. O QUE FOI FEITO
+- 04:00:24  o Jezuis juntou o #65 (main em 0827b57), igual à branch testada.
+- 04:00:37 a 04:10:00  deploy.sh dev, saída 0, "tudo certo".
+- Bateria do deploy: motor 271, servidor 226, app 306, scripts 73, regras 205.
+
+3. CONFERÊNCIA
+- 36 funções, todas ACTIVE. A conferirCpf recusa quem não tem login (401).
+- Regras do banco e do Storage iguais às da main. Site igual ao gerado aqui. 0 erros nos registros.
+- O arquivo principal do site é o mesmo do prod: a mudança é só no servidor.
+
+4. ROTEIRO DE TESTE NO DEV: escalafacil-dev-44012.web.app (Loja Ensaio B). Confira o endereço antes de começar.
+Vale para a C2 e para o limite. Precisa do dono e de um gerente de turno da Abertura.
+ 1. Dono: em Equipe, ponha um CPF de teste válido e um celular em alguém do Fechamento e salve. Reabra: os dois continuam.
+ 2. Gerente de turno: edite alguém da Abertura e use o mesmo CPF. Deve recusar com "Este CPF já está cadastrado na loja.", sem nome.
+ 3. Gerente de turno: feche sem salvar e reabra. CPF e celular dessa pessoa continuam os de antes.
+ 4. Dono: tente o mesmo CPF em outra pessoa. Deve recusar e dizer de quem é.
+ 5. Dono: apague o CPF e o celular de teste.
+O aviso do limite só aparece na consulta 101. À mão não compensa; está coberto pelos testes automáticos.
+
+5. NÃO TESTADO
+- No dev com login: a C, a C2 e o limite.
+- No prod com login: a parte de CPF e celular da etapa-7.10.
+
+6. DECISÕES TOMADAS SEM PERGUNTAR
+- Este resumo fica na branch registro-limite-no-dev, enviada e sem PR, para ir com o próximo trabalho.
+
+7. PENDÊNCIAS
+- O Jezuis confirmar o número 100 e fazer os testes acima.
+- Prod do limite, só com o pedido do Jezuis (tag seguinte: etapa-7.11).
+
+8. ARQUIVOS MUDADOS
+CLAUDE.md, docs/estado-atual.md e este resumo. Nenhum código.

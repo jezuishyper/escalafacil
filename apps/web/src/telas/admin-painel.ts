@@ -260,7 +260,7 @@ export function telaFichaAdmin(org: string): Tela {
       titulo, texto, miolo,
       campo: { rotulo: 'Motivo', dica: 'Fica no histórico da empresa e o dono vê no Histórico dele.', max: 500 },
       acoes: [{
-        rotulo: BOTAO[acao],
+        rotulo: BOTAO[acao], espera: 'Aguarde...',
         executar: async (motivo, d) => {
           enviando = true; redesenhar();
           try {

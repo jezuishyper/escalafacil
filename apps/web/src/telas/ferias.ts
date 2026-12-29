@@ -34,7 +34,7 @@ async function rodar(feito: string, chamada: (reabrir: boolean) => Promise<Resul
       texto: `${mensagemDeErro(e)} A versão publicada fica guardada no histórico, e depois é preciso publicar de novo.`,
       lista: semanas.map(s => nomeDaSemana(s, estado.hoje)),
       acoes: [{
-        rotulo: 'Reabrir e continuar',
+        rotulo: 'Reabrir e continuar', espera: 'Reabrindo...',
         executar: async () => { try { contar(feito, await chamada(true)); } catch (x) { avisar(mensagemDeErro(x)); } },
       }],
     });
@@ -50,7 +50,7 @@ export function abrirMarcarFerias(org: string, loja: string, pessoa: Pessoa, fer
       <label class="field">Primeiro dia<input id="ferInicio" name="inicio" class="in" type="date" required value="${esc(sugestao)}"/></label>
       <label class="field">Último dia<input id="ferFim" name="fim" class="in" type="date" required/></label></div>`,
     acoes: [{
-      rotulo: 'Marcar férias',
+      rotulo: 'Marcar férias', espera: 'Marcando...',
       executar: (_, dados) => rodar(`Férias de ${pessoa.nome} marcadas`, reabrir =>
         marcarFerias(org, loja, { colaboradorId: pessoa.id, inicio: String(dados.get('inicio')), fim: String(dados.get('fim')), reabrir })),
     }],
@@ -61,7 +61,7 @@ export function abrirCancelarFerias(org: string, loja: string, pessoa: Pessoa, f
   confirmar({
     titulo: `Cancelar as férias de ${pessoa.nome}?`,
     texto: `${periodo(f)}. A escala volta a ser a que estava antes nesses dias.`,
-    acoes: [{ rotulo: 'Cancelar as férias', executar: () => rodar(`Férias de ${pessoa.nome} canceladas`, reabrir => cancelarFerias(org, loja, f.id, reabrir)) }],
+    acoes: [{ rotulo: 'Cancelar as férias', espera: 'Cancelando...', executar: () => rodar(`Férias de ${pessoa.nome} canceladas`, reabrir => cancelarFerias(org, loja, f.id, reabrir)) }],
     cancelar: 'Voltar',
   });
 }

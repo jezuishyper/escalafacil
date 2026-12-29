@@ -64,7 +64,7 @@ export function telaEmpresa(): Tela {
       texto: 'O nome novo aparece no app e nas próximas escalas e PDFs. As escalas já publicadas continuam com o nome de quando foram publicadas.',
       miolo: `<label class="field">Nome<input name="nome" class="in" required maxlength="${max}" value="${esc(atual)}"/></label>`,
       acoes: [{
-        rotulo: 'Salvar o nome', executar: async (_, dados) => {
+        rotulo: 'Salvar o nome', espera: 'Salvando...', executar: async (_, dados) => {
           const nome = String(dados.get('nome') ?? '').trim();
           if (!nome) { avisar('Escreva o nome.'); return; }
           if (nome === atual) return;
@@ -135,7 +135,7 @@ export function telaEmpresa(): Tela {
           texto,
           aoCancelar: () => redesenhar(),
           acoes: [{
-            rotulo: 'Mudar', executar: async () => {
+            rotulo: 'Mudar', espera: 'Mudando...', executar: async () => {
               s.mudandoModo = true; redesenhar();
               try { await alterarModoEquipe(org, modo); avisar('Modo de equipe alterado.'); } catch (e) { avisar(mensagemDeErro(e)); }
               s.mudandoModo = false; redesenhar();

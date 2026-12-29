@@ -2,6 +2,7 @@
 // um turno, e aprovar ou recusar. Quem aprova é o servidor, rodando o motor nas duas lojas.
 import type { ConfigLoja, LojaParaCobrir } from '@escalafacil/tipos';
 import { estado, redesenhar, type Tela } from '../app/nucleo.js';
+import { aprovarUmaAUma, tituloDoLote } from '../coberturas/em-lote.js';
 import { observarCoberturas, type CoberturaComId } from '../dados/coberturas.js';
 import { observarGrupos, type GrupoComId } from '../dados/empresas.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
@@ -10,7 +11,7 @@ import { cancelarCobertura, disponiveisParaCobrir, pedirCobertura, responderCobe
 import { lojaGravavel, observarConfig } from '../dados/lojas.js';
 import { enviarAvisoDeCobertura } from '../envio/fluxo.js';
 import { turnosDoGerente } from '../escala/gerente-de-turno.js';
-import { avisar, confirmar } from '../ui/avisos.js';
+import { andamento, avisar, confirmar } from '../ui/avisos.js';
 import { NOMES_DIAS_COMPLETOS } from '@escalafacil/motor';
 import { ICONE, carregando, diaMes, esc, falhou, se, vazio } from '../ui/html.js';
 
@@ -31,6 +32,8 @@ export function telaCoberturas(): Tela {
     erro: '',
     form: { lojaDestino: lojas.find(l => lojaGravavel(l))?.id ?? '', dia: '', turnoId: '', setor: '', pessoa: '' },
     pedindo: false,
+    /** Pedidos marcados para aprovar juntos. */
+    marcadas: new Set<string>(),
     /** Quem pode vir, pela loja e pelo dia do formulário: vem do servidor, sem ler a equipe da outra loja (achado 1.1). */
     disponiveis: { chave: '', lojas: undefined as LojaParaCobrir[] | undefined, erro: '' },
   };
@@ -85,26 +88,66 @@ export function telaCoberturas(): Tela {
     s.pedindo = false; redesenhar();
   }
 
+  const problemasDoErro = (e: unknown) => (detalhesDoErro<{ problemas?: ProblemaDoServidor[] }>(e)?.problemas ?? []).map(p => p.mensagem);
+
   function responder(c: CoberturaComId, aprovar: boolean): void {
     const rodar = async (motivo: string) => {
       try {
         const r = await responderCobertura(org, c.id, aprovar, motivo || undefined);
         avisar(r.status === 'aprovada' ? 'Cobertura aprovada. As horas já contam nas duas lojas. Para avisar pelo WhatsApp, use "Enviar a aprovação".' : 'Cobertura recusada.');
       } catch (e) {
-        const det = detalhesDoErro<{ problemas?: ProblemaDoServidor[] }>(e);
-        if (det?.problemas?.length) confirmar({ titulo: 'A cobertura deixaria a pessoa fora da regra', texto: mensagemDeErro(e), lista: det.problemas.map(p => p.mensagem), acoes: [], cancelar: 'Entendi' });
+        const problemas = problemasDoErro(e);
+        if (problemas.length) confirmar({ titulo: 'A cobertura deixaria a pessoa fora da regra', texto: mensagemDeErro(e), lista: problemas, acoes: [], cancelar: 'Entendi' });
         else avisar(mensagemDeErro(e));
       }
     };
     const quem = `${nomePessoa(c)} em ${nomeLoja(c.lojaDestino)}, ${diaMes(c.dia)}`;
     if (aprovar) {
-      confirmar({ titulo: 'Aprovar a cobertura?', texto: `${quem}. O sistema confere a regra nas duas lojas antes de aprovar.`, acoes: [{ rotulo: 'Aprovar', executar: rodar }] });
+      confirmar({ titulo: 'Aprovar a cobertura?', texto: `${quem}. O sistema confere a regra nas duas lojas antes de aprovar.`, acoes: [{ rotulo: 'Aprovar', espera: 'Aprovando...', executar: rodar }] });
     } else {
-      confirmar({ titulo: 'Recusar a cobertura?', texto: quem, campo: { rotulo: 'Motivo', dica: 'Quem pediu vê este motivo.', max: 500 }, acoes: [{ rotulo: 'Recusar', executar: rodar }] });
+      confirmar({ titulo: 'Recusar a cobertura?', texto: quem, campo: { rotulo: 'Motivo', dica: 'Quem pediu vê este motivo.', max: 500 }, acoes: [{ rotulo: 'Recusar', espera: 'Recusando...', executar: rodar }] });
     }
   }
 
   const responde = (c: CoberturaComId) => c.status === 'pedida' && (papel === 'dono' || papel === 'supervisor') && acessa(c.lojaBase) && acessa(c.lojaDestino);
+  const paraResponder = () => (s.lista ?? []).filter(responde);
+  const marcadas = () => paraResponder().filter(c => s.marcadas.has(c.id));
+
+  /** Aprova as marcadas, uma por vez no servidor, e conta o que entrou e o que não entrou. */
+  function aprovarMarcadas(): void {
+    const lista = marcadas();
+    const unica = lista[0];
+    if (!unica) return;
+    if (lista.length === 1) { responder(unica, true); return; }
+    const quem = (c: CoberturaComId) => `${nomePessoa(c)} em ${nomeLoja(c.lojaDestino)}, ${diaMes(c.dia)}`;
+    confirmar({
+      titulo: `Aprovar ${lista.length} coberturas?`,
+      texto: 'O sistema confere a regra de cada uma nas duas lojas. A que não puder ser aprovada continua esperando resposta.',
+      lista: lista.map(quem),
+      acoes: [{
+        rotulo: `Aprovar as ${lista.length}`, espera: `Aprovando 1 de ${lista.length}...`, executar: async () => {
+          const r = await aprovarUmaAUma(lista, c => responderCobertura(org, c.id, true),
+            e => { const p = problemasDoErro(e); return p.length ? p : [mensagemDeErro(e)]; }, (vez, total) => andamento(`Aprovando ${vez} de ${total}...`));
+          s.marcadas = new Set(r.naoAprovadas.map(x => x.cobertura.id));
+          redesenhar();
+          if (!r.naoAprovadas.length) { avisar(`${tituloDoLote(r)} Para avisar pelo WhatsApp, use "Enviar a aprovação".`); return; }
+          confirmar({ titulo: tituloDoLote(r), texto: 'O que não foi aprovado continua esperando resposta:', lista: r.naoAprovadas.map(x => `${quem(x.cobertura)}: ${x.motivos.join(' ')}`), acoes: [], cancelar: 'Entendi' });
+        },
+      }],
+    });
+  }
+
+  /** Com 2 pedidos ou mais para responder: marcar e aprovar juntos. */
+  function barraDoLote(): string {
+    const todas = paraResponder().length;
+    const n = marcadas().length;
+    if (todas < 2) return '';
+    return `<div class="cob-lote" role="group" aria-label="Aprovar várias coberturas">
+      <label class="check"><input type="checkbox" id="cobTodas" data-mudar="marcar-todas" ${se(n === todas, 'checked')}/><span>Marcar as ${todas} que esperam resposta</span></label>
+      ${n ? `<button type="button" class="btn main" data-acao="aprovar-marcadas">${n === 1 ? 'Aprovar 1 marcada' : `Aprovar ${n} marcadas`}</button>` : ''}
+    </div>`;
+  }
+
   /** As mesmas regras do servidor. Quem pode recusar o pedido não precisa também do cancelar. */
   const cancela = (c: CoberturaComId) => (c.status === 'aprovada' ? (papel === 'dono' || papel === 'supervisor') && acessa(c.lojaBase) && acessa(c.lojaDestino)
     : c.status === 'pedida' && papel !== 'leitura' && acessa(c.lojaDestino) && meuTurno(c.lojaDestino, c.turnoId) && !responde(c));
@@ -117,7 +160,7 @@ export function telaCoberturas(): Tela {
       campo: { rotulo: 'Motivo', dica: 'As duas lojas veem este motivo.', max: 500 },
       cancelar: 'Voltar',
       acoes: [{
-        rotulo: aprovada ? 'Cancelar a cobertura' : 'Cancelar o pedido', executar: async motivo => {
+        rotulo: aprovada ? 'Cancelar a cobertura' : 'Cancelar o pedido', espera: 'Cancelando...', executar: async motivo => {
           try {
             const { publicadas } = await cancelarCobertura(org, c.id, motivo);
             if (publicadas.length) {
@@ -174,11 +217,12 @@ export function telaCoberturas(): Tela {
 
   /** Uma linha por cobertura, agrupadas por dia. */
   function porDia(lista: CoberturaComId[]): string {
+    const emLote = paraResponder().length > 1;
     const dias = [...new Set(lista.map(c => c.dia))];
     return dias.map(dia => {
       const doDia = lista.filter(c => c.dia === dia);
       return `<div class="dia-cob"><h3>${diaComNome(dia)}<small>${doDia.length} ${doDia.length === 1 ? 'cobertura' : 'coberturas'}</small></h3>
-        <ul class="lista-cob">${doDia.map(c => {
+        <ul class="lista-cob${emLote ? ' com-marca' : ''}">${doDia.map(c => {
           const turno = c.turno ?? s.configs.get(c.lojaDestino)?.turnos.find(x => x.id === c.turnoId);
           const acoes = [
             responde(c) ? `<button type="button" class="btn suave" data-acao="aprovar" data-id="${esc(c.id)}">Aprovar</button>
@@ -187,7 +231,7 @@ export function telaCoberturas(): Tela {
             cancela(c) ? `<button type="button" class="btn bare" data-acao="cancelar" data-id="${esc(c.id)}">${c.status === 'aprovada' ? 'Cancelar' : 'Cancelar o pedido'}</button>` : '',
           ].join('');
           return `<li>
-            <div class="cob-quem"><b>${esc(nomePessoa(c))}</b><span>${c.funcao ? `${esc(c.funcao)} · ` : ''}de ${esc(c.nomeLojaBase ?? nomeLoja(c.lojaBase))}</span></div>
+            <div class="cob-quem">${emLote && responde(c) ? `<label class="cob-marca"><input type="checkbox" id="cob-${esc(c.id)}" data-mudar="marcar" data-id="${esc(c.id)}" aria-label="Marcar ${esc(nomePessoa(c))}, ${esc(diaMes(c.dia))}" ${se(s.marcadas.has(c.id), 'checked')}/></label>` : ''}<b>${esc(nomePessoa(c))}</b><span>${c.funcao ? `${esc(c.funcao)} · ` : ''}de ${esc(c.nomeLojaBase ?? nomeLoja(c.lojaBase))}</span></div>
             <span class="cob-seta" aria-hidden="true">→</span>
             <div class="cob-onde"><b>${esc(c.nomeLojaDestino ?? nomeLoja(c.lojaDestino))}</b><span>${esc([nomeSetor(c), turno ? `${turno.nome}, ${turno.inicio} às ${turno.fim}` : nomeTurno(c)].filter(Boolean).join(' · '))}</span></div>
             <div class="cob-status"><span class="tag ${COR_DO_STATUS[c.status]}">${STATUS[c.status]}</span>${c.motivo ? `<small>${esc(c.motivo)}</small>` : ''}</div>
@@ -211,7 +255,7 @@ export function telaCoberturas(): Tela {
         ${formulario()}
         <section class="card pad stack" aria-labelledby="cLista">
           <h2 id="cLista">De hoje em diante</h2>
-          ${lista === undefined ? carregando() : lista.length ? porDia(lista) : '<p class="muted">Nenhuma cobertura de hoje em diante.</p>'}
+          ${lista === undefined ? carregando() : lista.length ? barraDoLote() + porDia(lista) : '<p class="muted">Nenhuma cobertura de hoje em diante.</p>'}
         </section>`;
     },
     ligar() {
@@ -238,6 +282,9 @@ export function telaCoberturas(): Tela {
         if (k !== 'dia') redesenhar();
       },
       pedir: el => { if ((el as HTMLFormElement).reportValidity()) void pedir(); },
+      marcar: el => { const id = el.dataset.id ?? ''; if ((el as HTMLInputElement).checked) s.marcadas.add(id); else s.marcadas.delete(id); redesenhar(); },
+      'marcar-todas': el => { s.marcadas = new Set((el as HTMLInputElement).checked ? paraResponder().map(c => c.id) : []); redesenhar(); },
+      'aprovar-marcadas': aprovarMarcadas,
       aprovar: el => { const c = s.lista?.find(x => x.id === el.dataset.id); if (c) responder(c, true); },
       cancelar: el => { const c = s.lista?.find(x => x.id === el.dataset.id); if (c) cancelar(c); },
       'enviar-aviso': el => { const c = s.lista?.find(x => x.id === el.dataset.id); const l = c && lojaDoEnvio(c); if (c && l) enviarAvisoDeCobertura(org, l, c); },

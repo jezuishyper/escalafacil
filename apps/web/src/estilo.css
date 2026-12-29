@@ -609,6 +609,7 @@ details > summary::-webkit-details-marker { display: none; }
 .panel.escaleto .option > div { min-width: 0; }
 .panel.escaleto .option .btn { white-space: normal; }
 .panel.escaleto details { margin-top: 6px; font-size: 13px; }
+.quem-sao { display: block; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--pine); }
 .panel.escaleto summary { cursor: pointer; color: var(--ink3); font-weight: 600; }
 
 /* Mudança que não entrou: a sua ao lado da que está valendo. */
@@ -806,6 +807,10 @@ form.card[data-acao=salvar] { width: 100%; max-width: 960px; }
 .cob-quem b, .cob-onde b { font-size: 14px; font-weight: 600; color: var(--pine); }
 .cob-onde b { font-weight: 600; }
 .cob-quem span, .cob-onde span, .cob-status small { font-size: 13px; color: var(--ink3); text-wrap: pretty; }
+.com-marca .cob-quem { position: relative; padding-left: 32px; }
+.cob-marca { position: absolute; left: -12px; top: 50%; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; cursor: pointer; }
+.cob-marca input { width: 20px; height: 20px; margin: 0; accent-color: var(--pine); }
+.cob-lote { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 52px; padding: 4px 8px 4px 12px; border-radius: var(--raioM); background: var(--bg); }
 .cob-seta { color: var(--ink3); text-align: center; }
 .cob-status .tag { align-self: flex-start; margin: 0; }
 .cob-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }

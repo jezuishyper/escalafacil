@@ -23,6 +23,14 @@ type Form = { uid?: string; nome: string; email: string; papel: Papel; lojas: st
 export function secaoPessoas(membros: () => Membro[] | undefined) {
   let form: Form | null = null;
   let enviado = '';
+  /** Pessoa com um pedido no servidor (cancelar convite, religar): os botões dela esperam a resposta. */
+  let esperando = '';
+  async function mudarAtivo(uid: string, ativo: boolean, feito: string): Promise<void> {
+    if (esperando) return;
+    esperando = uid; redesenhar();
+    try { await alterarAcesso(estado.org, uid, { ativo }); avisar(feito); } catch (e) { avisar(mensagemDeErro(e)); }
+    esperando = ''; redesenhar();
+  }
   const lojas = () => estado.lojas ?? [];
   /** Turnos de cada loja, lidos quando a tela precisa mostrar ou escolher. undefined = lendo; null = não deu. */
   const turnosDaLoja = new Map<string, Turno[] | null | undefined>();
@@ -125,10 +133,10 @@ export function secaoPessoas(membros: () => Membro[] | undefined) {
             <td class="c-lojas">${m.papel === 'dono' ? 'Todas' : esc(nomesDasLojas(m)) || '<span class="muted">Nenhuma</span>'}</td>
             <td class="c-acoes">${m.uid === eu ? '' : `<div class="row" style="justify-content:flex-end">
               ${m.convitePendente ? `<button type="button" class="btn" data-acao="p-editar" data-uid="${esc(m.uid)}">Alterar</button>
-                <button type="button" class="btn bare" data-acao="p-cancelar-convite" data-uid="${esc(m.uid)}">Cancelar convite</button>`
+                <button type="button" class="btn bare" data-acao="p-cancelar-convite" data-uid="${esc(m.uid)}" ${se(esperando === m.uid, 'disabled')}>${esperando === m.uid ? 'Cancelando...' : 'Cancelar convite'}</button>`
                 : m.ativo ? `<button type="button" class="btn" data-acao="p-editar" data-uid="${esc(m.uid)}">Alterar</button>
                 <button type="button" class="btn bare" data-acao="p-desligar" data-uid="${esc(m.uid)}">Desligar</button>`
-                : `<button type="button" class="btn" data-acao="p-religar" data-uid="${esc(m.uid)}">Religar</button>`}</div>`}</td>
+                : `<button type="button" class="btn" data-acao="p-religar" data-uid="${esc(m.uid)}" ${se(esperando === m.uid, 'disabled')}>${esperando === m.uid ? 'Religando...' : 'Religar'}</button>`}</div>`}</td>
           </tr>`).join('')}</tbody></table></div>`}
       </section>`;
     },
@@ -168,21 +176,17 @@ export function secaoPessoas(membros: () => Membro[] | undefined) {
         if (form && Array.isArray(agora)) form.turnos[loja] = (el as HTMLInputElement).checked ? [...new Set([...agora, id])] : agora.filter(x => x !== id);
       },
       'p-enviar': el => { if ((el as HTMLFormElement).reportValidity()) void enviar(); },
-      'p-cancelar-convite': async el => {
-        try { await alterarAcesso(estado.org, el.dataset.uid ?? '', { ativo: false }); avisar('Convite cancelado.'); } catch (e) { avisar(mensagemDeErro(e)); }
-      },
+      'p-cancelar-convite': el => mudarAtivo(el.dataset.uid ?? '', false, 'Convite cancelado.'),
       'p-desligar': el => {
         const m = membros()?.find(x => x.uid === el.dataset.uid);
         if (!m) return;
         confirmar({
           titulo: `Desligar o acesso de ${m.nome}?`,
           texto: 'A pessoa perde o acesso na hora, mesmo com o app aberto. O histórico do que ela fez fica guardado.',
-          acoes: [{ rotulo: 'Desligar', executar: async () => { try { await alterarAcesso(estado.org, m.uid, { ativo: false }); avisar('Acesso desligado.'); } catch (e) { avisar(mensagemDeErro(e)); } } }],
+          acoes: [{ rotulo: 'Desligar', espera: 'Desligando...', executar: async () => { try { await alterarAcesso(estado.org, m.uid, { ativo: false }); avisar('Acesso desligado.'); } catch (e) { avisar(mensagemDeErro(e)); } } }],
         });
       },
-      'p-religar': async el => {
-        try { await alterarAcesso(estado.org, el.dataset.uid ?? '', { ativo: true }); avisar('Acesso religado.'); } catch (e) { avisar(mensagemDeErro(e)); }
-      },
+      'p-religar': el => mudarAtivo(el.dataset.uid ?? '', true, 'Acesso religado.'),
     } satisfies Record<string, Acao>,
   };
 }

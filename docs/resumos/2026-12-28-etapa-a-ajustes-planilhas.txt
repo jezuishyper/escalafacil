@@ -48,7 +48,7 @@ docs/piloto/modelo-importacao.xlsx    .claude/rules/app-web.md    docs/estado-at
 
 8. DECISÕES TOMADAS SEM PERGUNTAR
 - A mensagem para o setor que nenhum turno atende.
-- Pessoa que já está cadastrada e vem com o turno em branco também é recusada (a regra pedida vale para toda linha).
+- (Trocado depois, a pedido do Jezuis: ver 2026-12-28-planilha-cadastrados-em-branco.txt.) Pessoa já cadastrada com o turno em branco também era recusada (a regra pedida valia para toda linha).
   O turno que ela já tem no cadastro não muda.
 - Folguista já cadastrado, com o Tipo em branco e o turno em branco: também é recusado; basta escrever Folguista.
 

@@ -1,0 +1,32 @@
+ESCALAFÁCIL - TESTE QUE FALTAVA DA ETAPA B
+Data: 28/12/2026 (horários lidos do relógio, em Brasília)
+Branch: teste-falta-por-dia-outra-loja (a partir da main 93f849f, com o #61 juntado às 22:38)
+
+1. PEDIDO
+O "ajuste vizinho" da etapa B entrou sem teste: a falta do mínimo "por dia" aparece no turno escolhido quando, naquele turno,
+o setor só tem gente de outra loja. Escrever o teste e provar que ele falha com o comportamento antigo.
+
+2. O QUE FOI FEITO
+Teste novo: apps/web/src/telas/escala-por-turno.test.ts. Abre a tela Escala de verdade (sem navegador, no jsdom), com a
+leitura do banco trocada por dados inventados, e toca no botão do turno como a pessoa faz. São 3 casos, com a Padaria só na
+Tarde e mínimo de 3 por dia:
+- ninguém da Padaria na Abertura: a falta não aparece na Abertura, só na Tarde;
+- uma pessoa de outra loja vem para a Padaria na Abertura: a falta aparece na Abertura, na grade e na faixa, e a da segunda
+  cai de 2 para 1;
+- pedido de cobertura sem resposta: não conta.
+O código do app não mudou.
+
+3. PROVA
+Com a linha de antes do commit 004f44d: 1 falha (o segundo caso) e 2 passam. Com a de hoje: os 3 passam.
+
+4. TESTES
+Bateria completa às 22:46: motor 270, servidor 199, app 275, scripts 64, regras 146. Typecheck e lint limpos.
+
+5. NÃO TESTADO
+- Nada publicado no dev, porque só o teste mudou.
+
+6. DECISÃO TOMADA SEM PERGUNTAR
+- Testar a tela inteira em vez de tirar a regra da tela para uma função: assim o código que vai para o prod não mudou.
+
+7. PRÓXIMO PASSO
+O Jezuis juntar este PR. O PR 5 (#55) é atualizado em seguida, na branch dele.

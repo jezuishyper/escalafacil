@@ -20,7 +20,7 @@ const PACOTE: PacoteRegras = {
   domingosSeguidos: { homemComercio: 2, homemServicos: 3, mulher: 1, naoInformado: 1 },
   pausa: { acimaDeMinCurta: 240, pausaCurtaMin: 15, acimaDeMinLonga: 360, pausaLongaMin: 60, pausaMaximaMin: 120 },
 };
-const dados = vi.hoisted(() => ({ loja: {}, config: {}, equipe: [] as unknown[], semana: {}, coberturas: [] as unknown[], prontos: {}, marcou: [] as unknown[] }));
+const dados = vi.hoisted(() => ({ loja: {}, config: {}, equipe: [] as unknown[], semana: {}, coberturas: [] as unknown[], prontos: {}, marcou: [] as unknown[], gravou: [] as { colab: string; dias: Celula[] }[] }));
 const parar = () => undefined;
 
 vi.mock('../dados/lojas.js', async original => ({
@@ -36,6 +36,9 @@ vi.mock('../dados/escala.js', async original => ({
   observarSemana: (_o: string, _l: string, _s: string, f: (x: unknown) => void) => { f(dados.semana); return parar; },
   observarTurnosProntos: (_o: string, _l: string, _s: string, f: (x: unknown) => void) => { f(dados.prontos); return parar; },
   marcarTurnoPronto: (...a: unknown[]) => { dados.marcou.push(a.slice(3)); return Promise.resolve(); },
+  gravarLinha: (_o: string, _l: string, g: { colab: string; dias: Celula[] }) => { dados.gravou.push(g); return Promise.resolve(); },
+  garantirRascunho: () => Promise.resolve(),
+  lerLinha: () => Promise.resolve(undefined),
   lerVariasSemanas: () => Promise.resolve({ linhas: new Map(), retratos: new Map() }),
 }));
 vi.mock('../dados/coberturas.js', async original => ({
@@ -175,4 +178,26 @@ describe('Gerente de turno na Escala (etapa C)', () => {
     expect(janela).toContain('O turno Tarde ainda não foi marcado como pronto');
     expect(janela).toContain('Nada impede publicar');
   });
+});
+
+describe('"Corrigir todas" na Escala', () => {
+  const seis = (turnoId: string): LinhaDaSemana => ({ ...linha(turnoId), dias: linha(turnoId).dias.map((d, i): Celula => (i === 5 ? { tipo: 'TURNO', turnoId } : d)) });
+  const botao = (texto: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === texto);
+  it('mostra o antes e o depois das duas pessoas e só grava ao confirmar', async () => {
+    dados.gravou = [];
+    Object.assign(estado, { usuario: { uid: 'todas' } });
+    Object.assign(dados.semana, { linhas: { a: seis('t1'), b: seis('t2') } });
+    mostrar(telaEscala('l1', SEG));
+    await vi.waitFor(() => { if (!botao('Corrigir todas')) throw new Error('carregando'); });
+    botao('Corrigir todas')?.click();
+    await vi.waitFor(() => { if (!document.querySelector('[role="dialog"]')) throw new Error('calculando'); }, 8000);
+    const janela = document.querySelector('[role="dialog"]')?.textContent ?? '';
+    expect(janela).toContain('Corrigir a semana de 2 pessoas?');
+    expect(janela).toMatch(/Ana Teste: muda [A-Z]/);
+    expect(janela).toMatch(/Bia Teste: muda [A-Z]/);
+    expect(dados.gravou).toEqual([]);
+    botao('Aplicar para 2 pessoas')?.click();
+    await vi.waitFor(() => { expect(dados.gravou.map(g => g.colab)).toEqual(['a', 'b']); });
+    for (const g of dados.gravou) expect(g.dias.filter(d => d.tipo === 'FOLGA')).toHaveLength(2);
+  }, 15000);
 });

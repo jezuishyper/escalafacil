@@ -8,7 +8,7 @@ import {
 import type { ConfigLoja, RetratoDaConfig, Setor, TurnoPronto } from '@escalafacil/tipos';
 import { caminho, estado, ir, redesenhar, redesenharLogo, type Tela } from '../app/nucleo.js';
 import { horarioDoTurno } from '../loja/hora-da-pausa.js';
-import { CONFERENCIA_INCOMPLETA, avisosDaSemana, eMais, efeitoDaCorrecao, explicarFaltas, explicarProblemas, explicarTurnosSemEscala, textoParaPublicar, type ItemDoEscaleto } from '../escaleto/escaleto.js';
+import { CONFERENCIA_INCOMPLETA, avisosDaSemana, eMais, efeitoDaCorrecao, explicarFaltas, explicarProblemas, explicarTurnosSemEscala, textoParaPublicar, type ItemDoEscaleto, type QuemLe } from '../escaleto/escaleto.js';
 import { observarEquipe, type ColaboradorComId } from '../dados/equipe.js';
 import { observarFerias, type FeriasComId } from '../dados/ferias.js';
 import { detalhesDoErro, mensagemDeErro } from '../dados/erros.js';
@@ -20,6 +20,7 @@ import { avisosDeCancelamento, quemVemCobrir } from '../escala/coberturas.js';
 import { ehFolguista, quemCobre, type Opcao } from '../escala/quem-cobre.js';
 import { setorParaEscalar } from '../escala/setor-do-folguista.js';
 import { gravacoesDaCorrecao, linhaNova, mudancaDaPessoa, type Gravacao } from '../escala/gravacoes.js';
+import { corrigirTodas, type CorrecaoDaPessoa } from '../escala/corrigir-todas.js';
 import { atualizarHorarios, gerarPdf, horasEmOutrasLojas, publicarSemana, reabrirSemana, type ProblemaDoServidor } from '../dados/funcoes.js';
 import { baixarPdf, enviarAvisoDeCobertura, enviarEscala, type QualPdf } from '../envio/fluxo.js';
 import { AVISO_DO_REGISTRO } from '../envio/mensagens.js';
@@ -158,11 +159,11 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const sem = temEscala() && !publicada() && porTurno()
       ? turnosSemEscala(c.pessoas, configDaSemana()?.turnos ?? [], id => !!s.semana?.linhas[id]).filter(x => !turno || x.turno.id === turno.id) : [];
     return [
-      ...explicarProblemas(turno ? problemas.filter(p => ids.has(p.colaboradorId)) : problemas, nomes),
+      ...explicarProblemas(turno ? problemas.filter(p => ids.has(p.colaboradorId)) : problemas, nomes, quemLe()),
       ...explicarTurnosSemEscala(sem),
-      ...explicarFaltas(faltas, nomesDosSetores(), nomesDosTurnos(), c.dias, !!turno),
+      ...explicarFaltas(faltas, nomesDosSetores(), nomesDosTurnos(), c.dias, !!turno, quemLe()),
       ...avisosDaSemana({
-        entrada: c.entrada, dias: c.dias, semana: s.semana?.semana ?? null, temEscala: temEscala(), nomes,
+        entrada: c.entrada, dias: c.dias, semana: s.semana?.semana ?? null, temEscala: temEscala(), nomes, quem: quemLe(),
         resumo: turno ? { ...resumo, porColaborador: Object.fromEntries(Object.entries(resumo.porColaborador).filter(([id]) => ids.has(id))) } : resumo,
       }),
     ];
@@ -250,6 +251,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   const podeMarcarFerias = (colab: string) => podeMexer() && lojaGravavel(s.loja) && ehDoMeuTurno(pessoaDe(colab), meus());
   /** Só o dono muda a configuração da loja (turnos, mínimos). */
   const configura = () => estado.membro?.papel === 'dono';
+  /** Para o Escaleto falar com quem está lendo. */
+  const quemLe = (): QuemLe => (configura() ? 'dono' : !podeMexer() ? 'leitura' : meus() ? 'turno' : 'loja');
   const publicada = () => s.semana?.semana?.status === 'publicada';
   const editavel = () => podeMexer() && lojaGravavel(s.loja) && !publicada() && !antesDaLei();
   /** Publicar, reabrir e atualizar mexem na loja inteira: o gerente de turno não faz. */
@@ -725,10 +728,15 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     if (a.tipo === 'revisar-turnos') return configura();
     if (!editavel()) return false;
     if (a.tipo === 'corrigir') return podeEscalar(a.colaboradorId);
+    if (a.tipo === 'corrigir-todas') return a.colaboradores.some(podeEscalar);
     if (a.tipo === 'publicar') return daLojaInteira();
     if (a.tipo === 'montar-turno') return meus()?.includes(a.turnoId) ?? true;
     return true;
   }
+
+  /** Os nomes de um item de várias pessoas: à mostra até 5; mais que isso, atrás de um toque. */
+  const quemSao = (nomes?: string[]) => (!nomes ? '' : nomes.length <= 5 ? `<span class="quem-sao">${esc(lista(nomes))}</span>`
+    : `<details><summary>Ver as ${nomes.length} pessoas</summary><span class="quem-sao">${esc(lista(nomes))}</span></details>`);
 
   function painelEscaleto(c: Calculo): string {
     const v = verVista(c);
@@ -744,8 +752,9 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         ${itens.length ? itens.map(i => `
           <div class="option ${i.gravidade === 'bloqueia' ? 'ruim' : i.gravidade === 'alerta' ? 'atencao' : ''}">
             <div><strong>${esc(i.titulo)}</strong><span class="text">${esc(i.texto)}</span>
+              ${quemSao(i.pessoas)}
               ${i.baseLegal ? `<details><summary>Base legal</summary><span class="muted">${esc(i.baseLegal)}</span></details>` : ''}</div>
-            ${i.acao && podeAcao(i.acao) ? `<button type="button" class="btn ${se(i.gravidade === 'bloqueia', 'main')}" data-acao="escaleto" data-item="${esc(i.chave)}">${esc(i.acao.rotulo)}</button>` : ''}
+            ${i.acao && podeAcao(i.acao) ? `<button type="button" class="btn ${se(i.gravidade === 'bloqueia', 'main')}" data-acao="escaleto" data-item="${esc(i.chave)}" ${se(s.ocupado, 'disabled')}>${esc(i.acao.rotulo)}</button>` : ''}
           </div>`).join('')
         : `<p class="text">${temEscala() ? (conferenciaIncompleta() ? `${v.turno ? `Turno ${esc(v.turno.nome)}. ` : ''}${CONFERENCIA_INCOMPLETA}` : `${v.turno ? `No turno ${esc(v.turno.nome)}, não` : 'Não'} achei nada fora das regras que eu confiro, e os mínimos estão cobertos.`) : 'Monte a semana para eu conferir.'}</p>`}
         <p class="muted" style="margin:0">Eu aviso o que achei. Quem decide é a empresa.</p>
@@ -768,6 +777,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
 
   function faixa(c: Calculo): string {
     if (s.ocupado === 'montar') return `<div class="state" role="status"><strong>${ESPERA}<span>Montando a escala...</span></strong></div>`;
+    if (s.ocupado === 'corrigir') return `<div class="state" role="status"><strong>${ESPERA}<span>Procurando a melhor semana para cada pessoa...</span></strong></div>`;
     if (!c.pacote) return '<div class="state" role="status"><strong><span>Semana anterior às regras da 5x2: fica só para consulta.</span></strong></div>';
     const { turno, itens } = verVista(c);
     const importantes = itens.filter(i => i.gravidade !== 'aviso');
@@ -822,7 +832,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     if (!c || !turno || !editavel() || !(meus()?.includes(turnoId) ?? true)) return;
     const { pessoas } = pessoasNoTurno(c.pessoas, turnoId, linhaDe);
     const faltas = faltasNoTurno(c.faltas, turno, new Set(pessoas.map(p => p.setor)));
-    const pontos = itensDoEscaleto(c, faltas, turno, pessoas).filter(i => i.gravidade !== 'aviso').map(i => i.titulo);
+    const pontos = itensDoEscaleto(c, faltas, turno, pessoas).filter(i => i.gravidade !== 'aviso').map(tituloComNomes);
     confirmar({
       titulo: `Marcar o turno ${turno.nome} como pronto?`,
       texto: `Quem publica a semana vê que este turno está pronto. Se alguma escala dele mudar depois, a marca cai e é preciso marcar de novo.${pontos.length ? ' Antes, veja o que ainda há para olhar neste turno (não impede):' : ''}`,
@@ -921,26 +931,82 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         : 'Esta é a mudança que o Escaleto sugere para a semana. Confira o antes e o depois: nada é gravado antes de você confirmar.',
       miolo: antesEDepois(c, nomeDaSemana(segunda, estado.hoje), linhaDe(colab), r.semana)
         + (r.semanaSeguinte ? antesEDepois(null, `Também muda a semana seguinte (${nomeDaSemana(prox, estado.hoje)})`, seguinte?.dias ?? vazia(), r.semanaSeguinte) : '')
-        + (sobra.length ? `<h3>O que ainda falta</h3><ul>${sobra.map(m => `<li>${esc(m)}</li>`).join('')}</ul><p class="muted" style="margin:0">Se for o horário do turno, ajuste em Loja.</p>` : '')
+        + (sobra.length ? `<h3>O que ainda falta</h3><ul>${sobra.map(m => `<li>${esc(m)}</li>`).join('')}</ul><p class="muted" style="margin:0">Se for o horário do turno, ${configura() ? 'ajuste em Loja' : 'peça ao dono para ajustar em Loja'}.</p>` : '')
         + (resolve.length ? '<h3>O que fica resolvido</h3>' : ''),
       lista: resolve,
       acoes: [{
         rotulo: 'Aplicar a correção', executar: async () => {
-          if (!editavel() || !await prepararSemana()) return;
-          if (r.semanaSeguinte) {
-            try { await garantirRascunho(org, lojaId, prox); } catch (e) { avisar(`A semana seguinte não foi ajustada: ${mensagemDeErro(e)}`); gravacoes.pop(); }
-          }
-          gravacoes.forEach(gravar);
-          // A semana seguinte foi lida ao abrir a tela: sem isto, a conferência usaria a versão antiga dela.
-          const daSeguinte = gravacoes.find(g => g.semana === prox);
-          if (daSeguinte && s.vizinhas) s.vizinhas = { ...s.vizinhas, linhas: new Map(s.vizinhas.linhas).set(prox, { ...s.vizinhas.linhas.get(prox), [colab]: daSeguinte.dias }) };
-          s.painel = null;
-          redesenhar();
-          avisar(`Semana de ${nome} corrigida${gravacoes.length > 1 ? ', e a semana seguinte também' : ''}.`);
+          const feito = await gravarCorrecoes(gravacoes);
+          if (feito) avisar(`Semana de ${nome} corrigida${feito.seguinte ? ', e a semana seguinte também' : ''}.`);
         },
       }],
     });
   }
+
+  /** Grava correções já confirmadas, da semana e da seguinte. `seguinte`: a semana seguinte também mudou. */
+  async function gravarCorrecoes(todas: Gravacao[]): Promise<{ seguinte: boolean } | null> {
+    if (!editavel() || !await prepararSemana()) return null;
+    const prox = somarDias(segunda, 7);
+    let gravacoes = todas;
+    if (todas.some(g => g.semana === prox)) {
+      try { await garantirRascunho(org, lojaId, prox); } catch (e) { avisar(`A semana seguinte não foi ajustada: ${mensagemDeErro(e)}`); gravacoes = todas.filter(g => g.semana !== prox); }
+    }
+    gravacoes.forEach(gravar);
+    // A semana seguinte foi lida ao abrir a tela: sem isto, a conferência usaria a versão antiga dela.
+    const daSeguinte = gravacoes.filter(g => g.semana === prox);
+    if (daSeguinte.length && s.vizinhas) s.vizinhas = { ...s.vizinhas, linhas: new Map(s.vizinhas.linhas).set(prox, { ...s.vizinhas.linhas.get(prox), ...Object.fromEntries(daSeguinte.map(g => [g.colab, g.dias])) }) };
+    s.painel = null;
+    redesenhar();
+    return { seguinte: daSeguinte.length > 0 };
+  }
+
+  /** O mesmo "Corrigir", para várias pessoas com o mesmo problema: uma prévia só, com a semana de cada uma. */
+  async function corrigirVarias(colaboradores: string[]): Promise<void> {
+    const c = calcular();
+    const ids = colaboradores.filter(podeEscalar);
+    if (!c || !ids.length || s.ocupado) return;
+    const prox = somarDias(segunda, 7);
+    const nome = (id: string) => pessoaDe(id)?.nome ?? 'Pessoa';
+    const aceita = (x: CorrecaoDaPessoa) => cabe(x.colab, x.correcao.semana)
+      && (!x.correcao.semanaSeguinte || possoGravar(pessoaDe(x.colab), s.vizinhas?.linhas.get(prox)?.[x.colab], x.correcao.semanaSeguinte, meus()));
+    s.ocupado = 'corrigir'; redesenhar();
+    let r;
+    let gravacoes: Gravacao[];
+    const seguintes: Record<string, Celula[]> = {};
+    try {
+      r = await corrigirTodas(c.entrada, ids, aceita, () => new Promise(ok => { setTimeout(ok, 0); }));
+      gravacoes = (await Promise.all(r.feitas.map(async ({ colab, correcao }) => {
+        const seguinte = correcao.semanaSeguinte ? await lerLinha(org, lojaId, prox, colab) : undefined;
+        seguintes[colab] = seguinte?.dias ?? vazia();
+        return gravacoesDaCorrecao(colab, segunda, prox, s.semana?.linhas[colab], seguinte, correcao);
+      }))).flat();
+    } catch (e) { avisar(mensagemDeErro(e)); return; } finally { s.ocupado = ''; redesenhar(); }
+    if (calcular() !== c) { avisar('A semana mudou enquanto eu procurava, e nada foi gravado. Tente de novo.'); return; }
+    const { feitas, semJeito, sobra, faltas } = r;
+    if (!feitas.length) { avisar('Não achei uma semana sem problemas para essas pessoas sem mexer em dias marcados à mão. Mude um dia e tente de novo.'); return; }
+    const quantas = `${feitas.length} ${feitas.length === 1 ? 'pessoa' : 'pessoas'}`;
+    const mudou = (antes: Celula[], depois: Celula[]) => lista(depois.flatMap((x, d) => (x.tipo !== antes[d]?.tipo || x.turnoId !== antes[d]?.turnoId ? [NOMES_DIAS[d] ?? ''] : []))) || 'só a semana seguinte';
+    const falta = explicarProblemas(sobra, Object.fromEntries((s.equipe ?? []).map(x => [x.id, x.nome])), quemLe());
+    confirmar({
+      titulo: `Corrigir a semana de ${quantas}?`,
+      texto: 'Esta é a mudança que o Escaleto sugere para cada pessoa, já contando com as outras. Confira o antes e o depois: nada é gravado antes de você confirmar.',
+      miolo: feitas.map(({ colab, correcao }) => `<details class="nota" ${se(feitas.length <= 3, 'open')}><summary>${esc(nome(colab))}: muda ${esc(mudou(linhaDe(colab), correcao.semana))}</summary>
+          ${antesEDepois(c, nomeDaSemana(segunda, estado.hoje), linhaDe(colab), correcao.semana)}
+          ${correcao.semanaSeguinte ? antesEDepois(null, `Também muda a semana seguinte (${nomeDaSemana(prox, estado.hoje)})`, seguintes[colab] ?? vazia(), correcao.semanaSeguinte) : ''}</details>`).join('')
+        + (semJeito.length ? `<div class="alert">Para ${esc(lista(semJeito.map(nome)))} não achei uma semana sem problemas sem mexer em dias marcados à mão${meus() ? ' ou em outro turno' : ''}: fica como está.</div>` : '')
+        + (faltas.depois > faltas.antes ? `<div class="alert">Com esta mudança, a falta de gente nos setores passa de ${faltas.antes} para ${faltas.depois} na semana. Depois, veja quem pode cobrir.</div>` : '')
+        + (falta.length ? '<h3>O que ainda falta para publicar</h3>' : ''),
+      lista: falta.map(tituloComNomes),
+      acoes: [{
+        rotulo: `Aplicar para ${quantas}`, executar: async () => {
+          const feito = await gravarCorrecoes(gravacoes);
+          if (feito) avisar(`Semana de ${quantas} corrigida${feito.seguinte ? ', e a semana seguinte também' : ''}.`);
+        },
+      }],
+    });
+  }
+
+  const tituloComNomes = (i: ItemDoEscaleto) => (i.pessoas ? `${i.titulo.replace(/\.$/, '')} (${lista(i.pessoas)})` : i.titulo);
 
   /** A opção do dia e o "Escalar" de quem cobre: só gravam depois que a pessoa vê o antes e o depois e confirma. */
   function confirmarAplicar(colab: string, cand: Celula[], mudanca: string): void {
@@ -962,13 +1028,13 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       confirmar({
         titulo: 'Corrija antes de publicar',
         texto: `A semana tem problemas que a lei não deixa passar.${bloqueios.some(p => p.doTurno) ? ` O horário do turno está fora da lei: ${configura() ? 'ajuste o turno em Loja' : 'peça ao dono para ajustar o turno em Loja'}.` : ''}`,
-        lista: explicarProblemas(bloqueios, Object.fromEntries((s.equipe ?? []).map(x => [x.id, x.nome]))).map(i => i.titulo),
+        lista: explicarProblemas(bloqueios, Object.fromEntries((s.equipe ?? []).map(x => [x.id, x.nome])), quemLe()).map(tituloComNomes),
         acoes: [], cancelar: 'Entendi',
       });
       return;
     }
     // Turno com gerente e ainda sem o "pronto" é ponto de atenção: publicar continua permitido.
-    const atencao = [...turnosPorMarcar(situacoes(c)), ...c.itens.filter(i => i.gravidade === 'alerta').map(i => i.titulo)];
+    const atencao = [...turnosPorMarcar(situacoes(c)), ...c.itens.filter(i => i.gravidade === 'alerta').map(tituloComNomes)];
     const rodar = async () => {
       s.ocupado = 'publicar'; redesenhar();
       try {
@@ -986,7 +1052,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       titulo: 'Publicar a semana?',
       texto: `${turnoDaVista() ? 'A publicação é da loja inteira, com todos os turnos. ' : ''}${textoParaPublicar({ alertas: atencao.length, semExternas: s.semExternas, foraSemHorario: conferenciaIncompleta() })}`,
       lista: atencao,
-      acoes: [{ rotulo: 'Publicar', executar: rodar }],
+      acoes: [{ rotulo: 'Publicar', espera: 'Publicando...', executar: rodar }],
     });
   }
 
@@ -1048,7 +1114,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       texto: 'A versão publicada fica guardada no histórico. O rascunho continua com os turnos e horários de quando ela foi publicada. Depois de mudar, publique de novo.',
       campo: { rotulo: 'Motivo da mudança', dica: 'Ex.: Ana trocou a folga de quarta para quinta.', max: 500 },
       acoes: [{
-        rotulo: 'Reabrir', executar: async motivo => {
+        rotulo: 'Reabrir', espera: 'Reabrindo...', executar: async motivo => {
           s.ocupado = 'reabrir'; redesenhar();
           try { const r = await reabrirSemana(org, lojaId, segunda, motivo); avisar(`Semana reaberta. Agora é a versão ${r.versao}.`); } catch (e) { avisar(mensagemDeErro(e)); }
           s.ocupado = ''; redesenhar();
@@ -1132,7 +1198,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         ${emTurnoFora ? `<div class="alert">${emTurnoFora} ${emTurnoFora === 1 ? 'pessoa continua' : 'pessoas continuam'} com dias num turno que a loja não tem mais (arquivado): o atualizar não troca o turno de ninguém. Depois, use "Usar o turno do cadastro".</div>` : ''}
         ${novosBloqueios.length ? `<div class="alert"><strong>Vai ser preciso corrigir antes de publicar:</strong><ul>${novosBloqueios.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join('')}${novosBloqueios.length > 5 ? `<li>e mais ${novosBloqueios.length - 5}</li>` : ''}</ul></div>` : ''}`,
       acoes: [{
-        rotulo: 'Atualizar', executar: async () => {
+        rotulo: 'Atualizar', espera: 'Atualizando...', executar: async () => {
           s.ocupado = 'atualizar'; redesenhar();
           try { await atualizarHorarios(org, lojaId, segunda); avisar('Pronto: esta semana agora usa a configuração de hoje. Confira e publique de novo.'); } catch (e) { avisar(mensagemDeErro(e)); }
           s.ocupado = ''; redesenhar();
@@ -1342,6 +1408,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         const a = c && [...verVista(c).itens, ...c.itens].find(i => i.chave === el.dataset.item)?.acao;
         if (!c || !a) return;
         if (a.tipo === 'corrigir') void corrigir(a.colaboradorId);
+        else if (a.tipo === 'corrigir-todas') void corrigirVarias(a.colaboradores);
         else if (a.tipo === 'revisar-turnos') ir({ org, loja: lojaId, tela: 'loja' });
         else if (a.tipo === 'publicar') publicar();
         else if (a.tipo === 'montar-turno') { turnoEscolhido.set(chaveDoTurno(), a.turnoId); redesenhar(); montar(); }

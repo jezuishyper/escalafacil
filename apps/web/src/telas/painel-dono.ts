@@ -6,7 +6,7 @@ import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
 import { observarCoberturas, type CoberturaComId } from '../dados/coberturas.js';
 import { observarResumo } from '../dados/escala.js';
 import { lojaGravavel } from '../dados/lojas.js';
-import { ICONE, esc, nomeDaSemana, se, vazio } from '../ui/html.js';
+import { ICONE, esc, nomeDaSemana, se, vazio, semanaCurta } from '../ui/html.js';
 
 export function telaPainel(): Tela {
   const org = estado.org;
@@ -88,7 +88,7 @@ export function telaPainel(): Tela {
         <div class="between">
           <div class="week">
             <button type="button" class="btn icon" aria-label="Semana anterior" data-acao="semana" data-passo="-7">${ICONE.anterior}</button>
-            <h1>${esc(nomeDaSemana(s.semana, estado.hoje))}</h1>
+            <h1><span class="no-pc">${esc(nomeDaSemana(s.semana, estado.hoje))}</span><span class="no-celular">${esc(semanaCurta(s.semana, estado.hoje))}</span></h1>
             <button type="button" class="btn icon" aria-label="Próxima semana" data-acao="semana" data-passo="7">${ICONE.proxima}</button>
           </div>
           ${estaSemana ? '' : '<button type="button" class="btn" data-acao="esta-semana">Esta semana</button>'}

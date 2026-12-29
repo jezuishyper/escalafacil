@@ -995,7 +995,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     confirmar({
       titulo: `Corrigir a semana de ${quantas}?`,
       texto: 'Esta é a mudança que o Escaleto sugere para cada pessoa, já contando com as outras. Confira o antes e o depois: nada é gravado antes de você confirmar.',
-      miolo: feitas.map(({ colab, correcao }) => `<details class="nota" ${se(feitas.length <= 3, 'open')}><summary>${esc(nome(colab))}: muda ${esc(mudou(linhaDe(colab), correcao.semana))}</summary>
+      miolo: feitas.map(({ colab, correcao }) => `<details class="nota" ${se(feitas.length <= 3, 'open')}><summary>${esc(nome(colab))}: muda ${esc(mudou(linhaDe(colab), correcao.semana))} (antes e depois)</summary>
           ${antesEDepois(c, nomeDaSemana(segunda, estado.hoje), linhaDe(colab), correcao.semana)}
           ${correcao.semanaSeguinte ? antesEDepois(null, `Também muda a semana seguinte (${nomeDaSemana(prox, estado.hoje)})`, seguintes[colab] ?? vazia(), correcao.semanaSeguinte) : ''}</details>`).join('')
         + (semJeito.length ? `<div class="alert">Para ${esc(lista(semJeito.map(nome)))} não achei uma semana sem problemas sem mexer em dias marcados à mão${meus() ? ' ou em outro turno' : ''}: fica como está.</div>` : '')

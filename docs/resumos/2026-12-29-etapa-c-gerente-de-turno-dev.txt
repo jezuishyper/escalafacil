@@ -1,0 +1,102 @@
+ESCALAFÁCIL - FASE 3 DA MADRUGADA: ETAPA C (GERENTE DE TURNO), SÓ ATÉ O DEV
+Data: 29/12/2026, 01:22 a 02:04 (horários lidos do relógio, em Brasília)
+Branch: gerente-de-turno. PR #63, aberto. Código no dev: 14985b8 (versão etapa-7.8-3-g14985b8)
+Prod: NÃO mexido, continua na etapa-7.8. Só sobe com o Jezuis dizendo "pode subir a C".
+
+1. PEDIDO
+Etapa C até o dev, como no plano aprovado em 28/12: gerente de turno, supervisor na Equipe, configuração só do dono e "turno
+pronto". Testar primeiro o limite de contas das regras do banco. Cada caso como teste no emulador, teste de forma com as formas do
+prod e um roteiro para o Jezuis testar com três contas, sem o Claude digitar senha.
+
+2. LIMITE DE CONTAS DAS REGRAS (testado primeiro): CABE
+O Firestore recusa o pedido que passa de 1000 contas. Sobram, no pior caso (20 turnos, 7 dias mudados):
+                                        antes (7.8)   agora
+  gerente da loja inteira                   238         331
+  supervisor                                238         339
+  dono                                      257         343
+  gerente de turno, pessoa do turno          -          198
+  gerente de turno, folguista sem turno      -           89
+A primeira versão passava do limite; reescrevi as funções e as gravações de hoje também ficaram mais leves. Um teste falha se a
+folga cair abaixo de 60 (tests/regras/gerente-de-turno-limite.test.ts).
+
+3. O QUE MUDOU
+Dono
+- Em Empresa > Pessoas, ao convidar ou alterar um gerente, escolhe por loja "Loja inteira" ou "Só estes turnos".
+- É o único que grava a configuração da loja.
+Gerente de turno
+- A Escala abre no turno dele. Vê a loja inteira e mexe só nas pessoas dele e em dias dos turnos dele.
+- Não vê Publicar, Reabrir, "Atualizar para a configuração de hoje" nem a importação de planilha. O servidor também recusa.
+- Férias e coberturas só do turno dele. Folguista sem turno preferido: escala no turno dele, não edita o cadastro.
+- Marca e desmarca "turno pronto" só do turno dele. Com dois turnos, pode passar pessoa de um para o outro.
+Gerente sem turno escolhido: igual a hoje.
+Supervisor
+- Cadastra e edita a Equipe toda, sem ver CPF e celular. A tela Loja ficou só para consulta.
+Turno pronto
+- Aparece só para turno que tem gerente. Guarda a versão de cada linha; mudou uma, vira "mudou depois de pronto".
+- Publicar com turno sem marcar é permitido e entra na lista de pontos de atenção.
+Dados: turnosPorLoja (acesso) e turnosComGerente (loja), só o servidor grava; turnosProntos na semana, uma marca por turno.
+
+4. TESTES
+- Bateria completa, 01:44 a 01:50: motor 271, servidor 217, app 298, scripts 73, regras 198. Tudo passou.
+  Antes da etapa C: 271, 206, 281, 73 e 159.
+- Testes antigos que mudaram de propósito: 15, os que deixavam o supervisor gravar a configuração ou o impediam de cadastrar.
+- Teste de forma, 01:50, com as formas de hoje do prod e valores falsos: 15 de 15. São 3 lojas, 84 pessoas e 9 semanas. Entraram
+  o supervisor editando a Equipe e o gerente de turno (39 linhas dele aceitas, 44 de outros turnos recusadas).
+  A cópia temporária foi apagada. CPF e celular não foram lidos.
+- App local com dados de exemplo (loja de 46 pessoas) e três contas, no computador e no celular (390 px): 21 conferências certas.
+  A 22ª, a lista de acessos com o nome do turno, falhou por espera curta do roteiro e passou ao repetir.
+  1 aviso de 404 no console do dono, que não se repetiu; não achei a causa.
+- Prints (dados inventados): C:\Users\jezui\Documents\prints-etapa-c-local
+
+5. DEV
+- deploy.sh dev, de 01:51:58 a 02:03:18, saída 0, "tudo certo": funções e site primeiro, regras por último. A bateria rodou de novo
+  dentro do deploy, com os mesmos totais.
+- Conferido depois: 35 funções ativas; regras do banco e do Storage iguais às da branch; textos novos nos arquivos do site; nenhum
+  erro no registro do dev desde 02:00.
+- CI do PR #63 verde em 14985b8 (3 min 26 s).
+
+6. ROTEIRO DAS TRÊS CONTAS (Loja Ensaio B, no dev)
+Site: https://escalafacil-dev-44012.web.app
+A loja já serve como está, não mudei nada nela: 4 turnos (Abertura tem 2 pessoas, Fechamento 3, Intermediário 1, Atendimento 1),
+1 folguista sem turno preferido e a semana de 25/01/2027 em rascunho, com 8 linhas.
+Use três janelas separadas, para as contas não se misturarem: dono no navegador de sempre, supervisor numa janela anônima e gerente
+de turno em outro navegador ou no celular.
+Preparar (só o Jezuis, porque cria conta e manda e-mail)
+ 1. Dono > Empresa > Convidar pessoa: Supervisor, Loja Ensaio B. Sugestão de e-mail: o mesmo de ensaio, com "+supervisor".
+ 2. Dono > Convidar pessoa: Gerente, Loja Ensaio B, "Só estes turnos", marcar Abertura. Sugestão: "+gerenteturno".
+ 3. Abrir os dois e-mails, criar as senhas e aceitar os convites.
+Gerente de turno, semana de 25/01/2027
+ 4. A Escala abre em "Abertura" e não tem Publicar.
+ 5. Em "Todos os turnos", as pessoas dos outros turnos não abrem para mudar.
+ 6. Mudar um dia de alguém da Abertura: salva. O painel só oferece o turno Abertura.
+ 7. Escalar o folguista na Abertura: salva. Na Equipe, ele não tem Editar.
+ 8. Na Equipe, só as 2 pessoas da Abertura têm Editar e Férias; não há importação.
+ 9. "Marcar Abertura como pronto".
+Supervisor
+10. Na mesma semana, aparece "Abertura pronto".
+11. Mudar um dia de alguém da Abertura: vira "mudou depois de pronto". Em Publicar, isso aparece como ponto de atenção.
+12. Equipe: Editar funciona e não mostra CPF nem celular. Loja: só consulta.
+Dono
+13. Mudar o gerente para "Loja inteira": na conta dele voltam Publicar e as pessoas de todos os turnos.
+
+7. NÃO TESTADO
+- As telas da etapa C dentro do dev, com login: ficam para o roteiro acima.
+- Férias e coberturas pelo gerente de turno na tela: só por teste automático.
+- Safari e iPhone de verdade.
+
+8. DECISÕES TOMADAS SEM PERGUNTAR
+- Supervisor não muda a autorização de WhatsApp, porque ela depende do celular, que ele não vê.
+- Importar planilha da Equipe fica com o dono e o gerente da loja inteira, porque a planilha traz CPF e celular.
+- Férias que reabririam uma semana publicada: o gerente de turno não marca; vai para o supervisor ou o dono.
+- Marcar ou cancelar férias apaga o "pronto" dos turnos daquela pessoa.
+- Dono, supervisor e gerente da loja inteira também podem marcar um turno como pronto.
+- Turno que sai da loja é tirado do acesso do gerente quando o dono salva esse acesso de novo.
+
+9. PENDÊNCIAS
+- CPF e celular: a tela do gerente de turno só mostra os do turno dele, mas o banco ainda o deixa ler os da loja inteira. Para
+  fechar, o servidor precisa conferir CPF repetido. Já era pendência; vale decidir antes de pôr gerente de turno no Santana.
+- Quando a C for para o prod, o supervisor deixa de mudar a configuração. O Santana precisa saber antes.
+- Conta de admin criada só no dev na fase 2: continua lá.
+
+10. PRÓXIMO PASSO
+O Jezuis testa com as três contas. Depois: juntar o #63 e, só com "pode subir a C", o prod (backup, sha256, tag, deploy).

@@ -18,6 +18,8 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
   - `aprovarCobertura` confere de novo o grupo (2.5).
   - Desligar a pessoa (o app grava `ativo: false`) dispara `cancelarCoberturasDeQuemSaiu`. O gatilho cancela as coberturas dela de hoje em diante, com o motivo e `canceladaPor: 'sistema'`, e tira os dias da jornada; o turno que já começou fica (2.4).
   - O núcleo do cancelamento é `desfazerCobertura`, o mesmo de `cancelarCobertura`.
+- **Gerente de turno** (`turnosDoGerente` e `recusarGerenteDeTurno` em `comum.ts`): publicar, reabrir e `atualizarHorarios` recusam. Férias só de pessoa do turno dele e sem reabrir semana publicada (vai para o supervisor ou o dono); marcar ou cancelar férias apaga o "turno pronto" dos turnos da pessoa. Cobertura: pede e cancela só no turno dele.
+- `turnosPorLoja` entra por `convidarMembro` e `alterarAcesso` (só o dono; turno que existe, loja do acesso, papel gerente, lista não vazia). `Loja.turnosComGerente` é refeito na mesma transação, contando só acesso ativo.
 - Jornada na chave `{lojaBase}_{colaborador}_{semana}` (`idDaJornada` em `entrada.ts`): o id do colaborador só é único dentro da loja. A aprovação recusa jornada lida com outra `lojaBase` (achado 1.2, PR #12).
 - `renomear` (`functions/src/empresa.ts`, só o dono): nome da empresa (até 120) ou de uma loja (até 80, só com a assinatura em dia), com auditoria do antes e do depois; renomear a empresa atualiza o nome nos convites pendentes. Publicações, PDFs e coberturas já feitos guardam o nome de quando foram feitos.
 - Loja nova recebe os feriados `nacional_`, `{uf}_` e `{cidadeId}_` do ano e do seguinte, quando existem.

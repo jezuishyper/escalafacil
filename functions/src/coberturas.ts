@@ -6,7 +6,7 @@ import {
 } from '@escalafacil/motor';
 import type { Cobertura, ConfigLoja, Empresa, Ferias, HorasEmOutrasLojas, Jornada, Loja, LojaParaCobrir, Semana } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
-import { acessaLoja, erro, exigirData, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, horaNoFuso, lojaGravavel, type Contexto } from './comum.js';
+import { acessaLoja, erro, exigirData, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, horaNoFuso, lojaGravavel, turnosDoGerente, type Contexto } from './comum.js';
 import { idDaJornada, lerDadosDaLoja, lerLinhas, lerRetratos, montarEntrada, type DadosDaLoja } from './entrada.js';
 
 async function exigirCompartilhada(ctx: Contexto, org: string, tx: Transaction): Promise<void> {
@@ -16,6 +16,7 @@ async function exigirCompartilhada(ctx: Contexto, org: string, tx: Transaction):
   }
 }
 
+const DE_OUTRO_TURNO = 'Você cuida só de alguns turnos desta loja. Peça e cancele coberturas só para eles.';
 const DE_FERIAS = 'Esta pessoa está de férias neste dia. Escolha outra.';
 /**
  * Resposta de pedirCobertura para id que não existe, pessoa desligada, de férias ou de loja fora do grupo: a mesma
@@ -45,7 +46,8 @@ export async function pedirCobertura(ctx: Contexto, dados: Record<string, unknow
   if (lojaBase === lojaDestino) throw erro('invalid-argument', 'A cobertura precisa ser em outra loja.');
   if (dia < hojeNoFuso(ctx.agora)) throw erro('invalid-argument', 'Não dá para pedir cobertura para um dia que já passou.');
   return ctx.db.runTransaction(async tx => {
-    await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], lojaDestino, tx);
+    const meus = turnosDoGerente(await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], lojaDestino, tx), lojaDestino);
+    if (meus && !meus.includes(turnoId)) throw erro('permission-denied', DE_OUTRO_TURNO);
     await exigirCompartilhada(ctx, org, tx);
     // O grupo vem antes de ler a loja base: loja de fora do grupo (ou que não existe) tem a mesma resposta de quem não está disponível.
     const grupos = await tx.get(ctx.db.collection(`orgs/${org}/grupos`).where('lojas', 'array-contains', lojaDestino));
@@ -260,6 +262,8 @@ export async function cancelarCobertura(ctx: Contexto, dados: { org?: unknown; i
       throw erro('permission-denied', 'Cobertura aprovada só é cancelada pelo dono ou por um supervisor das duas lojas.');
     }
     if (!aprovada && !acessaLoja(membro, c.lojaDestino)) throw erro('permission-denied', 'O pedido só é cancelado pela loja que pediu.');
+    const meus = turnosDoGerente(membro, c.lojaDestino);
+    if (meus && !meus.includes(c.turnoId)) throw erro('permission-denied', DE_OUTRO_TURNO);
     const [base, destino] = await Promise.all([lojaGravavel(ctx, org, c.lojaBase, tx), lojaGravavel(ctx, org, c.lojaDestino, tx)]);
     const hoje = hojeNoFuso(ctx.agora, destino.fuso);
     if (aprovada && (c.dia < hoje || (c.dia === hoje && !!c.turno && c.turno.inicio <= horaNoFuso(ctx.agora, destino.fuso)))) {

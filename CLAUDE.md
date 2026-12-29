@@ -78,12 +78,13 @@ Firebase Auth, Firestore (cache offline com `persistentLocalCache`), Cloud Stora
 | Papel | Vê | Pode |
 |---|---|---|
 | `dono` | Todas as lojas | Tudo da empresa: lojas, pessoas, modo de equipe, planos, relatórios |
-| `supervisor` | Lojas da lista dele | Montar, publicar, aprovar coberturas, relatórios dessas lojas |
+| `supervisor` | Lojas da lista dele, menos CPF e celular | Equipe (sem CPF, celular e autorização de WhatsApp), montar, publicar, aprovar coberturas, relatórios dessas lojas. Não muda a configuração |
 | `gerente` | Lojas da lista dele (normalmente 1) | Equipe, montar, publicar, pedir cobertura |
+| `gerente` de turno (`turnosPorLoja` no acesso) | A loja inteira | Só as pessoas e os turnos dele: equipe, montar, férias, pedir cobertura e marcar "turno pronto". Não publica, não reabre, não atualiza a configuração da semana, não importa planilha |
 | `leitura` | Lojas da lista dele | Ver escalas e baixar PDFs |
 | admin da plataforma | Nada dentro das empresas. No painel `/admin`, só números agregados (quantidades, status, valores), nunca nomes, CPFs ou escalas de funcionários | Regras, feriados, convenções, cadastrar empresas e as ações da ficha (suspender, reativar, cancelar, isentar, desconto, estender teste, trocar plano, reenviar convite), sempre com motivo e auditoria. Custom claim `admin: true`, dado com `npm run admin:dev -w scripts -- --email ...`. Só entra com a verificação em duas etapas (aplicativo autenticador) |
 
-Papéis e listas de lojas **só o servidor grava**.
+Papéis, listas de lojas e turnos do gerente **só o servidor grava**.
 
 ## Modos de equipe (configuração da empresa, campo `modoEquipe`)
 - `independentes` (padrão do piloto): o colaborador só trabalha na loja dele.
@@ -103,12 +104,13 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 | Disponibilidade | E/disponibilidade/{loja_semana} | servidor | `functions/src/coberturas.ts` |
 | Auditoria | E/auditoria/{id} | servidor | `functions/src/auditoria.ts` · `telas/historico.ts` |
 | Loja | L | servidor | `functions/src/lojas.ts` · `telas/loja.ts` |
-| Configuração | L/config/atual | dono, supervisor | `telas/loja.ts` · `apps/web/src/loja/salvar-config.ts` · `apps/web/src/loja/minimos-do-dia.ts` |
-| Colaboradores | L/colaboradores/{colab} | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/cadastro.ts` (o que a tela grava: lista explícita, a mesma das regras) · `apps/web/src/equipe/domingos-antes.ts` |
+| Configuração | L/config/atual | dono | `telas/loja.ts` · `apps/web/src/loja/salvar-config.ts` · `apps/web/src/loja/minimos-do-dia.ts` |
+| Colaboradores | L/colaboradores/{colab} | gerente, supervisor, dono | `telas/equipe.ts` · `apps/web/src/equipe/cadastro.ts` (o que a tela grava: lista explícita, a mesma das regras) · `apps/web/src/equipe/domingos-antes.ts` |
 | Documentos | L/documentos/{colab} | gerente, dono | `telas/equipe.ts` · `apps/web/src/equipe/importacao.ts` · `packages/motor/src/cpf.ts` · `firestore.rules` |
 | Férias | L/ferias/{id} | servidor | `functions/src/ferias.ts` · `packages/motor/src/ferias.ts` · `apps/web/src/telas/ferias.ts` |
 | Semanas | L/semanas/{semana} | gerente (rascunho), servidor (publicar) | `telas/escala.ts` · `functions/src/publicar.ts` |
 | Linhas da semana | L/semanas/{semana}/linhas/{colab} | gerente, só em rascunho | `telas/escala.ts` · `packages/motor` |
+| Turnos prontos | L/semanas/{semana}/turnosProntos/{turno} | gerente, supervisor, dono, só em rascunho | `telas/escala.ts` · `apps/web/src/escala/turno-pronto.ts` · `apps/web/src/escala/gerente-de-turno.ts` · `firestore.rules` |
 | Publicações | L/publicacoes/{id} | servidor | `functions/src/publicar.ts` · `functions/src/folha.ts` · `functions/src/pdf.ts` |
 | Resumos | L/resumos/{semana} | servidor | `functions/src/resumos.ts` · `telas/painel-dono.ts` |
 | PDFs | Storage: E/lojas/{loja}/pdf/{semana}/v{versao}/ (loja.pdf e pessoas/{colab}.pdf) | servidor | `functions/src/pdf.ts` · `functions/src/modelos/` · `functions/src/links.ts` · `storage.rules` |
@@ -137,9 +139,9 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 10. Ao ler a configuração do Auth ou de qualquer serviço (dev ou prod), peça **só os campos necessários**: `fields=` na leitura (ex.: `.../config?fields=mfa,authorizedDomains,client.permissions`) e `updateMask=` na gravação. **Nunca mostre** `hashConfig`, `signerKey`, `saltSeparator`, chave de API, token, senha ou qualquer segredo, nem na saída de um comando: filtre antes de imprimir.
 
 ## Andamento
-Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). Situação em 28/12/2026:
-- **Prod:** **`etapa-7.7`** (`4accaa4`), desde 28/12/2026, 23:44 de Brasília.
-- **Dev:** branch `auditoria-baixos` (PR 5, #55), código de `22b7a04`, desde 28/12/2026, 23:11.
+Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). Situação em 29/12/2026:
+- **Prod:** **`etapa-7.8`** (`8384ce6`), desde 29/12/2026, 01:10 de Brasília.
+- **Dev:** etapa C (branch `gerente-de-turno`, PR #63), desde 29/12/2026, 02:03. Ainda não está na `main` nem no prod.
 
 O que cada versão trouxe depois da etapa 7:
 | Tag | O que entrou |
@@ -154,5 +156,6 @@ O que cada versão trouxe depois da etapa 7:
 | `etapa-7.6.2` | nome do turno numa linha só na grade e distância entre o Antes e o Depois (#57) |
 | `etapa-7.6.3` | campo "Domingos seguidos antes do sistema" na Equipe (#58) |
 | `etapa-7.7` | setores do turno (#59, #60) e escala por turno (#61) |
+| `etapa-7.8` | achados baixos da auditoria (PR 5, #55, com #19 a #24): link do PDF opaco, coberturas de quem saiu, assinatura suspensa, deploy em duas etapas |
 
 Histórico das etapas, ambientes, PRs, pendências e decisões: `docs/estado-atual.md`.

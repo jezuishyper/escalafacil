@@ -1,5 +1,5 @@
 // Colaboradores da loja. Desligar = ativo: false (o histórico fica).
-// CPF e celular ficam na caixa Documentos, que só o dono e o gerente da loja leem.
+// CPF e celular ficam na caixa Documentos, que só o dono e o gerente da loja leem (o supervisor cadastra sem ver).
 import type { Colaborador, DocumentoColaborador } from '@escalafacil/tipos';
 import { collection, doc, getDoc, onSnapshot, writeBatch, type Unsubscribe } from 'firebase/firestore';
 import type { GravacaoDePessoa } from '../equipe/importacao.js';
@@ -29,17 +29,18 @@ export async function lerDocumento(org: string, loja: string, id: string): Promi
 
 /**
  * Cria (sem id) ou atualiza a pessoa, com o CPF e o celular como devem ficar (vazio = apaga).
- * Cadastro e documento vão juntos (um lote). Devolve o id.
+ * Cadastro e documento vão juntos (um lote). `documento` null = quem salva não vê CPF nem celular (supervisor): o que
+ * está guardado fica como está. Devolve o id.
  */
-export async function salvarColaborador(org: string, loja: string, id: string | undefined, c: Colaborador, documento: DocumentoColaborador): Promise<string> {
+export async function salvarColaborador(org: string, loja: string, id: string | undefined, c: Colaborador, documento: DocumentoColaborador | null): Promise<string> {
   const { db } = fb();
   const ref = id ? doc(db, C.colaborador(org, loja, id)) : doc(collection(db, C.colaboradores(org, loja)));
   const lote = writeBatch(db);
   lote.set(ref, c);
   const docRef = doc(db, documentos(org, loja), ref.id);
-  if (documento.cpf || documento.telefone) {
+  if (documento && (documento.cpf || documento.telefone)) {
     lote.set(docRef, { ...(documento.cpf ? { cpf: documento.cpf } : {}), ...(documento.telefone ? { telefone: documento.telefone } : {}) } satisfies DocumentoColaborador);
-  } else if (id) lote.delete(docRef);
+  } else if (documento && id) lote.delete(docRef);
   await lote.commit();
   return ref.id;
 }

@@ -15,6 +15,7 @@ export const C = {
   semana: (org: string, loja: string, s: string) => `orgs/${org}/lojas/${loja}/semanas/${s}`,
   linhas: (org: string, loja: string, s: string) => `orgs/${org}/lojas/${loja}/semanas/${s}/linhas`,
   linha: (org: string, loja: string, s: string, colab: string) => `orgs/${org}/lojas/${loja}/semanas/${s}/linhas/${colab}`,
+  turnosProntos: (org: string, loja: string, s: string) => `orgs/${org}/lojas/${loja}/semanas/${s}/turnosProntos`,
   publicacoes: (org: string, loja: string) => `orgs/${org}/lojas/${loja}/publicacoes`,
   resumo: (org: string, loja: string, s: string) => `orgs/${org}/lojas/${loja}/resumos/${s}`,
 };

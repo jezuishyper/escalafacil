@@ -12,7 +12,7 @@ import { deleteApp as fecharAdmin, initializeApp as iniciarAdmin } from 'firebas
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import type { HttpsError } from 'firebase-functions/v2/https';
-import type { Colaborador, ConfigLoja, Membro } from '@escalafacil/tipos';
+import type { Colaborador, ConfigLoja, Membro, TurnoPronto } from '@escalafacil/tipos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aprovarCobertura, pedirCobertura } from '../../functions/src/coberturas.js';
 import type { Contexto } from '../../functions/src/comum.js';
@@ -42,13 +42,14 @@ vi.mock('../../apps/web/src/dados/firebase.js', () => ({
 }));
 
 const { importarColaboradores, observarDocumentos, observarEquipe, salvarColaborador, lerDocumento } = await import('../../apps/web/src/dados/equipe.js');
-const { gravarLinha, observarSemana } = await import('../../apps/web/src/dados/escala.js');
+const { desmarcarTurnoPronto, gravarLinha, marcarTurnoPronto, observarSemana, observarTurnosProntos } = await import('../../apps/web/src/dados/escala.js');
 const funcoesDoApp = await import('../../apps/web/src/dados/funcoes.js');
 const { observarCoberturas } = await import('../../apps/web/src/dados/coberturas.js');
 const { observarConfig, salvarConfig } = await import('../../apps/web/src/dados/lojas.js');
 const { CAMPOS_DO_CADASTRO, cadastroParaGravar } = await import('../../apps/web/src/equipe/cadastro.js');
 const { domingosDoCadastro } = await import('../../apps/web/src/equipe/domingos-antes.js');
 const { linhaNova } = await import('../../apps/web/src/escala/gravacoes.js');
+const { linhasDoTurno, situacaoDosTurnos } = await import('../../apps/web/src/escala/turno-pronto.js');
 const { trocasParaOCadastro } = await import('../../apps/web/src/escala/turno-do-cadastro.js');
 const { CAMPOS_DA_CONFIG, configParaSalvar } = await import('../../apps/web/src/loja/salvar-config.js');
 const { gravacoesDaImportacao, planejar } = await import('../../apps/web/src/equipe/importacao.js');
@@ -403,7 +404,7 @@ describe('Loja: editar a configuração', () => {
 
   it('configuração com um campo a mais no banco: salva sem erro e o campo sai', async () => {
     await db.doc(`orgs/${ORG}/lojas/${L1}/config/atual`).update({ campoAntigo: true });
-    await entrar('sup');
+    await entrar('dono');
     const antes = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro), c => !!c && 'campoAntigo' in c);
     if (!antes) throw new Error('sem configuração');
     expect(antes).toHaveProperty('campoAntigo', true);
@@ -419,7 +420,7 @@ describe('Loja: editar a configuração', () => {
 
   it('mínimo por dia da semana e data especial: grava pela tela; apagar a última data tira o campo', async () => {
     await db.doc(`orgs/${ORG}/lojas/${L1}/config/atual`).update({ campoAntigo: true });
-    await entrar('sup');
+    await entrar('dono');
     const antes = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro), c => !!c && 'campoAntigo' in c);
     if (!antes) throw new Error('sem configuração');
     const rascunho: ConfigLoja = JSON.parse(JSON.stringify(antes)) as ConfigLoja;
@@ -452,7 +453,7 @@ describe('Loja: editar a configuração', () => {
   });
 
   it('hora da pausa: grava a saída pela tela; apagar a saída tira o campo e a pausa em minutos fica', async () => {
-    await entrar('sup');
+    await entrar('dono');
     const antes = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro), c => !!c?.turnos.length);
     if (!antes) throw new Error('sem configuração');
     const rascunho: ConfigLoja = JSON.parse(JSON.stringify(antes)) as ConfigLoja;
@@ -511,7 +512,7 @@ describe('Loja: editar a configuração', () => {
 
   it('importar a configuração pela planilha: lê do banco (com um campo a mais), grava T1 a T4 e arquiva o turno antigo', async () => {
     await db.doc(`orgs/${ORG}/lojas/${L1}/config/atual`).update({ campoAntigo: true });
-    await entrar('sup');
+    await entrar('dono');
     const antes = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro), c => !!c && 'campoAntigo' in c);
     if (!antes) throw new Error('sem configuração');
     const lida = lerAbaLoja([
@@ -540,8 +541,8 @@ describe('Loja: editar a configuração', () => {
     expect(salva.feriados).toEqual(antes.feriados);
   });
 
-  it('o supervisor lê a configuração do banco, muda turno e mínimo e salva com o histórico', async () => {
-    await entrar('sup');
+  it('o dono lê a configuração do banco, muda turno e mínimo e salva com o histórico', async () => {
+    await entrar('dono');
     const antes = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro));
     if (!antes) throw new Error('sem configuração');
     const rascunho: ConfigLoja = JSON.parse(JSON.stringify(antes)) as ConfigLoja;
@@ -555,5 +556,44 @@ describe('Loja: editar a configuração', () => {
     expect(salva.turnos[0]?.fim).toBe('15:00');
     expect(salva.setores[0]?.minimo).toBe(2);
     expect(salva.historico).toEqual([{ ate: HOJE, dias: antes.dias, turnos: antes.turnos, modo: antes.modo }]);
+  });
+
+  it('o supervisor lê, mas não salva: só o dono configura a loja', async () => {
+    await entrar('sup');
+    const antes = await primeira<ConfigLoja | null>((ok, erro) => observarConfig(ORG, L1, ok, erro), c => !!c);
+    if (!antes) throw new Error('sem configuração');
+    await expect(salvarConfig(ORG, L1, configParaSalvar(antes, { ...antes, modo: 'turnos' }, HOJE))).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+});
+
+describe('Etapa C: supervisor na Equipe e gerente de turno, pelas funções da tela', () => {
+  it('o supervisor edita a pessoa sem ler nem mexer no CPF, no celular e na autorização de WhatsApp', async () => {
+    await entrar('sup');
+    const equipe = await primeira<(Colaborador & { id: string })[]>((ok, erro) => observarEquipe(ORG, L1, ok, erro));
+    const antes = equipe.find(c => c.id === 'bruno');
+    if (!antes) throw new Error('sem bruno');
+    // Como telas/equipe.ts faz para quem não vê o celular: a autorização fica a que estava e o documento não vai.
+    await salvarColaborador(ORG, L1, 'bruno', cadastroParaGravar(antes, { ...formularioDe(antes), funcao: 'Fiscal' }, { temTelefone: true }), null);
+    expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/bruno`)).toMatchObject({ funcao: 'Fiscal', consentimentoWhatsApp: true });
+    expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/documentos/bruno`)).toEqual({ telefone: '81990000002' });
+    const id = await salvarColaborador(ORG, L1, undefined, cadastroParaGravar(undefined, { ...formularioDe(antes), nome: 'Nova', consentimentoWhatsApp: false }, { temTelefone: true }), null);
+    expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/${id}`)).toMatchObject({ nome: 'Nova', consentimentoWhatsApp: false });
+  });
+
+  it('o gerente de turno marca o turno dele como pronto e desmarca; a marca lida de volta vale com as mesmas linhas', async () => {
+    await db.doc(`orgs/${ORG}/members/g1`).update({ turnosPorLoja: { [L1]: ['manha'] } });
+    await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
+    await entrar('g1');
+    const linhas = { ana: { dias: [], versao: 3 } };
+    const pessoas = [{ id: 'ana', turnoPadrao: 'manha' }, { id: 'bruno', turnoPadrao: 'manha' }];
+    await marcarTurnoPronto(ORG, L1, SEMANA, 'manha', { porNome: 'g1', versaoDaSemana: 1, linhas: linhasDoTurno(pessoas, 'manha', linhas) });
+    const marcas = await primeira<Record<string, TurnoPronto>>(ok => observarTurnosProntos(ORG, L1, SEMANA, ok), m => !!m.manha);
+    expect(marcas.manha).toMatchObject({ por: 'g1', porNome: 'g1', linhas: { ana: 3, bruno: 0 } });
+    const turnos = [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 }];
+    const ver = (l: typeof linhas) => situacaoDosTurnos({ turnos, turnosComGerente: ['manha'], marcas, versaoDaSemana: 1, pessoas, linhas: l })[0]?.situacao;
+    expect([ver(linhas), ver({ ana: { dias: [], versao: 4 } })]).toEqual(['pronto', 'mudou']);
+    await expect(marcarTurnoPronto(ORG, L1, SEMANA, 'tarde', { porNome: 'g1', versaoDaSemana: 1, linhas: {} })).rejects.toMatchObject({ code: 'permission-denied' });
+    await desmarcarTurnoPronto(ORG, L1, SEMANA, 'manha');
+    expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/turnosProntos/manha`)).toBeUndefined();
   });
 });

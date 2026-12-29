@@ -38,6 +38,7 @@ vi.mock('../dados/equipe.js', async original => ({ ...await original<object>(), 
 vi.mock('../dados/ferias.js', async original => ({ ...await original<object>(), observarFerias: (_o: string, _l: string, _d: string, f: Avisar) => { f([]); return parar; } }));
 vi.mock('../dados/escala.js', async original => ({
   ...await original<object>(), lerVariasSemanas: () => Promise.resolve({ linhas: new Map(), retratos: new Map() }),
+  observarTurnosProntos: () => () => undefined,
   observarSemana: (_o: string, _l: string, _s: string, f: Avisar) => {
     // Ana faz 4 dias aqui e 1 em outra loja quando `fora` tem as horas dela; senão, 5 aqui.
     f({ semana: { status: 'publicada', versao: 1, pacoteUsado: '', publicadaPor: '' }, linhas: { ana: linha('t1', Object.keys(dados.fora as object).length ? 4 : 5), bia: linha('t2', 5) }, pendente: false, carregada: true });

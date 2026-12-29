@@ -1,5 +1,6 @@
 // Equipe da loja: lista por setor, cadastro e importação por planilha (CSV ou XLSX) com prévia.
-// Gravam: dono e gerente. CPF: só dono e gerente veem (caixa Documentos).
+// Gravam: dono, supervisor (sem ver CPF e celular) e gerente (o de turno, só as pessoas do turno dele). CPF e celular:
+// só dono e gerente veem (caixa Documentos).
 import { cpfValido, MENSAGEM_CPF_INVALIDO, normalizarCpf } from '@escalafacil/motor';
 import type { ConfigLoja, DocumentoColaborador, Sexo, TipoColaborador } from '@escalafacil/tipos';
 import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
@@ -14,6 +15,7 @@ import {
   type ErroDeLinha, type Escolhas, type Existente, type ItemDoPlano, type Pronta,
 } from '../equipe/importacao.js';
 import { abrirMarcarFerias, periodo } from './ferias.js';
+import { ehDoMeuTurno, turnosDoGerente } from '../escala/gerente-de-turno.js';
 import { avisar, confirmar } from '../ui/avisos.js';
 import { baixarArquivo, nomeDeArquivo } from '../ui/baixar.js';
 import { ICONE, carregando, esc, falhou, se, vazio } from '../ui/html.js';
@@ -62,14 +64,25 @@ export function telaEquipe(lojaId: string): Tela {
   const papel = () => estado.membro?.papel ?? '';
   const veCpf = () => papel() === 'dono' || papel() === 'gerente';
   const cpfDe = (id: string) => s.docs[id]?.cpf ?? '';
-  const podeEditar = () => veCpf() && lojaGravavel(s.loja);
-  const podeFerias = () => ['dono', 'supervisor', 'gerente'].includes(papel()) && lojaGravavel(s.loja);
+  /** Gerente de turno: os turnos dele; undefined = a loja inteira. */
+  const meus = () => turnosDoGerente(estado.membro, lojaId);
+  const podeEditar = () => ['dono', 'supervisor', 'gerente'].includes(papel()) && lojaGravavel(s.loja);
+  /** Cadastro e férias desta pessoa (o gerente de turno, só de quem é do turno dele). */
+  const podeMexer = (c: ColaboradorComId | undefined) => podeEditar() && ehDoMeuTurno(c, meus());
+  /** A planilha traz CPF, celular e a loja inteira: só o dono e o gerente da loja inteira. */
+  const podeImportar = () => podeEditar() && veCpf() && !meus();
   const proximasFerias = (id: string) => s.ferias.find(f => f.colaboradorId === id);
   const nomeSetor = (id: string) => s.config?.setores.find(x => x.id === id)?.nome ?? 'Sem setor';
   const nomeTurno = (id: string) => s.config?.turnos.find(x => x.id === id)?.nome ?? '';
 
+  /** Os turnos que quem está na tela pode pôr no cadastro. */
+  const turnosDaPessoa = () => { const m = meus(); return (s.config?.turnos ?? []).filter(t => !m || m.includes(t.id)); };
+  const paraEscolher = (setor: string) => {
+    const doSetor = turnosParaEscolher(s.config?.turnos ?? [], setor).filter(t => turnosDaPessoa().includes(t));
+    return doSetor.length ? doSetor : turnosDaPessoa();
+  };
   /** O setor tem turnos escolhidos na tela Loja (nem todos servem para ele)? */
-  const temTurnoAEscolher = (setor: string) => { const t = s.config?.turnos ?? []; return turnosParaEscolher(t, setor).length < t.length; };
+  const temTurnoAEscolher = (setor: string) => paraEscolher(setor).length < turnosDaPessoa().length;
 
   // ---------- formulário ----------
   function abrirForm(c?: ColaboradorComId): void {
@@ -77,7 +90,7 @@ export function telaEquipe(lojaId: string): Tela {
     s.imp = null;
     s.form = c
       ? { id: c.id, nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, telefone: s.docs[c.id]?.telefone ?? '', cpf: cpfDe(c.id) ? formatarCpf(cpfDe(c.id)) : '', consentimentoWhatsApp: c.consentimentoWhatsApp, tipo: c.tipo ?? 'fixa', ...domingosDoCadastro(c, estado.hoje), erro: '' }
-      : { nome: '', funcao: '', setor: cfg?.setores[0]?.id ?? '', turnoPadrao: turnosParaEscolher(cfg?.turnos ?? [], cfg?.setores[0]?.id ?? '')[0]?.id ?? '', sexo: '', telefone: '', cpf: '', consentimentoWhatsApp: false, tipo: 'fixa', ...domingosDoCadastro(undefined, estado.hoje), erro: '' };
+      : { nome: '', funcao: '', setor: cfg?.setores[0]?.id ?? '', turnoPadrao: paraEscolher(cfg?.setores[0]?.id ?? '')[0]?.id ?? '', sexo: '', telefone: '', cpf: '', consentimentoWhatsApp: false, tipo: 'fixa', ...domingosDoCadastro(undefined, estado.hoje), erro: '' };
     redesenhar();
     document.getElementById('f-nome')?.focus();
   }
@@ -94,11 +107,13 @@ export function telaEquipe(lojaId: string): Tela {
     if (telefone && (telefone.length < 10 || telefone.length > 13)) { f.erro = 'Telefone deve ter DDD e número.'; redesenhar(); return; }
     // Lista explícita de campos (a mesma das regras do banco): a pessoa lida traz o id, que o banco recusa.
     const antes = s.equipe?.find(c => c.id === f.id);
-    const dados = cadastroParaGravar(antes, f, { ...(ativo !== undefined ? { ativo } : {}), temTelefone: !!telefone });
+    if (antes && !podeMexer(antes)) return;
+    // Quem não vê o celular (supervisor) não mexe na autorização de WhatsApp: fica a que estava.
+    const dados = cadastroParaGravar(antes, veCpf() ? f : { ...f, consentimentoWhatsApp: antes?.consentimentoWhatsApp ?? false }, { ...(ativo !== undefined ? { ativo } : {}), temTelefone: !veCpf() || !!telefone });
     if (ativo !== false && f.tipo !== 'folguista' && !f.turnoPadrao && temTurnoAEscolher(f.setor)) { f.erro = `Escolha o turno: o de antes não atende o setor ${nomeSetor(f.setor)}.`; redesenhar(); return; }
     s.salvando = true; redesenhar();
     try {
-      await salvarColaborador(org, lojaId, f.id, dados, { cpf, telefone });
+      await salvarColaborador(org, lojaId, f.id, dados, veCpf() ? { cpf, telefone } : null);
       avisar(ativo === false ? `${dados.nome} foi desligada da equipe. O histórico fica guardado.` : f.id ? 'Cadastro atualizado.' : `${dados.nome} entrou na equipe.`);
       s.form = null;
     } catch (e) { f.erro = mensagemDeErro(e); }
@@ -112,7 +127,7 @@ export function telaEquipe(lojaId: string): Tela {
     const antes = s.equipe?.find(c => c.id === f.id);
     // Só os turnos do setor escolhido. O turno que a pessoa já tinha fora dele continua na lista, marcado:
     // abrir e salvar o cadastro não troca o turno de ninguém.
-    const doSetor = turnosParaEscolher(cfg?.turnos ?? [], f.setor);
+    const doSetor = paraEscolher(f.setor);
     const turnosDaLista = (cfg?.turnos ?? []).filter(x => doSetor.includes(x) || x.id === f.turnoPadrao);
     const fora = turnosDaLista.length > doSetor.length;
     const falta = f.tipo !== 'folguista' && !f.turnoPadrao && temTurnoAEscolher(f.setor);
@@ -133,9 +148,10 @@ export function telaEquipe(lojaId: string): Tela {
             ${(cfg?.setores ?? []).map(x => `<option value="${esc(x.id)}" ${se(x.id === f.setor, 'selected')}>${esc(x.nome)}</option>`).join('')}</select></label>
           <label class="field">${f.tipo === 'folguista' ? 'Turno preferido' : 'Turno de costume'}<select id="f-turnoPadrao" class="in" data-mudar="campo" data-campo="turnoPadrao" ${se(falta, 'required')}>
             ${falta ? '<option value="" selected>Escolha</option>' : ''}
-            ${f.tipo === 'folguista' ? `<option value="" ${se(!f.turnoPadrao, 'selected')}>Sem preferência</option>` : ''}
+            ${f.tipo === 'folguista' && !meus() ? `<option value="" ${se(!f.turnoPadrao, 'selected')}>Sem preferência</option>` : ''}
             ${turnosDaLista.map(x => `<option value="${esc(x.id)}" ${se(x.id === f.turnoPadrao, 'selected')}>${esc(x.nome)} (${horarioDoTurno(x)})${doSetor.includes(x) ? '' : ' – fora do setor'}</option>`).join('')}</select>
             ${fora ? `<small>O turno de hoje não atende o setor ${esc(nomeSetor(f.setor))}. Troque aqui, ou libere o setor nesse turno na tela Loja.</small>`
+              : meus() ? '<small>Só os seus turnos. Para outro turno, fale com o supervisor ou o dono.</small>'
               : semTurno ? `<small>Nenhum turno está liberado para ${esc(nomeSetor(f.setor))}: por isso aparecem todos. O dono escolhe os setores de cada turno na tela Loja.</small>`
                 : temTurnoAEscolher(f.setor) ? `<small>Só os turnos do setor ${esc(nomeSetor(f.setor))}.</small>` : ''}</label>
         </div>
@@ -143,7 +159,7 @@ export function telaEquipe(lojaId: string): Tela {
           <label class="field">Sexo<select id="f-sexo" class="in" data-mudar="campo" data-campo="sexo">
             ${SEXOS.map(x => `<option value="${x.v}" ${se(x.v === f.sexo, 'selected')}>${x.rotulo}</option>`).join('')}</select>
             <small>Conta para o rodízio de domingos. Sem informar, vale a regra mais protetora (domingo a cada 15 dias).</small></label>
-          ${campo('cpf', 'CPF', 'inputmode="numeric" maxlength="14" autocomplete="off"', 'Opcional. Só o dono e o gerente da loja veem. Ajuda a reconhecer a pessoa ao importar planilha.')}
+          ${veCpf() ? campo('cpf', 'CPF', 'inputmode="numeric" maxlength="14" autocomplete="off"', 'Opcional. Só o dono e o gerente da loja veem. Ajuda a reconhecer a pessoa ao importar planilha.') : ''}
         </div>
         ${f.tipo === 'folguista' ? '' : `<div class="two">
           <label class="field">Domingos seguidos antes do sistema<select id="f-domingosSeguidosAntes" class="in" data-mudar="domingos">
@@ -153,11 +169,11 @@ export function telaEquipe(lojaId: string): Tela {
             ${opcoesDeDomingo(estado.hoje, antes?.domingosSeguidosAntes ? antes.semanaDoHistorico ?? '' : undefined, f.semanaDoHistorico).map(x => `<option value="${esc(x.valor)}" ${se(x.valor === f.semanaDoHistorico, 'selected')}>${esc(x.rotulo)}</option>`).join('')}</select>
             <small>A conta segue daqui, pela escala das semanas seguintes.</small></label>` : ''}
         </div>`}
-        <div class="two">
+        ${!veCpf() ? '<p class="muted">CPF, celular e a autorização de WhatsApp ficam com o dono e o gerente da loja. Salvar aqui não muda nenhum dos três.</p>' : `<div class="two">
           ${campo('telefone', 'Celular com DDD', 'inputmode="tel" maxlength="20" autocomplete="off"', 'Opcional. Só o dono e o gerente da loja veem. Serve para mandar a escala pelo WhatsApp.')}
           <label class="check" style="align-self:end"><input type="checkbox" id="f-consent" data-mudar="consentimento" ${se(f.consentimentoWhatsApp, 'checked')} ${se(!f.telefone.replace(/\D/g, ''), 'disabled')}/>
             <span>A pessoa autorizou receber a escala por WhatsApp</span></label>
-        </div>
+        </div>`}
         <div class="row">
           <button type="submit" class="btn main" ${se(s.salvando, 'disabled')}>${s.salvando ? 'Salvando...' : f.id ? 'Salvar' : 'Adicionar'}</button>
           ${antes ? (antes.ativo
@@ -193,7 +209,7 @@ export function telaEquipe(lojaId: string): Tela {
 
   async function gravarImportacao(): Promise<void> {
     const imp = s.imp;
-    if (!imp || !podeEditar()) return;
+    if (!imp || !podeImportar()) return;
     const { gravacoes, semResposta } = gravacoesDaImportacao(imp.plano, imp.existentes, imp.escolhas);
     if (semResposta.length) { avisar(`Responda quem é a pessoa da linha ${semResposta.join(', ')} antes de gravar.`); return; }
     s.imp = { ...imp, etapa: 'gravando' };
@@ -290,7 +306,7 @@ export function telaEquipe(lojaId: string): Tela {
 
   /** Cadastros com um turno que não atende o setor da pessoa: os nomes, sem mudar nada. */
   function avisoForaDoSetor(): string {
-    const fora = s.config ? pessoasForaDosTurnosDoSetor(s.equipe ?? [], s.config) : [];
+    const fora = s.config ? pessoasForaDosTurnosDoSetor((s.equipe ?? []).filter(c => ehDoMeuTurno(c, meus())), s.config) : [];
     if (!fora.length) return '';
     return `<div class="alert" role="status"><b>${fora.length === 1 ? 'Uma pessoa está' : `${fora.length} pessoas estão`} num turno que não atende o setor dela${fora.length === 1 ? '' : 's'}:</b>
       ${esc(fora.map(p => `${p.nome} (${nomeSetor(p.setor)}, ${nomeTurno(p.turnoPadrao)})`).join(', '))}.
@@ -328,8 +344,8 @@ export function telaEquipe(lojaId: string): Tela {
               <span class="sub">${esc(c.funcao)}${c.tipo === 'folguista' && c.setor ? ` · prefere ${esc(nomeSetor(c.setor))}` : ''}${c.sexo ? ` · ${c.sexo === 'F' ? 'Feminino' : 'Masculino'}` : ''}<span class="so-cel">${nomeTurno(c.turnoPadrao) ? ` · ${esc(nomeTurno(c.turnoPadrao))}` : ''}</span></span></th>
             <td class="c-turno">${esc(nomeTurno(c.turnoPadrao))}</td>
             <td class="c-zap">${zap}</td>
-            ${veCpf() ? `<td class="c-cpf">${cpfDe(c.id) ? esc(formatarCpf(cpfDe(c.id))) : '<span class="muted">—</span>'}</td>` : ''}
-            <td class="c-acoes"><div class="row" style="justify-content:flex-end">${podeFerias() && c.ativo ? `<button type="button" class="btn" data-acao="ferias" data-id="${esc(c.id)}" aria-label="Marcar férias de ${esc(c.nome)}">Férias</button>` : ''}${podeEditar() ? `<button type="button" class="btn" data-acao="editar" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.nome)}">Editar</button>` : ''}</div></td>
+            ${veCpf() ? `<td class="c-cpf">${!ehDoMeuTurno(c, meus()) ? '<span class="muted">Outro turno</span>' : cpfDe(c.id) ? esc(formatarCpf(cpfDe(c.id))) : '<span class="muted">—</span>'}</td>` : ''}
+            <td class="c-acoes"><div class="row" style="justify-content:flex-end">${podeMexer(c) && c.ativo ? `<button type="button" class="btn" data-acao="ferias" data-id="${esc(c.id)}" aria-label="Marcar férias de ${esc(c.nome)}">Férias</button>` : ''}${podeMexer(c) ? `<button type="button" class="btn" data-acao="editar" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.nome)}">Editar</button>` : ''}</div></td>
           </tr>`;
           }).join('')}</tbody>`).join('')}
       </table></div>` : `<p class="text">Ninguém encontrado${termo ? ` para "${esc(s.busca)}"` : ''}.</p>`}`;
@@ -343,22 +359,22 @@ export function telaEquipe(lojaId: string): Tela {
       if (s.loja === null) return falhou('Loja não encontrada ou sem acesso.');
       if (s.config === null) {
         return vazio('A loja ainda não tem setores e turnos', 'Configure a loja antes de cadastrar a equipe: cada pessoa entra num setor.',
-          ['dono', 'supervisor'].includes(papel()) ? '<button type="button" class="btn main" data-acao="ir-loja">Configurar a loja</button>' : '');
+          papel() === 'dono' ? '<button type="button" class="btn main" data-acao="ir-loja">Configurar a loja</button>' : '');
       }
       if (!s.equipe || !s.config || s.loja === undefined) return carregando('Carregando a equipe...');
       const ativos = s.equipe.filter(c => c.ativo).length;
       return `
         <div class="between">
           <div><h1>Equipe</h1><p class="muted">${esc(s.loja.nome)} · ${ativos} ${ativos === 1 ? 'pessoa ativa' : 'pessoas ativas'}</p></div>
-          ${podeEditar() ? `<div class="row"><button type="button" class="btn" data-acao="importar">Importar planilha</button><button type="button" class="btn main" data-acao="novo">Adicionar pessoa</button></div>` : ''}
+          ${podeEditar() ? `<div class="row">${podeImportar() ? '<button type="button" class="btn" data-acao="importar">Importar planilha</button>' : ''}<button type="button" class="btn main" data-acao="novo">Adicionar pessoa</button></div>` : ''}
         </div>
         ${!lojaGravavel(s.loja) ? '<div class="alert" role="status">A assinatura desta loja não está em dia: a equipe fica só para consulta.</div>' : ''}
-        ${!veCpf() ? '<p class="muted">Você vê a equipe para consulta. Quem cadastra é o dono ou o gerente da loja.</p>' : ''}
+        ${meus() ? `<p class="muted">Você cuida ${turnosDaPessoa().length === 1 ? 'do turno' : 'dos turnos'} ${esc(turnosDaPessoa().map(t => t.nome).join(', ')) || '(nenhum turno ativo: fale com o dono)'}: edita e marca férias só destas pessoas.</p>` : ''}
         ${avisoForaDoSetor()}
         ${s.imp ? painelImportacao(s.imp) : ''}
         ${s.form ? formulario(s.form) : ''}
         ${s.equipe.length ? lista() : vazio('Nenhuma pessoa cadastrada', 'Adicione uma a uma ou importe a planilha que você já usa.',
-          podeEditar() ? '<div class="row"><button type="button" class="btn main" data-acao="importar">Importar planilha</button><button type="button" class="btn" data-acao="novo">Adicionar pessoa</button></div>' : '')}`;
+          podeEditar() ? `<div class="row">${podeImportar() ? '<button type="button" class="btn main" data-acao="importar">Importar planilha</button>' : ''}<button type="button" class="btn ${se(!podeImportar(), 'main')}" data-acao="novo">Adicionar pessoa</button></div>` : '')}`;
     },
     ligar() {
       const desligar = [
@@ -373,9 +389,9 @@ export function telaEquipe(lojaId: string): Tela {
     },
     acoes: {
       'ir-loja': () => ir({ org, loja: lojaId, tela: 'loja' }),
-      novo: () => abrirForm(),
-      editar: el => abrirForm(s.equipe?.find(c => c.id === el.dataset.id)),
-      ferias: el => { const c = s.equipe?.find(x => x.id === el.dataset.id); if (c && podeFerias()) abrirMarcarFerias(org, lojaId, c, s.ferias); },
+      novo: () => { if (podeEditar() && turnosDaPessoa().length) abrirForm(); },
+      editar: el => { const c = s.equipe?.find(x => x.id === el.dataset.id); if (c && podeMexer(c)) abrirForm(c); },
+      ferias: el => { const c = s.equipe?.find(x => x.id === el.dataset.id); if (c && podeMexer(c)) abrirMarcarFerias(org, lojaId, c, s.ferias); },
       fechar: () => { s.form = null; s.imp = null; redesenhar(); },
       campo: el => {
         if (!s.form) return;
@@ -384,7 +400,7 @@ export function telaEquipe(lojaId: string): Tela {
         if (k === 'tipo') {
           s.form.tipo = v === 'folguista' ? 'folguista' : 'fixa';
           // Fixa precisa de setor e turno: volta para o primeiro da loja se estavam em "qualquer".
-          if (s.form.tipo === 'fixa') { s.form.setor ||= s.config?.setores[0]?.id ?? ''; s.form.turnoPadrao ||= turnosParaEscolher(s.config?.turnos ?? [], s.form.setor)[0]?.id ?? ''; }
+          if (s.form.tipo === 'fixa') { s.form.setor ||= s.config?.setores[0]?.id ?? ''; s.form.turnoPadrao ||= paraEscolher(s.form.setor)[0]?.id ?? ''; }
           redesenhar();
           return;
         }
@@ -394,7 +410,7 @@ export function telaEquipe(lojaId: string): Tela {
           // O turno de antes não serve para o setor novo: com um turno só, já vai ele; com mais, a pessoa
           // escolhe (nunca o primeiro da lista em silêncio). Voltar ao setor do cadastro volta ao turno dele.
           const antes = s.equipe?.find(c => c.id === s.form?.id);
-          const turnos = turnosParaEscolher(s.config?.turnos ?? [], v);
+          const turnos = paraEscolher(v);
           if (antes?.setor === v && temTurnoAEscolher(setorDeAntes)) s.form.turnoPadrao = antes.turnoPadrao;
           else if (temTurnoAEscolher(v) && !turnos.some(t => t.id === s.form?.turnoPadrao)) s.form.turnoPadrao = turnos.length === 1 && s.form.tipo !== 'folguista' ? turnos[0]?.id ?? '' : '';
         }
@@ -421,7 +437,7 @@ export function telaEquipe(lojaId: string): Tela {
       religar: () => salvar(true),
       busca: el => { s.busca = (el as HTMLInputElement).value; redesenhar(); },
       desligados: el => { s.desligados = (el as HTMLInputElement).checked; redesenhar(); },
-      importar: () => { s.form = null; s.imp = { etapa: 'escolher', arquivo: '', erros: [], plano: [], existentes: [], escolhas: {} }; redesenhar(); },
+      importar: () => { if (!podeImportar()) return; s.form = null; s.imp = { etapa: 'escolher', arquivo: '', erros: [], plano: [], existentes: [], escolhas: {} }; redesenhar(); },
       'outro-arquivo': () => { s.imp = { etapa: 'escolher', arquivo: '', erros: [], plano: [], existentes: [], escolhas: {} }; redesenhar(); },
       arquivo: el => { const a = (el as HTMLInputElement).files?.[0]; if (a) void lerArquivo(a); },
       escolha: el => { if (s.imp) { s.imp.escolhas[Number(el.dataset.linha)] = (el as HTMLInputElement).value; redesenhar(); } },

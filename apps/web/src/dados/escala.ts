@@ -2,9 +2,9 @@
 // a linha vai com versao = vista + 1 e a regra do banco só aceita se ninguém gravou antes.
 // Funciona sem internet: a gravação fica na fila e sobe quando a conexão volta.
 import type { Linhas } from '@escalafacil/motor';
-import type { LinhaDaSemana, Publicacao, Resumo, RetratoDaConfig, Semana } from '@escalafacil/tipos';
+import type { LinhaDaSemana, Publicacao, Resumo, RetratoDaConfig, Semana, TurnoPronto } from '@escalafacil/tipos';
 import {
-  collection, doc, getDoc, getDocFromServer, getDocs, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc,
+  collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc,
   waitForPendingWrites, type Unsubscribe,
 } from 'firebase/firestore';
 import { Caderno, situacaoNoServidor, type Guardada } from '../escala/guardadas.js';
@@ -140,6 +140,22 @@ export async function conferirGuardadas(): Promise<Guardada[]> {
   }
   return novas;
 }
+
+/** As marcas de "turno pronto" da semana (turno → marca). Quem diz se ainda valem é escala/turno-pronto.ts. */
+export function observarTurnosProntos(org: string, loja: string, s: string, aoMudar: (m: Record<string, TurnoPronto>) => void): Unsubscribe {
+  return onSnapshot(collection(fb().db, C.turnosProntos(org, loja, s)),
+    snap => aoMudar(Object.fromEntries(snap.docs.map(d => [d.id, d.data() as TurnoPronto]))), () => aoMudar({}));
+}
+
+/** `porNome` tem de ser o nome do próprio acesso: as regras do banco conferem. */
+export async function marcarTurnoPronto(org: string, loja: string, s: string, turno: string, m: Omit<TurnoPronto, 'por' | 'em'>): Promise<void> {
+  const { db, auth } = fb();
+  await setDoc(doc(db, C.turnosProntos(org, loja, s), turno), {
+    por: auth.currentUser?.uid ?? '', porNome: m.porNome, em: serverTimestamp(), versaoDaSemana: m.versaoDaSemana, linhas: m.linhas,
+  });
+}
+export const desmarcarTurnoPronto = (org: string, loja: string, s: string, turno: string): Promise<void> =>
+  deleteDoc(doc(fb().db, C.turnosProntos(org, loja, s), turno));
 
 export type PublicacaoComId = Publicacao & { id: string };
 export async function lerPublicacoes(org: string, loja: string, max = 30): Promise<PublicacaoComId[]> {

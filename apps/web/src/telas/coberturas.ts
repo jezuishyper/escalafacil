@@ -9,6 +9,7 @@ import { detalhesDoErro, mensagemDeErro } from '../dados/erros.js';
 import { cancelarCobertura, disponiveisParaCobrir, pedirCobertura, responderCobertura, type ProblemaDoServidor } from '../dados/funcoes.js';
 import { lojaGravavel, observarConfig } from '../dados/lojas.js';
 import { enviarAvisoDeCobertura } from '../envio/fluxo.js';
+import { turnosDoGerente } from '../escala/gerente-de-turno.js';
 import { avisar, confirmar } from '../ui/avisos.js';
 import { NOMES_DIAS_COMPLETOS } from '@escalafacil/motor';
 import { ICONE, carregando, diaMes, esc, falhou, se, vazio } from '../ui/html.js';
@@ -43,6 +44,8 @@ export function telaCoberturas(): Tela {
   };
   const nomeSetor = (c: CoberturaComId) => s.configs.get(c.lojaDestino)?.setores.find(x => x.id === c.setor)?.nome ?? '';
   const acessa = (loja: string) => papel === 'dono' || (estado.membro?.lojas ?? []).includes(loja);
+  /** Gerente de turno: pede e cancela só para os turnos dele. */
+  const meuTurno = (loja: string, turnoId: string) => turnosDoGerente(estado.membro, loja)?.includes(turnoId) ?? true;
   const noGrupo = (destino: string) => s.grupos.some(g => g.lojas.includes(destino) && g.lojas.some(id => id !== destino));
 
   /** Busca no servidor quem das outras lojas do grupo pode vir no dia escolhido (só nome, função e o dia). */
@@ -104,7 +107,7 @@ export function telaCoberturas(): Tela {
   const responde = (c: CoberturaComId) => c.status === 'pedida' && (papel === 'dono' || papel === 'supervisor') && acessa(c.lojaBase) && acessa(c.lojaDestino);
   /** As mesmas regras do servidor. Quem pode recusar o pedido não precisa também do cancelar. */
   const cancela = (c: CoberturaComId) => (c.status === 'aprovada' ? (papel === 'dono' || papel === 'supervisor') && acessa(c.lojaBase) && acessa(c.lojaDestino)
-    : c.status === 'pedida' && papel !== 'leitura' && acessa(c.lojaDestino) && !responde(c));
+    : c.status === 'pedida' && papel !== 'leitura' && acessa(c.lojaDestino) && meuTurno(c.lojaDestino, c.turnoId) && !responde(c));
 
   function cancelar(c: CoberturaComId): void {
     const aprovada = c.status === 'aprovada';
@@ -137,7 +140,7 @@ export function telaCoberturas(): Tela {
     const f = s.form;
     const podem = lojas.filter(l => lojaGravavel(l) && acessa(l.id));
     if (!podem.length || papel === 'leitura') return '';
-    const turnos = s.configs.get(f.lojaDestino)?.turnos ?? [];
+    const turnos = (s.configs.get(f.lojaDestino)?.turnos ?? []).filter(t => meuTurno(f.lojaDestino, t.id));
     const setores = s.configs.get(f.lojaDestino)?.setores ?? [];
     const d = s.disponiveis;
     const outras = (d.lojas ?? []).filter(l => l.pessoas.length);

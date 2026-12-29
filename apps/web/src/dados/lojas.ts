@@ -26,6 +26,10 @@ export function observarConfig(org: string, loja: string, aoMudar: (c: ConfigLoj
   return onSnapshot(doc(fb().db, C.config(org, loja)), s => aoMudar(s.exists() ? s.data() as ConfigLoja : null), aoFalhar);
 }
 
+/** A configuração uma vez só (a tela Pessoas usa para mostrar os turnos de cada loja). */
+export const lerConfig = async (org: string, loja: string): Promise<ConfigLoja | null> =>
+  ((await getDoc(doc(fb().db, C.config(org, loja)))).data() as ConfigLoja | undefined) ?? null;
+
 /** Grava a configuração campo por campo (configParaGravar): um campo fora da lista das regras fica de fora. */
 export const salvarConfig = (org: string, loja: string, config: ConfigLoja): Promise<void> =>
   setDoc(doc(fb().db, C.config(org, loja)), configParaGravar(config));

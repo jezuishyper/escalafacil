@@ -20,7 +20,7 @@ const PACOTE: PacoteRegras = {
   domingosSeguidos: { homemComercio: 2, homemServicos: 3, mulher: 1, naoInformado: 1 },
   pausa: { acimaDeMinCurta: 240, pausaCurtaMin: 15, acimaDeMinLonga: 360, pausaLongaMin: 60, pausaMaximaMin: 120 },
 };
-const dados = vi.hoisted(() => ({ loja: {}, config: {}, equipe: [] as unknown[], semana: {}, coberturas: [] as unknown[] }));
+const dados = vi.hoisted(() => ({ loja: {}, config: {}, equipe: [] as unknown[], semana: {}, coberturas: [] as unknown[], prontos: {}, marcou: [] as unknown[] }));
 const parar = () => undefined;
 
 vi.mock('../dados/lojas.js', async original => ({
@@ -34,6 +34,8 @@ vi.mock('../dados/ferias.js', async original => ({ ...await original<object>(), 
 vi.mock('../dados/escala.js', async original => ({
   ...await original<object>(),
   observarSemana: (_o: string, _l: string, _s: string, f: (x: unknown) => void) => { f(dados.semana); return parar; },
+  observarTurnosProntos: (_o: string, _l: string, _s: string, f: (x: unknown) => void) => { f(dados.prontos); return parar; },
+  marcarTurnoPronto: (...a: unknown[]) => { dados.marcou.push(a.slice(3)); return Promise.resolve(); },
   lerVariasSemanas: () => Promise.resolve({ linhas: new Map(), retratos: new Map() }),
 }));
 vi.mock('../dados/coberturas.js', async original => ({
@@ -55,7 +57,7 @@ const cobertura = (status: CoberturaComId['status']): CoberturaComId => ({
   turno: { nome: 'Abertura', inicio: '07:00', fim: '15:20', pausaMin: 60 }, status, pedidaPor: 'x', pedidaEm: { seconds: 0, nanoseconds: 0, toDate: () => new Date(0) },
 });
 
-beforeAll(() => { document.body.innerHTML = '<div id="app"></div>'; ligarEventos(); });
+beforeAll(() => { document.body.innerHTML = '<div id="app"></div><div id="modalRoot"></div>'; ligarEventos(); });
 beforeEach(() => {
   // Caixa só na Abertura; Padaria só na Tarde, com 3 por dia somando todos os turnos (tem 1 da loja).
   const config: ConfigLoja = {
@@ -70,7 +72,7 @@ beforeEach(() => {
   const loja: LojaComId = { id: 'l1', nome: 'Loja', cidade: 'C', cidadeId: 'c', uf: 'PE', segmento: 'comercio', cnpj: '', fuso: 'America/Recife', assinatura: { status: 'ativa', plano: 'mensal' } };
   const semana: Semana = { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' };
   const daSemana: EstadoSemana = { semana, linhas: { a: linha('t1'), b: linha('t2') }, pendente: false, carregada: true };
-  Object.assign(dados, { loja, config, equipe: [pessoa('a', 'Ana Teste', 'cx', 't1'), pessoa('b', 'Bia Teste', 'pad', 't2')], semana: daSemana, coberturas: [] });
+  Object.assign(dados, { loja, config, equipe: [pessoa('a', 'Ana Teste', 'cx', 't1'), pessoa('b', 'Bia Teste', 'pad', 't2')], semana: daSemana, coberturas: [], prontos: {} });
   Object.assign(estado, {
     org: 'o', hoje: '2027-01-04', usuario: { uid: 'u' },
     empresa: { modoEquipe: 'compartilhada' } as Empresa, membro: { papel: 'dono', lojas: [], ativo: true } as unknown as Membro,
@@ -101,5 +103,76 @@ describe('Escala por turno: falta do mínimo "por dia" de um setor que não trab
   });
   it('pedido sem resposta não conta: a falta continua fora do turno', async () => {
     expect(await faltasDaPadaria('Abertura', [cobertura('pedida')])).toEqual([]);
+  });
+});
+
+describe('Gerente de turno na Escala (etapa C)', () => {
+  /** Ana é da Abertura (t1) e Bia, da Tarde (t2). */
+  async function abrir(membro: object, turnosComGerente?: string[]): Promise<void> {
+    Object.assign(estado, { membro: { nome: 'Gina Gerente', papel: 'gerente', lojas: ['l1'], ativo: true, ...membro }, usuario: { uid: `u${JSON.stringify(membro)}` } });
+    if (turnosComGerente) Object.assign(dados.loja, { turnosComGerente });
+    mostrar(telaEscala('l1', SEG));
+    await vi.waitFor(() => { if (!document.querySelector('.board')) throw new Error('carregando'); });
+  }
+  const doTurno = { turnosPorLoja: { l1: ['t2'] } };
+  const escolhido = () => document.querySelector('.turnos [aria-pressed="true"]')?.textContent;
+  const acoes = () => new Set([...document.querySelectorAll<HTMLElement>('[data-acao]')].map(b => b.dataset.acao));
+  const mexe = (colab: string) => document.querySelectorAll(`.board .cell[data-acao="dia"][data-colab="${colab}"]`).length;
+  const verTodos = () => { document.querySelector<HTMLElement>('.turnos button')?.click(); };
+
+  it('abre no turno dele, sem publicar; em "Todos" vê a loja inteira e só mexe nas pessoas dele', async () => {
+    await abrir(doTurno);
+    expect(escolhido()).toBe('Tarde');
+    expect(acoes().has('publicar')).toBe(false);
+    expect(acoes().has('montar')).toBe(true);
+    verTodos();
+    expect(escolhido()).toBe('Todos os turnos');
+    expect([mexe('a'), mexe('b')]).toEqual([0, 7]);
+    expect(acoes().has('montar')).toBe(false); // montar a loja inteira não é dele
+  });
+  it('gerente da loja inteira: igual a antes (abre em "Todos", publica e mexe em todos)', async () => {
+    await abrir({});
+    expect(escolhido()).toBe('Todos os turnos');
+    expect([acoes().has('publicar'), acoes().has('montar'), mexe('a'), mexe('b')]).toEqual([true, true, 7, 7]);
+    expect(document.querySelector('.prontos')).toBeNull();
+  });
+  it('no painel do dia, só oferece o turno dele', async () => {
+    await abrir(doTurno);
+    document.querySelector<HTMLElement>('.board .cell[data-colab="b"][data-dia="5"]')?.click();
+    expect(document.querySelector('.panel')?.textContent).toContain('Bia Teste');
+    expect(document.querySelector('.panel')?.textContent).not.toContain('Abertura');
+  });
+  it('semana publicada: não oferece reabrir nem atualizar', async () => {
+    (dados.semana as EstadoSemana).semana = { status: 'publicada', versao: 1, pacoteUsado: 'x', publicadaPor: 'x' };
+    await abrir(doTurno);
+    expect([acoes().has('reabrir'), acoes().has('atualizar-horarios')]).toEqual([false, false]);
+    await abrir({});
+    expect(acoes().has('reabrir')).toBe(true);
+  });
+  it('turno pronto: mostra quem marcou, avisa que mudou depois e só cobra turno com gerente', async () => {
+    Object.assign(dados, { prontos: { t2: { por: 'x', porNome: 'Gina Gerente', em: null, versaoDaSemana: 1, linhas: { b: 1 } } } });
+    await abrir(doTurno, ['t2']);
+    expect(document.querySelector('.prontos .tag')?.textContent).toBe('Tarde pronto · Gina');
+    expect(document.querySelectorAll('.prontos .tag')).toHaveLength(1);
+    expect(acoes().has('desmarcar-pronto')).toBe(true);
+    (dados.semana as EstadoSemana).linhas.b = { ...linha('t2'), versao: 2 };
+    await abrir(doTurno, ['t1', 't2']);
+    expect([...document.querySelectorAll('.prontos .tag')].map(x => x.textContent)).toEqual(['Abertura ainda não', 'Tarde mudou depois de pronto']);
+    expect([...document.querySelectorAll<HTMLElement>('[data-acao="marcar-pronto"]')].map(b => b.dataset.turno)).toEqual(['t2']);
+  });
+  it('marcar: mostra antes o que há para olhar no turno e guarda a versão de cada linha dele', async () => {
+    dados.marcou.length = 0;
+    await abrir(doTurno, ['t2']);
+    document.querySelector<HTMLElement>('[data-acao="marcar-pronto"]')?.click();
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Falta');
+    document.querySelector<HTMLFormElement>('[role="dialog"]')?.requestSubmit();
+    await vi.waitFor(() => { expect(dados.marcou).toEqual([['t2', { porNome: 'Gina Gerente', versaoDaSemana: 1, linhas: { b: 1 } }]]); });
+  });
+  it('publicar com turno sem marcar é permitido, com ponto de atenção', async () => {
+    await abrir({ papel: 'supervisor' }, ['t2']);
+    document.querySelector<HTMLElement>('[data-acao="publicar"]')?.click();
+    const janela = document.querySelector('[role="dialog"]')?.textContent;
+    expect(janela).toContain('O turno Tarde ainda não foi marcado como pronto');
+    expect(janela).toContain('Nada impede publicar');
   });
 });

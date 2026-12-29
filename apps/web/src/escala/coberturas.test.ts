@@ -26,7 +26,7 @@ describe('quemVemCobrir', () => {
     const [p, ...resto] = quemVemCobrir([cobertura({}), cobertura({ dia: '2027-01-10', status: 'pedida' })], SEMANA);
     expect(resto).toEqual([]);
     expect(p).toMatchObject({ nome: 'Ana Souza', funcao: 'Caixa', lojaBase: 'Centro', minutos: 440 });
-    expect(p?.dias[2]).toEqual({ turno: 'Manhã', setorId: 'cx', inicio: '07:00', fim: '15:20', pedida: false });
+    expect(p?.dias[2]).toEqual({ turnoId: 'm', turno: 'Manhã', setorId: 'cx', inicio: '07:00', fim: '15:20', pedida: false });
     expect(p?.dias[6]).toMatchObject({ pedida: true });
     expect(p?.dias.filter(Boolean)).toHaveLength(2);
   });

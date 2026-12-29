@@ -1,0 +1,46 @@
+ESCALAFÁCIL - OS TESTES INFORMADOS NO DEV NÃO DEIXARAM RASTRO NO DEV; PROD DA C2 EM ESPERA
+Data: 29/12/2026, 03:15 a 03:21 (horários lidos do relógio, em Brasília). Só leitura no dev e no prod.
+
+1. PEDIDO
+O Jezuis disse que o teste de dono foi no prod, que os 5 passos da C2 passaram no dev, e autorizou subir a C2 depois de juntar o #64.
+
+2. TESTE DE DONO NO PROD (etapa-7.9)
+- Até as 03:12 não havia gravação no prod depois do deploy. Entre 03:15 e 03:17 os contadores mostram 3 gravações com mudança e 2
+  sem mudança: o app salva normalmente na versão nova. Nenhuma exclusão.
+- Foi na outra empresa do prod, que tem o mesmo dono do Santana. No Santana: 0 mudanças.
+- Ficou uma diferença, só uma: o mínimo do 1º setor dessa loja era 1 no backup das 02:48 e está em 0 (gravado às 03:15:28; conferido
+  de novo às 03:20). Não mexi.
+- CPF e celular: ninguém no prod tinha até as 03:12, então essa parte do teste segue sem confirmação.
+
+3. TESTES NO DEV
+- C2 (no dev desde 02:49): 0 chamadas à função conferirCpf, 0 gravações e 0 exclusões no banco. O passo do CPF repetido chama essa
+  função, então os 5 passos não rodaram no dev.
+- Etapa C (no dev desde 02:03): o último login de dono no dev foi às 00:39, antes desse deploy, e não há login de supervisor nem de
+  gerente em 29/12. Só há 6 leituras avaliadas pelas regras depois das 02:03, perto das 02:10. Os 13 passos também não aparecem.
+- O prod teve uso forte entre 02:20 e 02:50, quando ainda estava na etapa-7.8. O mais provável é que os testes tenham sido feitos no
+  endereço do prod, numa versão sem a C e sem a C2.
+- Endereços: dev escalafacil-dev-44012.web.app, prod escalafacil-prod-83fed.web.app.
+
+4. O QUE ISSO SIGNIFICA
+- A etapa C está no prod sem teste com login no dev. Ela passou na bateria completa, no app local com as três contas, no teste de
+  forma e na simulação do Santana. Nenhum erro nos registros do prod até as 03:00.
+- A C2 passou na bateria, no app local com dono e gerente de turno e no teste de forma, mas não no dev com login.
+
+5. PROD DA C2: EM ESPERA
+Não comecei. O "pode subir" veio com o teste no dev aprovado, e o dev não mostra esse teste. O #64 está aberto, com o CI verde.
+Pronto para quando o Jezuis confirmar: a cópia de volta e o roteiro da simulação (motor da 7.9 x main).
+
+6. COMANDO DE VOLTA PARA A etapa-7.9 (só depois de a C2 estar no prod)
+Cópia pronta, na tag etapa-7.9: C:/Users/jezui/AppData/Local/Temp/claude/s/417677591104/scratchpad/volta-79
+No Git Bash, dentro dela:
+  firebase functions:delete conferirCpf --region southamerica-east1 --project escalafacil-prod-83fed --force
+  bash scripts/producao/deploy.sh prod --confirmo-producao
+
+7. NÃO TESTADO
+- C e C2 no dev com login. O comando de volta não foi executado.
+
+8. DECISÕES TOMADAS SEM PERGUNTAR
+- Segurar o prod da C2 até a resposta do Jezuis.
+
+9. ARQUIVOS MUDADOS
+docs/estado-atual.md e este resumo. Nenhum código, nenhuma publicação, nenhuma gravação no dev ou no prod.

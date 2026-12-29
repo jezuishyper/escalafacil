@@ -1,0 +1,76 @@
+ESCALAFÁCIL - ETAPA B: ESCALA POR TURNO
+Data: 28/12/2026 (horários lidos do relógio, em Brasília)
+Branch: escala-por-turno (a partir da main 8ea9845, com o #60 juntado às 21:29)    PR: #61 (aberto, não juntado)
+
+1. PEDIDO
+Etapa B do plano aprovado: na Escala, ver e montar um turno por vez, sem mexer nos outros. Sem mudar o motor nem o acesso.
+
+2. O QUE MUDOU NA TELA ESCALA (loja com 2 turnos ou mais)
+- Seletor "Todos os turnos | ...", com o nome de cada turno. Todos começam em "Todos". Trocar de semana mantém a escolha
+  enquanto o app está aberto.
+- Com um turno escolhido, mostram só o que é dele: a grade, a faixa de cima, o Escaleto, o dia no celular e o painel do dia
+  (que oferece o turno escolhido e o de costume da pessoa; para os outros, manda ir em "Todos os turnos").
+- Mínimo "por dia": aparece no turno com "somando todos os turnos", e a contagem mostra os dois números ("1 pessoa, 3 no dia").
+- Quem é de outro turno e trabalha nele um dia aparece com a marca "de outro turno".
+- Folguista: aparece no turno em que foi escalado e no preferido.
+- Quem está num turno que a loja não tem: só em "Todos", com o aviso que já existia (ver a decisão 1).
+- "Montar este turno" e "Refazer este turno": o motor calcula o turno junto com quem ainda não tem escala na semana, e a
+  tela grava só as linhas das pessoas do turno. Refazer pede confirmação, como antes.
+- Se um turno foi montado e outro ainda não, a tela avisa ("O turno Meio ainda não foi montado (2 pessoas)"), com o botão
+  para montar. O aviso aparece também na janela de Publicar.
+- Loja com um turno só: a tela fica como era.
+
+3. PROVAS
+- Refazer o T1 muda 0 células dos outros turnos: 24 lojas fictícias, com dias à mão, ausências, folguista e gente de outro
+  turno trabalhando no T1. Virou teste do projeto.
+- Média de domingos por pessoa em 8 semanas, 4 lojas fictícias (T1 / T2 / T3):
+    mínimo por dia ...... loja inteira 3,6 / 3,2 / 2,8    turno a turno 3,6 / 3,2 / 2,8 (também começando pelo T3)
+    mínimo por turno .... loja inteira 3,8 / 3,8 / 4,1    turno a turno 3,8 / 3,8 / 4,1
+  Faltas somadas: turno a turno deu 44 contra 45 (por dia) e 290 contra 293 (por turno). Bloqueios da lei: 0.
+  Com 8 lojas, como no plano, as médias também saíram iguais; no projeto ficaram 4 para o teste não demorar.
+- Os testes pegam o erro: gravando a loja inteira, 2 falham; calculando o turno sozinho, 3 falham.
+- Motor, regras do banco e servidor: nenhuma linha mudou em relação à main.
+- Simulação do Santana, só leitura, às 21:41: motor da etapa-7.6.3 x motor da branch, 18 de 18 sha256 idênticos.
+
+4. TESTES
+- Bateria completa, na máquina e de novo na publicação: motor 270, servidor 199, app 270, scripts 64, regras 146.
+  Typecheck e lint limpos. CI: passou (741b9da).
+- App local, no emulador, com pessoas inventadas, gravando de verdade: montar a Abertura gravou só as 4 pessoas dela;
+  refazer a Abertura mudou só gente dela, e as linhas dos outros turnos ficaram idênticas, até na versão.
+  0 erros de página e sem rolagem para o lado, no computador e no celular (412 px).
+- 2 testes antigos falharam no caminho. Um conferia a lista exata de campos da cobertura, que ganhou o id do turno: atualizei.
+  O outro confere um trecho do código da tela: deixei o trecho como era.
+- Prints do app local: C:\Users\jezui\Documents\prints-etapa-b-local (15 arquivos).
+
+5. DEV
+Branch publicada (commit 741b9da) no escalafacil-dev, de 21:48 a 21:57: "tudo certo", 34 funções ACTIVE. O texto novo está
+nos arquivos do site publicado.
+
+6. ARQUIVOS MUDADOS
+apps/web/src/escala: por-turno.ts (novo) e o teste, coberturas.ts e o teste
+apps/web/src/escaleto: escaleto.ts e o teste    apps/web/src/telas/escala.ts    apps/web/src/estilo.css
+.claude/rules/app-web.md    docs/estado-atual.md e este resumo
+Commits: 0a87907 código e testes    741b9da contexto
+
+7. NÃO TESTADO
+- Por dentro do dev: falta o login da conta de ensaio. Não abri a janela de entrada; espero o Jezuis dizer que está no
+  computador.
+- Celular de verdade e Safari.
+- Quem vem de outra loja (cobertura) com um turno escolhido: tem filtro por turno, mas não montei esse caso na tela.
+- Semana publicada e reaberta com um turno escolhido: não abri essas telas.
+
+8. DECISÕES TOMADAS SEM PERGUNTAR
+1. Pessoa com o cadastro num turno que a loja não tem, mas que trabalha um dia num turno da loja: aparece nesse turno, com a
+   marca "de outro turno". Sem isso, a contagem do turno teria uma pessoa que não está na lista. Sem nenhum dia assim, só em
+   "Todos".
+2. O aviso de turno ainda não montado (item 2) não estava no pedido. Sem ele, a faixa podia dizer "Semana pronta" com um
+   turno inteiro sem escala.
+3. Com um turno sem nada a apontar, a faixa diz também quantos pontos há nos outros turnos.
+4. Publicar continua sendo da loja inteira, e a janela diz isso quando há um turno escolhido.
+5. "Usar o turno do cadastro", com um turno escolhido, vale só para as pessoas à mostra nele.
+6. Na semana publicada, a marca "de outro turno" compara com o cadastro de hoje, porque a semana não guarda o turno de
+   costume de cada pessoa.
+
+9. PRÓXIMO PASSO
+Parado, esperando o ok do Jezuis. Depois da B vem o PR 5 (#55) e só então a etapa C. Nada publicado no prod. No Santana, só a
+leitura da simulação.

@@ -1,0 +1,44 @@
+ESCALAFÁCIL - LIMITE DIÁRIO DE CONSULTAS DE CPF POR PESSOA (ATÉ O PR)
+Data: 29/12/2026, 03:44 a 03:53 (horários lidos do relógio, em Brasília)
+Branch: limite-conferir-cpf. Nada foi publicado, nem no dev nem no prod.
+
+1. PEDIDO
+"Só adiante a fase, depois eu testo." As fases da madrugada já tinham terminado, então segui para a pendência que o Jezuis tinha
+deixado para depois da C2: limite diário de consultas da conferirCpf por pessoa, com o mesmo mecanismo do limite do PR 5.
+
+2. PARA QUE SERVE
+O gerente de turno recebe do servidor só "este CPF já está cadastrado" ou não. Sem limite, alguém com esse acesso poderia testar CPFs
+em série para descobrir quem trabalha na loja.
+
+3. O QUE MUDOU
+- Cada pessoa pode fazer 100 consultas por dia em cada empresa. O dia vira à meia-noite de Brasília.
+- Só conta a pergunta que tem resposta. CPF inválido ou pedido recusado não conta.
+- Passou do limite:
+  - gerente de turno: "Não deu para conferir se o CPF já está na loja. Você já conferiu 100 CPFs hoje. Tente de novo amanhã." O
+    resto do cadastro ele continua salvando, sem trocar o CPF.
+  - dono e gerente da loja inteira: nada trava, porque a tela confere pela lista que eles já leem.
+- O contador fica numa caixa nova (consultasCpf), só com o dia e a quantidade. Nenhum CPF é guardado e ninguém lê pelo app.
+- As regras do banco não mudaram: elas já negam o que não está previsto. Há teste para isso.
+
+4. ARQUIVOS MUDADOS
+functions/src/conferir-documento.ts, packages/tipos/src/index.ts; testes em functions/testes/cpf-repetido.test.ts,
+apps/web/src/telas/equipe-cpf.test.ts e tests/regras/regras.test.ts; contexto em CLAUDE.md, .claude/rules/caixas.md,
+.claude/rules/servidor.md e docs/estado-atual.md. O PR leva também os resumos da etapa-7.10 e do teste de dono.
+
+5. TESTES
+- Bateria completa: motor 271, servidor 226, app 306, scripts 73, regras 205. Tipos e lint limpos.
+- Casos novos: conta uma por pergunta; a de número 100 responde e a seguinte é recusada; outra pessoa não é afetada; recomeça no dia
+  seguinte; 5 perguntas ao mesmo tempo com 2 vagas dão só 2 respostas.
+- Prova: sem a contagem, 4 testes falham. Com a contagem fora da transação, falha o das perguntas ao mesmo tempo.
+
+6. NÃO TESTADO
+- No app com login, no dev ou no prod.
+
+7. DECISÕES TOMADAS SEM PERGUNTAR
+- O número 100 por dia: sobra para cadastrar uma loja grande num dia. Para trocar, é um valor só: CONSULTAS_DE_CPF_POR_DIA.
+- Contador em caixa própria, e não no acesso da pessoa: o app ouve o acesso o tempo todo e redesenharia a tela a cada consulta.
+- Entender "adiante a fase" como fazer esta pendência, até o PR.
+
+8. PENDÊNCIAS
+- O Jezuis testar no prod a parte de CPF e celular da etapa-7.10 (ele disse que testa depois).
+- Juntar o PR e pedir a publicação. As funções continuam 36, então a volta para a etapa-7.10 não precisa apagar nenhuma.

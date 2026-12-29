@@ -23,6 +23,9 @@ export type Empresa = {
   convitesDoDia?: { dia: DataIso; quantos: number };
 };
 
+/** orgs/{org}/consultasCpf/{uid} — escreve e lê: só o servidor. Consultas do dia (fuso de São Paulo) de quem usa conferirCpf. */
+export type ConsultasDeCpf = { dia: DataIso; quantos: number };
+
 export type Papel = 'dono' | 'supervisor' | 'gerente' | 'leitura';
 
 /** orgs/{org}/members/{uid} — escreve: servidor. */

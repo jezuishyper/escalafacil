@@ -1,0 +1,194 @@
+ESCALAFÁCIL - ESCALA POR TURNO E GERENTE DE TURNO: ETAPA 0 (PLANO, SEM CÓDIGO)
+28/12/2026, das 19:53 às 19:58 (horário de Brasília, lido do relógio)
+
+======================================================================
+RESPOSTA CURTA
+======================================================================
+- Dá para fazer as três etapas. Só a A muda o motor. A B não muda o motor nem as regras do banco. A C muda as
+  regras do banco e as funções do servidor.
+- "Montar só o turno T1" já é possível com o motor de hoje: provado, 0 de 2.821 células de outros turnos mudaram.
+- Achei um ponto que contraria uma decisão sua: HOJE O SUPERVISOR NÃO EDITA A EQUIPE (só o dono e o gerente) e não
+  vê CPF nem celular. Para "o supervisor edita todo mundo" valer, a etapa C precisa abrir isso. Ver a decisão 1.
+- O PR 5 (#55) continua aberto. Proponho publicá-lo antes da etapa A.
+- Preciso de 4 decisões suas (no fim).
+
+======================================================================
+a) ONDE FICAM O PAPEL E AS LOJAS, E COMO O BANCO CONFERE O GERENTE
+======================================================================
+- Ficam em orgs/{empresa}/members/{uid}: papel (um só por empresa), lojas (lista) e ativo. Só o servidor grava, em
+  functions/src/membros.ts (convidarMembro e alterarAcesso), só a pedido do dono e com auditoria.
+- As regras (firestore.rules) leem esse documento a cada gravação. "Acessa a loja" = membro ativo que é dono ou tem
+  a loja na lista. O que cada papel grava hoje:
+    configuração da loja .......... dono, supervisor
+    cadastro da Equipe ............ dono, gerente            (supervisor NÃO)
+    CPF e celular (ler e gravar) .. dono, gerente            (supervisor NÃO)
+    semana em rascunho e linhas ... dono, supervisor, gerente
+- Publicar, reabrir, atualizar horários e férias são funções do servidor: dono, supervisor e gerente.
+- O banco não sabe nada de turno: o gerente mexe em qualquer pessoa da loja.
+- Cada pessoa só lê o próprio acesso, e o dono lê todos. O supervisor não consegue ver quem é gerente de qual turno.
+
+======================================================================
+b) COMO O MOTOR CONTA O MÍNIMO
+======================================================================
+- Por dia: soma quem trabalha no setor no dia, em qualquer turno, e compara com o mínimo do dia.
+- Por turno: vale se a loja está em "Mínimo por turno", tem 2 turnos ou mais e o setor está "por turno". Aí cada
+  turno que cabe no horário da loja naquele dia precisa do mínimo sozinho.
+- É daí que vem o problema: o motor cobra o mínimo do setor em TODOS os turnos do dia, sem saber que ele só usa alguns.
+- A conta aparece em 3 lugares: as faltas (packages/motor/src/visao.ts), a montagem e a busca de combinação
+  (packages/motor/src/montagem.ts). Os três precisam da mesma mudança.
+
+======================================================================
+c) "MONTAR SÓ O TURNO T1" SEM MUDAR O MOTOR
+======================================================================
+- O "manter o que foi mudado à mão" NÃO serve para isso: ele trava só os dias manuais e refaz os outros.
+- Mas o motor já tem a opção "montar só estas pessoas" (opcoes.colaboradores em montarSemana). Ele conta a loja
+  inteira nos mínimos e só mexe na linha das pessoas indicadas.
+- Prova com um script descartável, fora do projeto, no motor atual, com gente fictícia e 24 lojas de 3 turnos (com
+  dias manuais e ausências): refazer o T1 mudou 0 de 2.821 células das pessoas do T2 e do T3.
+- CUIDADO ENCONTRADO, com o mínimo "por dia": se cada turno é montado sozinho, quem monta primeiro fica com os
+  domingos. Média de domingos trabalhados por pessoa em 8 semanas (8 lojas fictícias):
+                                          T1    T2    T3    faltas somadas
+    loja inteira, como hoje              3,7   3,2   2,7     3
+    só as pessoas do turno               5,7   2,9   0,9    13
+    turno + quem ainda não tem escala    3,7   3,2   2,7     3
+- Por isso proponho a 3ª forma: o motor calcula o turno pedido junto com quem ainda não tem linha na semana, e a tela
+  grava SÓ as linhas do turno. Quem já tem escala fica exatamente como está. O resultado foi igual ao de montar a
+  loja inteira, sem mudar o motor.
+- Com o mínimo "por turno", as três formas deram praticamente o mesmo.
+
+======================================================================
+d) DESENHO DOS DADOS NOVOS
+======================================================================
+1. Setores do turno (etapa A), dentro de cada turno na configuração da loja:
+     turno.setores = lista de ids de setor (opcional; ausente = todos)
+   - A tela nunca grava lista vazia. O motor trata lista vazia ou fora do formato como "todos".
+   - Mudar isso guarda a versão anterior da loja, como já acontece ao mudar horário. Semana publicada não muda.
+   - Tirar um setor da loja tira o id dele dos turnos. Setor por turno que ficar sem nenhum turno: aviso ao salvar,
+     porque ele deixaria de acusar falta.
+
+2. Turnos do gerente (etapa C), no acesso da pessoa, só o servidor grava:
+     members/{uid}.turnosPorLoja = { idDaLoja: [ids de turno] }   (opcional; sem a loja = loja inteira, como hoje)
+   - Só vale para o papel gerente. Trocar o papel ou tirar a loja apaga os turnos dela.
+   - Na tela, a escolha é explícita: "Loja inteira" ou "Só estes turnos" (pelo menos um). Assim, desmarcar tudo por
+     engano não abre a loja inteira.
+   - Se o turno dele for tirado da loja, ele fica sem ninguém para mexer, e a tela manda falar com o dono. Nunca
+     volta sozinho para a loja inteira.
+
+3. Lista dos turnos que têm gerente (etapa C), no documento da loja, só o servidor grava:
+     lojas/{loja}.turnosComGerente = [ids de turno]
+   - Necessária porque o supervisor não lê o acesso dos outros. Sem ela, "T3 ainda não" não teria como aparecer.
+   - Loja sem gerente de turno: nenhuma marca, nenhum aviso, tudo como hoje.
+
+4. Turno pronto (etapa C), na semana:
+     semanas/{semana}.turnosProntos = { idDoTurno: { por, porNome, em, versaoDaSemana, linhas: { pessoa: versão } } }
+   - Cada linha da escala já tem um número de versão que sobe a cada mudança. A marca guarda os números do momento em
+     que foi feita e só vale enquanto forem os mesmos. Mudou uma linha do turno, entrou ou saiu alguém do turno, ou a
+     semana foi reaberta: a marca cai na hora, venha a mudança de onde vier (inclusive de quem estava sem internet).
+   - A tela pode dizer "T1 mudou depois de marcado como pronto", e não só "ainda não".
+   - Férias não mudam a linha. Por isso, marcar ou cancelar férias apaga a marca do turno da pessoa, pelo servidor.
+   - porNome vai junto porque o supervisor não lê o nome dos outros acessos. As regras conferem o nome e a hora.
+
+"Pessoa do turno" = quem tem aquele turno de costume no cadastro.
+
+======================================================================
+e) ARQUIVOS DE CADA ETAPA E REGRAS DO BANCO
+======================================================================
+ETAPA A - TURNO SÓ PARA ALGUNS SETORES
+- Motor: packages/motor/src/tipos.ts, montagem.ts, visao.ts e index.ts, com teste novo.
+- Tipos: packages/tipos/src/index.ts.
+- App: telas/loja.ts, loja/importar-config.ts, loja/salvar-config.ts, equipe/modelo-planilha.ts, telas/equipe.ts,
+  equipe/importacao.ts, escala/atualizacao.ts (prévia do "Atualizar") e um arquivo pequeno novo para a regra
+  "turnos deste setor".
+- Regras do banco: NADA muda. Elas conferem só que os turnos são uma lista de até 20, sem olhar cada um. Entra o teste
+  no emulador provando que o campo é aceito.
+- Nesta etapa o supervisor vê o campo e não mexe nele na tela. A trava no banco vem na C.
+- Prova: os 27 cenários dourados iguais, e a simulação do Santana (motor da etapa-7.6.3 x branch, mesmos dados, só
+  leitura) com sha256 idênticos.
+
+ETAPA B - ESCALA POR TURNO
+- App: telas/escala.ts (seletor, grade, faixa, painel do dia e botões), escaleto/escaleto.ts e um arquivo novo com o
+  filtro e o "montar este turno", mais os testes.
+- Motor, regras do banco e servidor: nada muda.
+- O seletor aparece em loja com 2 turnos ou mais, e todos começam em "Todos" (o gerente também, até a etapa C).
+- Quem é de outro turno mas trabalha um dia no T1 aparece no T1 com a marca "de outro turno": sem isso, a tela
+  mostraria falta onde não há. "Refazer este turno" não mexe nessa pessoa.
+- Folguista aparece no turno em que foi escalado e no turno preferido dele.
+- Quem está num turno que a loja não tem aparece só em "Todos", com o aviso que já existe.
+
+ETAPA C - PAPÉIS, TURNO PRONTO E PUBLICAÇÃO
+- Tipos: Membro, Loja e Semana (campos do item d).
+- Servidor: membros.ts (gravar os turnos, auditoria e a lista da loja), comum.ts (uma função só para "é gerente de
+  turno?"), publicar.ts (recusar publicar, reabrir e atualizar horários), ferias.ts e coberturas.ts (só o turno dele).
+- App: telas/empresa-pessoas.ts, escala.ts, equipe.ts, loja.ts (consulta para o supervisor), ferias.ts, coberturas.ts,
+  dados/escala.ts, dados/equipe.ts, dados/funcoes.ts e app/moldura.ts.
+- Regras do banco (firestore.rules):
+    configuração ....... só o dono (hoje: dono e supervisor)
+    linhas ............. gerente de turno: só pessoa do turno dele; em cada dia, turno dele, folga, ausência, ou o
+                         dia igual ao que já estava (o supervisor pode ter posto a pessoa um dia em outro turno)
+    cadastro ........... gerente de turno: a pessoa tem de ser do turno dele antes e depois da mudança
+    CPF e celular ...... gerente de turno grava só os das pessoas do turno dele
+    cadastro ........... supervisor passa a gravar (decisão 1)
+    turnosProntos ...... gerente de turno marca e desmarca só o turno dele; supervisor e dono, qualquer um
+    gerente sem turno designado ... igual a hoje, com teste de cada gravação
+- Todos os casos da sua lista viram teste no emulador. Antes do prod, o teste de forma com os documentos reais (cópia
+  com valores falsos), como no plano do PR 5.
+- Ponto a vigiar: o banco limita quantas contas uma regra faz por gravação. A linha já confere 7 dias, e a regra do
+  turno soma outra conferência por dia. Isso se testa no começo da etapa; se não couber, paro e explico.
+
+O que a sua lista não dizia e eu faria assim, se você não disser outra coisa:
+- Gerente de turno também não reabre semana publicada nem usa "Atualizar para a configuração de hoje": as duas mexem
+  na loja inteira e só quem publica pode fechar de novo.
+- Férias: ele marca e cancela só das pessoas do turno dele. Se isso reabriria uma semana publicada, o sistema recusa
+  e manda pedir ao supervisor ou ao dono.
+- Coberturas: ele pede só para os turnos dele.
+- Importar planilha na Equipe: não, porque a planilha traz a loja inteira.
+- Quem cuida de T1 e T2 pode passar uma pessoa de um para o outro: os dois são dele.
+- Ele continua podendo ler CPF e celular da loja inteira, porque o aviso de CPF repetido precisa disso; a tela mostra
+  só os do turno dele.
+- Baixar e enviar o PDF da loja: continua podendo.
+
+======================================================================
+f) PR 5 (#55) E A ORDEM PROPOSTA
+======================================================================
+- Situação lida no GitHub hoje: ABERTO, branch auditoria-baixos, parado desde 21/12. A main andou 27 commits desde
+  então. Conflito em um arquivo só, de texto: docs/estado-atual.md. Os #19 a #24 seguem abertos e estão dentro dele.
+- Ele mexe nas regras de configuração, cadastro, CPF e semanas, os mesmos trechos da etapa C. Mexe também em
+  membros.ts, no index do motor e na tela da Escala. Traz 1 função nova e um prazo de limpeza (TTL) no prod.
+- Ordem que recomendo: PR 5 > A > B > C.
+    1º porque está pronto e fecha achados da auditoria;
+    2º porque a B muda muito a tela da Escala, e juntar o PR 5 depois ficaria mais difícil;
+    3º porque a C passa a ser escrita uma vez só, em cima das regras definitivas.
+- O custo: precisa de você no prod, com o seu login, para testar o admin com as duas etapas.
+- Se você não puder fazer isso agora: A > B > PR 5 > C. A e B não mexem em regras. O que não dá é a C antes do PR 5.
+- Quando o PR 5 entrar na main, o próximo prod leva ele junto. Não dá para publicar a A sem ele depois disso.
+
+======================================================================
+DECISÕES QUE PRECISO DE VOCÊ
+======================================================================
+1. Supervisor na Equipe (etapa C). Recomendo: passa a cadastrar e editar todo mundo, SEM ver CPF e celular, como hoje.
+   A outra opção é ele ver também esses dois dados.
+2. Ordem do PR 5. Recomendo: antes da etapa A.
+3. Folguista sem turno preferido (etapa C). Recomendo: o gerente de turno pode escalar no turno dele, mas só o dono,
+   o supervisor e o gerente da loja inteira editam o cadastro. Dois gerentes podem disputar a mesma pessoa; a segunda
+   gravação recebe o aviso de conflito que já existe.
+4. Os comportamentos da lista "O que a sua lista não dizia", na etapa C: ok como estão?
+As decisões 1, 3 e 4 só travam a etapa C.
+
+======================================================================
+FORA DO ESCOPO (anotado como pendência)
+======================================================================
+- PDF separado por turno e publicação separada por turno.
+
+NÃO TESTADO
+- As telas e as regras novas não existem ainda. A prova do item c usou lojas fictícias; o Santana não foi lido.
+- O limite de contas das regras do banco com a conferência por turno.
+
+DECISÕES TOMADAS SEM PERGUNTAR
+- Rodar dois scripts descartáveis, fora do repositório, para provar o item c. Nenhum código do projeto mudou.
+- Guardar este plano e o contexto na branch contexto-28-12, sem PR (regra: nada de PR só de documentação).
+
+ARQUIVOS MUDADOS
+- Este resumo e docs/estado-atual.md. Sem prints. Dev e prod: nada publicado.
+
+PRÓXIMO PASSO
+- Parado, esperando o seu ok e as decisões.

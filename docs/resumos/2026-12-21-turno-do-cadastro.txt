@@ -1,0 +1,107 @@
+RESUMO - PR "USAR O TURNO DO CADASTRO" (PROPOSTA 4: a + b + c)
+21/12/2026, de 04:27:51 a 04:51:38 de Brasília, horários lidos do relógio (TZ='<-03>3' date e horas dos commits)
+
+O PEDIDO
+Fazer o PR com a proposta 4 da investigação do Santana (rascunho de 21/12 com todo mundo no T1), a
+partir da main, sem o PR 5:
+- (b) a correção da causa: o motor nunca mais usa o primeiro turno em silêncio. Teste no motor e
+  simulação do Santana (motor da etapa-7.6 x main com este PR, mesmos dados, sha256 idênticos);
+- (a) botão "Usar o turno do cadastro", com prévia, só nos dias que ainda não passaram, sem mexer em
+  folgas, ausências, férias e mudanças à mão; vale também para semana reaberta;
+- (c) avisos ao arquivar turno com gente e no "Atualizar para a configuração de hoje" quando sobrar linha
+  em turno arquivado.
+Dev com prints (computador e celular 412 px) e TXT. Prod só quando o Jezuis pedir. Nada no Santana.
+
+O QUE FOI FEITO, PASSO A PASSO
+Branch santana-turno-do-cadastro, a partir da main 4c20554 (merge do #54), já com o resumo da
+investigação (6765fcf, 04:25:38).
+1. Motor (commit 4665657, 04:29:50):
+   - packages/motor/src/montagem.ts: nova turnoDoCadastro (o turno do cadastro entre os turnos da loja ou
+     da semana, sem plano B). montar deixa de fora quem não tem o turno (a linha dessa pessoa fica como
+     está no Refazer); o turnoDe da montagem e a busca da correção usam turnoDoCadastro (antes:
+     "?? loja.turnos[0]", o primeiro turno da lista, sem aviso);
+   - packages/motor/src/index.ts: semTurnoDoCadastro(entrada) lista quem está num turno que a loja não
+     tem (o folguista não conta), para o aviso da tela; turnoDoCadastro exportada;
+   - packages/motor/testes/turno-do-cadastro.test.ts: 5 testes (lista, montar sem o T1, Refazer mantém a
+     linha, correção não inventa turno, com todos os turnos existentes nada muda).
+   - Prova do defeito: com o "?? loja.turnos[0]" de volta, 4 dos 5 testes falham; restaurado, 5 passam.
+2. Simulação do Santana (escalafacil-prod, SÓ LEITURA, 04:29:19): o motor da tag etapa-7.6 (compilado
+   numa cópia à parte, worktree removida em seguida) e o motor desta branch, nos mesmos dados, na semana
+   de 28/12 (o roteiro de sempre, hoje 20/12): santana-sim-tc-76.json e santana-sim-tc-novo.json com o
+   MESMO sha256 caa45f53aa24e84ce478a9cdf013d8d87cca3bd6df8eb83897d4184e761e598b (o mesmo das
+   simulações da 7.5 e da 7.6; linhas 421a86a1...). O Refazer simulado nas semanas de 21/12 e 28/12
+   (hoje 21/12) deu o mesmo nos dois motores (21/12: T1 32, T2 4, T3 28, T4 24; 45 dias trocam de turno;
+   28/12: 0 trocas de turno).
+3. App (commit 8f7a495, 04:34:21):
+   - apps/web/src/escala/turno-do-cadastro.ts: trocasParaOCadastro (por pessoa: os dias que mudam, de
+     que turno para qual, e a linha depois) e pessoasEmTurnoFora; 5 testes em turno-do-cadastro.test.ts;
+   - apps/web/src/telas/escala.ts: aviso "N pessoas estão num turno diferente do cadastro." com o botão
+     "Usar o turno do cadastro" (rascunho e semana reaberta, quem pode mexer); prévia por pessoa (dias,
+     de → para) e, ao confirmar, grava só essas linhas (versão vista + 1, o mesmo caminho das outras
+     mudanças); aviso "N pessoas estão num turno que a loja não tem mais (nomes): a montagem deixa de fora.
+     Escolha o turno na Equipe" (na reaberta: "que esta semana não tem ... ou atualize para a
+     configuração de hoje"); na janela do "Atualizar para a configuração de hoje", "N pessoas continuam
+     com dias num turno que a loja não tem mais (arquivado) ... Depois, use Usar o turno do cadastro";
+   - apps/web/src/telas/loja.ts: a prévia da importação (turno arquivado com pessoas) e a janela "Tirar
+     o turno" dizem que a montagem deixa essas pessoas de fora e que os rascunhos já montados mudam com
+     "Usar o turno do cadastro" (antes: "a montagem usa o 1º turno da loja para elas");
+   - apps/web/src/escaleto/auditoria-escaleto.test.ts: a lista de quem grava linha na tela ganhou
+     usarTurnoDoCadastro (sempre a partir de um botão, com prévia);
+   - tests/regras/app-edicoes.test.ts: teste novo no emulador "Escala: usar o turno do cadastro (semana
+     reaberta)": publica, reabre, lê a semana pela conexão do app, calcula as trocas com os turnos
+     guardados na semana (o dia mudado à mão fica), grava pela função da tela com as regras de verdade
+     e publica a versão 2 com a linha nova.
+4. Bateria completa (04:34:22 a 04:39:42): motor 229, servidor 199, app 204, scripts 64, regras 144;
+   build do motor, typecheck e lint sem erro.
+5. Dev (escalafacil-dev, autorizado no pedido): branch enviada e "bash scripts/producao/deploy.sh dev"
+   de 04:40:00 a 04:47:43, saída 0, a bateria do deploy verde e o conferir.sh "tudo certo" (site 200,
+   CSP, HSTS, link falso 403, backups agendados); 34 funções ACTIVE (as mesmas de antes; nenhuma nova).
+6. Teste no app, Loja Ensaio B (conta de ensaio, dono), Playwright com o Chrome, computador 1400x900 e
+   celular 412x915 com toque, 0 erros de página. Começou às 04:47:57.
+   - Antes (só leitura, firebase-admin): o rascunho de 21/12 tinha 2 linhas num turno diferente do
+     cadastro (o caso de verdade: as 2 na "Manhã" arquivada).
+   - Escala 21/12: o aviso "2 pessoas estão num turno diferente do cadastro." com o botão; a prévia:
+     "Ensaio B1: Seg e Qui, de Manhã para Abertura" e "Ensaio B2: Qua, Qui e Sáb, de Manhã para
+     Fechamento" (fechada com "Manter como está" no 1º passe, no computador e no celular).
+   - Confirmado às 04:49:31 (computador): "Pronto: 2 pessoas no turno do cadastro. Confira o Escaleto
+     antes de publicar."; o aviso some; os 2 dias mudados à mão (B2 na terça e B1 no sábado) ficaram na
+     Manhã, como deve ser; folga e ausência iguais. Lido depois: 0 linhas diferentes do cadastro. No
+     celular, depois, sem aviso nem botão.
+   - Loja: a janela "Tirar o turno Fechamento?" com 3 pessoas mostra o texto novo (cancelada, nada tirado).
+   - Prints (fora do repositório) em C:\Users\jezui\Documents\prints-turno-do-cadastro-dev\:
+     computador-21-12-aviso.png, computador-21-12-previa.png, computador-21-12-depois.png,
+     computador-loja-tirar-turno.png, celular-21-12-previa.png, celular-21-12-depois.png.
+     O print do celular com o aviso antes de confirmar foi sobrescrito pelo de depois (renomeado para
+     celular-21-12-depois.png); o aviso aparece por trás da prévia em celular-21-12-previa.png.
+
+ARQUIVOS MUDADOS
+packages/motor/src/montagem.ts, packages/motor/src/index.ts, packages/motor/testes/turno-do-cadastro.test.ts,
+apps/web/src/escala/turno-do-cadastro.ts (+ .test.ts), apps/web/src/telas/escala.ts, apps/web/src/telas/loja.ts,
+apps/web/src/escaleto/auditoria-escaleto.test.ts, tests/regras/app-edicoes.test.ts, .claude/rules/lei-e-motor.md,
+.claude/rules/app-web.md, docs/estado-atual.md, este resumo e o da investigação.
+Regras do banco: não mudaram. Funções do servidor: não mudaram (34).
+
+NÃO TESTADO
+- No dev, sem tela: o aviso "N pessoas estão num turno que a loja não tem mais" (ninguém ativo do ensaio
+  está em turno arquivado; o formulário da Equipe só oferece turnos que existem) e o aviso na janela do
+  "Atualizar para a configuração de hoje" (nenhuma semana reaberta do ensaio tem linha em turno
+  arquivado). Os dois têm a conta testada (motor: semTurnoDoCadastro; app: pessoasEmTurnoFora).
+- No dev, "Usar o turno do cadastro" numa semana reaberta: só no emulador (teste novo), não no app.
+- A prévia da importação da configuração com turno arquivado e pessoas (texto mudado; não aberta no dev).
+- Nada no prod; nada no Santana. O CI do PR roda no GitHub.
+
+DECISÕES TOMADAS SEM PERGUNTAR
+- Quem está num turno que a loja não tem fica FORA da montagem (linha intacta no Refazer, sem linha na
+  semana nova) e a tela avisa com os nomes; não escolhi um turno por ela.
+- O botão aparece só para quem pode mexer na semana (dono, supervisor, gerente) e só em semana editável.
+- Na semana reaberta, o turno de destino tem de estar entre os turnos guardados nela; se o cadastro
+  aponta para um turno criado depois, a pessoa não entra na troca (aparece no aviso de "turno que esta
+  semana não tem", que sugere atualizar para a configuração de hoje).
+- O "Atualizar para a configuração de hoje" continua sem trocar o turno de ninguém (só avisa).
+- A prévia mostra até 12 pessoas e "e mais N pessoas".
+
+PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: revisar e juntar o PR; prod só com o pedido (backup manual novo antes, tag nova).
+- Santana: nada foi mexido. Depois do prod, o rascunho de 21/12 mostra o aviso e o botão (os dias que já
+  passaram ficam no T1).
+- PR 5 continua aberto até quinta (plano no estado da branch auditoria-baixos).

@@ -9,11 +9,14 @@ import { lerPacotes, lojaGravavel, observarConfig, observarLoja, salvarConfig, t
 import { codigoAoMudarNome, conferirCodigos, normalizarCodigo } from '../loja/codigo-turno.js';
 import { conferirHoraDaPausa, mudarHoraDaPausa, voltaDaPausa } from '../loja/hora-da-pausa.js';
 import { aplicarAosDiasAbertos, horarioSugerido } from '../loja/horario-loja.js';
-import { lerAbaLoja, lerXlsxLoja, MAX_TURNOS, planejarConfig, textoDosMinimos, type PlanoDaConfig } from '../loja/importar-config.js';
+import { lerAbaLoja, lerXlsxLoja, MAX_TURNOS, planejarConfig, textoDosMinimos, textoDoTurno, type PlanoDaConfig } from '../loja/importar-config.js';
 import {
   arrumarDatasEspeciais, conferirMinimosDoDia, datasDaConfig, MAX_DATAS_ESPECIAIS, mudarMinimoDaData, mudarMinimoDoDia, novaDataEspecial, resumoDosDias, ROTULOS_DOS_DIAS, SIGLAS, tirarSetorDasDatas,
 } from '../loja/minimos-do-dia.js';
 import { configParaSalvar } from '../loja/salvar-config.js';
+import {
+  arrumarSetoresDosTurnos, avisoDeSetoresSemTurno, conferirSetoresDosTurnos, marcarSetorNoTurno, pessoasForaDosTurnosDoSetor, turnosSoDoSetor,
+} from '../loja/setores-do-turno.js';
 import { lerCsv } from '../equipe/importacao.js';
 import { avisar, confirmar } from '../ui/avisos.js';
 import { ICONE, carregando, diaMes, esc, falhou, se } from '../ui/html.js';
@@ -51,8 +54,12 @@ export function telaLoja(lojaId: string): Tela {
     imp: null as ImportacaoDaConfig | null,
     /** Setores com o "Mínimo por dia da semana" aberto (os que já têm algum dia preenchido abrem sozinhos). */
     diasAbertos: new Set<string>(),
+    /** Turnos em "Escolher" ainda com todos os setores marcados (com algum desmarcado, abrem sozinhos). */
+    escolhendo: new Set<string>(),
   };
   const pode = () => ['dono', 'supervisor'].includes(estado.membro?.papel ?? '') && lojaGravavel(s.loja);
+  /** Os setores de cada turno são escolha do dono; o supervisor só vê. */
+  const podeSetores = () => pode() && estado.membro?.papel === 'dono';
   const sujo = () => !!s.rascunho && JSON.stringify(s.rascunho) !== JSON.stringify(s.salva);
   const pacoteDeHoje = () => (s.pacotes.length ? escolherPacote(s.pacotes, segundaDaSemana(estado.hoje), { antecipar: !!s.rascunho?.anteciparFase40h }) : null);
 
@@ -73,16 +80,27 @@ export function telaLoja(lojaId: string): Tela {
       if (!x.nome.trim()) p.push(`Setor ${i + 1}: preencha o nome.`);
       if (!Number.isInteger(x.minimo) || x.minimo < 0 || x.minimo > 50) p.push(`Setor ${x.nome || i + 1}: mínimo entre 0 e 50 pessoas.`);
     });
+    p.push(...conferirSetoresDosTurnos(c));
     p.push(...conferirMinimosDoDia(c));
     return p;
   }
 
-  async function salvar(): Promise<void> {
+  function salvar(): void | Promise<void> {
+    const c = s.rascunho;
+    if (!c || !s.salva || !pode()) return;
+    arrumarSetoresDosTurnos(c);
+    s.problemas = validar(c);
+    if (s.problemas.length) { redesenhar(); return; }
+    // Setor que acabou de ficar sem nenhum turno: pergunta antes (o que já estava assim não pergunta de novo).
+    const semTurno = avisoDeSetoresSemTurno(c);
+    if (!semTurno || semTurno === avisoDeSetoresSemTurno(s.salva)) return gravar();
+    confirmar({ titulo: 'Salvar com setor sem turno?', texto: semTurno, cancelar: 'Voltar e escolher', acoes: [{ rotulo: 'Salvar assim', executar: () => gravar() }] });
+  }
+
+  async function gravar(): Promise<void> {
     const c = s.rascunho;
     const antes = s.salva;
     if (!c || !antes || !pode()) return;
-    s.problemas = validar(c);
-    if (s.problemas.length) { redesenhar(); return; }
     // Histórico de horários e turnos arquivados: ver loja/salvar-config.ts.
     arrumarDatasEspeciais(c);
     const nova = configParaSalvar(antes, c, estado.hoje);
@@ -91,6 +109,7 @@ export function telaLoja(lojaId: string): Tela {
       await salvarConfig(org, lojaId, nova);
       // O que foi salvo vira a base da tela (inclui o histórico de turnos): sem isto ela diria que falta salvar.
       s.salva = nova; s.rascunho = copiar(nova);
+      s.escolhendo.clear();
       s.mudouFora = false;
       avisar('Configuração salva. Vale para rascunhos e próximas semanas. As que já foram publicadas ficam com os horários delas.');
     } catch (e) { avisar(mensagemDeErro(e)); }
@@ -110,7 +129,7 @@ export function telaLoja(lojaId: string): Tela {
       const buf = await arquivo.arrayBuffer();
       const tabela = /\.(xlsx|xls|ods)$/i.test(arquivo.name) ? await lerXlsxLoja(buf) : lerCsv(decodificar(buf));
       const lida = lerAbaLoja(tabela);
-      const r = lida.erros.length ? { plano: null, erros: lida.erros } : planejarConfig(atual, lida.lida, { pacote, equipe: s.equipe, novoId });
+      const r = lida.erros.length ? { plano: null, erros: lida.erros } : planejarConfig(atual, lida.lida, { pacote, equipe: s.equipe, novoId, podeMudarSetores: podeSetores() });
       s.imp = { etapa: r.plano ? 'previa' : 'escolher', arquivo: arquivo.name, erros: r.erros, plano: r.plano };
     } catch (e) {
       s.imp = { etapa: 'escolher', arquivo: '', erros: [e instanceof Error && !('code' in e) ? e.message : 'Não deu para ler o arquivo. Salve como XLSX ou CSV e tente de novo.'], plano: null };
@@ -157,11 +176,11 @@ export function telaLoja(lojaId: string): Tela {
     const pessoas = (n: number) => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`;
     const horario = p.dias.length ? lista(p.dias.map(d => `<b>${esc(NOMES_DIAS_COMPLETOS[d.dia] ?? '')}:</b> ${esc(d.antes)} → ${esc(d.depois)}`)) : '<p class="muted">Sem mudança (ou a planilha não traz o horário).</p>';
     const turnos = p.turnos ? lista(p.turnos.map(t => {
-      const n = `${esc(t.turno.nome)} (${esc(t.turno.codigo || '—')}) ${esc(t.turno.inicio)}–${esc(t.turno.fim)}, pausa ${t.turno.pausaMin} min`;
+      const n = esc(textoDoTurno(t, p.nova.setores));
       if (t.tipo === 'novo') return `<span class="tag ok">Novo</span> ${n}`;
       if (t.tipo === 'igual') return `<span class="tag neutro">Igual</span> ${n}`;
-      if (t.tipo === 'arquivado') return `<span class="tag warn">Arquivado</span> ${n}${t.pessoas ? ` — ${pessoas(t.pessoas)} com este turno de costume: até você mudar na Equipe (ou importar a equipe), a montagem usa o 1º turno da loja para elas` : ''}`;
-      return `<span class="tag">${t.tipo === 'volta' ? 'Volta dos arquivados' : 'Alterado'}</span> ${n}${t.mudancas.length ? `: ${esc(t.mudancas.join('; '))}` : ''}`;
+      if (t.tipo === 'arquivado') return `<span class="tag warn">Arquivado</span> ${n}${t.pessoas ? ` — ${pessoas(t.pessoas)} com este turno de costume: até você mudar na Equipe (ou importar a equipe), a montagem deixa essas pessoas de fora; nos rascunhos já montados, elas continuam com este turno até você usar "Usar o turno do cadastro" na Escala` : ''}`;
+      return `<span class="tag">${t.tipo === 'volta' ? 'Volta dos arquivados' : 'Alterado'}</span> ${n}`;
     })) : '<p class="muted">A planilha não traz turnos: ficam como estão.</p>';
     const setores = p.setores ? lista(p.setores.map(x => {
       const dias = resumoDosDias(x.setor);
@@ -229,8 +248,23 @@ export function telaLoja(lojaId: string): Tela {
       </div>`).join(''));
   }
 
+  /** "Setores deste turno: Todos ou escolher". Só aparece quando há o que escolher (2 turnos e 2 setores). */
+  function setoresDesteTurno(c: ConfigLoja, t: Turno, i: number): string {
+    if (!t.setores && (c.turnos.length < 2 || c.setores.length < 2)) return '';
+    const trava = se(!podeSetores(), 'disabled');
+    const escolher = !!t.setores || s.escolhendo.has(t.id);
+    const fora = pessoasForaDosTurnosDoSetor(s.equipe.filter(p => p.turnoPadrao === t.id), c);
+    return `<div class="ln setores-turno">
+        <label class="field"><span>Setores deste turno</span><select id="ts${i}" class="in" data-mudar="setores-modo" data-i="${i}" ${trava}>
+          <option value="todos" ${se(!escolher, 'selected')}>Todos</option><option value="escolher" ${se(escolher, 'selected')}>Escolher</option></select></label>
+        ${escolher ? `<div class="setores-escolha" role="group" aria-label="Setores do turno ${esc(t.nome)}">${c.setores.map(x => `<label class="check"><input type="checkbox" id="ts${i}-${esc(x.id)}" data-mudar="setor-do-turno" data-i="${i}" data-setor="${esc(x.id)}" ${se(!t.setores || t.setores.includes(x.id), 'checked')} ${trava}/><span>${esc(x.nome || 'Setor sem nome')}</span></label>`).join('')}</div>` : ''}
+      </div>
+      ${fora.length ? `<div class="alert" role="status">${fora.length === 1 ? 'Uma pessoa tem este turno de costume, mas é de um setor que ele não atende' : `${fora.length} pessoas têm este turno de costume, mas são de um setor que ele não atende`}: ${esc(fora.map(p => `${p.nome} (${c.setores.find(x => x.id === p.setor)?.nome ?? ''})`).join(', '))}. Nada muda sozinho: até você trocar o turno na Equipe, a escala continua com ${fora.length === 1 ? 'ela' : 'elas'} neste turno.</div>` : ''}`;
+  }
+
   function turnos(c: ConfigLoja): string {
     const pacote = pacoteDeHoje();
+    const semTurno = avisoDeSetoresSemTurno(c);
     return secao('sTurnos', 'Turnos', `<span>Horários de trabalho. A pausa é descontada das horas. O código (até 3 letras ou números) aparece na escala e serve para a planilha.</span>
       <span>Mudanças valem para os rascunhos e as próximas semanas. Semanas já publicadas ficam com os horários delas.</span>
       ${pacote ? `<span>Limite de hoje: ${formatarHoras(pacote.limiteDiarioMin)} por dia e ${formatarHoras(pacote.limiteSemanalMin)} por semana.</span>` : ''}`, `
@@ -253,10 +287,12 @@ export function telaLoja(lojaId: string): Tela {
             <label class="field"><span>Saída para a pausa (opcional)</span><input id="tps${i}" class="in" type="time" value="${esc(t.pausaInicio ?? '')}" data-mudar="turno" data-i="${i}" data-campo="pausaSaida" ${ro()}/></label>
             <label class="field"><span>Volta da pausa</span><input id="tpv${i}" class="in" type="time" value="${esc(voltaDaPausa(t))}" data-mudar="turno" data-i="${i}" data-campo="pausaVolta" ${t.pausaInicio ? ro() : 'disabled'}/></label>
           </div>
+          ${setoresDesteTurno(c, t, i)}
           ${alertas.length ? `<div class="alert">${alertas.map(a => esc(a.mensagem)).join('<br>')}
             ${pode() ? `<button type="button" class="btn" data-acao="ajustar-turno" data-i="${i}">Ajustar ao limite da lei</button>` : ''}</div>` : ''}
         </div>`;
       }).join('')}</div>
+      ${semTurno ? `<div class="alert" role="status">${esc(semTurno)} Marque o setor em algum turno.</div>` : ''}
       ${pode() && c.turnos.length < 20 ? '<button type="button" class="btn" style="align-self:flex-start" data-acao="mais-turno">Adicionar turno</button>' : ''}`);
   }
 
@@ -417,6 +453,19 @@ export function telaLoja(lojaId: string): Tela {
         } else if (el.dataset.campo === 'codigo') t.codigo = normalizarCodigo(v);
         else t[el.dataset.campo as 'inicio' | 'fim'] = v;
       }),
+      'setores-modo': el => {
+        const t = s.rascunho?.turnos[Number(el.dataset.i)];
+        if (!t || !podeSetores()) return;
+        if ((el as HTMLSelectElement).value === 'escolher') { s.escolhendo.add(t.id); redesenhar(); return; }
+        s.escolhendo.delete(t.id);
+        mexer(() => { delete t.setores; });
+      },
+      'setor-do-turno': el => mexer(c => {
+        const t = c.turnos[Number(el.dataset.i)];
+        if (!t || !podeSetores()) return;
+        s.escolhendo.add(t.id);
+        marcarSetorNoTurno(c, t, el.dataset.setor ?? '', (el as HTMLInputElement).checked);
+      }),
       'mais-turno': () => mexer(c => { c.turnos.push({ id: novoId('t'), nome: '', codigo: '', inicio: '', fim: '', pausaMin: 60 } satisfies Turno); }),
       'tirar-turno': el => {
         const c = s.rascunho;
@@ -425,7 +474,7 @@ export function telaLoja(lojaId: string): Tela {
         const usam = s.equipe.filter(p => p.ativo && p.turnoPadrao === t.id).length;
         confirmar({
           titulo: `Tirar o turno ${t.nome || 'sem nome'}?`,
-          texto: `As escalas que já usaram este turno continuam iguais.${usam ? ` ${usam} ${usam === 1 ? 'pessoa tem' : 'pessoas têm'} este turno como costume: escolha outro na Equipe.` : ''}`,
+          texto: `As escalas que já usaram este turno continuam iguais.${usam ? ` ${usam} ${usam === 1 ? 'pessoa tem' : 'pessoas têm'} este turno como costume: escolha outro na Equipe. Até lá, a montagem deixa ${usam === 1 ? 'essa pessoa' : 'essas pessoas'} de fora; nos rascunhos já montados, depois de mudar na Equipe, use "Usar o turno do cadastro" na Escala.` : ''}`,
           acoes: [{ rotulo: 'Tirar', executar: () => mexer(x => { x.turnos = x.turnos.filter(y => y.id !== t.id); }) }],
         });
       },
@@ -474,7 +523,9 @@ export function telaLoja(lojaId: string): Tela {
         if (!x) return;
         const gente = s.equipe.filter(p => p.ativo && p.setor === x.id).length;
         if (gente) { avisar(`${gente} ${gente === 1 ? 'pessoa está' : 'pessoas estão'} em ${x.nome}. Mude o setor delas na Equipe antes de tirar.`); return; }
-        mexer(c => { c.setores = c.setores.filter(y => y.id !== x.id); tirarSetorDasDatas(c, x.id); });
+        const soDele = turnosSoDoSetor(s.rascunho ?? { turnos: [], setores: [] }, x.id);
+        if (soDele.length) { avisar(`${x.nome} é o único setor do turno ${soDele.map(t => t.nome).join(', ')}. Escolha outro setor para esse turno antes de tirar.`); return; }
+        mexer(c => { c.setores = c.setores.filter(y => y.id !== x.id); tirarSetorDasDatas(c, x.id); arrumarSetoresDosTurnos(c); });
       },
       'feriado-regra': el => mexer(c => { const f = c.feriados.find(x => x.id === el.dataset.id); if (f) f.regra = (el as HTMLSelectElement).value as RegraFeriado; }),
       'tirar-feriado': el => mexer(c => { c.feriados = c.feriados.filter(x => x.id !== el.dataset.id); }),
@@ -490,7 +541,7 @@ export function telaLoja(lojaId: string): Tela {
         redesenhar();
       },
       antecipar: el => mexer(c => { c.anteciparFase40h = (el as HTMLInputElement).checked; }),
-      desfazer: () => { s.rascunho = s.salva ? copiar(s.salva) : null; s.problemas = []; s.mudouFora = false; s.mesmo = null; redesenhar(); },
+      desfazer: () => { s.rascunho = s.salva ? copiar(s.salva) : null; s.problemas = []; s.mudouFora = false; s.mesmo = null; s.escolhendo.clear(); redesenhar(); },
       salvar: () => salvar(),
       'importar-config': () => {
         if (!pode()) return;

@@ -1,0 +1,84 @@
+ESCALAFÁCIL - NOME DO TURNO NUMA LINHA SÓ, DISTÂNCIA ENTRE O ANTES E O DEPOIS E A FOLGA DAS MULHERES
+28/12/2026, das 15:51 às 16:04 (horário de Brasília, lido do relógio)
+
+1. PEDIDOS DO JEZUIS
+- "faça com que o nome do turno encaixe perfeitamente dentro da area dele, sem pular linha..." (com print da
+  Escala no prod: "09h36–20h" e "07h00–17h24" quebravam em duas linhas).
+- No meio do trabalho: "aproveite e atualize o motor com as novas regras de folga das mulheres".
+
+- Depois, com print da janela "Mudar a semana" no prod: "após atualizar a regra da folga das mulheres, ajuste
+  esse card adicionando apenas uma distancia entre o ANTES E DEPOIS".
+
+2. CAUSA DA QUEBRA
+A letra do quadro era fixa em 14px e o texto podia quebrar. Com o painel do Escaleto ao lado, sobram cerca de
+70px por dia numa tela de 1366px, menos do que "09h36–20h" pede.
+
+3. O QUE FOI FEITO (branch nome-do-turno-numa-linha)
+- apps/web/src/escala/nome-na-celula.ts (novo): calcula a largura do nome pela largura de cada letra da fonte
+  (Plus Jakarta Sans 600, medida no Chrome).
+- apps/web/src/telas/escala.ts: nomeDoTurno desenha o nome no dia da pessoa, no "Falta N" por turno e em quem
+  vem de outra loja. O maior nome da semana dá o mesmo tamanho de letra a todos. O nome e o horário inteiros
+  ficam no título (passar o mouse) e no texto do leitor de tela.
+- apps/web/src/estilo.css: o nome nunca quebra; a letra vai de 14px até 10px conforme a largura do quadro; com
+  nomes longos, os dias ganham espaço (menos margem, coluna das pessoas um pouco menor).
+- Junto, na mesma área: o nome do feriado no quadro "Escalado" passava da borda; agora quebra com hífen dentro
+  do quadro.
+- Janela de mudança (apps/web/src/telas/escala.ts, antesEDepois): 18px a mais acima do "Depois". A distância
+  entre os quadros do Antes e o título Depois foi de 6 para 24px, medida em 1366 e 412px; nada mais mudou no
+  card. A mesma função serve às outras janelas com antes e depois (corrigir, conflito), que mudam junto.
+- Contexto: .claude/rules/app-web.md e docs/estado-atual.md.
+
+4. MEDIÇÃO (app local com o emulador e a semente do piloto, 84 quadros por medida)
+Nomes do Santana (09h36–20h, 08h36–19h, 08h00–18h24, 07h00–17h24) e nomes comuns (Fechamento, Intermediário,
+Atendimento, Abertura), em 768, 1024, 1200, 1280, 1340, 1366 e 1920px:
+- 0 nomes em duas linhas, 0 cortados, 0 fora do quadro, 0 erros de página.
+- Letra com os nomes do Santana: 10,4px (768), 13,2 (1024), 10,0 (1200), 11,0 (1280), 12,0 (1340),
+  12,4 (1366), 13,5 (1920).
+- Tablet em pé (768px): a grade rola 62px para o lado (nomes do Santana) ou 40px (nomes comuns).
+- Nomes curtos (T1 a T4): 14px, como antes (medidos antes dos últimos ajustes, que só valem para nomes longos
+  e para o quadro de falta).
+- Nome muito comprido ("Turno da madrugada de domingo"): uma linha, com reticências; os outros não encolhem.
+- Celular (412px): o nome já era título da lista, não muda.
+
+5. TESTES
+- Motor 229, servidor 199, app 210 (6 novos), scripts 64, regras 144. Compilação do motor, tipos e lint: sem erro.
+- Depois do ajuste do Antes e Depois (uma margem), repeti tipos, lint e app (210); motor, servidor, scripts e
+  regras não usam esse arquivo.
+- Na 1ª rodada, servidor, scripts e regras falharam porque o emulador que eu tinha aberto para medir ainda
+  ocupava a porta 8080; encerrado só esse processo, rodaram de novo.
+- Prova do teste: sem o "não quebrar linha" no CSS, 1 dos 6 testes novos falha; com ele, os 6 passam.
+
+6. FOLGA DAS MULHERES: NADA MUDADO NO MOTOR
+- Hoje: mulher trabalha no máximo 1 domingo seguido (folga em domingos alternados, CLT art. 386); homem no
+  comércio, 2; sem sexo informado, vale a regra da mulher. O valor fica no pacote de Regras
+  (scripts/sementes/regras.ts, domingosSeguidos), então mudar o número é simples.
+- Pesquisa (3 buscas e 3 páginas lidas, sites de advogados e entidades, quase tudo de novembro de 2026): não
+  apareceu lei nova de folga para mulheres. Duas páginas dizem que o art. 386 continua valendo depois da
+  EC 141/2026 (Abrasel e Lucas Tubino); uma (Sincovaga) defende que a regra do comércio, 1 domingo a cada 3,
+  poderia prevalecer. O STF decidiu casos concretos sobre negociar isso em convenção coletiva (Rcl 95.060/SP,
+  08/10/2026), sem efeito geral.
+- Não foi conferido em fonte oficial (Planalto, STF) nem depois de novembro.
+- Falta o Jezuis mandar a fonte: lei, convenção coletiva de Gravatá ou orientação do advogado.
+
+7. PRINTS
+C:\Users\jezui\Documents\prints-nome-do-turno-local (12 prints: nomes do Santana e comuns em 412, 768, 1200,
+1366 e 1920px; antes-depois em 1366 e 412px; pessoas fictícias da semente).
+
+8. NÃO TESTADO
+- Safari de verdade (o print do pedido é do Safari): a medição foi no Chrome. O CSS usado (container queries)
+  existe no Safari desde a versão 16.
+- Dev e prod: nada publicado. O Santana não foi lido nem alterado.
+
+9. DECISÕES TOMADAS SEM PERGUNTAR
+- O ajuste do Antes e Depois foi feito sem esperar a regra das mulheres, que depende da fonte.
+- Letra mínima de 10px; abaixo disso, reticências.
+- Mesmo tamanho para todos os turnos da semana, em vez de cada nome com o seu.
+- Rolar um pouco a grade no tablet em pé, em vez de letra menor que 10px.
+- A branch leva junto os resumos que só estavam na branch prod-etapa-7.6.1 (só documentação).
+
+10. PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: juntar o PR e dizer se publico (dev e/ou prod); mandar a fonte da regra das mulheres.
+- Visto no print do prod, não investigado: a semana de 28/12 aparece com 3 folgas para muita gente (33h36), com
+  a sexta 01/01 toda de folga e o feriado como "normal". Talvez o rascunho seja de antes de uma mudança na
+  configuração; "Refazer escala" pode resolver, e só o Jezuis mexe.
+- Continua anotado: a janela de Publicar listar quem ficou sem linha por estar num turno que não existe.

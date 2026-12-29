@@ -1,0 +1,50 @@
+ESCALAFÁCIL - PLANILHA DA EQUIPE: SETOR EM BRANCO DE QUEM JÁ ESTÁ CADASTRADO
+Data: 28/12/2026 (horários lidos do relógio, em Brasília)
+Branch: turno-setores    PR: #60 (aberto, não juntado)
+
+1. PEDIDO
+Antes de juntar o #60: Setor em branco, ou planilha sem a coluna Setor, também fica como está para quem JÁ ESTÁ
+CADASTRADO, e a prévia mostra, junto com o turno e o tipo. Pessoa NOVA continua precisando do setor.
+
+2. O QUE MUDOU
+- Já cadastrada (fixa ou folguista): Setor, Turno e Tipo em branco ficam como estão.
+- Prévia: "setor: fica como está (Açougue); turno: fica como está (Abertura); tipo: fica como está (fixa)", e o setor
+  entra na frase do total ("setor de 3 pessoas, turno de 3 pessoas e tipo de 3 pessoas").
+- Setor que fica + turno escrito que não atende esse setor: grava, com o aviso que já existia.
+- Nova: sem setor é recusada ("Falta o setor"), em loja com mais de um setor. Em loja com um setor só, usa esse. O turno
+  em branco segue a regra de antes.
+- Explicação da coluna Setor na aba "Como preencher" e o modelo em docs/piloto, gerado de novo.
+
+3. TESTES
+- Os pedidos: fixo com Setor, Turno e Tipo em branco atualiza só o celular; planilha só com Nome, Função e Celular
+  atualiza fixos e folguistas e recusa só os novos (sem setor, ou de setor com mais de um turno).
+- Mais 2: turno escrito que não atende o setor que fica (grava com aviso) e setor que a loja não tem mais.
+- Prova: escritos antes da mudança, rodaram contra o comportamento de então: 5 falharam (os 4 novos e o do folguista, que
+  agora espera ver o setor na prévia). Com a mudança, passam todos.
+- Bateria completa (dentro da publicação): motor 270, servidor 199, app 256, scripts 64, regras 146. CI: passou (3be1aba).
+- App local, gravando de verdade no emulador, planilha só com Nome, Função e Celular: 4 cadastrados mudaram só o celular
+  (um folguista e um homônimo respondido na prévia) e 1 pessoa nova foi recusada com o número da linha. Computador e
+  celular 412 px, 0 erros de página, sem rolagem para o lado.
+- Como na vez anterior, tirei antes os 22 CPFs inválidos da semente local, só no emulador.
+- Prints: C:\Users\jezui\Documents\prints-etapa-a-setores-local (11-so-celular).
+
+4. DEV
+Branch turno-setores (commit 3be1aba) publicada no escalafacil-dev, de 21:17 a 21:25: "tudo certo", 34 funções ACTIVE.
+O texto novo está nos arquivos do site publicado.
+
+5. COMMITS
+8524acf código, testes e modelo    3be1aba contexto
+
+6. ARQUIVOS MUDADOS
+apps/web/src/equipe: importacao.ts e o teste, modelo-planilha.ts    apps/web/src/telas/equipe.ts
+docs/piloto/modelo-importacao.xlsx    .claude/rules/app-web.md    docs/estado-atual.md e este resumo
+
+7. NÃO TESTADO
+- Por dentro do dev, celular de verdade e Safari.
+
+8. DECISÕES TOMADAS SEM PERGUNTAR
+- Setor que a loja não tem mais: fica como está, e a prévia diz "um setor que a loja não tem mais".
+- Pessoa fixa já cadastrada, mas sem nenhum setor no cadastro: segue a regra de pessoa nova (não há setor para manter).
+
+9. PRÓXIMO PASSO
+O Jezuis junta o #60. Depois, começa a etapa B (escala por turno). Nada publicado no prod, nada mexido no Santana.

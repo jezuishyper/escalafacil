@@ -1,0 +1,39 @@
+RESUMO - ETAPA 7.6.1 NO PROD: PARADO À ESPERA DO MERGE DO #56, E A LEITURA DO CÓDIGO
+21/12/2026, de 04:53:39 a 04:54:21 de Brasília, horários lidos do relógio
+
+O PEDIDO
+"PR aprovado e juntado. Publique no prod agora": backup manual novo, sha256 do Santana antes, tag
+etapa-7.6.1, deploy, conferir.sh (34 funções), sha256 depois, resumo com o comando de volta para a
+etapa-7.6. E confirmar, só lendo o código: (1) se "Usar o turno do cadastro" troca também o dia de hoje;
+(2) se a janela de Publicar lista a pessoa ativa sem linha por estar num turno que a loja não tem.
+
+O QUE FOI FEITO
+- git fetch e gh pr view 56 às 04:53:39 e 04:53:59: o PR #56 está OPEN (não juntado), com o CI
+  "Tipos, lint e testes" em andamento; a main no GitHub continua em 4c20554 (merge do #54).
+- Por isso NADA foi feito no prod: sem backup, sem tag, sem deploy, sem leitura do Santana. A tag
+  etapa-7.6.1 só pode apontar para o merge do #56 na main.
+- Leitura do código (só leitura, nada mudado):
+  (1) HOJE ENTRA. O botão usa "passou = somarDias(segunda, d) < estado.hoje" (apps/web/src/telas/escala.ts,
+      trocasDoCadastro), e estado.hoje é a data de São Paulo no aparelho (hojeEmSaoPaulo, app/nucleo.ts).
+      Na segunda 21/12, '2026-12-21' < '2026-12-21' é falso: a segunda é trocada. A partir da terça 22/12,
+      a segunda fica como está. É a mesma regra do Refazer no motor (dia que já passou = data < hoje).
+  (2) NÃO LISTA. A janela de Publicar mostra só os itens "alerta" do Escaleto (problemas da lei, faltas
+      de gente). O motor pula quem não tem linha (validarSemana: "if (!linha) continue"), e o aviso
+      "N pessoas estão num turno que a loja não tem mais" fica só na faixa de cima da Escala, não na
+      lista da janela. A pessoa só aparece de forma indireta, se o setor dela ficar abaixo do mínimo
+      (falta). Anotado para o próximo PR, sem mudar nada agora.
+
+ARQUIVOS MUDADOS
+- Só este resumo (branch prod-etapa-7.6.1, a partir da main 4c20554; sem PR).
+
+NÃO TESTADO
+- Nada rodado no prod. As respostas (1) e (2) vêm da leitura do código, sem teste novo.
+
+DECISÕES SEM PERGUNTAR
+- Não publiquei porque o #56 não está juntado no GitHub (regra: tag e prod só sobre a main).
+
+PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: juntar o #56 (depois do CI). Em seguida, sigo o pedido: backup, sha256 antes, tag
+  etapa-7.6.1 no merge, deploy, conferir.sh (34), sha256 depois, resumo com a volta para a 7.6.
+- Próximo PR: a janela de Publicar lista, como ponto de atenção, quem está ativo e ficou sem linha por
+  estar num turno que a loja (ou a semana) não tem.

@@ -5,6 +5,7 @@
 import { cpfValido, MENSAGEM_CPF_INVALIDO, normalizarCpf } from '@escalafacil/motor';
 import type { Colaborador, ConfigLoja, Sexo, TipoColaborador, Turno } from '@escalafacil/tipos';
 import { semVazios } from '../dados/campos.js';
+import { turnosDoSetor } from '../loja/setores-do-turno.js';
 
 export type Existente = { id: string; dados: Colaborador; cpf?: string; telefone?: string };
 export type LinhaLida = {
@@ -12,6 +13,7 @@ export type LinhaLida = {
   linha: number;
   nome: string;
   funcao: string;
+  /** Setor e turno: '' = coluna vazia. O que ela quer dizer depende de a pessoa já estar cadastrada (`planejar`). */
   setor: string;
   turnoPadrao: string;
   /** undefined = coluna vazia: mantém o que já estava. */
@@ -20,6 +22,8 @@ export type LinhaLida = {
   cpf: string;
   /** Coluna Tipo: Fixa ou Folguista. undefined = coluna vazia: mantém o que já estava (pessoa nova = fixa). */
   tipo: TipoColaborador | undefined;
+  /** Não impede de gravar: o turno não atende o setor da pessoa (a prévia mostra). */
+  aviso?: string;
 };
 export type ErroDeLinha = { linha: number; mensagem: string };
 
@@ -137,20 +141,17 @@ export function interpretar(tabela: string[][], config: Pick<ConfigLoja, 'setore
     const tipoTexto = normalizar(v('tipo'));
     const tipo = tipoTexto ? TIPOS[tipoTexto] : undefined;
     if (tipoTexto && !tipo) problemas.push(`Tipo "${v('tipo')}" não reconhecido. Use Fixa ou Folguista (ou deixe em branco para fixa).`);
-    const folguista = tipo === 'folguista';
 
-    // Folguista: setor e turno são os preferidos, opcionais (em branco = qualquer um).
+    // Setor e turno em branco são decididos em `planejar`, que sabe quem já está cadastrado.
     let setor = '';
     const setorTexto = v('setor');
     if (setorTexto) {
       const s = achaSetor(setorTexto);
       if (s) setor = s.id;
       else problemas.push(`O setor "${setorTexto}" não existe nesta loja. Setores: ${setores.map(x => x.nome).join(', ') || 'nenhum'}.`);
-    } else if (folguista) setor = '';
-    else if (setores.length === 1) setor = setores[0]?.id ?? '';
-    else problemas.push('Falta o setor. (Só o folguista pode ficar sem setor: escreva Folguista na coluna Tipo.)');
+    }
 
-    let turnoPadrao = folguista ? '' : config.turnos[0]?.id ?? '';
+    let turnoPadrao = '';
     const turnoTexto = v('turno');
     if (turnoTexto) {
       const r = acharTurno(turnoTexto, config.turnos);
@@ -190,13 +191,46 @@ export function interpretar(tabela: string[][], config: Pick<ConfigLoja, 'setore
   return { linhas, erros };
 }
 
+// ---------- o que a coluna em branco quer dizer ----------
+type ConfigDaImportacao = Pick<ConfigLoja, 'setores' | 'turnos'>;
+/** A linha pronta para gravar; `fica` = o que veio em branco e continua como está no cadastro (a prévia mostra). */
+export type Pronta = { linha: LinhaLida; fica: string[] };
+export type Resposta = Pronta | { problema: string };
+
+/**
+ * Setor, turno e tipo em branco. Pessoa JÁ cadastrada (`antes`): os três ficam como estão. Pessoa NOVA
+ * (ou sem setor ou turno no cadastro): precisa do setor, e o turno segue a tela da Equipe: com um turno só para o setor, é ele; com mais de um ou nenhum, a linha é recusada (nunca o
+ * primeiro da lista em silêncio).
+ */
+function completar(l: LinhaLida, config: ConfigDaImportacao, antes?: Colaborador): Resposta {
+  const folguista = (l.tipo ?? antes?.tipo) === 'folguista';
+  const setor = l.setor || antes?.setor || (!folguista && config.setores.length === 1 ? config.setores[0]?.id ?? '' : '');
+  if (!setor && !folguista) return { problema: 'Falta o setor. (Só o folguista pode ficar sem setor: escreva Folguista na coluna Tipo.)' };
+  const doSetor = turnosDoSetor(config.turnos, setor);
+  let turnoPadrao = l.turnoPadrao || antes?.turnoPadrao || '';
+  if (!turnoPadrao && !folguista && config.turnos.length) {
+    if (doSetor.length !== 1) return { problema: doSetor.length ? 'Informe o turno: este setor tem mais de um turno.' : 'Informe o turno: nenhum turno atende este setor.' };
+    turnoPadrao = doSetor[0]?.id ?? '';
+  }
+  const turno = config.turnos.find(t => t.id === turnoPadrao);
+  const nomeDoSetor = config.setores.find(x => x.id === setor)?.nome;
+  // Aviso só do que a planilha mexe (turno escrito ou setor trocado); o resto a tela Equipe já mostra no alto.
+  const avisa = turno && nomeDoSetor !== undefined && !doSetor.includes(turno) && (l.turnoPadrao || setor !== antes?.setor);
+  const aviso = avisa ? `O turno ${nomeECodigo(turno)} não atende o setor ${nomeDoSetor}.${doSetor.length ? ` Turnos do setor: ${doSetor.map(nomeECodigo).join(', ')}.` : ''}` : '';
+  const fica: string[] = [];
+  if (antes && !l.setor && setor === antes.setor) fica.push(`setor: fica como está (${nomeDoSetor ?? (setor ? 'um setor que a loja não tem mais' : 'sem setor')})`);
+  if (antes && !l.turnoPadrao && turnoPadrao === antes.turnoPadrao) fica.push(`turno: fica como está (${turno ? turno.nome : turnoPadrao ? 'um turno que a loja não tem mais' : 'sem turno'})`);
+  if (antes && !l.tipo) fica.push(`tipo: fica como está (${folguista ? 'folguista' : 'fixa'})`);
+  return { linha: { ...l, setor, turnoPadrao, ...(aviso ? { aviso } : {}) }, fica };
+}
+
 // ---------- quem é quem ----------
 export type ItemDoPlano =
   | { tipo: 'nova'; linha: LinhaLida }
-  | { tipo: 'atualizar'; linha: LinhaLida; id: string; mudancas: string[] }
-  | { tipo: 'igual'; linha: LinhaLida; id: string }
-  /** Mais de uma pessoa cadastrada pode ser esta: a tela pergunta. */
-  | { tipo: 'duvida'; linha: LinhaLida; candidatos: Existente[] };
+  | { tipo: 'atualizar'; linha: LinhaLida; id: string; mudancas: string[]; fica: string[] }
+  | { tipo: 'igual'; linha: LinhaLida; id: string; fica: string[] }
+  /** Mais de uma pessoa cadastrada pode ser esta: a tela pergunta. `respostas`: como a linha fica para cada uma (pelo id) e para "nova". */
+  | { tipo: 'duvida'; linha: LinhaLida; candidatos: Existente[]; respostas: Record<string, Resposta> };
 
 /** Campos que a linha muda na pessoa cadastrada. */
 export function mudancasDe(l: LinhaLida, e: Existente): string[] {
@@ -213,23 +247,36 @@ export function mudancasDe(l: LinhaLida, e: Existente): string[] {
   return m;
 }
 
-export function planejar(linhas: LinhaLida[], existentes: Existente[]): ItemDoPlano[] {
+/** Reconhece cada linha. `erros`: linhas que não dá para gravar sem corrigir a planilha (ficam de fora; as outras seguem). */
+export function planejar(linhas: LinhaLida[], existentes: Existente[], config: ConfigDaImportacao): { plano: ItemDoPlano[]; erros: ErroDeLinha[] } {
   const usados = new Set<string>();
-  return linhas.map((l): ItemDoPlano => {
+  const plano: ItemDoPlano[] = [];
+  const erros: ErroDeLinha[] = [];
+  for (const l of linhas) {
     const livres = existentes.filter(e => !usados.has(e.id));
     let achou = l.cpf ? livres.find(e => e.cpf === l.cpf) : undefined;
     if (!achou) {
       // Sem CPF (na planilha ou no cadastro), nome + função. CPFs diferentes = pessoas diferentes.
       const candidatos = livres.filter(e => normalizar(e.dados.nome) === normalizar(l.nome)
         && normalizar(e.dados.funcao) === normalizar(l.funcao) && (!l.cpf || !e.cpf));
-      if (candidatos.length > 1) return { tipo: 'duvida', linha: l, candidatos };
+      if (candidatos.length > 1) {
+        const respostas: Record<string, Resposta> = { nova: completar(l, config), ...Object.fromEntries(candidatos.map(e => [e.id, completar(l, config, e.dados)])) };
+        const problemas = Object.values(respostas).flatMap(r => ('problema' in r ? [r.problema] : []));
+        // Nenhuma resposta serviria: a linha é recusada em vez de perguntar.
+        if (problemas.length === candidatos.length + 1) erros.push({ linha: l.linha, mensagem: problemas[0] ?? '' });
+        else plano.push({ tipo: 'duvida', linha: l, candidatos, respostas });
+        continue;
+      }
       achou = candidatos[0];
     }
-    if (!achou) return { tipo: 'nova', linha: l };
-    usados.add(achou.id);
-    const mudancas = mudancasDe(l, achou);
-    return mudancas.length ? { tipo: 'atualizar', linha: l, id: achou.id, mudancas } : { tipo: 'igual', linha: l, id: achou.id };
-  });
+    if (achou) usados.add(achou.id);
+    const r = completar(l, config, achou?.dados);
+    if ('problema' in r) { erros.push({ linha: l.linha, mensagem: r.problema }); continue; }
+    if (!achou) { plano.push({ tipo: 'nova', linha: r.linha }); continue; }
+    const mudancas = mudancasDe(r.linha, achou);
+    plano.push(mudancas.length ? { tipo: 'atualizar', id: achou.id, mudancas, ...r } : { tipo: 'igual', id: achou.id, ...r });
+  }
+  return { plano, erros };
 }
 
 // ---------- o que gravar ----------
@@ -242,7 +289,7 @@ export type GravacaoDePessoa = { id?: string; dados: Colaborador; cpf?: string; 
  * Cadastro de quem já existe, atualizado pela planilha. Montado campo por campo, como o
  * cadastroParaGravar (equipe/cadastro.ts): nunca espalha o que veio do banco, porque um campo fora da
  * lista das regras (colaboradorValido) faria o banco recusar a gravação. Da planilha vêm nome, função,
- * setor, turno e sexo (coluna vazia = fica o de antes); a pessoa volta a ficar ativa; autorização de
+ * setor, turno, tipo e sexo (coluna vazia = fica o de antes, ver `completar`); a pessoa volta a ficar ativa; autorização de
  * WhatsApp, histórico de lojas e de dias e domingos seguidos ficam como estavam.
  */
 function cadastroAtualizado(antes: Colaborador, l: LinhaLida): Colaborador {
@@ -287,8 +334,10 @@ export function gravacoesDaImportacao(plano: ItemDoPlano[], existentes: Existent
     if (item.tipo === 'atualizar') { const e = porId.get(item.id); if (e) gravacoes.push(atualizar(item.linha, e)); continue; }
     const escolha = escolhas[item.linha.linha];
     const e = escolha ? porId.get(escolha) : undefined;
-    if (escolha === 'nova') gravacoes.push(nova(item.linha));
-    else if (e && item.candidatos.some(c => c.id === e.id)) gravacoes.push(atualizar(item.linha, e));
+    const r = escolha ? item.respostas[escolha] : undefined;
+    if (!r || 'problema' in r) semResposta.push(item.linha.linha);
+    else if (escolha === 'nova') gravacoes.push(nova(r.linha));
+    else if (e) gravacoes.push(atualizar(r.linha, e));
     else semResposta.push(item.linha.linha);
   }
   return { gravacoes, semResposta };

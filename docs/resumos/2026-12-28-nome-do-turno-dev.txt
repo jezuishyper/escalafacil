@@ -1,0 +1,36 @@
+ESCALAFÁCIL - PUBLICAÇÃO NO DEV: NOME DO TURNO E ANTES E DEPOIS
+28/12/2026, das 16:04 às 16:13 (horário de Brasília, lido do relógio)
+
+1. PEDIDO DO JEZUIS
+"Juntei, publique no dev" e, depois, "publique no dev".
+
+2. O QUE FOI FEITO
+- Conferido o PR #57 no GitHub: continuava ABERTO às 16:04, 16:09 e 16:13 (o merge não aconteceu). O CI passou.
+- A branch nome-do-turno-numa-linha contém a main inteira (7d163c2) mais os dois ajustes, então publiquei a
+  branch no dev: commit 3f42bd9.
+- Comando: bash scripts/producao/deploy.sh dev, de 16:05:08 a 16:13:19 (saída 0).
+
+3. RESULTADO
+- Bateria do deploy: motor 229, servidor 199, app 210, scripts 64, regras 144.
+- 34 funções ACTIVE (as mesmas).
+- conferir.sh: "tudo certo" (site abre, CSP, HSTS, link de PDF falso recusado, backups agendados).
+- Arquivos do site publicado baixados e conferidos: têm o nome do turno sem quebra de linha e os 18px a mais
+  acima do Depois.
+
+4. ARQUIVOS MUDADOS AGORA
+Só este resumo e docs/estado-atual.md. Sem prints novos (os do app local estão em
+C:\Users\jezui\Documents\prints-nome-do-turno-local).
+
+5. NÃO TESTADO
+- As telas por dentro no dev: a conta de ensaio está sem sessão nos dois navegadores usados pelo Claude, e o
+  Claude não digita senha. No app local, com o mesmo código, as duas telas foram medidas e estão certas.
+- Safari de verdade.
+
+6. DECISÃO TOMADA SEM PERGUNTAR
+Publicar a branch em vez da main, porque o PR ainda estava aberto e o código é o mesmo.
+
+7. PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: juntar o PR #57 no GitHub; olhar a Escala no dev; dizer se vai para o prod (backup manual novo e tag
+  nova antes, só com o pedido).
+- Jezuis: mandar a fonte da regra de folga das mulheres (nada mudou no motor).
+- Prod e Santana: não tocados.

@@ -1,0 +1,129 @@
+RESUMO - ETAPA 7.6 (#50 A #53): DEV COM TUDO JUNTO, SIMULAÇÃO DO SANTANA E PROD
+21/12/2026, de 01h20 a 02h30 de Brasília (04:20 a 05:30 UTC)
+
+O PEDIDO
+- Merge da main na branch do #53 e avisar para juntar. Depois de juntado:
+  1. dev com a main e uma rodada com tudo junto, com prints (computador e celular 412 px);
+  2. simulação do Santana com os motores da etapa-7.5 e da main nos mesmos dados (sha256 iguais; se não, parar);
+  3. prod: backup manual novo, sha256 do Santana antes, tag etapa-7.6, deploy, conferir.sh (34 funções),
+     sha256 depois (0 mudanças), resumo em Brasília com o comando de volta para a 7.5.
+- Não configurar nada no Santana. Sem dados pessoais.
+
+======================================================================
+1. #53 E A MAIN
+======================================================================
+- Merge da main (com #51 e #52) na renomear-empresa-loja: conflito só em 2 módulos de contexto (app-web.md
+  e caixas.md), resolvidos ficando com as linhas dos dois lados. Bateria completa: motor 224, servidor 199,
+  app 196, scripts 64, regras 143, 0 falhas. Enviada (cbe2ec4).
+- O Jezuis juntou o #53: main = 94df717 (local = GitHub).
+
+======================================================================
+2. DEV (01:44 a 01:53 de Brasília)
+======================================================================
+- bash scripts/producao/deploy.sh dev, na main 94df717 ("versão etapa-7.5-29-g94df717"): mesma bateria;
+  "tudo certo"; 34 funções.
+- Rodada na Loja Ensaio B (conta de ensaio, dono), computador e celular 412 px, 0 erros de página:
+  - faixa de cima: semana 21/12 "Faltam 2 pessoas em Geral na segunda, e mais 8 faltas"; semana 28/12
+    "Falta 1 pessoa em Geral no sábado, e mais 1 falta";
+  - coluna do feriado: sexta 25/12 "Natal" + "fechada" à mostra; sexta 01/01 "Confraternização
+    Universal" + "fechada" à mostra (nome quebrado em linhas, nada escondido); no celular "Natal. Loja
+    fechada." e "Confraternização Universal. Loja fechada.";
+  - botão "Atualizar para a configuração de hoje" na semana de 11/01/2027 (rascunho): a janela mostra o
+    antes e o depois (Fechamento com a pausa 13:36–15:36, Geral e Caixa com o sábado 3); fechada com
+    "Manter como está", nada trocado;
+  - hora da pausa, turno Fechamento 09:36–20:00 (sem salvar):
+      saída 13:36, volta 15:36 → pausa 120 min → 8h24 de trabalho, sem aviso;
+      volta 14:36 → pausa 60 min → 9h24, aviso "O turno Fechamento tem 9h24 de trabalho. O limite é 8h24
+        por dia." e o botão "Ajustar ao limite da lei";
+      volta 14:06 → pausa 30 min → 9h54, o mesmo aviso e mais o da pausa mínima de 1h;
+      saí da tela sem salvar: voltou 13:36 / 15:36 / 120;
+  - PDF da loja e PDF de uma pessoa do Fechamento, semana de 18/01/2027 (publicada v1 no teste do PR 2,
+    mesmo gerador da main): células "09:36–20:00 / pausa 13:36–15:36", total 42h e a legenda "Fechamento:
+    09:36–13:36 / 15:36–20:00, pausa de 120 min";
+  - folguista de ensaio, semana de 25/01/2027: a pergunta "Em que setor ... vai trabalhar?" (Geral, Caixa),
+    sem setor marcado (ele não tem preferido); escolhido Caixa, aparecem os 4 turnos; no computador,
+    escalado na terça no Fechamento (com a janela de confirmar); no celular, só a pergunta (na quarta);
+  - renomear: empresa e loja com " (teste)" no fim, a tela e o topo mostram na hora; de volta aos nomes de
+    antes; nome em branco: "Escreva o nome.".
+- Prints e PDFs (fora do repositório): C:\Users\jezui\Documents\prints-etapa-7.6-dev\
+  computador-/celular- escala-*, pausa-*, pdf-*, folguista-*, empresa-*, janela-empresa (32 arquivos).
+- Ficou no dev: o folguista de ensaio escalado na terça 26/01/2027 (Caixa, Fechamento) no rascunho de 25/01.
+
+======================================================================
+3. SIMULAÇÃO DO SANTANA (02:06 de Brasília; só leitura)
+======================================================================
+- Mesmo script de antes (santana-sim.mjs, semana de 28/12/2026, hoje = 20/12), com os dados do prod de
+  agora, nos dois motores:
+    motor da etapa-7.5 (cópia à parte da tag, compilada) e motor da main 94df717.
+- Resultado IDÊNTICO nos dois:
+    linhas    421a86a18f8de827c3f108ef3007d8b271756adeedbdca2447a69c95e32839d3
+    faltas    4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+    problemas 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+    resumo    094c65cb339c6428d486e06eb63141ee52d1b18593e83655bf107df7498e9aaf
+  arquivo inteiro: caa45f53aa24e84c... nos dois; 0 problemas, 0 faltas; 13/21/20/18/0/16/0 por dia;
+  22 pessoas com 33h36 e 4 dias (a sexta 01/01 é feriado fechado). Passou.
+
+======================================================================
+4. PROD
+======================================================================
+- Backup manual NOVO: gcloud firestore export para
+  gs://escalafacil-prod-83fed-backups/manual-2026-12-21-antes-etapa-7.6, de 02:06:58 a 02:08:01 de Brasília
+  (05:06 a 05:08 UTC): SUCCESSFUL, 136 documentos, 260 KB.
+- sha256 do Santana ANTES (02:08:38 de Brasília): 122 documentos (eram 114 em 20/12: o Santana mudou pelo
+  app depois da 7.5).
+- Tag: etapa-7.6 (anotada) em 94df717, enviada ao GitHub às 02:09:06 de Brasília (objeto 7259eb8e,
+  aponta para 94df717).
+- bash scripts/producao/deploy.sh prod --confirmo-producao, de 02:09:14 a 02:21:35 de Brasília
+  (05:09 a 05:21 UTC): "versão etapa-7.6"; bateria motor 224, servidor 199, app 196, scripts 64,
+  regras 143; 33 funções atualizadas e 1 criada (renomear); "Deploy complete".
+- conferir.sh: abre (200), configuração aponta para escalafacil-prod-83fed, CSP, HSTS, link falso recusado
+  (403), backup diário e semanal agendados, "tudo certo"; nenhum FALHOU.
+- Conferências (só leitura):
+  - funções: 34 ACTIVE;
+  - site: release "EscalaFácil etapa-7.6" às 02:21:20 de Brasília (05:21:20 UTC); a anterior era a
+    "EscalaFácil etapa-7.5" (21:15:38 de 20/12);
+  - regras do Firestore e do Storage no prod iguais às da main (o texto inteiro comparado); não mudaram
+    desde a 7.5 (os 4 PRs não mexem nelas);
+  - índices: 5 READY.
+- sha256 do Santana DEPOIS (02:23:14 de Brasília): 122 documentos, 0 diferentes, 0 novos, 0 apagados.
+- Nada configurado no Santana; rascunhos dele não foram tocados.
+
+======================================================================
+5. VOLTA PARA A 7.5 (SE PRECISAR)
+======================================================================
+- Numa cópia separada (não mexe na main do GitHub, não cria nem move tag):
+    cd C:\Users\jezui\Documents
+    git clone https://github.com/jezuishyper/escalafacil.git escalafacil-volta
+    cd escalafacil-volta
+    git checkout -B main etapa-7.5
+    npm ci
+    firebase functions:delete renomear --region southamerica-east1 --project escalafacil-prod-83fed --force
+    bash scripts/producao/deploy.sh prod --confirmo-producao
+  O deploy.sh exige branch main, commit com tag (etapa-7.5 = 4a779d8) e árvore limpa: os três valem nessa
+  cópia. O "functions:delete renomear" vem antes porque a 7.5 não tem essa função e o deploy sem perguntas
+  não apaga função sozinho.
+- Dados: a 7.5 lê o que a 7.6 grava (a hora da pausa fica no turno e a 7.5 só não mostra; o setor do dia
+  do folguista já existia na 7.4). Se precisar, o backup do item 4.
+
+======================================================================
+6. NÃO TESTADO
+======================================================================
+- No prod, nada pelo app (é o seu teste com o login do dono).
+- O comando de volta não foi executado.
+- No dev, a semana de 18/01 não foi publicada de novo: os PDFs são os da publicação de 21/12 às 00:32
+  (código do PR 2, o mesmo gerador de PDF da main).
+
+======================================================================
+7. DECISÕES SEM PERGUNTAR
+======================================================================
+- Na rodada do dev, a hora da pausa foi mudada na VOLTA (1h e 30 min) e não salva, como pedido.
+- O folguista de ensaio ficou escalado no dev (terça 26/01/2027) para mostrar o caminho inteiro.
+- Este resumo e o estado vão no PR 2b (próximo PR de trabalho), não num PR só de documentação.
+
+======================================================================
+8. PENDÊNCIAS E PRÓXIMO PASSO
+======================================================================
+- Jezuis: testar a etapa-7.6 no prod com o login do dono (o Santana pode corrigir o nome da empresa e da
+  loja pela tela Empresa).
+- PR 2b (coluna "Saída para a pausa" na planilha): teste no dev e PR, em seguida.
+- PR 5 (#19 a #24): só até o dev; prod e TTL do prod na quinta, 24/12, com você.

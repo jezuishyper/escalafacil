@@ -35,6 +35,11 @@ export type Turno = {
    * (PDF, legendas, Equipe); as contas da lei usam só `pausaMin`.
    */
   pausaInicio?: string;
+  /**
+   * Setores que trabalham neste turno (ids). Sem o campo, todos. Só muda o mínimo contado "por turno":
+   * o setor é cobrado só nos turnos liberados para ele. O mínimo por dia não olha isto.
+   */
+  setores?: string[];
   /** Turno de origem, quando este é uma versão nova de um turno já usado. */
   base?: string;
 };

@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
 import { interpretar, lerXlsx } from '../equipe/importacao.js';
 import { ABAS, arquivoDoModelo, listasDaEquipe, planilhaModelo, TITULOS } from '../equipe/modelo-planilha.js';
-import { abaLoja, CABECALHOS, lerAbaLoja, lerHora, lerXlsxLoja, planejarConfig, POSICOES, type PessoaDaLoja } from './importar-config.js';
+import { abaLoja, CABECALHOS, lerAbaLoja, lerHora, lerXlsxLoja, planejarConfig, POSICOES, textoDoTurno, type PessoaDaLoja } from './importar-config.js';
 import { configParaSalvar } from './salvar-config.js';
 
 /** Pacote da fase de hoje (42h, 8h24 por dia), como na semente (scripts/sementes/regras.ts). */
@@ -157,9 +157,9 @@ describe('importar configuração: o caso da Loja 1 do Santana', () => {
     expect(p.turnos?.map(t => [t.tipo, t.turno.codigo])).toEqual([['novo', 'T1'], ['novo', 'T2'], ['novo', 'T3'], ['novo', 'T4'], ['arquivado', 'M'], ['arquivado', 'T']]);
     expect(p.turnos?.filter(t => t.tipo === 'arquivado').map(t => ('pessoas' in t ? t.pessoas : -1))).toEqual([22, 0]);
     expect(p.setores?.map(x => [x.tipo, x.setor.nome, x.setor.id])).toEqual([
-      ['alterado', 'Caixa', 'cx'], ['alterado', 'Fiscal', 'fi'], ['alterado', 'Administrativo', 'ad'], ['novo', 'Açougue', 's_novo5'],
+      ['alterado', 'Caixa', 'cx'], ['alterado', 'Fiscal', 'fi'], ['alterado', 'Administrativo', 'ad'], ['novo', 'Açougue', 's_novo1'],
     ]);
-    expect(p.nova.turnos.map(t => t.id)).toEqual(['t_novo1', 't_novo2', 't_novo3', 't_novo4']);
+    expect(p.nova.turnos.map(t => t.id)).toEqual(['t_novo2', 't_novo3', 't_novo4', 't_novo5']);
     expect(p.nova.feriados).toEqual(santana().feriados); // feriados e regras não mudam
     expect(p.nada).toBe(false);
 
@@ -199,12 +199,35 @@ describe('importar configuração: o caso da Loja 1 do Santana', () => {
     expect(gravada.turnosArquivados).toEqual([]);
   });
 
-  it('a hora da pausa (que a planilha não traz) continua no turno reconhecido', () => {
+  it('sem a coluna "Saída para a pausa", a hora da pausa continua no turno reconhecido', () => {
     const base = santana();
     const atual: ConfigLoja = { ...base, turnos: base.turnos.map(t => (t.id === 'm' ? { ...t, pausaInicio: '11:00' } : t)) };
-    const r = planejar(atual, [[...CABECALHOS.turnos], ['M', 'Manhã', '07:00', '15:20', '60'], ['T', 'Tarde', '12:00', '20:00', '60']]);
+    const r = planejar(atual, [CABECALHOS.turnos.slice(0, 5), ['M', 'Manhã', '07:00', '15:20', '60'], ['T', 'Tarde', '12:00', '20:00', '60']]);
     expect(r.plano?.nova.turnos.find(t => t.id === 'm')?.pausaInicio).toBe('11:00');
     expect(r.plano?.nova.turnos.find(t => t.id === 't')).not.toHaveProperty('pausaInicio');
+  });
+
+  it('coluna "Saída para a pausa": grava a hora, em branco tira; a prévia mostra a mudança', () => {
+    const base = santana();
+    const atual: ConfigLoja = { ...base, turnos: base.turnos.map(t => (t.id === 'm' ? { ...t, pausaInicio: '11:00' } : t)) };
+    const r = planejar(atual, [[...CABECALHOS.turnos], ['M', 'Manhã', '07:00', '15:20', '60', ''], ['T', 'Tarde', '12:00', '20:00', '60', '15:30']]);
+    expect(r.erros).toEqual([]);
+    expect(r.plano?.nova.turnos.find(t => t.id === 'm')).not.toHaveProperty('pausaInicio');
+    expect(r.plano?.nova.turnos.find(t => t.id === 't')?.pausaInicio).toBe('15:30');
+    const mud = Object.fromEntries((r.plano?.turnos ?? []).map(x => [x.turno.id, 'mudancas' in x ? x.mudancas : []]));
+    expect(mud.m).toContain('saída para a pausa 11:00 → sem hora');
+    expect(mud.t).toContain('saída para a pausa sem hora → 15:30');
+  });
+
+  it('coluna "Saída para a pausa": hora inválida, pausa fora do turno e pausa zero são recusadas com a linha', () => {
+    const { erros } = lerAbaLoja([[...CABECALHOS.turnos],
+      ['M', 'Manhã', '07:00', '15:20', '60', 'meio-dia'],
+      ['T', 'Tarde', '12:00', '20:00', '60', '19:30'],
+      ['N', 'Noite', '14:00', '18:00', '0', '16:00']]);
+    const tudo = erros.join(' | ');
+    expect(tudo).toMatch(/Linha \d+ \(turno Manhã\): a saída para a pausa "meio-dia" não é uma hora/);
+    expect(tudo).toMatch(/turno Tarde\): a pausa \(saída 19:30, 60 min\) precisa ficar dentro do turno, entre 12:00 e 20:00/);
+    expect(tudo).toMatch(/turno Noite\): com a saída para a pausa, a Pausa \(min\) precisa ter minutos/);
   });
 
   it('nunca apaga setor com pessoas: fora da planilha, fica; sem ninguém, sai', () => {
@@ -221,6 +244,73 @@ describe('importar configuração: o caso da Loja 1 do Santana', () => {
   });
 });
 
+describe('importar configuração: coluna "Setores" dos turnos', () => {
+  const comSetores = (lista?: string[]): ConfigLoja => { const c = santana(); return { ...c, turnos: c.turnos.map(t => (t.id === 'm' && lista ? { ...t, setores: lista } : t)) }; };
+  const M = ['M', 'Manhã', '07:00', '15:20', '60', ''], T = ['T', 'Tarde', '12:00', '20:00', '60', ''];
+  const doTurno = (r: ReturnType<typeof planejar>, id: string) => r.plano?.nova.turnos.find(t => t.id === id);
+
+  it('escreve os setores pelo nome; em branco = todos (sem o campo); a prévia mostra a mudança', () => {
+    const r = planejar(comSetores(), [[...CABECALHOS.turnos], [...M, 'fiscal, CAIXA'], [...T, '']]);
+    expect(r.erros).toEqual([]);
+    expect(doTurno(r, 'm')?.setores).toEqual(['cx', 'fi']);
+    expect(doTurno(r, 't')).not.toHaveProperty('setores');
+    // Os setores aparecem uma vez só na linha do turno.
+    const textos = (p: typeof r) => (p.plano?.turnos ?? []).map(x => textoDoTurno(x, p.plano?.nova.setores ?? []));
+    // Linha com o mesmo horário e a mesma pausa de antes: só os setores mudam.
+    const IGUAL = ['M', 'Manhã', '09:36', '13:00', '30', ''];
+    const so = planejar(comSetores(), [[...CABECALHOS.turnos], [...IGUAL, 'fiscal, CAIXA'], [...T, '']]);
+    expect(textos(so)[0]).toBe('Manhã (M) 09:36–13:00, pausa 30 min. Setores: todos → Caixa, Fiscal');
+    expect(so.plano?.turnos?.[0]?.tipo).toBe('alterado');
+    const volta = planejar(comSetores(['cx']), [[...CABECALHOS.turnos], [...M, ''], [...T, 'Todos']]);
+    expect(doTurno(volta, 'm')).not.toHaveProperty('setores');
+    // Com outra mudança junto; e sem mudar os setores, a linha diz de quem é o turno.
+    const outra = planejar(comSetores(['cx']), [[...CABECALHOS.turnos], ['M', 'Manhã', '09:36', '14:00', '30', '', ''], [...T, '']]);
+    expect(textos(outra)[0]).toBe('Manhã (M) 09:36–14:00, pausa 30 min: horário 09:36–13:00 → 09:36–14:00. Setores: Caixa → todos');
+    const mesmos = planejar(comSetores(['cx']), [[...CABECALHOS.turnos], ['M', 'Manhã', '09:36', '14:00', '30', '', 'Caixa'], [...T, '']]);
+    expect(textos(mesmos)[0]).toBe('Manhã (M) 09:36–14:00, pausa 30 min, só para Caixa: horário 09:36–13:00 → 09:36–14:00');
+  });
+  it('coluna ausente: os setores de cada turno ficam como estão', () => {
+    const r = planejar(comSetores(['cx']), [CABECALHOS.turnos.slice(0, 6), M, T]);
+    expect(doTurno(r, 'm')?.setores).toEqual(['cx']);
+    expect(doTurno(r, 't')).not.toHaveProperty('setores');
+  });
+  it('vale o setor novo da mesma planilha; nome desconhecido é recusado com a linha', () => {
+    const setores = [[...CABECALHOS.setores], ['Caixa', '1', ''], ['Fiscal', '1', ''], ['Administrativo', '1', ''], ['Açougue', '1', 'por turno']];
+    const r = planejar(comSetores(), [[...CABECALHOS.turnos], [...M, 'Açougue'], [...T, ''], ...setores]);
+    expect(doTurno(r, 'm')?.setores).toEqual([r.plano?.nova.setores.find(x => x.nome === 'Açougue')?.id]);
+    const ruim = planejar(comSetores(), [[...CABECALHOS.turnos], [...M, 'Caixa, Padaria'], [...T, '']]);
+    expect(ruim.plano).toBeNull();
+    expect(ruim.erros).toEqual(['Linha 2 (turno Manhã): na coluna Setores, "Padaria" não existe na loja. Setores: Caixa, Fiscal, Administrativo.']);
+  });
+  it('setor que sai pela planilha sai dos turnos; se era o único do turno, pede a escolha (não vira "todos" sozinho)', () => {
+    const semAdm = [[...CABECALHOS.setores], ['Caixa', '1', ''], ['Fiscal', '1', '']];
+    expect(planejar(comSetores(['cx', 'ad']), [CABECALHOS.turnos.slice(0, 6), M, T, ...semAdm]).plano?.nova.turnos[0]?.setores).toEqual(['cx']);
+    const r = planejar(comSetores(['ad']), [CABECALHOS.turnos.slice(0, 6), M, T, ...semAdm]);
+    expect(r.plano).toBeNull();
+    expect(r.erros.join(' ')).toMatch(/turno Manhã\): os setores deste turno saem da loja pela planilha/);
+  });
+  it('sem a parte TURNOS na planilha: o setor que sai também sai dos turnos que ficam', () => {
+    const semAdm = [[...CABECALHOS.setores], ['Caixa', '1', ''], ['Fiscal', '1', '']];
+    expect(planejar(comSetores(['cx', 'ad']), semAdm).plano?.nova.turnos[0]?.setores).toEqual(['cx']);
+    expect(planejar(comSetores(['ad']), semAdm).erros.join(' ')).toMatch(/Turno Manhã: marque pelo menos um setor/);
+  });
+  it('quem não é o dono não muda os setores do turno, mas importa o resto', () => {
+    const importar = (linha: string[]) => planejarConfig(comSetores(['cx']), lerAbaLoja([[...CABECALHOS.turnos], linha, [...T, '']]).lida, { pacote: PACOTE, equipe: [], novoId, podeMudarSetores: false });
+    expect(importar([...M, 'Caixa']).erros).toEqual([]);
+    expect(importar([...M, 'Caixa, Fiscal']).erros.join(' ')).toMatch(/só o dono muda os setores de um turno/);
+  });
+  it('o modelo baixado traz os setores de cada turno e importa de volta sem mudança', async () => {
+    const atual = { ...comSetores(['cx', 'ad']) };
+    atual.turnos = atual.turnos.map(t => ({ ...t, inicio: t.id === 'm' ? '07:00' : '12:00', fim: t.id === 'm' ? '15:20' : '20:00', pausaMin: 60 }));
+    const bytes = arquivoDoModelo(XLSX, planilhaModelo(XLSX, { nomeLoja: 'Loja 1', config: atual }));
+    const tabela = await lerXlsxLoja(bytes.buffer as ArrayBuffer);
+    expect(tabela[POSICOES.turnos[0] - 1]?.[6]).toBe('Caixa, Administrativo');
+    const r = planejar(atual, tabela);
+    expect(r.erros).toEqual([]);
+    expect(r.plano?.nada).toBe(true);
+  });
+});
+
 describe('modelo: uma planilha com as abas Loja, Equipe e Como preencher', () => {
   const ler = (bytes: Uint8Array) => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 
@@ -232,6 +322,17 @@ describe('modelo: uma planilha com as abas Loja, Equipe e Como preencher', () =>
     const loja = wb.Sheets.Loja as XLSX.WorkSheet;
     expect(loja[`A${POSICOES.turnos[0]}`]?.v).toBe('M');
     expect(loja[`A${POSICOES.setores[0]}`]?.v).toBe('Caixa');
+    const r = planejar(atual, await lerXlsxLoja(ler(bytes)));
+    expect(r.plano?.nada).toBe(true);
+  });
+
+  it('o modelo vem com a saída para a pausa de cada turno e importa de volta sem mudança', async () => {
+    const base = santana();
+    const atual: ConfigLoja = { ...base, turnos: base.turnos.map(t => (t.id === 't' ? { ...t, pausaInicio: '17:00' } : t)) };
+    const bytes = arquivoDoModelo(XLSX, planilhaModelo(XLSX, { nomeLoja: 'Loja 1', config: atual }));
+    const loja = XLSX.read(bytes, { type: 'array' }).Sheets.Loja as XLSX.WorkSheet;
+    expect(loja[`F${POSICOES.turnosCab}`]?.v).toBe('Saída para a pausa');
+    expect(loja[`F${POSICOES.turnos[0] + 1}`]?.v).toBe('17:00');
     const r = planejar(atual, await lerXlsxLoja(ler(bytes)));
     expect(r.plano?.nada).toBe(true);
   });
@@ -261,7 +362,7 @@ describe('modelo: uma planilha com as abas Loja, Equipe e Como preencher', () =>
     const tabela = await lerXlsx(ler(arquivoDoModelo(XLSX, wb)));
     const r = interpretar(tabela, atual);
     expect(r.erros).toEqual([]);
-    expect(r.linhas.map(l => [l.nome, l.setor, l.turnoPadrao])).toEqual([['Ana Souza', 'cx', 't_novo4'], ['Bruno Lima', 'fi', 't_novo1']]);
+    expect(r.linhas.map(l => [l.nome, l.setor, l.turnoPadrao])).toEqual([['Ana Souza', 'cx', 't_novo5'], ['Bruno Lima', 'fi', 't_novo2']]);
   });
 
   it('loja com mais de 4 turnos: o modelo avisa que os de fora vão para os arquivados', () => {

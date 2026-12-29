@@ -2,7 +2,7 @@
 import { diasDaSemana, faltasDaSemana, paraEntrada, validarSemana, type Celula, type EntradaMotor, type PacoteRegras } from '@escalafacil/motor';
 import type { Colaborador, ConfigLoja, Loja } from '@escalafacil/tipos';
 import { describe, expect, it } from 'vitest';
-import { avisosDaSemana, eMais, explicarFaltas, explicarProblemas, textoParaPublicar, type ItemDoEscaleto } from './escaleto.js';
+import { avisosDaSemana, eMais, explicarFaltas, explicarProblemas, explicarTurnosSemEscala, textoParaPublicar, type ItemDoEscaleto } from './escaleto.js';
 
 const T: Celula = { tipo: 'TURNO', turnoId: 'm' };
 const F: Celula = { tipo: 'FOLGA', turnoId: '' };
@@ -60,6 +60,14 @@ describe('faltas', () => {
     const [i] = explicarFaltas([{ setorId: 'cx', dia: 5, falta: 2, turnoId: '' }], { cx: 'Caixa' }, {});
     expect(i?.titulo).toBe('Faltam 2 pessoas em Caixa no sábado');
     expect(i?.acao).toMatchObject({ tipo: 'cobrir', setorId: 'cx', dia: 5 });
+  });
+  it('com um turno só à mostra, o mínimo por dia diz que soma todos os turnos; o do turno, não', () => {
+    const itens = explicarFaltas([{ setorId: 'cx', dia: 5, falta: 1, turnoId: '' }, { setorId: 'cx', dia: 5, falta: 1, turnoId: 'm' }], { cx: 'Caixa' }, { m: 'Manhã' }, [], true);
+    expect(itens.map(i => i.titulo)).toEqual(['Falta 1 pessoa em Caixa no sábado, somando todos os turnos', 'Falta 1 pessoa em Caixa no turno Manhã no sábado']);
+  });
+  it('turno ainda não montado: ponto de atenção com o botão de montar esse turno', () => {
+    const [i] = explicarTurnosSemEscala([{ turno: { id: 't', nome: 'Tarde' }, pessoas: 5 }]);
+    expect(i).toMatchObject({ gravidade: 'alerta', titulo: 'O turno Tarde ainda não foi montado (5 pessoas)', acao: { tipo: 'montar-turno', turnoId: 't', rotulo: 'Montar o turno Tarde' } });
   });
 });
 

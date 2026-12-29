@@ -1,0 +1,29 @@
+ESCALAFÁCIL - CAMPO DOS DOMINGOS NO DEV E CLAUDE.MD ATUALIZADO
+28/12/2026, das 18:10 às 18:18 (horário de Brasília, lido do relógio)
+
+1. PEDIDOS DO JEZUIS
+- "Juntei, use o dev".
+- "após concluir, me enviar o CLAUDE.MD atualizado, por favor."
+
+2. O QUE FOI FEITO
+- PR #58 conferido no GitHub: MERGED às 18:10:01, CI verde, main em 9afec5f.
+- bash scripts/producao/deploy.sh dev, da main 9afec5f, de 18:10:52 a 18:18:17 (saída 0).
+- CLAUDE.md: a seção "Andamento" estava na etapa-7.6; agora diz o que está no prod (etapa-7.6.2) e no dev
+  (9afec5f), com uma tabela do que cada versão trouxe. No mapa das caixas, a linha Colaboradores ganhou o arquivo
+  apps/web/src/equipe/domingos-antes.ts. As regras de trabalho não mudaram.
+- docs/estado-atual.md: dev, PR #58 e pendência.
+
+3. RESULTADO
+- Bateria do deploy: motor 229, servidor 199, app 224, scripts 64, regras 145.
+- conferir.sh "tudo certo"; 34 funções ACTIVE; o site publicado tem os dois campos novos.
+
+4. NÃO TESTADO
+- A tela por dentro no dev (conta de ensaio sem sessão; o Claude não digita senha) e o Safari.
+
+5. DECISÃO TOMADA SEM PERGUNTAR
+- CLAUDE.md, estado e este resumo estão na branch contexto-28-12, sem PR (regra: nada de PR só de documentação
+  para registrar um merge). Entram na main com o próximo PR de trabalho.
+
+6. PENDÊNCIAS
+- Jezuis: olhar o campo no dev e dizer se vai para o prod (tag nova e backup manual antes).
+- Prod e Santana: não tocados.

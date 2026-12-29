@@ -1,0 +1,47 @@
+ESCALAFÁCIL - ETAPA 7.6.3 NO PROD (DOMINGOS SEGUIDOS ANTES DO SISTEMA)
+28/12/2026, das 18:21 às 18:31 (horário de Brasília, lido do relógio)
+
+1. PEDIDO DO JEZUIS
+"Publique no prod", em resposta à pergunta que já dizia: backup manual novo antes e tag etapa-7.6.3 na main
+(9afec5f).
+
+2. O QUE FOI FEITO
+- main conferida em 9afec5f (PR #58, CI verde), o mesmo código que está no dev.
+- Backup manual (exportação do Firestore), pronto às 18:22:
+  gs://escalafacil-prod-83fed-backups/manual-2026-12-28-antes-etapa-7.6.3, SUCCESSFUL, 364 documentos.
+- Santana antes, só leitura (18:21): impressão sha256 de 264 documentos.
+- Tag etapa-7.6.3 (anotada) em 9afec5f, criada e enviada às 18:22:33.
+- bash scripts/producao/deploy.sh prod --confirmo-producao, de 18:22:40 a 18:30:13 (saída 0).
+
+3. RESULTADO
+- Bateria do deploy: motor 229, servidor 199, app 224, scripts 64, regras 145.
+- conferir.sh "tudo certo", sem FALHOU; 34 funções ACTIVE; 5 índices READY; 0 erros nos registros desde 16:26.
+- Regras do Firestore e do Storage no prod iguais às da main. Motor, regras e functions não mudaram desde a 7.6.2.
+- O site no ar tem o campo novo.
+- Santana: 264 documentos antes e depois; 0 diferentes, 0 novos, 0 apagados.
+
+4. VISTO NO PROD (só leitura, sem nomes)
+Entre 16:25 e 18:21 a empresa do Santana foi de 152 para 264 documentos: 1 loja nova, 19 pessoas novas,
+4 publicações, 1 envio e as semanas de 11/01, 01/02 e 15/03/2027 montadas. Não fui eu: nesse tempo só li o prod.
+
+5. ARQUIVOS MUDADOS AGORA
+CLAUDE.md (andamento), docs/estado-atual.md e este resumo, na branch contexto-28-12 (sem PR: entra na main com o
+próximo PR de trabalho). Sem prints novos.
+
+6. NÃO TESTADO
+- A tela por dentro no dev e no prod (o Claude está sem sessão e não digita senha) e o Safari. No app local, com o
+  mesmo código, o campo gravou, reabriu e voltou para Nenhum.
+
+7. DECISÕES TOMADAS SEM PERGUNTAR
+- Publicar com gente usando o sistema: só o app muda, e quem está com ele aberto segue na versão antiga até
+  recarregar.
+
+8. VOLTA PARA A 7.6.2 (SE PRECISAR, SÓ COM O PEDIDO DO JEZUIS)
+Só o app mudou, então basta o site: num clone à parte, na tag etapa-7.6.2, depois de npm ci e npm run build,
+    firebase deploy --project escalafacil-prod-83fed --only hosting
+Nenhum dado precisa voltar: a 7.6.2 já conhece os dois campos no cadastro.
+
+9. PENDÊNCIAS
+- Jezuis: recarregar o app e preencher o campo no Santana (Equipe > Editar), nas duas lojas.
+- PR #55 (auditoria, achados baixos): precisa de data nova e de trazer a main.
+- Janela de Publicar: listar quem ficou sem linha por estar num turno que não existe.

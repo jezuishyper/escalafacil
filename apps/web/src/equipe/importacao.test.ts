@@ -38,15 +38,16 @@ const CSV = [
   'Nome;Função;Setor;Turno;Sexo;Telefone;CPF',
   `Ana Souza;Operadora de caixa;Caixa;Manhã;F;(81) 90000-0002;${formatarCpf(CPF_A)}`,
   'Bruno Lima;Açougueiro;açougue;T;M;;',
-  `Carla Dias;Operadora de caixa;Caixa;;;;${formatarCpf(CPF_B)}`,
+  `Carla Dias;Operadora de caixa;Caixa;M;;;${formatarCpf(CPF_B)}`,
   '"Dias, Elisa";Fiscal;Caixa;Tarde;feminino;;',
 ].join('\r\n');
 
 /** Faz o que a tela faz: lê, confere, planeja e grava num "banco" de mentira. */
 function importar(tabela: string[][], banco: Existente[], escolhas = {}): { gravacoes: GravacaoDePessoa[]; banco: Existente[] } {
   const { linhas, erros } = interpretar(tabela, config);
-  expect(erros).toEqual([]);
-  const { gravacoes, semResposta } = gravacoesDaImportacao(planejar(linhas, banco), banco, escolhas);
+  const { plano, erros: recusas } = planejar(linhas, banco, config);
+  expect([...erros, ...recusas]).toEqual([]);
+  const { gravacoes, semResposta } = gravacoesDaImportacao(plano, banco, escolhas);
   expect(semResposta).toEqual([]);
   const novo = [...banco];
   gravacoes.forEach(g => {
@@ -113,10 +114,10 @@ describe('planilha modelo (docs/piloto/modelo-importacao.xlsx)', () => {
     }
     expect(ehLinhaDeExemplo('Ana Exemplo')).toBe(false);
     const r = interpretar(lerCsv([
-      'Nome;Função;Setor',
-      'Exemplo – Ana Souza Lima;Operadora de caixa;Caixa',
-      ' EXEMPLO – Bruno Ferreira Alves;Açougueiro;Açougue',
-      'Ana Exemplo;Operadora de caixa;Caixa',
+      'Nome;Função;Setor;Turno',
+      'Exemplo – Ana Souza Lima;Operadora de caixa;Caixa;M',
+      ' EXEMPLO – Bruno Ferreira Alves;Açougueiro;Açougue;M',
+      'Ana Exemplo;Operadora de caixa;Caixa;M',
     ].join('\n')), config);
     expect(r.erros).toEqual([2, 3].map(linha => ({ linha, mensagem: 'Linha de exemplo do modelo: apague esta linha antes de importar.' })));
     expect(r.linhas.map(l => l.nome)).toEqual(['Ana Exemplo']);
@@ -129,12 +130,12 @@ describe('planilha modelo (docs/piloto/modelo-importacao.xlsx)', () => {
 
   it('sem o prefixo EXEMPLO, as mesmas linhas entram (o formato do exemplo é o certo)', async () => {
     const wb = planilhaModelo(XLSX);
-    const semPrefixo = EXEMPLO.map(([nome = '', ...resto]) => [nome.replace(/^EXEMPLO – /, ''), ...resto.slice(0, 5), '']);
+    const semPrefixo = EXEMPLO.map(([nome = '', ...resto]) => [nome.replace(/^EXEMPLO – /, ''), ...resto.slice(0, 5), '', resto[6] ?? '']);
     XLSX.utils.sheet_add_aoa(wb.Sheets.Equipe as XLSX.WorkSheet, semPrefixo, { origin: 'A2' });
     const { linhas, erros } = interpretar(await ler(wb), configDoExemplo);
     expect(erros).toEqual([]);
     expect(linhas.map(l => [l.nome, l.setor, l.turnoPadrao, l.telefone])).toEqual([
-      ['Ana Souza Lima', 's0', 'a', '81900000001'], ['Bruno Ferreira Alves', 's1', 'f', undefined], ['Carla Dias', 's2', 'a', undefined],
+      ['Ana Souza Lima', 's0', 'a', '81900000001'], ['Bruno Ferreira Alves', 's1', 'f', undefined], ['Carla Dias', 's2', '', undefined],
     ]);
   });
 
@@ -176,7 +177,7 @@ describe('importar o mesmo arquivo duas vezes não duplica ninguém', () => {
     const tabela = lerCsv(CSV);
     const primeira = importar(tabela, []);
     expect(primeira.banco).toHaveLength(4);
-    expect(planejar(interpretar(tabela, config).linhas, primeira.banco).map(i => i.tipo)).toEqual(['igual', 'igual', 'igual', 'igual']);
+    expect(planejar(interpretar(tabela, config).linhas, primeira.banco, config).plano.map(i => i.tipo)).toEqual(['igual', 'igual', 'igual', 'igual']);
     const segunda = importar(tabela, primeira.banco);
     expect(segunda.gravacoes).toEqual([]);
     expect(segunda.banco).toHaveLength(4);
@@ -184,10 +185,10 @@ describe('importar o mesmo arquivo duas vezes não duplica ninguém', () => {
 
   it('XLSX: o mesmo vale para a planilha do Excel (CPF como número perde o zero da frente e é recuperado)', async () => {
     const tabela = await lerXlsx(xlsxDe([
-      ['Nome', 'Função', 'Setor', 'CPF'],
-      ['Ana Souza', 'Operadora de caixa', 'Caixa', Number(CPF_A)],
-      ['Davi Rocha', 'Operador de caixa', 'Caixa', Number(CPF_ZERO)],
-      ['Bruno Lima', 'Açougueiro', 'Açougue', ''],
+      ['Nome', 'Função', 'Setor', 'CPF', 'Turno'],
+      ['Ana Souza', 'Operadora de caixa', 'Caixa', Number(CPF_A), 'M'],
+      ['Davi Rocha', 'Operador de caixa', 'Caixa', Number(CPF_ZERO), 'M'],
+      ['Bruno Lima', 'Açougueiro', 'Açougue', '', 'T'],
     ]));
     expect(interpretar(tabela, config).linhas[1]?.cpf).toBe(CPF_ZERO);
     const primeira = importar(tabela, []);
@@ -212,7 +213,7 @@ describe('reconhecer a pessoa', () => {
     { id: 'j1', dados: pessoa('João Silva', 'Repositor', 'cx') },
     { id: 'j2', dados: pessoa('JOÃO  SILVA', 'repositor', 'ac', false) },
   ];
-  const plano = (linhas: string[], b = banco) => planejar(interpretar(lerCsv(['Nome;Função;Setor;CPF', ...linhas].join('\n')), config).linhas, b);
+  const plano = (linhas: string[], b = banco) => planejar(interpretar(lerCsv(['Nome;Função;Setor;CPF;Turno', ...linhas.map(l => `${l};M`)].join('\n')), config).linhas, b, config).plano;
 
   it('pelo CPF, mesmo com o nome escrito de outro jeito (e mantém a autorização de WhatsApp)', () => {
     const p = plano([`Ana Souza Lima;Operadora de caixa;Caixa;${CPF_A}`]);
@@ -246,13 +247,13 @@ describe('relatório de erros por linha', () => {
     const r = interpretar(lerCsv([
       'Nome;Função;Setor;Turno;Sexo;CPF',
       'Ana;Caixa;Caixa;Manhã;F;123.456.789-00',
-      ';Caixa;Caixa;;;',
+      ';Caixa;Caixa;M;;',
       'Bia;;Padaria;Noite;X;',
       '',
-      'Carla;Fiscal;Caixa;;;',
-      'Carla;Fiscal;Caixa;;;',
-      `Duda;Fiscal;Caixa;;;${formatarCpf(CPF_A)}`,
-      `Duda 2;Fiscal;Caixa;;;${CPF_A}`,
+      'Carla;Fiscal;Caixa;M;;',
+      'Carla;Fiscal;Caixa;M;;',
+      `Duda;Fiscal;Caixa;M;;${formatarCpf(CPF_A)}`,
+      `Duda 2;Fiscal;Caixa;M;;${CPF_A}`,
     ].join('\n')), config);
     expect(r.erros).toEqual([
       { linha: 2, mensagem: 'CPF inválido: confira os números.' },
@@ -289,7 +290,7 @@ describe('relatório de erros por linha', () => {
   });
 
   it('importação: as 10 sequências repetidas viram "CPF inválido", com ou sem pontos', () => {
-    const linhas = REPETIDOS.map((cpf, i) => `Pessoa ${i};Caixa;Caixa;;;${i % 2 ? cpf : formatarCpf(cpf)}`);
+    const linhas = REPETIDOS.map((cpf, i) => `Pessoa ${i};Caixa;Caixa;M;;${i % 2 ? cpf : formatarCpf(cpf)}`);
     const r = interpretar(lerCsv(['Nome;Função;Setor;Turno;Sexo;CPF', ...linhas].join('\n')), config);
     expect(r.linhas).toEqual([]);
     expect(r.erros).toEqual(REPETIDOS.map((_, i) => ({ linha: i + 2, mensagem: 'CPF inválido: confira os números.' })));
@@ -309,7 +310,7 @@ describe('atualizar pela planilha grava campo por campo', () => {
       apelido: 'Bruninho', id: 'b',
     };
     const banco: Existente[] = [{ id: 'b', dados }];
-    const p = planejar(interpretar(lerCsv('Nome;Função;Setor;Turno;Sexo\nBruno Lima;Caixa;Caixa;Tarde;'), config).linhas, banco);
+    const p = planejar(interpretar(lerCsv('Nome;Função;Setor;Turno;Sexo\nBruno Lima;Caixa;Caixa;Tarde;'), config).linhas, banco, config).plano;
     expect(p[0]).toMatchObject({ tipo: 'atualizar', id: 'b' });
     expect(gravacoesDaImportacao(p, banco, {}).gravacoes).toEqual([{
       id: 'b',
@@ -322,7 +323,7 @@ describe('atualizar pela planilha grava campo por campo', () => {
 
   it('pessoa sem os campos opcionais: não grava campo vazio (undefined)', () => {
     const banco: Existente[] = [{ id: 'a', dados: { nome: 'Ana', funcao: 'Caixa', setor: 'cx', turnoPadrao: 'm', sexo: 'F', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] } }];
-    const p = planejar(interpretar(lerCsv('Nome;Função;Setor;Turno;Sexo\nAna;Caixa;Caixa;Tarde;'), config).linhas, banco);
+    const p = planejar(interpretar(lerCsv('Nome;Função;Setor;Turno;Sexo\nAna;Caixa;Caixa;Tarde;'), config).linhas, banco, config).plano;
     const dados = gravacoesDaImportacao(p, banco, {}).gravacoes[0]?.dados ?? {};
     expect(Object.keys(dados).sort()).toEqual(['ativo', 'consentimentoWhatsApp', 'funcao', 'historicoLojas', 'nome', 'setor', 'sexo', 'turnoPadrao']);
     expect(Object.values(dados)).not.toContain(undefined);
@@ -385,34 +386,160 @@ describe('coluna Tipo: fixa ou folguista', () => {
       'Nome;Função;Setor;Turno;Tipo',
       'Zeca Lima;Operador de caixa;;;Folguista',
       'Lia Souza;Repositora;Caixa;T;extra',
-      'Ana Fixa;Caixa;Caixa;;',
-      'Dora;Caixa;Caixa;;Temporária',
+      'Ana Fixa;Caixa;Caixa;M;',
+      'Dora;Caixa;Caixa;M;Temporária',
     ].join('\n')), config);
     expect(r.linhas.map(l => [l.nome, l.tipo, l.setor, l.turnoPadrao])).toEqual([
       ['Zeca Lima', 'folguista', '', ''], ['Lia Souza', 'folguista', 'cx', 't'], ['Ana Fixa', undefined, 'cx', 'm'],
     ]);
     expect(r.erros).toEqual([{ linha: 5, mensagem: 'Tipo "Temporária" não reconhecido. Use Fixa ou Folguista (ou deixe em branco para fixa).' }]);
-    const { gravacoes } = importar(lerCsv('Nome;Função;Setor;Tipo\nZeca Lima;Operador de caixa;;Folguista\nAna Fixa;Caixa;Caixa;\n'), []);
+    const { gravacoes } = importar(lerCsv('Nome;Função;Setor;Tipo;Turno\nZeca Lima;Operador de caixa;;Folguista;\nAna Fixa;Caixa;Caixa;;M\n'), []);
     expect(gravacoes.map(g => [g.dados.nome, g.dados.tipo, g.dados.setor])).toEqual([['Zeca Lima', 'folguista', ''], ['Ana Fixa', 'fixa', 'cx']]);
   });
 
   it('fixa sem setor continua recusada (só o folguista pode ficar sem setor)', () => {
-    const r = interpretar(lerCsv('Nome;Função;Setor;Tipo\nAna;Caixa;;Fixa\n'), config);
+    const r = planejar(interpretar(lerCsv('Nome;Função;Setor;Tipo\nAna;Caixa;;Fixa\n'), config).linhas, [], config);
     expect(r.erros).toEqual([{ linha: 2, mensagem: 'Falta o setor. (Só o folguista pode ficar sem setor: escreva Folguista na coluna Tipo.)' }]);
   });
 
   it('atualizar: a coluna muda o tipo; vazia ou ausente, o tipo de antes fica', () => {
     const zeca: Existente = { id: 'z', dados: { nome: 'Zeca Lima', funcao: 'Operador de caixa', setor: 'cx', turnoPadrao: 'm', sexo: 'M', consentimentoWhatsApp: false, ativo: true, historicoLojas: [], tipo: 'folguista' } };
     const ana: Existente = { id: 'a', dados: { nome: 'Ana Souza', funcao: 'Caixa', setor: 'cx', turnoPadrao: 'm', sexo: 'F', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] } };
-    const r = planejar(interpretar(lerCsv('Nome;Função;Setor;Turno;Sexo;Tipo\nZeca Lima;Operador de caixa;Caixa;M;M;\nAna Souza;Caixa;Caixa;M;F;Folguista\n'), config).linhas, [zeca, ana]);
+    const r = planejar(interpretar(lerCsv('Nome;Função;Setor;Turno;Sexo;Tipo\nZeca Lima;Operador de caixa;Caixa;M;M;\nAna Souza;Caixa;Caixa;M;F;Folguista\n'), config).linhas, [zeca, ana], config).plano;
     expect(r.map(i => [i.tipo, 'mudancas' in i ? i.mudancas : []])).toEqual([['igual', []], ['atualizar', ['passa a folguista']]]);
     const { gravacoes } = gravacoesDaImportacao(r, [zeca, ana], {});
     expect(gravacoes.map(g => [g.id, g.dados.tipo])).toEqual([['a', 'folguista']]);
-    const semColuna = planejar(interpretar(lerCsv('Nome;Função;Setor;Turno;Sexo\nZeca Lima;Operador de caixa;Caixa;M;M\n'), config).linhas, [zeca]);
+    const semColuna = planejar(interpretar(lerCsv('Nome;Função;Setor;Turno;Sexo\nZeca Lima;Operador de caixa;Caixa;M;M\n'), config).linhas, [zeca], config).plano;
     expect(semColuna[0]?.tipo).toBe('igual');
   });
 
   it('o modelo tem a coluna Tipo no fim (os títulos antigos não mudam de lugar)', () => {
     expect(TITULOS).toEqual(['Nome', 'Função', 'Setor', 'Turno', 'Sexo', 'Celular', 'CPF', 'Tipo']);
+  });
+});
+
+describe('turnos só para alguns setores (Turno.setores)', () => {
+  const t = (id: string, setores?: string[]) => ({ id, nome: `Turno ${id}`, codigo: id.toUpperCase(), inicio: '07:00', fim: '15:20', pausaMin: 60, ...(setores ? { setores } : {}) });
+  const cfg = (liberado: boolean) => ({
+    setores: [{ id: 'cx', nome: 'Caixa', minimo: 1, modoMinimo: 'dia' as const }, { id: 'ac', nome: 'Açougue', minimo: 1, modoMinimo: 'turno' as const }],
+    turnos: liberado ? [t('t1', ['cx']), t('t2'), t('t3', ['ac'])] : [t('t1'), t('t2'), t('t3')],
+  });
+  type Cfg = ReturnType<typeof cfg>;
+  /** O caminho da tela: ler, conferir e reconhecer quem já está cadastrado. */
+  const previa = (linhas: string[][], c: Cfg, banco: Existente[] = [], titulos = ['Nome', 'Função', 'Setor', 'Turno']) => {
+    const r = interpretar([titulos, ...linhas], c);
+    const p = planejar(r.linhas, banco, c);
+    return { plano: p.plano, erros: [...r.erros, ...p.erros], linhas: p.plano.map(x => x.linha) };
+  };
+  const ler = (turno: string, liberado = true) => previa([['Ana Souza', 'Açougueira', 'Açougue', turno]], cfg(liberado));
+  const MAIS_DE_UM = 'Informe o turno: este setor tem mais de um turno.';
+  it('turno que não atende o setor: grava como está na planilha, com aviso na prévia', () => {
+    const r = ler('T1');
+    expect(r.erros).toEqual([]);
+    expect(r.linhas[0]).toMatchObject({ turnoPadrao: 't1', aviso: 'O turno Turno t1 (T1) não atende o setor Açougue. Turnos do setor: Turno t2 (T2), Turno t3 (T3).' });
+    expect(ler('T3').linhas[0]).not.toHaveProperty('aviso');
+  });
+  it('pessoa nova, turno em branco com mais de um turno para o setor: recusada, com o número da linha (nunca o primeiro em silêncio)', () => {
+    const recusa = [{ linha: 2, mensagem: MAIS_DE_UM }];
+    expect(ler('')).toEqual({ plano: [], linhas: [], erros: recusa });
+    // Sem setores escolhidos nos turnos, todos atendem: também recusa.
+    expect(ler('', false)).toEqual({ plano: [], linhas: [], erros: recusa });
+    expect(ler('T1', false).linhas[0]).not.toHaveProperty('aviso');
+  });
+  it('pessoa nova, turno em branco com um turno só para o setor: usa esse; as outras linhas da planilha seguem', () => {
+    const c = cfg(true);
+    const soUm = { ...c, turnos: [t('t1', ['cx']), t('t2', ['cx']), t('t3', ['ac'])] };
+    const r = previa([['Ana Souza', 'Açougueira', 'Açougue', ''], ['Bia Lima', 'Operadora', 'Caixa', ''], ['Caio Reis', 'Operador', 'Caixa', 'T2']], soUm);
+    expect(r.linhas.map(l => [l.nome, l.turnoPadrao])).toEqual([['Ana Souza', 't3'], ['Caio Reis', 't2']]);
+    expect(r.erros).toEqual([{ linha: 3, mensagem: MAIS_DE_UM }]);
+    expect(previa([['Ana Souza', 'Açougueira', 'Açougue', '']], { ...c, turnos: [t('t1')] }).linhas[0]?.turnoPadrao).toBe('t1');
+  });
+  it('pessoa nova num setor que nenhum turno atende: recusada, e diz por quê; folguista em branco passa', () => {
+    const c = { ...cfg(true), turnos: [t('t1', ['cx']), t('t2', ['cx'])] };
+    const r = previa([['Ana Souza', 'Açougueira', 'Açougue', '', ''], ['Zeca Lima', 'Açougueiro', 'Açougue', '', 'Folguista']], c, [], ['Nome', 'Função', 'Setor', 'Turno', 'Tipo']);
+    expect(r.erros).toEqual([{ linha: 2, mensagem: 'Informe o turno: nenhum turno atende este setor.' }]);
+    expect(r.linhas.map(l => [l.nome, l.turnoPadrao])).toEqual([['Zeca Lima', '']]);
+  });
+
+  describe('pessoa já cadastrada: Setor, Turno e Tipo em branco ficam como estão', () => {
+    const pessoa = (id: string, nome: string, mais: Partial<Existente['dados']> = {}, resto: Partial<Existente> = {}): Existente => ({
+      id, dados: { nome, funcao: 'Açougueira', setor: 'ac', turnoPadrao: 't3', sexo: 'F', consentimentoWhatsApp: true, ativo: true, historicoLojas: [], ...mais }, ...resto });
+    const ana = pessoa('a', 'Ana Souza', {}, { telefone: '81900000001' });
+    const zeca = pessoa('z', 'Zeca Lima', { tipo: 'folguista', setor: '', turnoPadrao: '' }, { telefone: '81900000002' });
+    const gravar = (r: ReturnType<typeof previa>, banco: Existente[], escolhas = {}) => gravacoesDaImportacao(r.plano, banco, escolhas);
+
+    it('Turno em branco: atualiza o celular e mantém o turno, e a prévia diz isso', () => {
+      const r = previa([['Ana Souza', 'Açougueira', 'Açougue', '', '(81) 90000-0009', '']], cfg(true), [ana], ['Nome', 'Função', 'Setor', 'Turno', 'Celular', 'Tipo']);
+      expect(r.erros).toEqual([]);
+      expect(r.plano[0]).toMatchObject({ tipo: 'atualizar', id: 'a', mudancas: ['telefone'], fica: ['turno: fica como está (Turno t3)', 'tipo: fica como está (fixa)'] });
+      const [g] = gravar(r, [ana]).gravacoes;
+      expect(g).toMatchObject({ id: 'a', telefone: '81900000009', dados: { ...ana.dados } });
+      expect(g?.dados).not.toHaveProperty('tipo');
+    });
+    it('planilha sem a coluna Turno: atualiza os cadastrados e recusa só os novos de setor com mais de um turno', () => {
+      const c = { ...cfg(true), turnos: [t('t1', ['cx']), t('t2', ['ac']), t('t3', ['ac'])] };
+      const r = previa([['Ana Souza', 'Açougueira', 'Açougue', '81900000009'], ['Bia Nova', 'Açougueira', 'Açougue', ''], ['Caio Novo', 'Operador', 'Caixa', '']], c, [ana], ['Nome', 'Função', 'Setor', 'Celular']);
+      expect(r.erros).toEqual([{ linha: 3, mensagem: MAIS_DE_UM }]);
+      expect(gravar(r, [ana]).gravacoes.map(g => [g.id, g.dados.nome, g.dados.turnoPadrao, g.telefone])).toEqual([['a', 'Ana Souza', 't3', '81900000009'], [undefined, 'Caio Novo', 't1', undefined]]);
+    });
+    it('folguista cadastrado com Tipo, Turno e Setor em branco: atualiza sem erro e continua folguista', () => {
+      const r = previa([['Zeca Lima', 'Açougueira', '', '', '', '81900000009']], cfg(true), [zeca], ['Nome', 'Função', 'Setor', 'Turno', 'Tipo', 'Celular']);
+      expect(r.erros).toEqual([]);
+      expect(r.plano[0]).toMatchObject({ tipo: 'atualizar', mudancas: ['telefone'], fica: ['setor: fica como está (sem setor)', 'turno: fica como está (sem turno)', 'tipo: fica como está (folguista)'] });
+      expect(gravar(r, [zeca]).gravacoes[0]?.dados).toEqual(zeca.dados);
+      // Com setor e turno preferidos: também ficam.
+      const lia = pessoa('l', 'Lia Reis', { tipo: 'folguista', setor: 'cx', turnoPadrao: 't1' });
+      expect(previa([['Lia Reis', 'Açougueira', '', '']], cfg(true), [lia]).plano[0]).toMatchObject({ tipo: 'igual', linha: { setor: 'cx', turnoPadrao: 't1' } });
+    });
+    it('fixo com Setor, Turno e Tipo em branco: atualiza só o celular', () => {
+      const r = previa([['Ana Souza', 'Açougueira', '', '', '', '81900000009']], cfg(true), [ana], ['Nome', 'Função', 'Setor', 'Turno', 'Tipo', 'Celular']);
+      expect(r.erros).toEqual([]);
+      expect(r.plano[0]).toMatchObject({ tipo: 'atualizar', id: 'a', mudancas: ['telefone'], fica: ['setor: fica como está (Açougue)', 'turno: fica como está (Turno t3)', 'tipo: fica como está (fixa)'] });
+      expect(gravar(r, [ana]).gravacoes).toEqual([{ id: 'a', telefone: '81900000009', dados: ana.dados }]);
+    });
+    it('planilha só com Nome, Função e Celular: atualiza fixos e folguistas; recusa só os novos', () => {
+      const banco = [ana, zeca, pessoa('b', 'Bruno Lima', { setor: 'cx', turnoPadrao: 't1' })];
+      const novo = ['Nina Nova', 'Açougueira', '81900000014'];
+      const linhas = [['Ana Souza', 'Açougueira', '81900000011'], ['Zeca Lima', 'Açougueira', '81900000012'], ['Bruno Lima', 'Açougueira', '81900000013'], novo];
+      const r = previa(linhas, cfg(true), banco, ['Nome', 'Função', 'Celular']);
+      expect(r.erros).toEqual([{ linha: 5, mensagem: 'Falta o setor. (Só o folguista pode ficar sem setor: escreva Folguista na coluna Tipo.)' }]);
+      expect(gravar(r, banco).gravacoes).toEqual(banco.map((e, i) => ({ id: e.id, telefone: `8190000001${i + 1}`, dados: e.dados })));
+      // Loja com um setor só: a pessoa nova já tem setor, mas ele tem mais de um turno.
+      const c = cfg(false);
+      const umSetor = { ...c, setores: c.setores.slice(1) };
+      expect(previa([novo], umSetor, banco, ['Nome', 'Função', 'Celular']).erros).toEqual([{ linha: 2, mensagem: MAIS_DE_UM }]);
+    });
+    it('setor em branco e turno escrito que não atende o setor que fica: grava, com o aviso', () => {
+      const r = previa([['Ana Souza', 'Açougueira', '', 'T1']], cfg(true), [ana]);
+      expect(r.erros).toEqual([]);
+      expect(r.plano[0]).toMatchObject({ mudancas: ['turno'], linha: { setor: 'ac', turnoPadrao: 't1', aviso: 'O turno Turno t1 (T1) não atende o setor Açougue. Turnos do setor: Turno t2 (T2), Turno t3 (T3).' } });
+    });
+    it('setor que a loja não tem mais: fica como está, e a prévia avisa', () => {
+      const velha = pessoa('v', 'Vera Dias', { setor: 'antigo' });
+      const r = previa([['Vera Dias', 'Açougueira', '', 'T1']], cfg(true), [velha]);
+      expect(r.plano[0]).toMatchObject({ linha: { setor: 'antigo' }, fica: ['setor: fica como está (um setor que a loja não tem mais)', 'tipo: fica como está (fixa)'] });
+      expect(r.linhas[0]).not.toHaveProperty('aviso');
+    });
+    it('turno que a loja arquivou: fica como está, e a prévia avisa que a loja não tem mais', () => {
+      const velha = pessoa('v', 'Vera Dias', { turnoPadrao: 'antigo' });
+      const r = previa([['Vera Dias', 'Açougueira', 'Açougue', '']], cfg(true), [velha]);
+      expect(r.plano[0]).toMatchObject({ tipo: 'igual', linha: { turnoPadrao: 'antigo' }, fica: ['turno: fica como está (um turno que a loja não tem mais)', 'tipo: fica como está (fixa)'] });
+    });
+    it('muda o setor com o Turno em branco: o turno fica, com aviso se não atende o setor novo', () => {
+      const r = previa([['Ana Souza', 'Açougueira', 'Caixa', '']], cfg(true), [ana]);
+      expect(r.plano[0]).toMatchObject({ mudancas: ['setor'], linha: { turnoPadrao: 't3', aviso: 'O turno Turno t3 (T3) não atende o setor Caixa. Turnos do setor: Turno t1 (T1), Turno t2 (T2).' } });
+    });
+    it('folguista sem turno que passa a Fixa: precisa do turno, como pessoa nova', () => {
+      const r = previa([['Zeca Lima', 'Açougueira', 'Açougue', '', 'Fixa']], cfg(true), [zeca], ['Nome', 'Função', 'Setor', 'Turno', 'Tipo']);
+      expect(r).toMatchObject({ plano: [], erros: [{ linha: 2, mensagem: MAIS_DE_UM }] });
+    });
+    it('duas pessoas possíveis: quem já está cadastrada mantém o turno dela; "nova" sem turno não grava', () => {
+      const banco = [ana, pessoa('b', 'Ana Souza', { turnoPadrao: 't2' })];
+      const r = previa([['Ana Souza', 'Açougueira', 'Açougue', '', '81900000009']], cfg(true), banco, ['Nome', 'Função', 'Setor', 'Turno', 'Celular']);
+      expect(r.erros).toEqual([]);
+      expect(r.plano[0]).toMatchObject({ tipo: 'duvida', respostas: { nova: { problema: MAIS_DE_UM } } });
+      expect(gravar(r, banco, { 2: 'b' }).gravacoes[0]).toMatchObject({ id: 'b', dados: { turnoPadrao: 't2' } });
+      expect(gravar(r, banco, { 2: 'nova' })).toEqual({ gravacoes: [], semResposta: [2] });
+    });
   });
 });

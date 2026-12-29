@@ -32,6 +32,18 @@ describe('oQueMudou', () => {
       { item: 'Turno Noite', antes: 'não existia', depois: 'Noite, 07:00 às 16:24, 60 min de pausa' },
     ]);
   });
+  it('setores do turno: mostra quem entra e quem sai; setor renomeado não vira mudança no turno', () => {
+    const t = config().turnos[0] as ConfigLoja['turnos'][number];
+    const setores = [...config().setores, { id: 'ac', nome: 'Açougue', minimo: 1, modoMinimo: 'turno' as const }];
+    const antes = config({ setores });
+    const depois = config({ setores, turnos: [{ ...t, setores: ['cx'] }] });
+    expect(oQueMudou(antes, depois, S)).toEqual([
+      { item: 'Turno Abertura', antes: 'Abertura, 07:00 às 16:24, 60 min de pausa, todos os setores', depois: 'Abertura, 07:00 às 16:24, 60 min de pausa, só para Caixa' },
+    ]);
+    const renomeado = { ...depois, setores: setores.map(x => (x.id === 'cx' ? { ...x, nome: 'Frente' } : x)) };
+    expect(oQueMudou(depois, renomeado, S).map(m => m.item)).toEqual(['Setor Caixa']);
+    expect(oQueMudou(depois, depois, S)).toEqual([]);
+  });
   it('horário da loja, mínimo e feriado; feriado de outra semana não aparece', () => {
     const f = (data: string, regra: 'CLOSED' | 'OPEN_COMP') => ({ id: data, data, nome: 'Aniversário', regra, abrangencia: 'MUNICIPAL' as const });
     const depois = config({

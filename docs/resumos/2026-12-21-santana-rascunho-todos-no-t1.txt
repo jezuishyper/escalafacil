@@ -1,0 +1,111 @@
+RESUMO - SANTANA: RASCUNHO DE 21/12 COM TODO MUNDO NO T1 (INVESTIGAÇÃO, SÓ LEITURA)
+21/12/2026, de 04:22:29 a 04:25:38 de Brasília, horários lidos do relógio (leituras do prod às 04:23:18,
+04:23:56 e 04:24:42)
+
+O PEDIDO (urgente, treino de manhã)
+1. Semana de 21/12 (rascunho): todos no T1, mas na Equipe cada um tem o seu turno. Por quê? Linha x
+   cadastro (só contagens), quando foi criado/montado, marcas de mudança à mão, e se a "Manhã" virou o T1
+   com o mesmo id. "Refazer escala" corrige ou é defeito? O mesmo para 28/12.
+2. Semana de 14/12 (publicada) mostra "Manhã": confirmar que vem da configuração guardada na publicação.
+3. Propor a correção para não acontecer de novo.
+Nada gravado no prod; nenhum nome, CPF, telefone ou uid na saída.
+
+O QUE FOI FEITO
+- Scripts só de leitura no escalafacil-prod (firebase-admin, fora do repositório): configuração, cadastro
+  (turno de cada um, só contagem), semanas 14/12, 21/12 e 28/12 com as linhas (turno de cada célula,
+  marca "manual", hora em que cada documento foi gravado) e a auditoria (só o tipo e a hora).
+- Simulação do "Refazer escala" (o mesmo motor do app, montar com "manter o que foi mudado à mão"),
+  com hoje = 21/12, nos dados de agora, sem gravar.
+- Leitura do código: packages/motor/src/montagem.ts (como a montagem escolhe o turno) e
+  apps/web/src/telas/escala.ts (o que o Refazer mantém).
+
+======================================================================
+1. SEMANA DE 21/12 (RASCUNHO)
+======================================================================
+- Turnos de hoje: T1 (id t_0vzbts), T2 (t_jg2gn3), T3 (t_jvpcza), T4 (t_ejsq4h). Arquivados: "Manhã"
+  (id manha, 09:36–13:00), "Tarde" (tarde), "2 Manhã" e "Tarde" (15:00–20:00).
+- A "Manhã" NÃO virou o T1: ids diferentes (manha, arquivado; t_0vzbts, novo).
+- Cadastro hoje: 22 ativos, T1 8, T2 1, T3 7, T4 6. Os 22 cadastros foram gravados juntos em 20/12 às
+  18:33:18 (a importação da equipe).
+- Rascunho criado em 20/12 às 16:20:03; as 22 linhas montadas às 16:20:04; 1 linha mudada depois, às
+  19:28:38 (versão 2, 2 dias marcados como mudados à mão: um dia em T1 e uma folga).
+- Linhas x cadastro: 88 células de turno, TODAS no T1. Iguais ao cadastro 8 (os do T1), diferentes 14
+  (T2 1, T3 7, T4 6).
+- CAUSA (defeito): às 16:20 o T1 a T4 já existiam e a "Manhã" já estava arquivada, mas os cadastros ainda
+  apontavam para a "Manhã" (a conferência de 20/12 registrou as 22 pessoas na Manhã antes da importação
+  das 18:33). Na montagem, quando o turno do cadastro não está entre os turnos da loja, o motor usa o
+  PRIMEIRO turno da lista, sem avisar (montagem.ts, "turnoDe": ... ?? loja.turnos[0]). Por isso todos
+  foram para o T1. Às 18:33 a importação mudou os cadastros para T1–T4, mas o rascunho já montado não
+  muda sozinho: as linhas ficaram como estavam.
+- "Refazer escala" CORRIGE os turnos. Simulado agora (hoje = 21/12, nada gravado):
+  - turnos depois: T1 32, T2 4, T3 28, T4 24 células; as 22 linhas iguais ao cadastro;
+  - 0 problemas que bloqueiam, 0 alertas, 0 faltas (antes também 0 e 0);
+  - mantém a linha mudada à mão (os 2 dias ficam como estão);
+  - ATENÇÃO: ele monta de novo as folgas também: 45 células trocam só de turno e 32 mudam de folga para
+    trabalho ou o contrário (pessoas por dia, seg a dom: antes 16 14 20 20 0 18 0, depois 17 12 20 21 0
+    18 0). Se as folgas desta semana já foram combinadas com a equipe, elas mudam;
+  - prazo: o Refazer não mexe em dia que já passou. Hoje (segunda, 21/12) a segunda ainda entra; a
+    partir de amanhã, a segunda fica como está (no T1), e assim a cada dia.
+
+======================================================================
+2. SEMANA DE 28/12 (RASCUNHO)
+======================================================================
+- Criada e montada em 20/12 às 19:29:23, DEPOIS da importação das 18:33: as 22 linhas iguais ao cadastro
+  (T1 32, T2 4, T3 28, T4 24), 0 marcas à mão, 0 problemas, 0 faltas. Não precisa de Refazer.
+- Se refizer mesmo assim: os turnos ficam iguais, mas 46 dias mudam (por exemplo, as 9 pessoas no
+  domingo 03/01 saem do domingo). Não recomendo.
+
+======================================================================
+3. SEMANA DE 14/12 (PUBLICADA, VERSÃO 7)
+======================================================================
+- Republicada hoje às 04:22:55 (reaberta às 04:22:44); antes, 6 versões em 20/12.
+- 109 células de turno na "Manhã" (id manha) e 1 no T3; nenhuma linha igual ao cadastro.
+- A configuração guardada na publicação (retrato) tem os turnos T1–T4 E, em "turnos arquivados", a
+  "Manhã" 09:36–13:00 (o retrato guarda os arquivados que as linhas usam). O nome "Manhã" na tela e no PDF
+  vem dali: SIM, da configuração guardada na publicação.
+- A causa de fundo é a mesma: as linhas foram montadas quando todos estavam na "Manhã". O "Atualizar para a
+  configuração de hoje" (feito 4 vezes em 20/12) troca a configuração guardada (horários, turnos da
+  loja), mas não troca o turno de cada pessoa na linha. Como a semana de 14/12 já passou, o Refazer não
+  mexe nos dias dela (dia passado fica como foi registrado).
+
+======================================================================
+4. PROPOSTA PARA NÃO ACONTECER DE NOVO (nada feito; antes de qualquer PR)
+======================================================================
+a) Aviso no rascunho (recomendo): o app conta as pessoas cujas células de turno não mudadas à mão estão
+   num turno diferente do cadastro e mostra na faixa e no Escaleto: "14 pessoas estão num turno diferente
+   do cadastro." com o botão "Usar o turno do cadastro", com prévia (antes e depois por pessoa), que troca
+   SÓ o turno dessas células: folgas, ausências, férias, dias passados e mudanças à mão ficam como estão.
+   É mais seguro que o Refazer, que também mexe nas folgas.
+b) Na montagem, sem o fallback silencioso: se o turno do cadastro não existe mais (arquivado ou
+   apagado), não usar o primeiro turno da lista; deixar a pessoa sem montar e avisar "3 pessoas estão num
+   turno que não existe mais: escolha o turno na Equipe." (motor + Escaleto; teste no motor).
+c) Ao arquivar um turno com pessoas (Salvar da Loja ou importar a configuração), a prévia já diz quantas
+   pessoas estão nele; acrescentar: "os rascunhos abertos continuam com esse turno até você usar o turno
+   do cadastro".
+- Não recomendo mudar os rascunhos sozinho quando o cadastro muda: seria gravar em várias semanas sem a
+  pessoa ver (e com risco de conflito de versão); com (a), quem decide é o gestor, com prévia.
+- Tamanho: (a) + (b) + (c) num PR, com testes do motor, do app e do emulador; não mexe em regras do banco.
+  Pela regra do PR 5 aberto até quinta, este PR sairia da main sem o PR 5.
+
+======================================================================
+PARA O TREINO DE HOJE
+======================================================================
+- 21/12: "Refazer escala" HOJE corrige os turnos (e refaz as folgas; a linha mudada à mão fica). Se as
+  folgas já foram combinadas, a alternativa sem o recurso novo é trocar o turno à mão, dia a dia, das 14
+  pessoas (56 dias de trabalho, 4 por pessoa).
+- 28/12: está certa; não refazer.
+- 14/12: já passou; fica como foi publicada (com a "Manhã").
+
+ARQUIVOS MUDADOS
+- Só este resumo (branch santana-turno-do-cadastro, a partir da main 4c20554; sem PR).
+
+NÃO TESTADO
+- O que estava no cadastro antes das 18:33 vem da conferência registrada em 20/12 (o banco de hoje não
+  guarda o valor antigo); o resto foi lido agora.
+- A simulação usa os dados de agora: se alguém mexer no rascunho antes do Refazer, os números mudam.
+
+DECISÕES SEM PERGUNTAR
+- Nenhuma gravação; nenhum PR. O resumo vai numa branch nova a partir da main (o PR 5 é outro assunto).
+
+PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: decidir para o treino (Refazer o 21/12 hoje ou trocar à mão) e se faço o PR com a proposta 4.

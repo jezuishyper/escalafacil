@@ -2,7 +2,7 @@
 // Porta de listGaps e afins do legado. Pura: só lê a entrada.
 import { contaComoFeriado, criarContexto, diaFechado, feriadoNaData, linhaDe, lojaNoDia, setorNoDia, turnosNoDia, vindosDeFora, type Contexto } from './contexto.js';
 import { somarDias } from './datas.js';
-import { dataEspecialNoDia, minimoDoDia, modoMinimoEfetivo } from './montagem.js';
+import { dataEspecialNoDia, minimoDoDia, modoMinimoEfetivo, turnoAtendeSetor } from './montagem.js';
 import type { EntradaMotor, Feriado, Turno } from './tipos.js';
 
 export type DiaDaLoja = {
@@ -47,7 +47,7 @@ export type Falta = { setorId: string; dia: number; /** Quantas pessoas faltam. 
 
 /**
  * Dias abertos em que algum setor ficou abaixo do mínimo do dia (data especial > dia da semana > normal): no dia todo ou, quando o mínimo é por
- * turno, em cada turno do dia. Só conta setores com alguém na semana, da loja ou vindo de outra.
+ * turno, em cada turno do dia liberado para o setor (`Turno.setores`). Só conta setores com alguém na semana, da loja ou vindo de outra.
  * O folguista conta no setor do dia em que foi escalado (setorNoDia).
  */
 export function faltasDaSemana(entrada: EntradaMotor): Falta[] {
@@ -66,7 +66,7 @@ export function faltasDaSemana(entrada: EntradaMotor): Falta[] {
       const dia = diaNoContexto(ctx, s, d);
       if (dia.fechado) continue;
       if (dia.modoMinimo[setor.id] === 'turno') {
-        dia.turnos.forEach(t => {
+        dia.turnos.filter(t => turnoAtendeSetor(t, setor.id)).forEach(t => {
           const falta = (dia.minimos[setor.id] ?? setor.minimo) - trabalhando(d, t.id);
           if (falta > 0) faltas.push({ setorId: setor.id, dia: d, falta, turnoId: t.id });
         });

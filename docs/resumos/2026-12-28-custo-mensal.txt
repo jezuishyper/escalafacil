@@ -1,0 +1,61 @@
+RESUMO - QUANTO CUSTA POR MÊS MANTER O SISTEMA NO AR (SÓ LEITURA)
+28/12/2026, fechado às 13:19 de Brasília (hora lida do relógio)
+
+O PEDIDO
+"qual o custo mensal que vou ter para manter esse sistema ativo com 1 dono, 7 empresas, 14 gerentes, 300 funcionarios..."
+
+RESPOSTA CURTA
+- Uso normal: R$ 6 a R$ 14 por mês. Uso pesado de propósito: R$ 31 a R$ 50 por mês.
+  (o menor valor desconta a franquia grátis do Google; o maior não desconta nada)
+- Sugestão: reservar R$ 50 por mês.
+- WhatsApp automático (ainda não existe no sistema): cerca de R$ 50 por mês a mais, com 1 mensagem por
+  pessoa por semana. Preço da mensagem tirado de sites de terceiros, não da tabela da Meta.
+
+COMO FOI FEITO (nada gravado nos projetos do Google)
+1. Código: functions/src (index, entrada, resumos, pdf), apps/web/src/dados/escala.ts, firebase.json.
+2. Preços: catálogo oficial do Google Cloud (API cloudbilling, em reais, southamerica-east1), lido hoje.
+   Câmbio do catálogo: 6,523 por dólar (a PTAX de 24/12 era 5,678; o Google embute um acréscimo do Brasil).
+     Leitura do Firestore      R$ 0,2935 por 100 mil (50 mil por dia grátis)
+     Gravação do Firestore     R$ 0,8806 por 100 mil (20 mil por dia grátis)
+     Banco guardado            R$ 0,88 por GB/mês (1 GB grátis)
+     Backup do banco           R$ 0,29 por GB/mês
+     Função, 1 CPU             R$ 0,000219 por segundo (há franquia mensal)
+     Imagens das funções       R$ 0,65 por GB/mês (0,5 GB grátis)
+     Login                     grátis até 50 mil usuários ativos por mês
+3. Uso real (Cloud Monitoring, 28/11 a 28/12):
+     prod: 18.541 leituras, 451 gravações, 339 chamadas às funções, banco 2,3 MB, imagens 0,57 GB.
+     dev: 1.480.400 leituras (1.448.915 só em 17/12, dia de testes com 300 pessoas = R$ 4,25), imagens 1,45 GB.
+4. Conta para 7 lojas de 43 pessoas, 4,33 semanas por mês:
+                              normal        pesado
+     alterações/loja/semana   30            120
+     publicações/loja/semana  1,5           4
+     cada gerente abre        2x por dia    6x por dia
+     leituras por mês         2,39 milhões  9,95 milhões
+     leituras                 R$ 7,02       R$ 29,20
+     funções                  R$ 2,84       R$ 8,89
+     saída de dados           R$ 1,78       R$ 7,43
+     imagens das funções      R$ 1,32       R$ 1,32
+     backups                  R$ 0,62       R$ 3,08
+     banco e gravações        R$ 0,14       R$ 0,56
+     total sem franquia       R$ 13,71      R$ 50,47
+     total com franquia       R$ 5,98       R$ 30,63
+
+O QUE MAIS PESA
+Cada linha da escala alterada refaz o resumo da semana e lê cerca de 579 documentos (43 pessoas + 12 semanas
+de linhas). Por isso o custo acompanha alterações e aberturas da escala, não o número de funcionários.
+
+NÃO TESTADO / NÃO CONFERIDO
+- A fatura real não foi lida: a conta usa preço de catálogo e consumo estimado.
+- Alterações, publicações e aberturas por semana são suposições: o prod ainda quase não tem uso.
+- Preço da mensagem do WhatsApp na tabela oficial da Meta.
+- Taxa do Asaas por cobrança (fase 2, ainda não ligada) ficou fora.
+
+DECISÕES SEM PERGUNTAR
+- "7 empresas" foi contado como 7 lojas de 43 pessoas; 7 empresas de 1 loja dão praticamente o mesmo custo.
+- As imagens do dev entraram na conta, porque os dois projetos são seus.
+
+ARQUIVOS MUDADOS
+- Só este resumo (branch prod-etapa-7.6.1, sem PR).
+
+PENDÊNCIAS E PRÓXIMO PASSO
+- Depois de 30 dias de uso real, comparar com a fatura. O alerta do prod já avisa em 50%, 90% e 100% de R$ 200.

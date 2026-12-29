@@ -7,12 +7,12 @@
 // tests/regras/auditoria-gravacoes.test.ts (mesmo número de achado).
 import type { Publicacao, Semana } from '@escalafacil/tipos';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { aprovarCobertura, pedirCobertura } from '../src/coberturas.js';
+import { MOTIVO_DESLIGADA, aoDesligarColaborador, aprovarCobertura, pedirCobertura } from '../src/coberturas.js';
 import { criarEmpresa } from '../src/empresa.js';
 import { criarLoja } from '../src/lojas.js';
 import { modeloDaEscala } from '../src/modelos/modelo.js';
 import { publicarSemana } from '../src/publicar.js';
-import { F, T, aceitar, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
+import { AGORA, F, T, aceitar, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
 
 const SEMANA = '2027-01-04'; // segunda; sem feriado
 const lojaDados = (nome: string) => ({ nome, cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio' });
@@ -156,22 +156,52 @@ describe('ACHADO 2.3: o pacote de regras que o servidor usa vem da configuraçã
   });
 });
 
-describe('ACHADO 2.4: desligar não fecha a cobertura aprovada da pessoa', () => {
+describe('CORRIGIDO 2.4: desligar cancela as coberturas da pessoa de hoje em diante', () => {
   beforeEach(montarEmpresa);
+  /** O que o gatilho cancelarCoberturasDeQuemSaiu faz quando o cadastro muda (aqui chamado direto, sem o emulador de functions). */
+  async function desligar(colab: string, agora = AGORA): Promise<string[]> {
+    const ref = db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/${colab}`);
+    const antes = (await ref.get()).data();
+    await ref.update({ ativo: false });
+    return aoDesligarColaborador(db, org, loja1, colab, antes, (await ref.get()).data(), agora);
+  }
 
-  it('a pessoa desligada continua em "quem vem cobrir" no PDF da outra loja, e as horas dela continuam na jornada', async () => {
+  it('a cobertura aprovada é cancelada com motivo, sai da jornada e do "quem vem cobrir" do PDF da outra loja', async () => {
     await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
     const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
     await aprovarCobertura(ctx('sup'), { org, id });
-    await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/ana`).update({ ativo: false });
+    // Antes: a cobertura continuava "aprovada", a jornada com as horas dela e o PDF da loja2 prometia a Ana.
+    expect(await desligar('ana')).toEqual([id]);
+    expect((await db.doc(`orgs/${org}/coberturas/${id}`).get()).data()).toMatchObject({ status: 'cancelada', motivo: MOTIVO_DESLIGADA, canceladaPor: 'sistema' });
+    expect((await db.doc(`orgs/${org}/jornadas/${loja1}_ana_${SEMANA}`).get()).exists).toBe(false);
+    const registros = (await db.collection(`orgs/${org}/auditoria`).get()).docs.map(d => d.data()).filter(r => String(r.oQue).includes(MOTIVO_DESLIGADA));
+    expect(registros.map(r => r.lojaId).sort()).toEqual([loja1, loja2].sort());
 
     await rascunho(loja2, { bia: [T(), T(), T(), T(), T(), F, F] });
     const { publicacaoId } = await publicar(loja2, 'g2');
     const p = await lerPublicacao(loja2, publicacaoId);
-    expect(p.folha?.quemVem).toEqual([expect.objectContaining({ nome: 'Ana Souza', nomeLojaBase: 'Centro', dia: 5 })]);
-    expect(modeloDaEscala(p).quemVem.map(q => q.nome)).toEqual(['Ana Souza']);
+    expect(p.folha?.quemVem ?? []).toEqual([]);
+    expect(modeloDaEscala(p).quemVem).toEqual([]);
+  });
+
+  it('o pedido em aberto também é cancelado; quem só mudou de cadastro (sem desligar) não perde nada', async () => {
+    await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
+    const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
+    const ref = db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/ana`);
+    const antes = (await ref.get()).data();
+    await ref.update({ funcao: 'Fiscal' });
+    expect(await aoDesligarColaborador(db, org, loja1, 'ana', antes, (await ref.get()).data(), AGORA)).toEqual([]);
+    expect((await db.doc(`orgs/${org}/coberturas/${id}`).get()).get('status')).toBe('pedida');
+    expect(await desligar('ana')).toEqual([id]);
+    expect((await db.doc(`orgs/${org}/coberturas/${id}`).get()).get('status')).toBe('cancelada');
+  });
+
+  it('cobertura de um dia que já passou fica como está: as horas trabalhadas ficam registradas', async () => {
+    await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
+    const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
+    await aprovarCobertura(ctx('sup'), { org, id });
+    expect(await desligar('ana', new Date('2027-01-10T15:00:00Z'))).toEqual([]);
     expect((await db.doc(`orgs/${org}/coberturas/${id}`).get()).get('status')).toBe('aprovada');
-    expect((await db.doc(`orgs/${org}/jornadas/${loja1}_ana_${SEMANA}`).get()).exists).toBe(true);
   });
 
   it('(OK: o pedido ainda não aprovado de quem foi desligado não é aprovado)', async () => {
@@ -182,15 +212,19 @@ describe('ACHADO 2.4: desligar não fecha a cobertura aprovada da pessoa', () =>
   });
 });
 
-describe('ACHADO 2.5: apagar o grupo não desfaz o pedido de cobertura em aberto', () => {
+describe('CORRIGIDO 2.5: com o grupo apagado, o pedido antigo não é aprovado', () => {
   beforeEach(montarEmpresa);
 
-  it('com o grupo apagado, um pedido novo é recusado, mas o antigo é aprovado entre lojas que já não dividem a equipe', async () => {
+  it('com o grupo apagado, um pedido novo é recusado e o antigo também não é aprovado (só recusado ou cancelado)', async () => {
     await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
     const pedido = { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' };
     const { id } = await pedirCobertura(ctx('g2'), pedido);
     await db.doc(`orgs/${org}/grupos/g`).delete(); // o dono apaga pelo app (apps/web/src/dados/empresas.ts:47)
     await falha(pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-08' }), 'failed-precondition', 'não está disponível');
-    expect(await aprovarCobertura(ctx('sup'), { org, id })).toEqual({ status: 'aprovada' });
+    // Antes: o pedido antigo era aprovado entre lojas que já não dividem a equipe.
+    await falha(aprovarCobertura(ctx('sup'), { org, id }), 'failed-precondition', 'não estão mais no mesmo grupo');
+    expect((await db.doc(`orgs/${org}/coberturas/${id}`).get()).get('status')).toBe('pedida');
+    // Recusar continua possível.
+    expect(await aprovarCobertura(ctx('sup'), { org, id, aprovar: false, motivo: 'O grupo foi desfeito.' })).toEqual({ status: 'recusada' });
   });
 });

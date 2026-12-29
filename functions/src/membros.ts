@@ -1,7 +1,8 @@
 // Caixa Pessoas e acessos: convidar e alterar acesso. Papéis e lojas só o servidor grava.
 import type { Empresa, Membro, Papel } from '@escalafacil/tipos';
+import { empresaGravavel } from './assinaturas.js';
 import { registrar } from './auditoria.js';
-import { contaPorEmail, convitePendente, erro, exigirEmail, exigirLogin, exigirPapel, exigirTexto, type Contexto } from './comum.js';
+import { contaPorEmail, convitePendente, erro, exigirEmail, exigirLogin, exigirPapel, exigirTexto, hojeNoFuso, type Contexto } from './comum.js';
 
 const PAPEIS: Papel[] = ['dono', 'supervisor', 'gerente', 'leitura'];
 
@@ -19,6 +20,21 @@ async function validarLojas(ctx: Contexto, org: string, v: unknown, tx: Firebase
   return lojas;
 }
 
+/** Convites por empresa e por dia: cada convite de e-mail novo cria uma conta, que não se apaga pelo app (achado 6.4). */
+export const CONVITES_POR_DIA = 30;
+
+/** Conta mais um convite de hoje na empresa, ou recusa quando passa do limite. Vem antes de criar a conta. */
+async function contarConvite(ctx: Contexto, org: string): Promise<void> {
+  const ref = ctx.db.doc(`orgs/${org}`);
+  const dia = hojeNoFuso(ctx.agora);
+  await ctx.db.runTransaction(async tx => {
+    const c = ((await tx.get(ref)).data() as Empresa | undefined)?.convitesDoDia;
+    const quantos = c?.dia === dia ? c.quantos : 0;
+    if (quantos >= CONVITES_POR_DIA) throw erro('resource-exhausted', `A empresa já mandou ${CONVITES_POR_DIA} convites hoje. Tente de novo amanhã.`);
+    tx.update(ref, { convitesDoDia: { dia, quantos: quantos + 1 } });
+  });
+}
+
 /** O que quem convida recebe: igual para conta nova e conta que já existia (achado 1.5). */
 export type ConviteEnviado = { uid: string; enviadoPara: string };
 
@@ -33,6 +49,9 @@ export async function convidarMembro(ctx: Contexto, dados: { org?: unknown; emai
   const nome = exigirTexto(dados.nome, 'o nome', 120);
   const papel = validarPapel(dados.papel);
   await exigirPapel(ctx, org, ['dono']);
+  // Antes de criar a conta: empresa suspensa ou cancelada não convida ninguém (achado 3.3).
+  await empresaGravavel(ctx.db, org);
+  await contarConvite(ctx, org);
   const usuario = await contaPorEmail(ctx, email, nome);
   await ctx.db.runTransaction(async tx => {
     await exigirPapel(ctx, org, ['dono'], undefined, tx);
@@ -102,6 +121,9 @@ export async function alterarAcesso(ctx: Contexto, dados: { org?: unknown; uid?:
     if (atual.convitePendente && dados.ativo === true) {
       throw erro('failed-precondition', 'Esta pessoa ainda não aceitou o convite. O acesso começa quando ela aceitar, com a conta dela.');
     }
+    // Empresa suspensa ou cancelada: o dono ainda tira acessos (desativar), mas não dá nem muda (achado 3.3).
+    const soDesativa = dados.ativo === false && dados.papel === undefined && dados.lojas === undefined;
+    if (!soDesativa) await empresaGravavel(ctx.db, org, tx);
     const novo: Membro = {
       ...atual,
       ...(dados.papel !== undefined ? { papel: validarPapel(dados.papel) } : {}),

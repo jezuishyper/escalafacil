@@ -72,6 +72,7 @@ export function telaVisaoGeral(): Tela {
           <div class="tile"><p><b class="num">${esc(reais(v.receitaPrevista))}</b>por mês</p><small>receita prevista: ativas e atrasadas</small></div>
           <div class="tile"><p><b class="num">${esc(reais(v.receitaEmTeste))}</b>em teste</p><small>se ${plural(emTeste, 'empresa em teste virar cliente', 'empresas em teste virarem clientes')}</small></div>
         </div>
+        ${v.testeVencido ? `<div class="alert" role="status">${v.testeVencido === 1 ? '1 empresa está' : `${v.testeVencido} empresas estão`} com o teste vencido e continua${v.testeVencido === 1 ? '' : 'm'} funcionando. Na ficha, estenda o teste, mude o plano ou suspenda.</div>` : ''}
         <section class="card pad stack" aria-labelledby="porStatus">
           <div class="between"><h2 id="porStatus">Empresas por situação</h2><a class="link" href="#/admin/empresas">Ver todas</a></div>
           <ul class="por-status">${ORDEM.map(x => `<li><a href="#/admin/empresas" data-acao="filtrar-status" data-status="${x}">
@@ -105,7 +106,7 @@ export function telaEmpresasAdmin(): Tela {
   function linha(e: EmpresaNaLista): string {
     return `<li><a class="adm-linha" href="#/admin/empresa/${encodeURIComponent(e.org)}">
       <span class="adm-nome"><b>${esc(e.nome)}</b><small>${plural(e.lojas, 'loja', 'lojas')} · ${esc(e.nomePlano)}</small></span>
-      <span class="adm-status">${etiqueta(e.status)}</span>
+      <span class="adm-status">${etiqueta(e.status)}${e.testeVencido ? ' <span class="tag warn">Teste vencido</span>' : ''}</span>
       <span class="adm-valor"><b>${esc(reais(e.valor))}</b><small>${legendaDoValor(e.status)}</small></span>
       <span class="adm-data"><small>Entrou em</small>${esc(data(e.entrouEm))}</span>
       <span class="adm-data adm-acesso"><small>Acesso do dono</small><span class="v">${esc(acesso(e.ultimoAcessoDono))}</span></span>
@@ -208,7 +209,7 @@ export function telaFichaAdmin(org: string): Tela {
       <section class="card pad stack adm-lojas" aria-labelledby="fCond">
         <h2 id="fCond">Condições</h2>
         <div class="line between"><span>Plano</span><b>${esc(f.nomePlano)}</b></div>
-        ${f.testeAte ? `<div class="line between"><span>Teste até</span><b>${esc(data(f.testeAte))}</b></div>` : ''}
+        ${f.testeAte ? `<div class="line between"><span>Teste até</span><b>${esc(data(f.testeAte))}${f.testeVencido ? ' (vencido)' : ''}</b></div>` : ''}
         <div class="line between"><span>Desconto</span><b>${f.desconto ? `${f.desconto.percentual}% até ${esc(data(f.desconto.ate))}${f.desconto.emVigor ? '' : ' (vencido)'}` : 'nenhum'}</b></div>
         ${f.desconto?.motivo ? `<p class="muted">${esc(f.desconto.motivo)}</p>` : ''}
       </section>

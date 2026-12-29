@@ -68,12 +68,19 @@ async function ultimosAcessos(ctx: Contexto, uids: string[]): Promise<Map<string
   return mapa;
 }
 
+/**
+ * Em teste com o "teste até" no passado. O fim do teste não suspende nada sozinho (achado 3.4): o cliente
+ * piloto fica em teste de propósito. O painel só destaca, para o admin estender, cobrar ou suspender.
+ */
+const testeVencido = (a: EmpresaLida['assinatura'], hoje: string): boolean => a.status === 'teste' && !!a.testeAte && a.testeAte < hoje;
+
 function naLista(e: EmpresaLida, hoje: string, acessos: Map<string, string>): EmpresaNaLista {
   const acesso = e.dono ? acessos.get(e.dono.uid) : undefined;
   return {
     org: e.org, nome: e.empresa.nome, status: e.assinatura.status, plano: e.assinatura.plano, nomePlano: nomeDoPlano(e.assinatura.plano),
     lojas: e.lojas.length, valor: valorDe(e, hoje), entrouEm: iso(e.assinatura.entrouEm),
     ...(acesso ? { ultimoAcessoDono: acesso } : {}),
+    ...(testeVencido(e.assinatura, hoje) ? { testeVencido: true } : {}),
   };
 }
 
@@ -91,6 +98,7 @@ export async function visaoGeral(ctx: Contexto): Promise<VisaoGeralDaPlataforma>
     porStatus,
     receitaPrevista: soma(e => pagante(e.assinatura.status)),
     receitaEmTeste: soma(e => e.assinatura.status === 'teste'),
+    testeVencido: todas.filter(e => testeVencido(e.assinatura, hoje)).length,
   };
 }
 

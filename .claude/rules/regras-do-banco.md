@@ -36,5 +36,11 @@ Carrega ao abrir `firestore.rules`, `storage.rules`, os índices ou os testes em
 - O dia da linha aceita só `tipo`, `turnoId`, `manual` (booleano) e `setorId` (texto até 60: setor do dia do folguista): a marca `ferias` não entra (achado 2.1, PR #11; o servidor também tira a marca).
 - Colaborador: `tipo` só `fixa` ou `folguista` (sem o campo, fixa).
 - Configuração: `datasEspeciais` opcional, lista de até 60. As regras não percorrem itens de lista (como nos setores): o mínimo de 0 a 50, por dia da semana e por data, é conferido pelo app e pela importação. `minimoPorDia` fica dentro de cada setor (a lista `setores` já era até 50).
-- Achados da frente 2 que ainda valem: a linha não confere se a pessoa existe e está ativa (por desenho: o servidor recusa ao publicar, achado 2.2); o cadastro e a configuração não conferem tipo e tamanho da maior parte dos campos, e `pacoteRegras` pode ser trocado pelo navegador.
+- PR #19:
+  - Disponibilidade fechada ao navegador (1.3).
+  - Cadastro com tipo e tamanho de cada campo; na configuração, `pacoteRegras` só muda pelo servidor, e a antecipação, os feriados e o histórico têm o tipo conferido (2.3).
+  - Documento só de quem está na equipe (`existsAfter`, vale no mesmo lote); semana só com o id de uma segunda de verdade (`segundaValida`); `pacoteUsado` vazio no rascunho (2.6).
+- Ainda vale:
+  - a linha não confere se a pessoa existe e está ativa (por desenho: o servidor recusa ao publicar, achado 2.2);
+  - o conteúdo de cada turno e dia da configuração não é conferido (as regras não fazem laço).
 - Nos testes, nenhum CPF válido escrito no código: calcule com `digitosVerificadoresCpf` (`cpfDeTeste` em `ambiente.ts`).

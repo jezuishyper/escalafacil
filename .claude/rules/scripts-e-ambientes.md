@@ -24,9 +24,12 @@ Carrega ao abrir os scripts, a configuração do Firebase ou o workflow do CI.
 
 ## Publicação e acompanhamento
 - Produção: `scripts/producao/` (preparar, deploy, conferir). Testados no dev; o prod exige `--confirmo-producao` (e o deploy, a main com tag). `sementes/carregar.ts` e `admin.ts` também.
-- Publicar no dev: `bash scripts/producao/deploy.sh dev` (confere o git, roda a bateria completa, publica regras, índices, funções e site e confere o site). O lint da bateria ignora `.claude/**` (worktrees do Claude Code dentro do repositório).
+- Publicar no dev: `bash scripts/producao/deploy.sh dev` (confere o git; compara as funções do projeto com as do código, `conferir-funcoes.ts`, e para ANTES de publicar se o projeto tiver função que o código não tem, com o `functions:delete` pronto; roda a bateria completa; publica funções e site primeiro e regras e índices por último; confere o site). O lint da bateria ignora `.claude/**` (worktrees do Claude Code dentro do repositório).
 - Acompanhamento semanal (só leitura): `npm run acompanhamento -w scripts -- --destino dev|prod --org X`.
 
 ## Testes e CI
 - `npm test -w scripts` sobe os emuladores de Auth, Firestore e Storage (não aceita nome de arquivo) e roda um arquivo por vez (`--no-file-parallelism`): os testes de manutenção limpam o emulador.
 - CI (`.github/workflows/testes.yml`): tipos, lint e a bateria completa em todo PR para a `main`, com os emuladores no `demo-escalafacil`, sem chave nem acesso ao dev ou ao prod. Leva cerca de 3 a 4 minutos.
+
+## Teste de forma (antes de levar regras novas ao prod)
+Dentro de `scripts/`: `node producao/formas.ts --destino prod --saida <arquivo fora do repositório>` (só lê configuração, colaboradores e semanas com as linhas; troca os valores na memória, com `forma.ts`; não lê Documentos; para sem gravar se sobrar um valor real). Depois, dentro de `tests/regras/`: `FORMAS=<arquivo> firebase emulators:exec --only firestore,storage --project demo-escalafacil "npx vitest run forma-dos-documentos"`. Faz pelo app, com as regras do código, as gravações da Loja, da Equipe e da Escala. Sem `FORMAS`, o mesmo teste roda na bateria com um exemplo inventado. No fim, apague os arquivos gerados e registre o caminho no resumo.

@@ -1,5 +1,6 @@
 RESUMO - ETAPA 7.6 (#50 A #53): DEV COM TUDO JUNTO, SIMULAÇÃO DO SANTANA E PROD
-21/12/2026, de 01h20 a 02h30 de Brasília (04:20 a 05:30 UTC)
+21/12/2026, de 01:33:51 a 02:25:07 de Brasília (04:33:51 a 05:25:07 UTC)
+(corrigido em 28/12/2026: a faixa antes era estimada; estes são o primeiro e o último commit)
 
 O PEDIDO
 - Merge da main na branch do #53 e avisar para juntar. Depois de juntado:

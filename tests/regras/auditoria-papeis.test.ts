@@ -31,7 +31,8 @@ const gravacoesNaLoja = (loja: string): Record<string, (b: Banco, uid: string) =
   'gravar documento': b => setDoc(doc(b, L(loja, '/documentos/ana')), { telefone: '81990000002' }),
   'apagar documento': b => deleteDoc(doc(b, L(loja, '/documentos/ana'))),
   'criar semana': b => setDoc(doc(b, L(loja, '/semanas/2026-12-21')), rascunho),
-  'mudar semana': b => updateDoc(doc(b, L(loja, `/semanas/${SEMANA}`)), { pacoteUsado: 'x' }),
+  // pacoteUsado só vazio no rascunho: o servidor põe o pacote ao publicar (achado 2.6).
+  'mudar semana': b => updateDoc(doc(b, L(loja, `/semanas/${SEMANA}`)), { pacoteUsado: '' }),
   'gravar linha': (b, uid) => setDoc(doc(b, L(loja, `/semanas/${SEMANA}/linhas/ana`)), linha(2, uid)),
   'apagar linha': b => deleteDoc(doc(b, L(loja, `/semanas/${SEMANA}/linhas/ana`))),
 });

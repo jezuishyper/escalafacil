@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { aprovarCobertura, cancelarCobertura, disponiveisParaCobrir, horasEmOutrasLojas, pedirCobertura } from '../src/coberturas.js';
 import { criarEmpresa } from '../src/empresa.js';
-import { linkDoPdf, responderLink, tokenDoCaminho } from '../src/links.js';
+import { assinarLink, linkDoPdf, responderLink, tokenDoCaminho } from '../src/links.js';
 import { criarLoja } from '../src/lojas.js';
 import { alterarAcesso, convidarMembro } from '../src/membros.js';
 import { aoPublicar } from '../src/pdf.js';
@@ -166,7 +166,7 @@ describe('CORRIGIDO 1.2: a jornada tem a loja base na chave ({lojaBase}_{colabor
   });
 });
 
-describe('ACHADO 1.4: link do PDF continua abrindo depois que o acesso da pessoa é cortado', () => {
+describe('CORRIGIDO 1.4: o link do PDF para de abrir quando o acesso de quem pediu é cortado, e não mostra nada', () => {
   beforeEach(async () => {
     await montarEmpresa();
     await rascunho(loja1, { ana: [T(), T(), T(), T(), T(), F, F] });
@@ -174,20 +174,41 @@ describe('ACHADO 1.4: link do PDF continua abrindo depois que o acesso da pessoa
     await aoPublicar(db, balde, org, loja1, publicacaoId);
   });
 
-  it('gerente desligado não pede link novo, mas o de 24 h que já pediu entrega o PDF da loja inteira', async () => {
+  const depois = new Date(AGORA.getTime() + 20 * 60 * 60_000);
+
+  it('gerente desligado: o link de 24 h que ele pediu para de abrir; o do dono continua', async () => {
     const { link } = await linkDoPdf(ctx('g1'), { org, loja: loja1, semana: SEMANA, para: 'whatsapp' }, CHAVE);
+    const { link: doDono } = await linkDoPdf(ctx('dono'), { org, loja: loja1, semana: SEMANA, para: 'whatsapp' }, CHAVE);
+    expect((await responderLink(CHAVE, balde, tokenDoCaminho(link), AGORA, db)).status).toBe(200);
     await alterarAcesso(ctx('dono'), { org, uid: 'g1', ativo: false });
     await falha(linkDoPdf(ctx('g1'), { org, loja: loja1, semana: SEMANA }, CHAVE), 'permission-denied');
-    const depois = new Date(AGORA.getTime() + 20 * 60 * 60_000);
-    const r = await responderLink(CHAVE, balde, tokenDoCaminho(link), depois);
-    expect(r.status).toBe(200);
-    expect(r.cabecalhos['Content-Type']).toBe('application/pdf');
+    // Antes: 20 horas depois, o link ainda entregava o PDF da loja inteira.
+    const r = await responderLink(CHAVE, balde, tokenDoCaminho(link), depois, db);
+    expect(r.status).toBe(403);
+    expect(r.corpo).toContain('não tem mais acesso');
+    expect((await responderLink(CHAVE, balde, tokenDoCaminho(doDono), depois, db)).status).toBe(200);
   });
 
-  it('o link não é cifrado: quem o recebe lê empresa, loja, semana e o nome do arquivo', async () => {
+  it('gerente tirado da loja (continua na empresa, sem a loja na lista): o link dele também para', async () => {
+    const { link } = await linkDoPdf(ctx('g1'), { org, loja: loja1, semana: SEMANA, para: 'whatsapp' }, CHAVE);
+    await db.doc(`orgs/${org}/members/g1`).update({ lojas: [loja2] });
+    expect((await responderLink(CHAVE, balde, tokenDoCaminho(link), depois, db)).status).toBe(403);
+  });
+
+  it('o link é opaco: não traz empresa, loja, semana, pessoa nem nome; o que ele abre fica em linksPdf, só no servidor', async () => {
     const { link } = await linkDoPdf(ctx('g1'), { org, loja: loja1, semana: SEMANA, colaboradorId: 'ana' }, CHAVE);
-    const corpo = JSON.parse(Buffer.from(tokenDoCaminho(link).split('.')[0] ?? '', 'base64url').toString()) as Record<string, unknown>;
-    expect(corpo).toMatchObject({ o: org, l: loja1, s: SEMANA, c: 'ana', n: 'Escala Ana Souza 04-01-2027 v1.pdf' });
+    const token = tokenDoCaminho(link);
+    const lido = token.split('.').map(p => Buffer.from(p, 'base64url').toString('latin1')).join(' ') + token;
+    for (const proibido of [org, loja1, SEMANA, 'ana', 'Ana', 'Escala']) expect(lido).not.toContain(proibido);
+    const [, id] = token.split('.');
+    expect((await db.doc(`linksPdf/${id ?? ''}`).get()).data()).toMatchObject({ org, loja: loja1, semana: SEMANA, colaboradorId: 'ana', pedidoPor: 'g1', nomeArquivo: 'Escala Ana Souza 04-01-2027 v1.pdf' });
+  });
+
+  it('link antigo (já enviado antes da correção) continua abrindo até vencer', async () => {
+    const e = Math.floor(AGORA.getTime() / 1000) + 24 * 60 * 60;
+    const antigo = assinarLink(CHAVE, { o: org, l: loja1, s: SEMANA, v: 1, n: 'Escala Centro 04-01-2027 v1.pdf', e });
+    expect((await responderLink(CHAVE, balde, antigo, depois, db)).status).toBe(200);
+    expect((await responderLink(CHAVE, balde, antigo, new Date(AGORA.getTime() + 25 * 60 * 60_000), db)).status).toBe(410);
   });
 });
 

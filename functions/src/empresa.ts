@@ -1,7 +1,7 @@
 // Caixa Empresa: criar empresa (admin da plataforma), trocar o modo de equipe e renomear a empresa ou uma loja (dono).
 import type { Empresa, Loja, Membro, ModoEquipe } from '@escalafacil/tipos';
 import { FieldValue } from 'firebase-admin/firestore';
-import { assinaturaNova } from './assinaturas.js';
+import { assinaturaNova, empresaGravavel } from './assinaturas.js';
 import { registrar } from './auditoria.js';
 import { contaPorEmail, convitePendente, erro, exigirAdmin, exigirEmail, exigirPapel, exigirTexto, hojeNoFuso, lojaGravavel, type Contexto } from './comum.js';
 import { gravarLojaNova, validarLoja } from './lojas.js';
@@ -46,6 +46,7 @@ export async function alterarModoEquipe(ctx: Contexto, dados: { org?: unknown; m
   const hoje = hojeNoFuso(ctx.agora);
   return ctx.db.runTransaction(async tx => {
     await exigirPapel(ctx, org, ['dono'], undefined, tx);
+    await empresaGravavel(ctx.db, org, tx); // achado 3.3
     if (modo === 'independentes') {
       const futuras = await tx.get(ctx.db.collection(`orgs/${org}/coberturas`)
         .where('status', 'in', ['pedida', 'aprovada']).where('dia', '>=', hoje).limit(1));

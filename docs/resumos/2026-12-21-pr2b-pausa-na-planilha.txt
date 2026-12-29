@@ -1,5 +1,6 @@
 RESUMO - PR 2b: COLUNA "SAÍDA PARA A PAUSA" NA PARTE TURNOS DA PLANILHA
-21/12/2026, de 01h25 a 02h45 de Brasília (04:25 a 05:45 UTC)
+21/12/2026, de 01:42:41 a 02:35:10 de Brasília (04:42:41 a 05:35:10 UTC)
+(corrigido em 28/12/2026: a faixa antes era estimada; estes são o commit do código e a abertura do PR #54)
 
 O PEDIDO
 - Coluna "Saída para a pausa" na parte TURNOS da aba Loja: coluna ausente = fica como está; em branco =

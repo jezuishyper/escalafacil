@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { criarEmpresa } from '../src/empresa.js';
 import { registrarEnvio } from '../src/envios.js';
-import { assinarLink, conferirLink, linkDoPdf, responderLink, tokenDoCaminho, VALIDADE_NO_APP_MIN, VALIDADE_NO_WHATSAPP_MIN } from '../src/links.js';
+import { assinarLink, assinarLinkOpaco, conferirLink, linkDoPdf, responderLink, tokenDoCaminho, VALIDADE_NO_APP_MIN, VALIDADE_NO_WHATSAPP_MIN } from '../src/links.js';
 import { criarLoja } from '../src/lojas.js';
 import { aoPublicar } from '../src/pdf.js';
 import { publicarSemana, reabrirSemana } from '../src/publicar.js';
@@ -47,13 +47,13 @@ beforeEach(async () => {
   await semanaPronta(lojaB, true);
 });
 
-const abrir = async (link: string, agora = AGORA) => responderLink(CHAVE, balde, tokenDoCaminho(link), agora);
+const abrir = async (link: string, agora = AGORA) => responderLink(CHAVE, balde, tokenDoCaminho(link), agora, db);
 
 describe('link assinado do PDF', () => {
   it('quem acessa a loja recebe o link; o link entrega o PDF com o nome do arquivo', async () => {
     const r = await linkDoPdf(ctx('gA'), { org, loja: lojaA, semana: SEMANA }, CHAVE);
     expect(r).toMatchObject({ versao: 1, nomeArquivo: 'Escala Centro 04-01-2027 v1.pdf', validadeMin: VALIDADE_NO_APP_MIN });
-    expect(r.link).toMatch(/^\/pdf\/[\w-]+\.[\w-]+$/);
+    expect(r.link).toMatch(/^\/pdf\/p\.[\w-]+\.[\w-]+$/);
     const resposta = await abrir(r.link);
     expect(resposta.status).toBe(200);
     expect(resposta.cabecalhos['Content-Type']).toBe('application/pdf');
@@ -74,16 +74,26 @@ describe('link assinado do PDF', () => {
     await falha(linkDoPdf(ctx(''), { org, loja: lojaA, semana: SEMANA }, CHAVE), 'unauthenticated');
   });
 
-  it('nem trocando a loja dentro de um link da loja A: a assinatura não confere', async () => {
-    const { link } = await linkDoPdf(ctx('gA'), { org, loja: lojaA, semana: SEMANA }, CHAVE);
-    const [corpo, sig] = tokenDoCaminho(link).split('.');
-    const conteudo = JSON.parse(Buffer.from(corpo ?? '', 'base64url').toString()) as { l: string };
+  it('nem trocando a loja dentro de um link antigo da loja A: a assinatura não confere', async () => {
+    // Link no formato de antes do achado 1.4 (o conteúdo no próprio token), que ainda abre até vencer.
+    const conteudo = { o: org, l: lojaA, s: SEMANA, v: 1, n: 'Escala Centro 04-01-2027 v1.pdf', e: Math.floor(AGORA.getTime() / 1000) + 600 };
+    const [, sig] = assinarLink(CHAVE, conteudo).split('.');
     const trocado = `${Buffer.from(JSON.stringify({ ...conteudo, l: lojaB })).toString('base64url')}.${sig ?? ''}`;
-    const r = await responderLink(CHAVE, balde, trocado, AGORA);
+    const r = await responderLink(CHAVE, balde, trocado, AGORA, db);
     expect(r.status).toBe(403);
     expect(r.corpo).toContain('Link inválido');
     // Assinado com outra chave também não vale.
-    expect(conferirLink(CHAVE, assinarLink('outra-chave', { ...conteudo, o: org, s: SEMANA, v: 1, n: 'x', e: 9e9 }), AGORA)).toEqual({ ok: false, motivo: 'invalido' });
+    expect(conferirLink(CHAVE, assinarLink('outra-chave', conteudo), AGORA)).toEqual({ ok: false, motivo: 'invalido' });
+  });
+
+  it('nem trocando o id de um link novo, nem com outra chave', async () => {
+    const { link } = await linkDoPdf(ctx('gA'), { org, loja: lojaA, semana: SEMANA }, CHAVE);
+    const [p, id, sig] = tokenDoCaminho(link).split('.');
+    const { link: daB } = await linkDoPdf(ctx('gB'), { org, loja: lojaB, semana: SEMANA }, CHAVE);
+    const [, idDaB] = tokenDoCaminho(daB).split('.');
+    expect((await responderLink(CHAVE, balde, `${p ?? ''}.${idDaB ?? ''}.${sig ?? ''}`, AGORA, db)).status).toBe(403);
+    expect((await responderLink('outra-chave', balde, `${p ?? ''}.${id ?? ''}.${sig ?? ''}`, AGORA, db)).status).toBe(403);
+    expect((await responderLink(CHAVE, balde, assinarLinkOpaco(CHAVE, 'id-que-nao-existe-no-banco'), AGORA, db)).status).toBe(403);
   });
 
   it('link vencido não abre: 15 minutos no app, 24 horas no WhatsApp', async () => {
@@ -114,8 +124,9 @@ describe('link assinado do PDF', () => {
   });
 
   it('link quebrado ou sem chave configurada não abre', async () => {
-    expect((await responderLink(CHAVE, balde, 'abc', AGORA)).status).toBe(403);
-    expect((await responderLink('', balde, 'abc.def', AGORA)).status).toBe(403);
+    expect((await responderLink(CHAVE, balde, 'abc', AGORA, db)).status).toBe(403);
+    expect((await responderLink('', balde, 'abc.def', AGORA, db)).status).toBe(403);
+    expect((await responderLink('', balde, 'p.abcdefghijklmnopqrstuvwx.def', AGORA, db)).status).toBe(403);
     expect(() => assinarLink('', { o: '', l: '', s: '', v: 1, n: '', e: 1 })).toThrow('Chave');
   });
 });

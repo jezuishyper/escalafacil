@@ -1,0 +1,66 @@
+ESCALAFÁCIL - FASE 1 DA MADRUGADA: ETAPAS A E B NO PROD (etapa-7.7)
+Data: 28/12/2026, das 23:34 às 23:46 (horários lidos do relógio, em Brasília)
+
+1. PEDIDO
+Fase 1 de 3: levar a main (etapas A e B) para o prod, SEM o PR 5. Backup novo, sha256 do Santana antes e depois, simulação
+idêntica, tag nova, deploy, conferência. Parar no fim e esperar "pode seguir". Nada configurado no Santana.
+
+2. O QUE ENTROU NO PROD
+- Etapa A (#59, #60): "Setores deste turno" na tela Loja; o mínimo "por turno" só é cobrado nos turnos liberados para o setor;
+  planilhas com os setores do turno.
+- Etapa B (#61): escolher um turno na tela Escala, montar e refazer só aquele turno.
+- #62: só teste.
+Mudaram o app e o motor. Regras do banco, índices e funções (código próprio) são os da 7.6.3.
+
+3. PASSO A PASSO
+- 23:34:47  main em 4accaa4, igual à do GitHub. Tem o #62. Não tem o PR 5 (nem os commits, nem a função
+            cancelarCoberturasDeQuemSaiu, nem o deploy.sh novo).
+- 23:35:36 a 23:36:07  backup manual: gs://escalafacil-prod-83fed-backups/manual-2026-12-28-antes-etapa-7.7
+            SUCCESSFUL, 410 documentos (o banco tem 410).
+- 23:36:41  simulação do Santana, só leitura: motor da 7.6.3 x motor da main, mesmos dados, as 2 lojas, todas as semanas gravadas
+            e as de 04/01 e 11/01, como está e com todos os setores por turno. sha256 idênticos: 18 de 18.
+- 23:37:00  tag etapa-7.7 (anotada) em 4accaa4, enviada.
+- 23:37:05  sha256 de antes: 410 documentos do banco inteiro. Última gravação no prod: 21:58:52 (ninguém usando).
+- 23:37:05 a 23:45:00  bash scripts/producao/deploy.sh prod --confirmo-producao, saída 0, "tudo certo".
+- 23:45:14  sha256 de depois e conferência.
+
+4. RESULTADO
+- Bateria do deploy: motor 270, servidor 199, app 275, scripts 64, regras 146. Tipos e lint limpos.
+- 34 funções ACTIVE, as mesmas de antes, nenhuma nova. 5 índices READY. Nenhum erro nos registros desde o deploy.
+- Site no ar desde 23:44:51, igual ao arquivo gerado aqui, com "Setores deste turno" e o seletor de turno.
+- Regras do Firestore e do Storage no prod iguais às da main.
+- Dados, antes e depois:
+    Santana, loja 1: 206 e 206    Santana, loja 2: 21 e 21    Santana, fora das lojas: 37 e 37
+    outra empresa: 138 e 138      regras, feriados, assinaturas e admin: 8 e 8
+  0 diferentes, 0 novos, 0 apagados.
+
+5. O QUE O JEZUIS CONFERE NO PROD (recarregar a página antes; não precisa salvar nada)
+a) Escala, Santana loja 1, qualquer semana: no alto da grade, os botões "Todos os turnos" e um para cada turno (4). Tocar num
+   turno: a grade mostra só as pessoas e as faltas dele, e o botão passa a "Montar este turno" ou "Refazer este turno".
+   NÃO tocar em Montar nem em Refazer: esses gravam. Voltar para "Todos os turnos": a escala é a de sempre.
+b) Loja, Santana loja 1, parte dos turnos: cada turno tem "Setores deste turno", em "Todos". Só olhar. Se mexer sem querer, sair
+   da tela sem salvar.
+c) Na loja 2 o seletor de turno aparece (2 turnos), mas "Setores deste turno" não: ela só tem 1 setor. É o esperado.
+
+6. COMANDO DE VOLTA PARA A etapa-7.6.3 (a que estava no prod)
+Cópia pronta, na tag certa e com as dependências instaladas:
+  C:/Users/jezui/AppData/Local/Temp/claude/s/417677591104/scratchpad/volta
+No Git Bash, dentro dela:
+  bash scripts/producao/deploy.sh prod --confirmo-producao
+Leva uns 8 minutos. Se a cópia não existir mais:
+  git clone C:/Users/jezui/Documents/escalafacil volta && cd volta && git checkout -B main etapa-7.6.3 && npm ci
+Não precisa apagar função (são as mesmas 34) nem voltar dados. Se algum turno já tiver "Setores deste turno" gravado, a 7.6.3
+ignora o campo.
+Vale só enquanto o PR 5 não estiver no prod.
+
+7. NÃO TESTADO
+- As telas por dentro do prod: não tenho login. É a conferência do item 5.
+- O comando de volta não foi executado; a cópia foi preparada e conferida (tag etapa-7.6.3, 9afec5f).
+
+8. DECISÕES TOMADAS SEM PERGUNTAR
+- Número da tag: etapa-7.7, porque A e B são funções novas. O plano antigo dava esse número ao PR 5, que passa a ser etapa-7.8.
+- sha256 do banco inteiro, e não só do Santana.
+- Este resumo entra pela branch do PR 5 (auditoria-baixos), para não abrir PR só de documentação.
+
+9. PRÓXIMO PASSO
+Esperar o "pode seguir". Fase 2: PR 5 no prod, com o Jezuis.

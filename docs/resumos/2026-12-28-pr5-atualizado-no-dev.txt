@@ -1,0 +1,119 @@
+ESCALAFÁCIL - PR 5 (#55) ATUALIZADO COM A MAIN, SÓ ATÉ O DEV
+Data: 28/12/2026, de 22:46 a 23:12 (horários lidos do relógio, em Brasília)
+Branch: auditoria-baixos. Código publicado no dev: 22b7a04 (versão etapa-7.6.3-53-g22b7a04)
+
+1. PEDIDO
+Depois do #61: merge da main na branch, sem rebase; regras do #19 aceitando todos os campos que entraram desde 21/12, com um
+teste no emulador para cada um; plano de quinta testado no dev (teste de forma, link de PDF vencido, pré-checagem das funções,
+funções e site antes das regras); publicar no dev e parar. Nada no prod, nada no Santana, sem pedir para juntar o #55.
+
+2. MERGE DA MAIN (ccbce10, 22:48:47)
+- 3 conflitos: Escaleto, tela Escala e estado. Fiquei com os dois lados.
+- Defeito que a junção criaria, achado e corrigido: com um turno escolhido e alguém da equipe com horas em outra loja, a faixa
+  dizia "Turno X: mínimos cobertos e nada a apontar". O PR 5 (achado 4.1) manda dizer que a conferência ficou incompleta. Agora
+  diz, na faixa e no Escaleto, também por turno. Teste novo (apps/web/src/telas/escala-conferencia.test.ts): 2 dos 4 casos
+  falhavam antes da correção; os 4 passam.
+
+3. CAMPOS QUE ENTRARAM DESDE 21/12
+O git diff dos tipos desde 21/12 mostra um só campo novo: turno.setores. A lista completa do que passou a ser gravado ou lido:
+- domingosSeguidosAntes e semanaDoHistorico, no cadastro (#58). Já existiam nos tipos; a tela passou a gravar.
+- turno.setores, na configuração (#59): no turno, no turno arquivado e no histórico.
+- turnoId, na cobertura (#61). Já existia no banco; o #61 só passou a mostrar na tela. Quem grava é o servidor, então o teste é:
+  a loja do pedido lê o turno, e ninguém grava nem troca pelo navegador.
+- #54, #56, #57 e #60: nenhum campo novo no banco.
+As regras do #19 já aceitavam todos: firestore.rules não precisou mudar. Um teste no emulador para cada um dos 3
+(tests/regras/auditoria-gravacoes.test.ts), com o que tem de passar e o que tem de ser recusado.
+
+4. TESTE DE FORMA COM OS DOCUMENTOS DO PROD
+- Leitura do prod: só configuração, colaboradores e semanas com as linhas. CPF e celular (Documentos) não foram lidos.
+- A troca dos valores é na memória. O arquivo gravado (pasta temporária, fora do repositório) só tem valores inventados, com os
+  mesmos campos, tipos, tamanho de texto e dia da semana. O script para sem gravar se sobrar um valor real. Ele parou nas
+  primeiras tentativas por coincidência: sexo "M" igual ao código de um turno "M". O campo já estava trocado; ajustei a trava.
+- Prod: 2 empresas, 3 lojas, 3 configurações, 84 colaboradores, 9 semanas, 239 linhas. Resultado: 12 de 12.
+- Dev, do mesmo jeito: 3 empresas, 9 lojas, 318 colaboradores, 58 semanas, 2.108 linhas. Resultado: 36 de 36.
+- O que foi gravado, pelas funções do app e com as regras novas: importar a configuração e Salvar da Loja (dono e supervisor);
+  editar, marcar domingos, desligar e religar cada pessoa (gerente); mudar um dia em cada linha de cada semana (a publicada
+  recusa e, reaberta, aceita); criar uma semana, montar com o motor e gravar todas as linhas.
+- Prova de que o teste acusa: com uma função de 90 letras (o limite é 80), a gravação é recusada e o teste falha.
+- Ficou no repositório para a etapa C: scripts/producao/formas.ts e forma.ts, e tests/regras/forma-dos-documentos.test.ts (na
+  bateria, roda com um exemplo inventado).
+
+5. LINK DE PDF VENCIDO
+- No código: functions/src/links.ts confere o expiraEm a cada pedido e responde 410 "Este link venceu", sem depender do TTL.
+  O teste "link vencido não abre" passa (15 min no app, 24 h no WhatsApp).
+- No dev com um link vencido de verdade: NÃO FEITO. Criar o link exige entrar no app, e a sessão da conta de ensaio não existe
+  mais no navegador do Claude (ver 9).
+
+6. DEPLOY.SH
+- Pré-checagem (scripts/producao/conferir-funcoes.ts), antes da bateria e de qualquer publicação: se o projeto tem função que o
+  código não tem, para e mostra o functions:delete pronto. Se o Firebase não devolver a lista, também para. Não apaga nada.
+- Ordem nova: funções e site primeiro; regras e índices do banco e regras do Storage por último. Se parar no meio, diz em qual
+  parte e o que já mudou.
+- Ensaio com comandos falsos, 4 casos: tudo certo; função a mais no projeto (para antes de publicar); funções falham (as regras
+  não são publicadas); regras falham (avisa que funções e site já são os novos).
+
+7. DEV
+deploy.sh dev, das 23:02:50 às 23:11:13, "tudo certo".
+- 35 funções ACTIVE (nova: cancelarCoberturasDeQuemSaiu). TTL de linksPdf.expiraEm ativo.
+- Ordem conferida pelos horários: site às 23:10:47, regras do Firestore às 23:11:00.
+- As regras do Firestore e do Storage publicadas são iguais às da branch; o arquivo do site é o mesmo gerado aqui.
+- Nenhum erro nos registros do dev depois da publicação.
+
+8. TESTES (bateria completa do deploy, no commit 22b7a04)
+Motor 271, servidor 206, app 278, scripts 73, regras 159. Typecheck e lint limpos.
+
+9. NÃO TESTADO
+- Link vencido no dev, com o login (item 5).
+- As telas por dentro do dev, pelo mesmo motivo. As gravações foram testadas no emulador com as funções do app.
+- O admin com as duas etapas: precisa do login do Jezuis, no dia do prod.
+- O deploy.sh inteiro parando num projeto de verdade com função a mais: só no ensaio. A comparação em si foi feita com a lista
+  real do dev e as 34 funções da main: acusa a cancelarCoberturasDeQuemSaiu e mostra o comando certo.
+
+10. O QUE DEU ERRADO NO CAMINHO
+- No primeiro ensaio do deploy.sh, os comandos falsos não entraram no caminho e o script rodou de verdade contra o dev. Parei
+  ainda na bateria, às 23:01, antes da parte que publica. Conferi: o dev seguia com o site das 22:18:48 e 34 funções. O ensaio
+  seguinte só roda se os comandos falsos estiverem na frente.
+
+11. DECISÕES TOMADAS SEM PERGUNTAR
+- Fazer o teste de forma também com o dev, que tem mais lojas e semanas.
+- Pôr a pré-checagem antes da bateria, para parar em segundos e não depois de 5 minutos.
+- Corrigir os horários dos resumos da 7.6 e do PR 2b (passo "a" do plano de quinta).
+
+12. ATENÇÃO
+- O dev agora tem uma função que a main não tem (cancelarCoberturasDeQuemSaiu). O deploy.sh da main ainda não tem a pré-checagem:
+  publicar a main no dev antes de o PR 5 entrar pede apagar essa função no dev primeiro.
+- O prod não tem essa função, então levar a A e a B para o prod não é afetado.
+
+13. PRÓXIMO PASSO
+- Jezuis: juntar o #62 (só teste). Avisar o dia da A e da B no prod. O #55 fica aberto até depois disso.
+- Depois do PR 5 no prod: etapa C.
+
+ARQUIVOS MUDADOS DESDE O MERGE
+apps/web/src/telas/escala.ts e escala-conferencia.test.ts; tests/regras/auditoria-gravacoes.test.ts e
+forma-dos-documentos.test.ts; scripts/producao/deploy.sh, conferir-funcoes.ts, forma.ts, formas.ts e os testes;
+.claude/rules/scripts-e-ambientes.md; docs.
+
+======================================================================
+COMPLEMENTO - 28/12/2026, 23:15 (horários lidos do relógio)
+======================================================================
+Pedido do Jezuis depois de juntar o #62 (main em 4accaa4, 23:15:01).
+
+1. Link vencido no dev: fica para o dia do prod do PR 5, logo antes do deploy, junto com o teste do admin com as duas etapas.
+   Anotado no plano (docs/estado-atual.md, item 3, passo c), com a ordem: entrar no dev, gerar o link, testar o admin enquanto
+   passam os 15 minutos, abrir o link vencido. Se um dos dois falhar, não publica.
+
+2. Cópias do teste de forma: NÃO tinham sido apagadas; apagadas às 23:16:59. Não era uma pasta própria, eram 4 arquivos soltos na
+   pasta temporária da sessão, C:\Users\jezui\AppData\Local\Temp\claude\s\417677591104\scratchpad:
+     formas-prod.json, formas-prod.log, formas-dev.json, formas-dev.log
+   Comando (Git Bash, com S = essa pasta):
+     rm -v "$S/formas-prod.json" "$S/formas-prod.log" "$S/formas-dev.json" "$S/formas-dev.log"
+   Conferido com find na pasta Temp e no projeto: 0 arquivos formas-*. Nunca entraram no git. Os .json só tinham valores
+   inventados; os .log, só contagens e nomes de campos.
+   Passou a ser regra no módulo de scripts: apagar no fim e registrar no resumo.
+
+3. CI do #55 no commit d9a1325: passou ("Tipos, lint e testes", de 23:12:54 a 23:16:12).
+
+4. Merge da main (#62) nesta branch, sem rebase: sem ele o #55 ficava em conflito no arquivo de estado, e com conflito o GitHub
+   não roda o CI. Entraram só um teste, um resumo e o estado; o código do app e do servidor é o mesmo do dev (22b7a04).
+
+O #55 continua aberto. Nada no prod, nada no Santana, nada publicado no dev.

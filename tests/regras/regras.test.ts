@@ -274,6 +274,12 @@ describe('10. jornada (horas em outras lojas) só o dono lê direto', () => {
 });
 
 describe('11. CPF e celular: só o dono e o gerente da loja veem', () => {
+  // O documento só é aceito de quem tem cadastro na loja (achado 2.6).
+  beforeEach(async () => {
+    await amb.withSecurityRulesDisabled(async c => {
+      for (const id of ['bia', 'caio']) await setDoc(doc(c.firestore(), L('loja1', `/colaboradores/${id}`)), { ...colaborador, nome: id });
+    });
+  });
   it('dono e gerente da loja leem e gravam', async () => {
     for (const uid of ['dono_a', 'ger1']) {
       await assertSucceeds(getDoc(doc(db(uid), L('loja1', '/documentos/ana'))));
@@ -302,6 +308,12 @@ describe('11. CPF e celular: só o dono e o gerente da loja veem', () => {
 });
 
 describe('11b. CPF: as regras conferem como o validador do motor (opcional; se vier, válido)', () => {
+  // O documento só é aceito de quem tem cadastro na loja (achado 2.6).
+  beforeEach(async () => {
+    await amb.withSecurityRulesDisabled(async c => {
+      for (const id of ['bia', 'caio']) await setDoc(doc(c.firestore(), L('loja1', `/colaboradores/${id}`)), { ...colaborador, nome: id });
+    });
+  });
   const grava = (cpf: unknown, uid = 'ger1') => setDoc(doc(db(uid), L('loja1', '/documentos/bia')), { cpf });
   const comPontos = (c: string) => `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6, 9)}-${c.slice(9)}`;
 

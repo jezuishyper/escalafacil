@@ -112,6 +112,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 | Publicações | L/publicacoes/{id} | servidor | `functions/src/publicar.ts` · `functions/src/folha.ts` · `functions/src/pdf.ts` |
 | Resumos | L/resumos/{semana} | servidor | `functions/src/resumos.ts` · `telas/painel-dono.ts` |
 | PDFs | Storage: E/lojas/{loja}/pdf/{semana}/v{versao}/ (loja.pdf e pessoas/{colab}.pdf) | servidor | `functions/src/pdf.ts` · `functions/src/modelos/` · `functions/src/links.ts` · `storage.rules` |
+| Links dos PDFs | linksPdf/{id} | servidor | `functions/src/links.ts` · `firestore.rules` |
 | Envios | L/envios/{id} | servidor | `functions/src/envios.ts` · `apps/web/src/envio/` |
 | Regras | regras/{pacote} | admin | `scripts/sementes/regras.ts` · `packages/motor/src/pacote.ts` |
 | Convenções | convencoes/{id} | admin | `telas/admin.ts` |
@@ -137,8 +138,8 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 
 ## Andamento
 Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). Situação em 28/12/2026:
-- **Prod:** **`etapa-7.6.3`** (`9afec5f`), desde 28/12/2026, 18:30 de Brasília.
-- **Dev:** `main` em `9afec5f`, desde 28/12/2026, 18:18 (o mesmo código do prod).
+- **Prod:** **`etapa-7.7`** (`4accaa4`), desde 28/12/2026, 23:44 de Brasília.
+- **Dev:** branch `auditoria-baixos` (PR 5, #55), código de `22b7a04`, desde 28/12/2026, 23:11.
 
 O que cada versão trouxe depois da etapa 7:
 | Tag | O que entrou |
@@ -152,5 +153,6 @@ O que cada versão trouxe depois da etapa 7:
 | `etapa-7.6.1` | turno do cadastro: sem o primeiro turno em silêncio e "Usar o turno do cadastro" (#56); coluna "Saída para a pausa" na planilha (#54) |
 | `etapa-7.6.2` | nome do turno numa linha só na grade e distância entre o Antes e o Depois (#57) |
 | `etapa-7.6.3` | campo "Domingos seguidos antes do sistema" na Equipe (#58) |
+| `etapa-7.7` | setores do turno (#59, #60) e escala por turno (#61) |
 
 Histórico das etapas, ambientes, PRs, pendências e decisões: `docs/estado-atual.md`.

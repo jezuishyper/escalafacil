@@ -8,7 +8,7 @@ import {
 } from '@escalafacil/motor';
 import { describe, expect, it } from 'vitest';
 import { paraHorasExternas } from '../escala/externas.js';
-import { avisosDaSemana, explicarProblemas, textoParaPublicar, type ItemDoEscaleto } from './escaleto.js';
+import { CONFERENCIA_INCOMPLETA, avisosDaSemana, efeitoDaCorrecao, explicarProblemas, textoParaPublicar, type ItemDoEscaleto } from './escaleto.js';
 
 // Os dois pacotes da caixa Regras (scripts/sementes/regras.ts), com os mesmos números.
 const comum = {
@@ -146,42 +146,46 @@ describe('OK: os números do título saem do pacote da semana, não do texto', (
   });
 });
 
-describe('ACHADO 4.4: a explicação traz números fixos que não acompanham o pacote de regras', () => {
-  // Hoje os dois pacotes têm 11h/35h/59h, 2 folgas, 2h de pausa e mulher a cada 2 domingos: o texto está certo.
-  // Num pacote com outros números (outra fase ou convenção), o título segue o pacote e o texto, não.
-  it('descanso de 12h no pacote: o título diz 12h e a explicação continua dizendo 11h', () => {
+describe('CORRIGIDO 4.4: a explicação usa os números do pacote de regras da semana, como o título', () => {
+  // Antes: a explicação tinha 11h/35h/59h, 2 folgas, 2h de pausa e "domingos alternados" escritos no texto.
+  it('descanso de 12h no pacote: o título e a explicação dizem 12h (e 36h e 60h com folgas)', () => {
     const outro: PacoteRegras = { ...BASE, descansoMin: { semFolga: 720, umaFolga: 2160, duasFolgas: 3600 } };
     const [item] = itensDe(entrada([T('n'), T('m'), T(), T(), T(), F, F], { pacotes: [outro] }));
     expect(item?.titulo).toContain('O mínimo é 12h.');
-    expect(item?.texto).toContain('11h, ou 35h com 1 folga no meio, ou 59h com 2 folgas');
+    expect(item?.texto).toContain('12h, ou 36h com 1 folga no meio, ou 60h com 2 folgas');
+    // Com o pacote de hoje, o texto continua o mesmo de antes.
+    const [hoje] = itensDe(entrada([T('n'), T('m'), T(), T(), T(), F, F]));
+    expect(hoje?.texto).toContain('11h, ou 35h com 1 folga no meio, ou 59h com 2 folgas');
   });
-  it('pausa máxima de 3h no pacote: a explicação continua dizendo 2h', () => {
+  it('pausa máxima de 3h no pacote: a explicação diz 3h', () => {
     const outro: PacoteRegras = { ...BASE, pausa: { ...comum.pausa, pausaMaximaMin: 180 } };
     // Turno de 07h às 19h com 4h de pausa (8h de trabalho): passa do máximo de 3h do pacote.
     const base = entrada(cinco('p'), { pacotes: [outro] });
     const itens = itensDe({ ...base, loja: { ...base.loja, turnos: [{ id: 'p', nome: 'Partido', codigo: 'P', inicio: '07:00', fim: '19:00', pausaMin: 240 }] } });
     const item = itens.find(i => i.titulo.includes('pausa'));
     expect(item?.titulo).toContain('o máximo é 3h');
-    expect(item?.texto).toContain('maior que 2h');
+    expect(item?.texto).toContain('maior que 3h');
   });
-  it('mulher com 2 domingos seguidos permitidos: o título ainda diz "domingos alternados"', () => {
+  it('mulher com 2 domingos seguidos permitidos: o título diz o máximo do pacote, não "domingos alternados"', () => {
     const outro: PacoteRegras = { ...BASE, domingosSeguidos: { ...comum.domingosSeguidos, mulher: 2 } };
     const anterior = { ana: [F, T(), T(), T(), T(), F, T()] };
     const semana = [T(), T(), T(), T(), F, F, T()];
-    // Com 2 domingos permitidos, 2 seguidos passam; 3 seguidos travam, e o texto fala em "alternados".
+    // Com 2 domingos permitidos, 2 seguidos passam; 3 seguidos travam, e o texto diz o máximo do pacote.
     expect(regras(entrada(semana, { pacotes: [outro], anterior }))).not.toContain('domingo');
     const tres = entrada(semana, { pacotes: [outro], anterior, pessoa: { domingosSeguidosAntes: 2, semanaDoHistorico: '2027-01-04' } });
-    expect(itensDe(tres).find(i => i.chave === 'ana|domingo')?.titulo).toBe('Ana Souza: Seriam 3 domingos seguidos. A lei dá às mulheres folga em domingos alternados.');
+    const item = itensDe(tres).find(i => i.chave === 'ana|domingo');
+    expect(item?.titulo).toBe('Ana Souza: Seriam 3 domingos seguidos. O máximo é 2.');
+    expect(item?.texto).toContain('Para mulheres, são no máximo 2 domingos seguidos de trabalho.');
   });
-  it('2 folgas fixas na explicação da 5x2', () => {
+  it('1 folga no pacote: a explicação da 5x2 diz 1 folga', () => {
     const outro: PacoteRegras = { ...BASE, folgasPorSemana: 1 };
     const item = itensDe(entrada([T(), T(), T(), T(), T(), T(), T()], { pacotes: [outro] })).find(i => i.chave === 'ana|regime-5x2');
     expect(item?.titulo).toContain('6 dias de trabalho e 1 folgas');
-    expect(item?.texto).toContain('cada semana tem 2 folgas');
+    expect(item?.texto).toContain('cada semana tem 1 folga.');
   });
 });
 
-describe('ACHADO 4.1: no modo compartilhada, o Escaleto diz que está tudo certo numa semana que o servidor recusa', () => {
+describe('CORRIGIDO 4.1 (em parte): sem o horário da outra loja, a tela não diz que está tudo bem; o motor do app continua sem ver o descanso', () => {
   // A Ana trabalha na loja2 na segunda até as 23h (cobertura aprovada) e aqui na terça às 7h: 8h de descanso.
   const semana = [F, T(), T(), T(), T(), F, F];
   const doServidor: HorasExternas = { ana: [{ data: '2027-01-04', lojaId: 'l2', inicio: '15:00', fim: '23:00', pausaMin: 60 }] };
@@ -191,14 +195,22 @@ describe('ACHADO 4.1: no modo compartilhada, o Escaleto diz que está tudo certo
     const p = validarSemana(entrada(semana, { externas: doServidor })).problemas.find(x => x.regra === 'descanso-entre-jornadas');
     expect(p).toMatchObject({ gravidade: 'bloqueia', mensagem: 'Só 8h de descanso entre Seg e Ter. O mínimo é 11h.' });
   });
-  it('o mesmo motor no app (só os minutos do dia) não aponta nada, e o Escaleto fica vazio', () => {
+  it('o mesmo motor no app (só os minutos do dia) não aponta nada, mas a janela de publicar avisa que o descanso entre lojas fica com o servidor', () => {
     const e = entrada(semana, { externas: doApp });
+    // Por desenho, o app não recebe o horário da outra loja (functions/testes/funcoes.test.ts, horasEmOutrasLojas):
+    // o motor do aparelho não vê o descanso e o Escaleto fica vazio.
     expect(validarSemana(e).problemas).toEqual([]);
     expect(itensDe(e)).toEqual([]);
-    // Com a lista vazia, a faixa fica verde ("Semana pronta...") e a janela de publicar diz que não achou nada,
-    // porque a tela passa semExternas = false. Depois do 4.3 o texto não afirma mais "dentro da regra", mas
-    // continua sem avisar que a conferência do aparelho não viu o horário da outra loja.
-    expect(textoParaPublicar({ alertas: 0, semExternas: false })).toContain('Não achei nada fora das regras');
+    // Antes: com a lista vazia, a janela dizia "Não achei nada fora das regras..." e a faixa ficava verde.
+    expect(textoParaPublicar({ alertas: 0, semExternas: false, foraSemHorario: true })).toContain(CONFERENCIA_INCOMPLETA);
+    expect(textoParaPublicar({ alertas: 0, semExternas: false, foraSemHorario: true })).not.toContain('Não achei nada fora das regras');
+    // A faixa e o painel do Escaleto usam a mesma conferência: jornada de fora sem horário, ou sem as horas de fora.
+    expect(fonteDaTela).toContain('const conferenciaIncompleta = () => s.semExternas || Object.values(s.externas ?? {}).some(l => l.some(j => !j.inicio));');
+    const f = corpo('function faixa(');
+    expect(f.indexOf('conferenciaIncompleta()')).toBeGreaterThan(-1);
+    expect(f.indexOf('conferenciaIncompleta()')).toBeLessThan(f.indexOf('Semana pronta.'));
+    expect(corpo('function painelEscaleto(')).toContain('CONFERENCIA_INCOMPLETA');
+    expect(fonteDaTela).toContain('foraSemHorario: conferenciaIncompleta()');
   });
   it('sem internet para buscar as horas de fora (semExternas), a lista também fica vazia', () => {
     // A Ana tem 5 dias aqui e o sábado na loja2: só 1 folga. A tela usa {} quando a busca falha (escala.ts:977).
@@ -206,12 +218,35 @@ describe('ACHADO 4.1: no modo compartilhada, o Escaleto diz que está tudo certo
     const comSabado: HorasExternas = { ana: [{ data: '2027-01-09', lojaId: 'l2', inicio: '07:00', fim: '13:00', pausaMin: 0 }] };
     expect(regras(entrada(cincoAqui, { externas: comSabado }))).toContain('regime-5x2');
     expect(itensDe(entrada(cincoAqui, { externas: {} }))).toEqual([]);
-    // A janela de publicar trata o caso (OK abaixo), mas a faixa e o painel do Escaleto só olham a lista vazia.
+    // A lista do motor continua vazia, mas agora a faixa e o painel também mostram a conferência incompleta (semExternas).
   });
 });
 
-describe('ACHADO 4.2: "Corrigir" promete deixar a semana dentro da regra e ela continua bloqueada', () => {
-  it('turno de 8h48 em 6 dias: a correção "dá certo", mas a semana corrigida ainda não pode ser publicada', () => {
+describe('CORRIGIDO 4.2: a janela de "Corrigir" diz o que a correção resolve e o que ainda falta, pelo motor', () => {
+  it('turno de 8h48 em 6 dias: a correção resolve as folgas, e o que sobra (turno e semana) aparece como "ainda falta"', () => {
+    const e = entrada([T('g'), T('g'), T('g'), T('g'), T('g'), T('g'), F], { pessoa: { turnoPadraoId: 'g' } });
+    const r = sugerirCorrecao(e, 'ana');
+    expect(r.corrigiu).toBe(true);
+    const { resolve, sobra } = efeitoDaCorrecao(e, 'ana', r);
+    // Antes: a janela listava em "O que fica resolvido" também o limite da semana, que continuava bloqueando.
+    const depois = validarSemana({ ...e, semana: { ana: r.semana } }).problemas.filter(p => p.gravidade === 'bloqueia');
+    expect(sobra).toEqual(depois.map(p => p.mensagem));
+    expect(sobra).toHaveLength(2);
+    expect(resolve).toEqual(validarSemana(e).problemas.filter(p => p.regra === 'regime-5x2').map(p => p.mensagem));
+    expect(resolve.some(m => sobra.includes(m))).toBe(false);
+    // A tela usa essas listas e muda o texto quando sobra bloqueio.
+    const c = corpo('async function corrigir(');
+    expect(c).toContain('efeitoDaCorrecao(c.entrada, colab, r)');
+    expect(c).toContain('O que ainda falta');
+    expect(c).not.toContain('dentro da regra');
+  });
+  it('quando a correção resolve tudo, nada sobra', () => {
+    const e = entrada([T(), T(), T(), T(), T(), T(), F]);
+    const r = sugerirCorrecao(e, 'ana');
+    expect(r.corrigiu).toBe(true);
+    expect(efeitoDaCorrecao(e, 'ana', r).sobra).toEqual([]);
+  });
+  it('(o caso de antes, para referência: a semana corrigida continua com 2 bloqueios)', () => {
     const e = entrada([T('g'), T('g'), T('g'), T('g'), T('g'), T('g'), F], { pessoa: { turnoPadraoId: 'g' } }); // a correção só usa o turno da pessoa
     const antes = validarSemana(e).problemas;
     // O Escaleto oferece "Corrigir a semana de Ana" (há problema que não é do turno)...

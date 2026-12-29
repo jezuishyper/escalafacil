@@ -1,0 +1,30 @@
+RESUMO - ACRÉSCIMOS AO PLANO DE QUINTA (PR 5)
+21/12/2026, de 03:51:06 a 03:51:22 de Brasília, horários lidos do relógio
+
+O PEDIDO
+- Anotar no plano de quinta (estado, branch do PR 5, sem PR só para isso): 1) pré-checagem das funções
+  no deploy.sh antes de publicar as regras; 2) no deploy do PR 5, funções e site primeiro e regras por
+  último (se o deploy.sh não permitir, dizer como e testar no dev); 3) se o deploy do prod parar no meio,
+  rodar de novo; falhou de novo, voltar para a etapa-7.6 (item f) e avisar. Nada além de anotar.
+
+O QUE FOI FEITO
+- docs/estado-atual.md, na branch auditoria-baixos, no plano de quinta (antes do item f): os 3
+  acréscimos, com a observação de que hoje o passo 3 do deploy.sh é um único
+  "firebase deploy --only firestore,storage,functions,hosting" (sem ordem garantida; em 21/12 no dev ele
+  publicou as regras e parou nas funções) e o caminho proposto para a ordem: dividir em
+  "--only functions,hosting" e depois "--only firestore,storage", testado no dev antes do prod.
+- Nenhum código mudou; nada publicado; nenhum comando no dev ou no prod.
+
+OBSERVAÇÃO
+- Com o #54 na main, o #55 está com conflito; fica para o passo a) de quinta (merge da main na branch,
+  sem rebase).
+
+ARQUIVOS MUDADOS (branch auditoria-baixos)
+- docs/estado-atual.md, este resumo.
+
+NÃO TESTADO
+- Nada a testar (só anotação). A pré-checagem e a ordem do deploy serão feitas e testadas no dev na quinta.
+
+PENDÊNCIAS E PRÓXIMO PASSO
+- Jezuis: testar amanhã, no dev, a planilha com a coluna "Saída para a pausa".
+- Quinta, 24/12: o plano (a a f) com os 3 acréscimos.

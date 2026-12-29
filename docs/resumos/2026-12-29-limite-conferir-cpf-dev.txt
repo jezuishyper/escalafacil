@@ -31,7 +31,7 @@ O aviso do limite só aparece na consulta 101. À mão não compensa; está cobe
 - Este resumo fica na branch registro-limite-no-dev, enviada e sem PR, para ir com o próximo trabalho.
 
 7. PENDÊNCIAS
-- O Jezuis confirmar o número 100 e fazer os testes acima.
+- O Jezuis fazer os testes acima. O número 100 foi confirmado por ele em 29/12/2026, depois deste deploy.
 - Prod do limite, só com o pedido do Jezuis (tag seguinte: etapa-7.11).
 
 8. ARQUIVOS MUDADOS

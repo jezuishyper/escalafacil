@@ -26,7 +26,7 @@ import { AVISO_DO_REGISTRO } from '../envio/mensagens.js';
 import { paraHorasExternas } from '../escala/externas.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
 import { montarForaDaTela } from '../escala/montagem.js';
-import { faltasNoTurno, pedidoDoTurno, pessoasNoTurno, soAsLinhas, turnosSemEscala } from '../escala/por-turno.js';
+import { faltasNoTurno, pedidoDoTurno, pessoasNoTurno, quemVemNoTurno, soAsLinhas, turnosSemEscala } from '../escala/por-turno.js';
 import { efeitoDaAtualizacao, oQueMudou } from '../escala/atualizacao.js';
 import { larguraDaGrade, larguraNaCelula, NOME_CURTO } from '../escala/nome-na-celula.js';
 import { pessoasEmTurnoFora, trocasParaOCadastro } from '../escala/turno-do-cadastro.js';
@@ -176,7 +176,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     let vista: Vista = { turno, pessoas: c.pessoas, deOutro: new Set(), faltas: c.faltas, itens: c.itens };
     if (turno) {
       const { pessoas, deOutro } = pessoasNoTurno(c.pessoas, turno.id, linhaDe);
-      const faltas = faltasNoTurno(c.faltas, turno, new Set(pessoas.map(p => p.setor)));
+      const faltas = faltasNoTurno(c.faltas, turno, new Set([...pessoas.map(p => p.setor), ...(c.entrada.quemVem ?? []).filter(x => x.turnoId === turno.id).map(x => x.setorId)]));
       vista = { turno, pessoas, deOutro, faltas, itens: c.pacote ? itensDoEscaleto(c, faltas, turno, pessoas) : [] };
     }
     cacheDaVista = { calc: c, turnoId, vista };
@@ -390,21 +390,22 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     return `<span class="bar" aria-hidden="true"><i style="left:${pos(de).toFixed(1)}%;width:${(pos(ate) - pos(de)).toFixed(1)}%"></i></span>`;
   }
 
-  /** Quem vem de outra loja; com um turno escolhido, só os dias nesse turno. */
+  /** Quem vem de outra loja; com um turno escolhido, só quem vem nele algum dia. */
   const quemVemNaVista = () => {
     const turno = turnoDaVista();
     const vem = quemVemCobrir(s.coberturas, segunda);
-    return turno ? vem.map(p => ({ ...p, dias: p.dias.map(x => (x?.turnoId === turno.id ? x : null)) })).filter(p => p.dias.some(Boolean)) : vem;
+    return turno ? quemVemNoTurno(vem, turno.id) : vem;
   };
 
   /** Linhas de quem vem de outra loja: só para ver (quem muda é a tela Coberturas). */
   function gradeDeQuemVem(c: Calculo): string {
     const vem = quemVemNaVista();
+    const turno = turnoDaVista();
     if (!vem.length) return '';
     return `
       <tbody>
         <tr class="sector"><th scope="rowgroup"><h2>Vêm de outra loja</h2>Coberturas nesta semana</th>${c.dias.map((_, d) => {
-          const n = vem.filter(p => p.dias[d] && !p.dias[d].pedida).length;
+          const n = vem.filter(p => p.dias[d] && !p.dias[d].pedida && (!turno || p.dias[d].turnoId === turno.id)).length;
           return `<td>${n ? `${n} ${n === 1 ? 'pessoa' : 'pessoas'}` : ''}</td>`;
         }).join('')}<td></td></tr>
         ${vem.map(p => `<tr>
@@ -522,7 +523,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       else por('AUS', { titulo: 'Ausente', hora: '', ordem: 'x', classe: 'gone' }, p);
     });
     const faltas = explicarFaltas(v.faltas.filter(f => f.dia === d), nomesDosSetores(), nomesDosTurnos(), c.dias, !!v.turno);
-    const vem = quemVemNaVista().flatMap(p => { const x = p.dias[d]; return x ? [{ p, x }] : []; });
+    const vem = quemVemNaVista().flatMap(p => { const x = p.dias[d]; return x && (!v.turno || x.turnoId === v.turno.id) ? [{ p, x }] : []; });
     return `
       <div class="phone stack" style="gap:12px">
         <div class="days">${c.dias.map((x, i) => {

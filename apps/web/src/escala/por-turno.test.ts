@@ -2,7 +2,7 @@
 // outros nem estraga o rodízio dos domingos. O motor é o de sempre: aqui se testa o recorte da tela.
 import { describe, expect, it } from 'vitest';
 import { faltasDaSemana, montarSemana, somarDias, validarSemana, type Celula, type EntradaMotor, type Linhas, type PacoteRegras } from '@escalafacil/motor';
-import { faltasNoTurno, pedidoDoTurno, pessoasNoTurno, soAsLinhas, turnosSemEscala } from './por-turno.js';
+import { faltasNoTurno, pedidoDoTurno, pessoasNoTurno, quemVemNoTurno, soAsLinhas, turnosSemEscala } from './por-turno.js';
 
 const SEG = '2027-01-11';
 const PACOTE: PacoteRegras = {
@@ -73,6 +73,17 @@ describe('quem aparece no turno', () => {
   });
 });
 
+describe('quem vem de outra loja', () => {
+  const dia = (turnoId: string) => ({ turnoId });
+  const nina = { nome: 'Nina', dias: [null, null, null, dia('t1'), dia('t3'), null, null] };
+  const otto = { nome: 'Otto', dias: [null, null, null, null, null, dia('t2'), null] };
+  it('só quem vem no turno, com os dias dos outros turnos à mostra (a soma das horas é da semana)', () => {
+    expect(quemVemNoTurno([nina, otto], 't1')).toEqual([nina]);
+    expect(quemVemNoTurno([nina, otto], 't3')).toEqual([nina]);
+    expect(quemVemNoTurno([nina, otto], 't2')).toEqual([otto]);
+  });
+});
+
 describe('faltas no turno', () => {
   const falta = (setorId: string, turnoId: string) => ({ setorId, dia: 0, falta: 1, turnoId });
   const [t1, t2] = [{ ...tem(TURNOS[0]), setores: ['a'] }, tem(TURNOS[1])];
@@ -119,6 +130,18 @@ describe('montar e refazer um turno', () => {
     }
     expect(conferidas).toBeGreaterThan(2000);
     expect(mudouNoT1).toBeGreaterThan(50);
+  });
+
+  it('montar o turno nunca deixa ninguém com 7 folgas, e refazer arruma quem estava assim', () => {
+    for (const e of [...lojas('dia', 6), ...lojas('turno', 6)]) {
+      const semana = montarTurno(e, 't1');
+      const doT1 = Object.keys(semana);
+      const trabalhados = (s: Linhas) => doT1.map(id => tem(s[id]).filter(x => x.tipo === 'TURNO').length);
+      expect(new Set(trabalhados(semana))).toEqual(new Set([5]));
+      const parada = tem(doT1[0]);
+      const refeita = montarTurno({ ...e, semana: { ...semana, [parada]: Array.from({ length: 7 }, () => ({ ...F })) } }, 't1');
+      expect(new Set(trabalhados(refeita))).toEqual(new Set([5]));
+    }
   });
 
   it('semana vazia: montar o T1 grava só o T1, e quem ainda não tem escala entra na conta do motor', () => {

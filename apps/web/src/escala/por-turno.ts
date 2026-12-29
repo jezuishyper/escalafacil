@@ -16,9 +16,13 @@ export function pessoasNoTurno<P extends PessoaNaEscala>(pessoas: P[], turnoId: 
   return { pessoas: lista, deOutro: new Set(lista.filter(p => p.turnoPadrao !== turnoId && p.tipo !== 'folguista').map(p => p.id)) };
 }
 
+/** Quem vem de outra loja algum dia neste turno, com a semana inteira (os dias em outro turno também), como na equipe da loja. */
+export const quemVemNoTurno = <P extends { dias: ({ turnoId: string } | null)[] }>(vem: P[], turnoId: string): P[] =>
+  vem.filter(p => p.dias.some(x => x?.turnoId === turnoId));
+
 /**
  * As faltas do turno: as dele e as do mínimo "por dia" (que soma todos os turnos), se o setor trabalha no
- * turno ou tem gente à mostra nele.
+ * turno ou tem gente à mostra nele (da equipe ou de outra loja).
  */
 export const faltasNoTurno = (faltas: Falta[], turno: Turno, setoresComGente: Set<string>): Falta[] =>
   faltas.filter(f => (f.turnoId ? f.turnoId === turno.id : turnoAtendeSetor(turno, f.setorId) || setoresComGente.has(f.setorId)));

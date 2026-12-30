@@ -1,18 +1,21 @@
 // Painel do dono (e do supervisor): situação da semana em cada loja, alertas e pendências.
 // Os números vêm dos Resumos, que o servidor calcula com o motor a cada mudança na escala.
-import { formatarHoras, segundaDaSemana, somarDias } from '@escalafacil/motor';
+import { formatarHoras, segundaDaSemana } from '@escalafacil/motor';
 import type { Resumo } from '@escalafacil/tipos';
 import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
 import { observarCoberturas, type CoberturaComId } from '../dados/coberturas.js';
 import { observarResumo } from '../dados/escala.js';
 import { lojaGravavel } from '../dados/lojas.js';
-import { ICONE, esc, nomeDaSemana, se, vazio, semanaCurta } from '../ui/html.js';
+import { nomeDoTrecho, semanaInteira, trechoAnterior, trechoCurto, trechoDoDia, trechoSeguinte, type Trecho } from '../escala/mes-da-semana.js';
+import { ICONE, esc, nomeDaSemana, se, vazio } from '../ui/html.js';
 
 export function telaPainel(): Tela {
   const org = estado.org;
   const lojas = estado.lojas ?? [];
   const s = {
     semana: segundaDaSemana(estado.hoje),
+    /** Os dias do título: na semana que atravessa o mês, os de um mês só. Os números são sempre da semana inteira. */
+    trecho: trechoDoDia(estado.hoje),
     resumos: new Map<string, Resumo | null>(),
     coberturas: [] as CoberturaComId[],
   };
@@ -22,6 +25,14 @@ export function telaPainel(): Tela {
     desligarResumos.forEach(f => f());
     s.resumos = new Map();
     desligarResumos = lojas.map(l => observarResumo(org, l.id, s.semana, r => { s.resumos.set(l.id, r); redesenhar(); }));
+  }
+
+  /** Vai para a página do trecho. Na outra metade da mesma semana, os números são os mesmos: não busca de novo. */
+  function mostrarTrecho(t: Trecho): void {
+    const semana = segundaDaSemana(t.inicio);
+    s.trecho = t;
+    if (semana !== s.semana) { s.semana = semana; ligarResumos(); }
+    redesenhar();
   }
 
   function cartao(id: string): string {
@@ -87,12 +98,13 @@ export function telaPainel(): Tela {
       return `
         <div class="between">
           <div class="week">
-            <button type="button" class="btn icon" aria-label="Semana anterior" data-acao="semana" data-passo="-7">${ICONE.anterior}</button>
-            <h1><span class="no-pc">${esc(nomeDaSemana(s.semana, estado.hoje))}</span><span class="no-celular">${esc(semanaCurta(s.semana, estado.hoje))}</span></h1>
-            <button type="button" class="btn icon" aria-label="Próxima semana" data-acao="semana" data-passo="7">${ICONE.proxima}</button>
+            <button type="button" class="btn icon" aria-label="Semana anterior" data-acao="semana" data-passo="-1">${ICONE.anterior}</button>
+            <h1><span class="no-pc">${esc(nomeDoTrecho(s.trecho, estado.hoje))}</span><span class="no-celular">${esc(trechoCurto(s.trecho, estado.hoje))}</span></h1>
+            <button type="button" class="btn icon" aria-label="Próxima semana" data-acao="semana" data-passo="1">${ICONE.proxima}</button>
           </div>
           ${estaSemana ? '' : '<button type="button" class="btn" data-acao="esta-semana">Esta semana</button>'}
         </div>
+        ${semanaInteira(s.trecho) ? '' : `<p class="muted" style="margin:0">Os números são da semana inteira, de ${esc(nomeDaSemana(s.semana, estado.hoje))}.</p>`}
         <div class="tiles" role="status">
           <div class="tile"><p>Lojas publicadas</p><b class="num">${publicadas} <span>de ${lojas.length}</span></b>
             <span class="meter" aria-hidden="true"><i style="width:${pct}%"></i></span></div>
@@ -112,9 +124,9 @@ export function telaPainel(): Tela {
       return () => { desligarResumos.forEach(f => f()); cob?.(); };
     },
     acoes: {
-      semana: el => { s.semana = somarDias(s.semana, Number(el.dataset.passo)); ligarResumos(); redesenhar(); },
-      'esta-semana': () => { s.semana = segundaDaSemana(estado.hoje); ligarResumos(); redesenhar(); },
-      abrir: el => ir({ org, loja: el.dataset.loja ?? '', tela: 'escala', semana: s.semana }),
+      semana: el => mostrarTrecho(Number(el.dataset.passo) > 0 ? trechoSeguinte(s.trecho) : trechoAnterior(s.trecho)),
+      'esta-semana': () => mostrarTrecho(trechoDoDia(estado.hoje)),
+      abrir: el => ir({ org, loja: el.dataset.loja ?? '', tela: 'escala', semana: s.trecho.inicio }),
       coberturas: () => ir({ org, tela: 'coberturas' }),
     },
   };

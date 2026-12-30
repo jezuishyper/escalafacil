@@ -22,6 +22,8 @@ export type ItemDoEscaleto = {
   baseLegal?: string;
   /** Item de várias pessoas com o mesmo problema: o nome de cada uma. */
   pessoas?: string[];
+  /** Item de um dia só (0 = segunda): na semana que atravessa o mês, aparece na página do mês dele. */
+  dia?: number;
   acao?: { rotulo: string } & AcaoDoEscaleto;
 };
 
@@ -152,6 +154,7 @@ export function explicarFaltas(faltas: Falta[], setores: Record<string, string>,
   };
   return faltas.map(f => ({
     chave: `falta|${f.setorId}|${f.dia}|${f.turnoId}`,
+    dia: f.dia,
     gravidade: 'alerta' as const,
     titulo: `${f.falta > 1 ? `Faltam ${f.falta} pessoas` : 'Falta 1 pessoa'} em ${setores[f.setorId] ?? 'um setor'}${f.turnoId ? ` no turno ${turnos[f.turnoId] ?? ''}` : ''} ${noDia(f.dia)}${somando && !f.turnoId ? ', somando todos os turnos' : ''}`,
     texto: texto(f),
@@ -211,7 +214,7 @@ export function avisosDaSemana(o: {
     if (!d.feriado || d.data < hoje) return;
     const como = d.fechado ? 'a loja fica fechada' : d.feriadoQueConta ? 'a loja abre, e quem não trabalha descansa no feriado sem perder as 2 folgas' : 'é tratado como dia normal na escala';
     itens.push({
-      chave: `feriado|${d.data}`, gravidade: 'aviso',
+      chave: `feriado|${d.data}`, gravidade: 'aviso', dia: i,
       titulo: `${d.feriado.nome} ${noDia(i)} (${ddmm(d.data)})`,
       texto: `Neste feriado ${como}. ${quem === 'dono' ? 'Você muda isso em Loja, nos feriados.' : 'Quem muda isso é o dono, em Loja.'}`,
     });

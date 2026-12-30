@@ -106,6 +106,12 @@ input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .
 .turnos .btn { border-color: transparent; border-radius: 8px; background: transparent; color: var(--ink2); }
 .turnos .btn:hover { background: rgba(255, 255, 255, .6); }
 .turnos .btn.main { background: #fff; color: var(--pine); box-shadow: 0 1px 3px rgba(6, 55, 41, .16); }
+/* Semana que atravessa o mês: cada mês na sua página, com o caminho para a outra. */
+.virada { padding: 12px 16px; border-radius: var(--raioM); background: var(--soft); color: var(--ink2); font-size: 14px; }
+.virada > span { flex: 1 1 320px; }
+.board.poucos-dias thead th:not(:first-child):not(:last-child) { width: 18%; }
+.board.poucos-dias thead th:first-child { width: auto; }
+.board thead .da-semana { font-weight: 500; color: var(--ink3); }
 .prontos { align-items: center; }
 .state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; min-height: 60px; padding: 10px 16px; border: 1px solid #C6EDAE; border-radius: var(--raioM); background: var(--offClaro); }
 .state > strong { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; line-height: 1.4; flex: 1 1 260px; }

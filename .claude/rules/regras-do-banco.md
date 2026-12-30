@@ -46,7 +46,7 @@ O Firestore recusa o pedido que passa de 1000 expressões. O pior caso (loja com
 - PR #19:
   - Disponibilidade fechada ao navegador (1.3).
   - Cadastro com tipo e tamanho de cada campo; na configuração, `pacoteRegras` só muda pelo servidor, e a antecipação, os feriados e o histórico têm o tipo conferido (2.3).
-  - Documento só de quem está na equipe (`existsAfter`, vale no mesmo lote); semana só com o id de uma segunda de verdade (`segundaValida`); `pacoteUsado` vazio no rascunho (2.6).
+  - Documento só de quem está na equipe (`existsAfter`, vale no mesmo lote); semana só com o id do dia em que ela começa (`semanaValida`: domingo desde 27/12/2026; antes, segunda; `segundaValida` ficou só para o `semanaDoHistorico`); `pacoteUsado` vazio no rascunho (2.6).
 - Ainda vale:
   - a linha não confere se a pessoa existe e está ativa (por desenho: o servidor recusa ao publicar, achado 2.2);
   - o conteúdo de cada turno e dia da configuração não é conferido (as regras não fazem laço).

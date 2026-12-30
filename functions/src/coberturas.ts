@@ -2,11 +2,11 @@
 // em outra loja do mesmo grupo. A aprovação roda o motor nas duas lojas na mesma transação.
 import { FieldValue, type Firestore, type Transaction } from 'firebase-admin/firestore';
 import {
-  configComRetrato, minutosLiquidos, segundaDaSemana, semanasParaLer, somarDias, validarSemana, type Celula, type EntradaMotor, type JornadaExterna, type Problema,
+  configComRetrato, minutosLiquidos, inicioDaSemana, semanasParaLer, somarDias, validarSemana, type Celula, type EntradaMotor, type JornadaExterna, type Problema,
 } from '@escalafacil/motor';
 import type { Cobertura, ConfigLoja, Empresa, Ferias, HorasEmOutrasLojas, Jornada, Loja, LojaParaCobrir, Semana } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
-import { acessaLoja, erro, exigirData, exigirPapel, exigirSegunda, exigirTexto, hojeNoFuso, horaNoFuso, lojaGravavel, turnosDoGerente, type Contexto } from './comum.js';
+import { acessaLoja, erro, exigirData, exigirPapel, exigirSemana, exigirTexto, hojeNoFuso, horaNoFuso, lojaGravavel, turnosDoGerente, type Contexto } from './comum.js';
 import { idDaJornada, lerDadosDaLoja, lerLinhas, lerRetratos, montarEntrada, type DadosDaLoja } from './entrada.js';
 
 async function exigirCompartilhada(ctx: Contexto, org: string, tx: Transaction): Promise<void> {
@@ -62,7 +62,7 @@ export async function pedirCobertura(ctx: Contexto, dados: Record<string, unknow
     const ferias = (await tx.get(ctx.db.collection(`orgs/${org}/lojas/${lojaBase}/ferias`).where('colaboradorId', '==', colaboradorId))).docs.map(d => d.data() as Ferias);
     if (ferias.some(f => f.inicio <= dia && dia <= f.fim)) throw indisponivel();
     const daLoja = config.data() as ConfigLoja | undefined;
-    const naSemana = daLoja && await configNaSemana(ctx, tx, org, lojaDestino, segundaDaSemana(dia), daLoja);
+    const naSemana = daLoja && await configNaSemana(ctx, tx, org, lojaDestino, inicioDaSemana(dia), daLoja);
     const turno = naSemana?.turnos.find(t => t.id === turnoId);
     if (!turno) throw erro('not-found', 'Turno não encontrado na loja.');
     if (!naSemana?.setores.some(x => x.id === setor)) throw erro('not-found', 'Setor não encontrado na loja.');
@@ -92,7 +92,7 @@ export async function disponiveisParaCobrir(ctx: Contexto, dados: { org?: unknow
   if (empresa?.modoEquipe !== 'compartilhada') return { lojas: [] };
   const grupos = await ctx.db.collection(`orgs/${org}/grupos`).where('lojas', 'array-contains', lojaDestino).get();
   const vizinhas = [...new Set(grupos.docs.flatMap(g => g.get('lojas') as string[]))].filter(id => id !== lojaDestino).sort();
-  const segunda = segundaDaSemana(dia);
+  const segunda = inicioDaSemana(dia);
   const d = Math.round((Date.parse(dia) - Date.parse(segunda)) / 86400000);
   const lojas = await Promise.all(vizinhas.map(async (id): Promise<LojaParaCobrir | undefined> => {
     const caminho = `orgs/${org}/lojas/${id}`;
@@ -144,7 +144,8 @@ function entradaNoDestino(destino: DadosDaLoja, lojaDestino: string, base: Entra
   const externas: JornadaExterna[] = [...(base.horasExternas[colaboradorId] ?? []).filter(j => j.lojaId !== lojaDestino)];
   const linhas = [base.semanaAnterior, base.semana, base.semanaSeguinte];
   linhas.forEach((l, i) => (l[colaboradorId] ?? []).forEach((c, d) => {
-    const t = c.tipo === 'TURNO' ? turnoBase(somarDias(semana, 7 * (i - 1)), c.turnoId) : undefined;
+    // Em volta de 27/12/2026, dia que nenhuma semana gravada cobre vem nulo.
+    const t = (c as Celula | null)?.tipo === 'TURNO' ? turnoBase(somarDias(semana, 7 * (i - 1)), c.turnoId) : undefined;
     if (t) externas.push({ data: somarDias(semana, 7 * (i - 1) + d), inicio: t.inicio, fim: t.fim, pausaMin: t.pausaMin, lojaId: base.loja.id });
   }));
   const diaIdx = Math.round((Date.parse(dia) - Date.parse(semana)) / 86400000);
@@ -193,7 +194,7 @@ export async function aprovarCobertura(ctx: Contexto, dados: { org?: unknown; id
     }
 
     const [lojaBase] = await Promise.all([lojaGravavel(ctx, org, c.lojaBase, tx), lojaGravavel(ctx, org, c.lojaDestino, tx)]);
-    const semana = segundaDaSemana(c.dia);
+    const semana = inicioDaSemana(c.dia);
     const hoje = hojeNoFuso(ctx.agora, lojaBase.fuso);
     const jornadaRef = ctx.db.doc(`orgs/${org}/jornadas/${idDaJornada(c.lojaBase, c.colaboradorId, semana)}`);
     const [{ entrada: base }, destino, jornadaSnap] = await Promise.all([
@@ -270,7 +271,7 @@ export async function cancelarCobertura(ctx: Contexto, dados: { org?: unknown; i
       throw erro('failed-precondition', 'O turno desta cobertura já começou ou já passou: as horas trabalhadas ficam registradas.');
     }
 
-    const semana = segundaDaSemana(c.dia);
+    const semana = inicioDaSemana(c.dia);
     const semanas = await Promise.all([c.lojaBase, c.lojaDestino].map(l => tx.get(ctx.db.doc(`orgs/${org}/lojas/${l}/semanas/${semana}`))));
     await desfazerCobertura(ctx.db, tx, org, id, c, motivo, ctx.uid ?? '');
     const publicadas = [base, destino].filter((_, i) => aprovada && (semanas[i]?.data() as Semana | undefined)?.status === 'publicada').map(l => l.nome);
@@ -284,7 +285,7 @@ export async function cancelarCobertura(ctx: Contexto, dados: { org?: unknown; i
  */
 async function desfazerCobertura(db: Firestore, tx: Transaction, org: string, id: string, c: Cobertura, motivo: string, quem: string): Promise<void> {
   const aprovada = c.status === 'aprovada';
-  const jornadaRef = db.doc(`orgs/${org}/jornadas/${idDaJornada(c.lojaBase, c.colaboradorId, segundaDaSemana(c.dia))}`);
+  const jornadaRef = db.doc(`orgs/${org}/jornadas/${idDaJornada(c.lojaBase, c.colaboradorId, inicioDaSemana(c.dia))}`);
   const jornada = (await tx.get(jornadaRef)).data() as Jornada | undefined;
   const daPessoa = jornada?.lojaBase === c.lojaBase && jornada.colaboradorId === c.colaboradorId ? jornada : undefined;
   const doDia = daPessoa?.dias.find(x => x.data === c.dia && x.lojaId === c.lojaDestino);
@@ -339,7 +340,7 @@ export async function aoDesligarColaborador(db: Firestore, org: string, loja: st
 export async function horasEmOutrasLojas(ctx: Contexto, dados: { org?: unknown; loja?: unknown; semana?: unknown }): Promise<{ semanas: HorasEmOutrasLojas }> {
   const org = exigirTexto(dados.org, 'a empresa', 60);
   const loja = exigirTexto(dados.loja, 'a loja', 60);
-  const semana = exigirSegunda(dados.semana);
+  const semana = exigirSemana(dados.semana);
   await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente', 'leitura'], loja);
   const empresa = (await ctx.db.doc(`orgs/${org}`).get()).data() as Empresa | undefined;
   if (empresa?.modoEquipe !== 'compartilhada') return { semanas: {} };

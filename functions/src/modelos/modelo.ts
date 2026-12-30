@@ -1,6 +1,6 @@
 // O que vai escrito no PDF, a partir só da publicação (semana congelada). Função pura: não desenha,
 // não lê banco. O desenho fica em desenho.ts. Nada de CPF nem telefone: a publicação não tem.
-import { formatarHoras, horaDaPausa, minutosLiquidos, NOMES_DIAS_COMPLETOS, trechosDoTurno } from '@escalafacil/motor';
+import { formatarHoras, horaDaPausa, minutosLiquidos, nomeDoDia, trechosDoTurno } from '@escalafacil/motor';
 import type { Celula, Publicacao, Turno } from '@escalafacil/tipos';
 
 export type EstiloDaCelula = 'turno' | 'folga' | 'ausencia' | 'ferias' | 'feriado' | 'outra-loja';
@@ -64,7 +64,7 @@ export function modeloDaEscala(p: Publicacao, opcoes: { substituidaPor?: number 
   const dias = Array.from({ length: 7 }, (_, i) => {
     const data = somar(p.semana, i);
     const feriado = feriados.get(data);
-    return { nome: NOMES_DIAS_COMPLETOS[i] ?? '', data: dataBr(data, false), feriado: feriado ? feriado.nome : '', fechado: feriado?.regra === 'CLOSED' };
+    return { nome: nomeDoDia(p.semana, i), data: dataBr(data, false), feriado: feriado ? feriado.nome : '', fechado: feriado?.regra === 'CLOSED' };
   });
 
   const nomeDoSetor = new Map(f.config.setores.map(s => [s.id, s.nome]));

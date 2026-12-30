@@ -1,6 +1,6 @@
 // Configuração da loja: horário, turnos, setores e mínimos, feriados e regras. Grava: só o dono (o supervisor consulta).
 // Os alertas dos turnos vêm do motor (conferirTurno / ajustarTurno): a tela não repete regra.
-import { ajustarTurno, conferirTurno, escolherPacote, formatarHoras, NOMES_DIAS_COMPLETOS, segundaDaSemana, somarDias, type PacoteRegras } from '@escalafacil/motor';
+import { ajustarTurno, conferirTurno, escolherPacote, formatarHoras, inicioDaSemana, NOMES_DIAS_COMPLETOS, somarDias, type PacoteRegras } from '@escalafacil/motor';
 import type { ConfigLoja, FeriadoDaLoja, RegraFeriado, Setor, Turno } from '@escalafacil/tipos';
 import { estado, redesenhar, type Tela } from '../app/nucleo.js';
 import { mensagemDeErro } from '../dados/erros.js';
@@ -19,13 +19,14 @@ import {
 } from '../loja/setores-do-turno.js';
 import { lerCsv } from '../equipe/importacao.js';
 import { avisar, confirmar } from '../ui/avisos.js';
-import { ICONE, carregando, diaMes, esc, falhou, se } from '../ui/html.js';
+import { ICONE, ORDEM_DOS_DIAS, carregando, diaMes, esc, falhou, se } from '../ui/html.js';
 
 const REGRAS: { v: RegraFeriado; rotulo: string; dica: string }[] = [
   { v: 'CLOSED', rotulo: 'Loja fechada', dica: 'Ninguém trabalha; não conta como folga da semana.' },
   { v: 'OPEN_COMP', rotulo: 'Abre, com adicional ou folga', dica: 'Quem trabalha recebe adicional de 100% ou folga de compensação.' },
   { v: 'OPEN_NORMAL', rotulo: 'Dia normal', dica: 'A cidade ou a convenção não tratam como feriado para a loja.' },
 ];
+const naOrdem = <T extends { dia: number }>(dias: T[]): T[] => [...dias].sort((a, b) => ORDEM_DOS_DIAS.indexOf(a.dia) - ORDEM_DOS_DIAS.indexOf(b.dia));
 const novoId = (p: string) => `${p}_${Math.random().toString(36).slice(2, 8)}`;
 
 /** Importar a configuração por planilha (aba "Loja"): escolher o arquivo, ver a prévia, confirmar. */
@@ -59,7 +60,7 @@ export function telaLoja(lojaId: string): Tela {
   };
   const pode = () => estado.membro?.papel === 'dono' && lojaGravavel(s.loja);
   const sujo = () => !!s.rascunho && JSON.stringify(s.rascunho) !== JSON.stringify(s.salva);
-  const pacoteDeHoje = () => (s.pacotes.length ? escolherPacote(s.pacotes, segundaDaSemana(estado.hoje), { antecipar: !!s.rascunho?.anteciparFase40h }) : null);
+  const pacoteDeHoje = () => (s.pacotes.length ? escolherPacote(s.pacotes, inicioDaSemana(estado.hoje), { antecipar: !!s.rascunho?.anteciparFase40h }) : null);
 
   function validar(c: ConfigLoja): string[] {
     const p: string[] = [];
@@ -172,7 +173,7 @@ export function telaLoja(lojaId: string): Tela {
     const p = imp.plano;
     const lista = (itens: string[]) => (itens.length ? `<ul class="text">${itens.map(i => `<li>${i}</li>`).join('')}</ul>` : '<p class="muted">Sem mudança.</p>');
     const pessoas = (n: number) => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`;
-    const horario = p.dias.length ? lista(p.dias.map(d => `<b>${esc(NOMES_DIAS_COMPLETOS[d.dia] ?? '')}:</b> ${esc(d.antes)} → ${esc(d.depois)}`)) : '<p class="muted">Sem mudança (ou a planilha não traz o horário).</p>';
+    const horario = p.dias.length ? lista(naOrdem(p.dias).map(d => `<b>${esc(NOMES_DIAS_COMPLETOS[d.dia] ?? '')}:</b> ${esc(d.antes)} → ${esc(d.depois)}`)) : '<p class="muted">Sem mudança (ou a planilha não traz o horário).</p>';
     const turnos = p.turnos ? lista(p.turnos.map(t => {
       const n = esc(textoDoTurno(t, p.nova.setores));
       if (t.tipo === 'novo') return `<span class="tag ok">Novo</span> ${n}`;
@@ -238,7 +239,7 @@ export function telaLoja(lojaId: string): Tela {
         </div>
         <button type="button" class="btn" data-acao="aplicar-horario">Aplicar aos dias abertos</button>
       </div>` : '';
-    return secao('sHorario', 'Horário de funcionamento', '<span>Dias fechados não entram na escala.</span>', todos + c.dias.map(d => `
+    return secao('sHorario', 'Horário de funcionamento', '<span>Dias fechados não entram na escala.</span>', todos + naOrdem(c.dias).map(d => `
       <div class="hour">
         <label class="check"><input type="checkbox" data-mudar="dia-aberto" data-dia="${d.dia}" ${se(d.aberto, 'checked')} ${ro()}/><span>${NOMES_DIAS_COMPLETOS[d.dia] ?? ''}</span></label>
         ${d.aberto ? `<div class="row" style="flex-wrap:nowrap">

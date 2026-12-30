@@ -26,8 +26,8 @@ describe('pacote de regras 2026-12', () => {
   });
   it('o motor escolhe a fase certa em cada semana', () => {
     expect(escolherPacote(pacotes, '2026-12-14').id).toBe('2026-12-42h');
-    expect(escolherPacote(pacotes, '2027-12-06').id).toBe('2026-12-42h');
-    expect(escolherPacote(pacotes, '2027-12-13').id).toBe('2026-12-40h'); // semana da virada
+    expect(escolherPacote(pacotes, '2027-12-05').id).toBe('2026-12-42h');
+    expect(escolherPacote(pacotes, '2027-12-12').id).toBe('2026-12-40h'); // semana da virada
     expect(escolherPacote(pacotes, '2030-01-07').id).toBe('2026-12-40h');
   });
 });

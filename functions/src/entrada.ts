@@ -1,6 +1,6 @@
 // Lê do banco tudo que o motor precisa para uma loja e uma semana (EntradaMotor).
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
-import { paraEntrada, paraPacote, semanasParaLer, type DadosDaLoja, type HorasExternas, type Linhas } from '@escalafacil/motor';
+import { inicioDaSemana, paraEntrada, paraPacote, semanasParaLer, type DadosDaLoja, type HorasExternas, type Linhas } from '@escalafacil/motor';
 import type { Colaborador, ConfigLoja, DocRegras, Empresa, Ferias, Jornada, LinhaDaSemana, Loja, RetratoDaConfig, Semana } from '@escalafacil/tipos';
 import { erro } from './comum.js';
 
@@ -51,10 +51,11 @@ async function lerSituacoes(db: Firestore, fonte: Fonte, org: string, lojaId: st
   };
 }
 
-/** Segunda da primeira semana publicada da loja, ou null: a contagem de domingos e folgas começa nela. */
+/** A primeira semana publicada da loja, ou null: a contagem de domingos e folgas começa nela. */
 export async function lerPrimeiraPublicada(db: Firestore, fonte: Fonte, org: string, lojaId: string): Promise<string | null> {
   const snap = await lerColecao(db, fonte, db.collection(`orgs/${org}/lojas/${lojaId}/publicacoes`).orderBy('semana').limit(1).select('semana'));
-  return (snap.docs[0]?.get('semana') as string | undefined) ?? null;
+  const primeira = snap.docs[0]?.get('semana') as string | undefined;
+  return primeira ? inicioDaSemana(primeira) : null;
 }
 
 /**

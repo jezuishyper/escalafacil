@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { REGRAS } from '../sementes/regras.ts';
 import { conferirLei } from './lei.ts';
 
-const SEG = '2027-01-11';
+const SEG = '2027-01-10';
 const T: Celula = { tipo: 'TURNO', turnoId: 'm' };
 const F: Celula = { tipo: 'FOLGA', turnoId: '' };
 const FERIAS_DA_TELA: Celula = { tipo: 'AUSENCIA', turnoId: '', ferias: true };
@@ -25,38 +25,38 @@ const dados = (colaboradores: Record<string, Colaborador>, ferias: DadosDaLoja['
 const publicacao = (linhas: Record<string, Celula[]>): Publicacao =>
   ({ semana: SEG, versao: 1, linhas, hash: 'h', pacote: 'p', publicadaPor: 'u', publicadaEm: { seconds: 0, nanoseconds: 0 } as unknown as Publicacao['publicadaEm'] });
 // A semana anterior termina em folga, para os dias seguidos começarem do zero.
-const vizinhas = (linhas: Record<string, Celula[]>) => new Map([['2027-01-04', Object.fromEntries(Object.keys(linhas).map(id => [id, [T, T, T, T, T, F, F]]))]]);
+const vizinhas = (linhas: Record<string, Celula[]>) => new Map([['2027-01-03', Object.fromEntries(Object.keys(linhas).map(id => [id, [F, T, T, T, T, T, F]]))]]);
 
 describe('conferência da lei no acompanhamento', () => {
   it('5x2 certa: nenhum bloqueio', () => {
-    const linhas = { ana: [T, T, T, T, T, F, F] };
+    const linhas = { ana: [F, T, T, T, T, T, F] };
     const r = conferirLei(dados({ ana: colab('Ana') }), 'l1', publicacao(linhas), vizinhas(linhas), {});
     expect(r.bloqueios).toBe(0);
     expect(r.semCadastro).toEqual([]);
   });
 
   it('6 dias de quem foi desligado também é conferido (o servidor só conferia quem está ativo)', () => {
-    const linhas = { ana: [T, T, T, T, T, T, F] };
+    const linhas = { ana: [F, T, T, T, T, T, T] };
     const r = conferirLei(dados({ ana: colab('Ana', false) }), 'l1', publicacao(linhas), vizinhas(linhas), {});
     expect(r.bloqueios).toBeGreaterThan(0);
     expect(r.problemas[0]?.pessoa).toBe('Ana');
   });
 
   it('id sem cadastro com 6 dias: conferido e listado', () => {
-    const linhas = { x9: [T, T, T, T, T, T, F] };
+    const linhas = { x9: [F, T, T, T, T, T, T] };
     const r = conferirLei(dados({}), 'l1', publicacao(linhas), vizinhas(linhas), {});
     expect(r.semCadastro).toEqual(['x9']);
     expect(r.bloqueios).toBeGreaterThan(0);
   });
 
   it('marca de férias vinda da tela, sem férias na caixa, não esconde o 6º dia', () => {
-    const linhas = { ana: [T, T, T, T, T, FERIAS_DA_TELA, T] };
+    const linhas = { ana: [T, T, T, T, T, T, FERIAS_DA_TELA] };
     const r = conferirLei(dados({ ana: colab('Ana') }), 'l1', publicacao(linhas), vizinhas(linhas), {});
     expect(r.bloqueios).toBeGreaterThan(0);
   });
 
   it('a mesma semana com as férias de verdade na caixa Férias passa', () => {
-    const linhas = { ana: [T, T, T, T, T, FERIAS_DA_TELA, F] };
+    const linhas = { ana: [F, T, T, T, T, T, FERIAS_DA_TELA] };
     const ferias = [{ colaboradorId: 'ana', inicio: '2027-01-16', fim: '2027-01-16' }];
     const comCaixa = conferirLei(dados({ ana: colab('Ana') }, ferias), 'l1', publicacao(linhas), vizinhas(linhas), {});
     expect(comCaixa.bloqueios).toBe(0);

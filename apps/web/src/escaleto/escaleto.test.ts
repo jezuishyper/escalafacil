@@ -12,8 +12,8 @@ const PACOTE: PacoteRegras = {
   domingosSeguidos: { homemComercio: 2, homemServicos: 3, mulher: 1, naoInformado: 1 },
   pausa: { acimaDeMinCurta: 240, pausaCurtaMin: 15, acimaDeMinLonga: 360, pausaLongaMin: 60, pausaMaximaMin: 120 },
 };
-const entrada = (semana: Record<string, Celula[]>, turnoFim = '15:20', hoje = '2027-01-04'): EntradaMotor => ({
-  segunda: '2027-01-04', hoje, pacotes: [PACOTE],
+const entrada = (semana: Record<string, Celula[]>, turnoFim = '15:20', hoje = '2027-01-03'): EntradaMotor => ({
+  segunda: '2027-01-03', hoje, pacotes: [PACOTE],
   loja: {
     id: 'l', cidadeId: 'campinas', segmento: 'comercio', modo: 'unico',
     dias: [0, 1, 2, 3, 4, 5, 6].map(dia => ({ dia, aberto: dia < 6, inicio: '07:00', fim: '20:00' })),
@@ -28,7 +28,7 @@ const nomes = { ana: 'Ana Souza', bia: 'Bia' };
 
 describe('camada 1: problemas do motor', () => {
   it('um item por pessoa e regra, com explicação, base legal e o botão de corrigir', () => {
-    const e = entrada({ ana: [T, T, T, T, T, T, F] });
+    const e = entrada({ ana: [F, T, T, T, T, T, T] });
     const itens = explicarProblemas(validarSemana(e).problemas, nomes);
     expect(itens.map(i => i.chave)).toEqual(['ana|regime-5x2', 'ana|limite-semanal']);
     expect(itens[0]).toMatchObject({ gravidade: 'bloqueia', acao: { tipo: 'corrigir', colaboradorId: 'ana', rotulo: 'Corrigir a semana de Ana' } });
@@ -37,7 +37,7 @@ describe('camada 1: problemas do motor', () => {
     expect(itens[0]?.baseLegal).toBeTruthy();
   });
   it('problema do turno aparece uma vez só e leva para revisar o turno', () => {
-    const e = entrada({ ana: [T, T, T, T, T, F, F], bia: [T, T, T, T, T, F, F] }, '17:00'); // 9h de trabalho
+    const e = entrada({ ana: [F, T, T, T, T, T, F], bia: [F, T, T, T, T, T, F] }, '17:00'); // 9h de trabalho
     const itens = explicarProblemas(validarSemana(e).problemas, nomes).filter(i => i.acao?.tipo === 'revisar-turnos');
     // Limite do dia e limite da semana: um item cada, e não um por pessoa.
     expect(itens).toHaveLength(2);
@@ -47,7 +47,7 @@ describe('camada 1: problemas do motor', () => {
 });
 
 describe('o mesmo problema em várias pessoas', () => {
-  const seis = [T, T, T, T, T, T, F];
+  const seis = [F, T, T, T, T, T, T];
   it('um item só, com os nomes e "Corrigir todas"', () => {
     const itens = explicarProblemas(validarSemana(entrada({ ana: seis, bia: seis })).problemas, nomes);
     expect(itens).toHaveLength(2); // 5x2 e limite da semana
@@ -63,7 +63,7 @@ describe('o mesmo problema em várias pessoas', () => {
 
 describe('o texto conforme quem lê', () => {
   const avisosPara = (quem: 'dono' | 'loja' | 'turno' | 'leitura') => {
-    const e = entrada({ ana: [T, T, T, T, T, F, F] });
+    const e = entrada({ ana: [F, T, T, T, T, T, F] });
     const itens = avisosDaSemana({ entrada: e, resumo: validarSemana(e).resumo, dias: diasDaSemana(e), nomes, temEscala: true, semana: null, quem });
     return { publicar: itens.find(i => i.chave === 'nao-publicada'), feriado: itens.find(i => i.chave.startsWith('feriado'))?.texto ?? '' };
   };
@@ -81,10 +81,10 @@ describe('o texto conforme quem lê', () => {
     for (const q of ['turno', 'leitura'] as const) expect(avisosPara(q).publicar?.acao).toBeUndefined();
   });
   it('faltas e turno fora da lei também', () => {
-    const falta = (quem: 'dono' | 'leitura') => explicarFaltas([{ setorId: 'cx', dia: 5, falta: 1, turnoId: '' }], { cx: 'Caixa' }, {}, [], false, quem)[0]?.texto;
+    const falta = (quem: 'dono' | 'leitura') => explicarFaltas([{ setorId: 'cx', dia: 6, falta: 1, turnoId: '' }], { cx: 'Caixa' }, {}, diasDaSemana(entrada({})), false, quem)[0]?.texto;
     expect(falta('dono')).toBe('O setor ficou abaixo do mínimo que você definiu em Loja. Veja quem pode cobrir sem sair da regra.');
     expect(falta('leitura')).toBe('O setor ficou abaixo do mínimo definido em Loja.');
-    const { problemas } = validarSemana(entrada({ ana: [T, T, T, T, T, F, F] }, '17:00'));
+    const { problemas } = validarSemana(entrada({ ana: [F, T, T, T, T, T, F] }, '17:00'));
     const semanal = (quem: 'dono' | 'loja') => explicarProblemas(problemas, nomes, quem).find(i => i.chave.startsWith('limite-semanal'))?.texto;
     expect(semanal('dono')).toContain('Ajuste o turno em Loja');
     expect(semanal('loja')).toContain('Quem ajusta o horário do turno é o dono');
@@ -102,12 +102,12 @@ describe('janela de publicar', () => {
 
 describe('faltas', () => {
   it('explica a falta e oferece ver quem cobre', () => {
-    const [i] = explicarFaltas([{ setorId: 'cx', dia: 5, falta: 2, turnoId: '' }], { cx: 'Caixa' }, {});
+    const [i] = explicarFaltas([{ setorId: 'cx', dia: 6, falta: 2, turnoId: '' }], { cx: 'Caixa' }, {}, diasDaSemana(entrada({})));
     expect(i?.titulo).toBe('Faltam 2 pessoas em Caixa no sábado');
-    expect(i?.acao).toMatchObject({ tipo: 'cobrir', setorId: 'cx', dia: 5 });
+    expect(i?.acao).toMatchObject({ tipo: 'cobrir', setorId: 'cx', dia: 6 });
   });
   it('com um turno só à mostra, o mínimo por dia diz que soma todos os turnos; o do turno, não', () => {
-    const itens = explicarFaltas([{ setorId: 'cx', dia: 5, falta: 1, turnoId: '' }, { setorId: 'cx', dia: 5, falta: 1, turnoId: 'm' }], { cx: 'Caixa' }, { m: 'Manhã' }, [], true);
+    const itens = explicarFaltas([{ setorId: 'cx', dia: 6, falta: 1, turnoId: '' }, { setorId: 'cx', dia: 6, falta: 1, turnoId: 'm' }], { cx: 'Caixa' }, { m: 'Manhã' }, diasDaSemana(entrada({})), true);
     expect(itens.map(i => i.titulo)).toEqual(['Falta 1 pessoa em Caixa no sábado, somando todos os turnos', 'Falta 1 pessoa em Caixa no turno Manhã no sábado']);
   });
   it('turno ainda não montado: ponto de atenção com o botão de montar esse turno', () => {
@@ -123,7 +123,7 @@ const foraDoCostume = (e: EntradaMotor): EntradaMotor => ({
 });
 
 describe('camada 3: avisos', () => {
-  const avisos = (semana: Record<string, Celula[]>, status: 'rascunho' | 'publicada' | null, hoje = '2027-01-04') => {
+  const avisos = (semana: Record<string, Celula[]>, status: 'rascunho' | 'publicada' | null, hoje = '2027-01-03') => {
     const e = entrada(semana, '15:20', hoje);
     return avisosDaSemana({
       entrada: e, resumo: validarSemana(e).resumo, dias: diasDaSemana(e), nomes, temEscala: Object.keys(semana).length > 0,
@@ -131,29 +131,29 @@ describe('camada 3: avisos', () => {
     });
   };
   it('semana em curso não publicada, feriado chegando', () => {
-    const chaves = avisos({ ana: [T, T, T, T, T, F, F] }, 'rascunho').map(i => i.chave);
+    const chaves = avisos({ ana: [F, T, T, T, T, T, F] }, 'rascunho').map(i => i.chave);
     expect(chaves).toContain('nao-publicada');
     expect(chaves).toContain('feriado|2027-01-08');
   });
   it('semana publicada não pede publicação; feriado que já passou não aparece', () => {
-    const chaves = avisos({ ana: [T, T, T, T, T, F, F] }, 'publicada', '2027-01-09').map(i => i.chave);
+    const chaves = avisos({ ana: [F, T, T, T, T, T, F] }, 'publicada', '2027-01-09').map(i => i.chave);
     expect(chaves).not.toContain('nao-publicada');
     expect(chaves).not.toContain('feriado|2027-01-08');
   });
   it('semana longe no futuro não cobra publicação', () => {
-    const e = entrada({ ana: [T, T, T, T, T, F, F] }, '15:20', '2026-12-16');
+    const e = entrada({ ana: [F, T, T, T, T, T, F] }, '15:20', '2026-12-16');
     const itens = avisosDaSemana({ entrada: e, resumo: validarSemana(e).resumo, dias: diasDaSemana(e), nomes, temEscala: true, semana: null });
     expect(itens.map(i => i.chave)).not.toContain('nao-publicada');
   });
   it('pessoa a 1 hora ou menos do limite semanal', () => {
     // 5 × 8h20 = 41h40 de 42h: dentro da regra, mas sobra 20 min. O turno de costume dela é outro, mais curto.
-    const e = foraDoCostume(entrada({ ana: [T, T, T, T, T, F, F] }, '16:20'));
+    const e = foraDoCostume(entrada({ ana: [F, T, T, T, T, T, F] }, '16:20'));
     const itens = avisosDaSemana({ entrada: e, resumo: validarSemana(e).resumo, dias: diasDaSemana(e), nomes, temEscala: true, semana: null });
     expect(itens.find(i => i.chave === 'limite|ana')?.texto).toContain('41h40');
   });
   it('muita gente perto do limite vira um aviso só', () => {
     const ids = ['a', 'b', 'c', 'd'];
-    const e = entrada(Object.fromEntries(ids.map(id => [id, [T, T, T, T, T, F, F]])), '16:24');
+    const e = entrada(Object.fromEntries(ids.map(id => [id, [F, T, T, T, T, T, F]])), '16:24');
     e.colaboradores = ids.map(id => ({ id, nome: id, setorId: 'cx', turnoPadraoId: 'm', sexo: 'F' as const }));
     const limites = (x: EntradaMotor) => avisosDaSemana({ entrada: x, resumo: validarSemana(x).resumo, dias: diasDaSemana(x), nomes, temEscala: true, semana: null }).filter(i => i.chave.startsWith('limite')).map(i => i.titulo);
     expect(limites(e)).toEqual([]); // é a jornada normal delas: 5 × 8h24

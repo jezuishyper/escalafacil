@@ -62,13 +62,13 @@ const { paraHorario, paraMinutos } = await import('@escalafacil/motor');
 const HOST_DB = process.env.FIRESTORE_EMULATOR_HOST ?? '';
 const AGORA = new Date('2026-12-16T15:00:00Z'); // quarta, meio-dia em São Paulo
 const HOJE = '2026-12-16';
-const SEMANA = '2027-01-04';
+const SEMANA = '2027-01-03';
 const ORG = 'E';
 const L1 = 'loja1';
 const L2 = 'loja2';
 const T = (turnoId = 'manha') => ({ tipo: 'TURNO' as const, turnoId });
 const F = { tipo: 'FOLGA' as const, turnoId: '' };
-const CINCO_DIAS = [T(), T(), T(), T(), T(), F, F];
+const CINCO_DIAS = [F, T(), T(), T(), T(), T(), F];
 
 // ---------- servidor (admin) ----------
 const admin = iniciarAdmin({ projectId: PROJETO_DE_TESTE }, 'servidor-app-edicoes');
@@ -307,7 +307,7 @@ describe('Escala: editar e republicar', () => {
     const tela = await primeira<EstadoSemana>(
       (ok, erro) => observarSemana(ORG, L1, SEMANA, ok, erro), e => e.carregada && e.semana?.versao === 2);
     expect(tela.semana?.status).toBe('rascunho');
-    const novos = [F, T(), T(), T(), T(), T(), F];
+    const novos = [F, F, T(), T(), T(), T(), T()];
     await gravarLinha(ORG, L1, linhaNova(SEMANA, 'ana', novos, tela.linhas.ana));
     expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/linhas/ana`)).toEqual({ dias: novos, ausencias: [], versao: 2, atualizadoPor: 'g1' });
     expect(await funcoesDoApp.publicarSemana(ORG, L1, SEMANA)).toMatchObject({ publicacaoId: `${SEMANA}_v2` });
@@ -322,22 +322,22 @@ describe('Escala: usar o turno do cadastro (semana reaberta)', () => {
     await db.doc(`orgs/${ORG}/lojas/${L1}/config/atual`).update({ turnos: [...(cfg?.turnos ?? []).filter((t: { id: string }) => t.id !== 't2'), turnos[1]] });
     await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
     const manual = { ...T(), manual: true };
-    await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/linhas/ana`).set({ dias: [manual, T(), T(), T(), T(), F, F], ausencias: [], versao: 1, atualizadoPor: 'g1' });
+    await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/linhas/ana`).set({ dias: [F, manual, T(), T(), T(), T(), F], ausencias: [], versao: 1, atualizadoPor: 'g1' });
     await entrar('g1');
     expect(await funcoesDoApp.publicarSemana(ORG, L1, SEMANA)).toMatchObject({ publicacaoId: `${SEMANA}_v1` });
     expect(await funcoesDoApp.reabrirSemana(ORG, L1, SEMANA, 'Ana mudou de turno no cadastro')).toEqual({ versao: 2 });
     const tela = await primeira<EstadoSemana>((ok, erro) => observarSemana(ORG, L1, SEMANA, ok, erro), // a primeira leitura pode vir do cache do teste anterior (mesma semana, também versão 2)
-      e => e.carregada && e.semana?.versao === 2 && !!e.semana.retrato?.turnos.some(t => t.id === 't2') && !!e.linhas.ana?.dias[0]?.manual);
+      e => e.carregada && e.semana?.versao === 2 && !!e.semana.retrato?.turnos.some(t => t.id === 't2') && !!e.linhas.ana?.dias[1]?.manual);
     expect(tela.semana?.retrato?.turnos.map(t => t.id)).toEqual(['manha', 't2']);
-    expect(tela.linhas.ana?.dias).toEqual([manual, T(), T(), T(), T(), F, F]);
+    expect(tela.linhas.ana?.dias).toEqual([F, manual, T(), T(), T(), T(), F]);
     const trocas = trocasParaOCadastro({
       linhas: Object.fromEntries(Object.entries(tela.linhas).map(([id, l]) => [id, l.dias])),
       equipe: [{ id: 'ana', turnoPadrao: 't2', ativo: true }], turnos: tela.semana?.retrato?.turnos ?? [],
       passou: () => false, ferias: () => [],
     });
-    expect(trocas.map(t => [t.colab, t.dias])).toEqual([['ana', [1, 2, 3, 4]]]);
+    expect(trocas.map(t => [t.colab, t.dias])).toEqual([['ana', [2, 3, 4, 5]]]);
     await gravarLinha(ORG, L1, linhaNova(SEMANA, 'ana', trocas[0]?.depois ?? [], tela.linhas.ana));
-    const depois = [manual, T('t2'), T('t2'), T('t2'), T('t2'), F, F];
+    const depois = [F, manual, T('t2'), T('t2'), T('t2'), T('t2'), F];
     expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/linhas/ana`)).toEqual({ dias: depois, ausencias: [], versao: 2, atualizadoPor: 'g1' });
     expect(await funcoesDoApp.publicarSemana(ORG, L1, SEMANA)).toMatchObject({ publicacaoId: `${SEMANA}_v2` });
     expect((await lerNoBanco(`orgs/${ORG}/lojas/${L1}/publicacoes/${SEMANA}_v2`))?.linhas.ana).toEqual(depois);
@@ -355,7 +355,7 @@ describe('Folguista: cadastrar, escalar pela falta e publicar', () => {
     await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
     const tela = await primeira<EstadoSemana>((ok, erro) => observarSemana(ORG, L1, SEMANA, ok, erro), e => e.carregada);
     const Z = { tipo: 'TURNO' as const, turnoId: 'manha', manual: true, setorId: 'geral' };
-    const dias = [Z, Z, Z, Z, Z, Z, F];
+    const dias = [F, Z, Z, Z, Z, Z, Z];
     await gravarLinha(ORG, L1, linhaNova(SEMANA, id, dias, tela.linhas[id]));
     expect((await lerNoBanco(`orgs/${ORG}/lojas/${L1}/semanas/${SEMANA}/linhas/${id}`))?.dias).toEqual(dias);
     expect(await funcoesDoApp.publicarSemana(ORG, L1, SEMANA)).toMatchObject({ publicacaoId: `${SEMANA}_v1` });
@@ -581,7 +581,7 @@ describe('Etapa C: supervisor na Equipe e gerente de turno, pelas funções da t
   });
 
   it('de onde a contagem começa: o app acha a primeira semana publicada, com o acesso de cada papel', async () => {
-    const [ANTES, DEPOIS, LONGE] = ['2026-12-28', '2027-01-11', '2027-06-07'];
+    const [ANTES, DEPOIS, LONGE] = ['2026-12-27', '2027-01-10', '2027-06-06'];
     for (const s of [ANTES, SEMANA, DEPOIS, LONGE]) {
       await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${s}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
       await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${s}/linhas/ana`).set({ dias: CINCO_DIAS, ausencias: [], versao: 1, atualizadoPor: 'g1' });

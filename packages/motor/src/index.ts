@@ -11,9 +11,9 @@ import type { Celula, EntradaMotor, Linhas, Problema, ResumoSemana, SaidaValidac
 export * from './tipos.js';
 export type { PacoteRegras } from './pacote.js';
 export { escolherPacote, temPacote } from './pacote.js';
-export { segundaDaSemana, somarDias } from './datas.js';
+export { diaDaSemana, ehInicioDeSemana, inicioDaSemana, posicaoDoDomingo, PRIMEIRA_SEMANA_NO_DOMINGO, semanaVizinha, somarDias } from './datas.js';
 export { cpfValido, digitosVerificadoresCpf, MENSAGEM_CPF_INVALIDO, normalizarCpf } from './cpf.js';
-export { formatarHoras, horaDaPausa, minutosLiquidos, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraHorario, paraMinutos, trechosDoTurno } from './tempo.js';
+export { formatarHoras, horaDaPausa, minutosLiquidos, noDiaDaSemana, nomeCurtoDoDia, nomeDoDia, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraHorario, paraMinutos, trechosDoTurno } from './tempo.js';
 
 function colaborador(entrada: EntradaMotor, id: string) {
   const c = entrada.colaboradores.find(x => x.id === id);

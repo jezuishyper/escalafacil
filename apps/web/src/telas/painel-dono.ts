@@ -1,6 +1,6 @@
 // Painel do dono (e do supervisor): situação da semana em cada loja, alertas e pendências.
 // Os números vêm dos Resumos, que o servidor calcula com o motor a cada mudança na escala.
-import { formatarHoras, segundaDaSemana, somarDias } from '@escalafacil/motor';
+import { formatarHoras, inicioDaSemana, semanaVizinha } from '@escalafacil/motor';
 import type { Resumo } from '@escalafacil/tipos';
 import { estado, ir, redesenhar, type Tela } from '../app/nucleo.js';
 import { observarCoberturas, type CoberturaComId } from '../dados/coberturas.js';
@@ -12,7 +12,7 @@ export function telaPainel(): Tela {
   const org = estado.org;
   const lojas = estado.lojas ?? [];
   const s = {
-    semana: segundaDaSemana(estado.hoje),
+    semana: inicioDaSemana(estado.hoje),
     resumos: new Map<string, Resumo | null>(),
     coberturas: [] as CoberturaComId[],
   };
@@ -75,7 +75,7 @@ export function telaPainel(): Tela {
       const publicadas = resumos.filter(r => r?.status === 'publicada').length;
       const comBloqueio = resumos.filter(r => (r?.bloqueios ?? 0) > 0).length;
       const pedidas = s.coberturas.filter(c => c.status === 'pedida').length;
-      const estaSemana = s.semana === segundaDaSemana(estado.hoje);
+      const estaSemana = s.semana === inicioDaSemana(estado.hoje);
       // Lojas com bloqueio primeiro, depois rascunho, vazia e publicada.
       const peso = (id: string) => { const r = s.resumos.get(id); return (r?.bloqueios ?? 0) > 0 ? 0 : r?.status === 'rascunho' ? 1 : !r || r.status === 'vazia' ? 2 : 3; };
       const ordem = [...lojas].sort((a, b) => peso(a.id) - peso(b.id) || a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -87,9 +87,9 @@ export function telaPainel(): Tela {
       return `
         <div class="between">
           <div class="week">
-            <button type="button" class="btn icon" aria-label="Semana anterior" data-acao="semana" data-passo="-7">${ICONE.anterior}</button>
+            <button type="button" class="btn icon" aria-label="Semana anterior" data-acao="semana" data-passo="-1">${ICONE.anterior}</button>
             <h1><span class="no-pc">${esc(nomeDaSemana(s.semana, estado.hoje))}</span><span class="no-celular">${esc(semanaCurta(s.semana, estado.hoje))}</span></h1>
-            <button type="button" class="btn icon" aria-label="Próxima semana" data-acao="semana" data-passo="7">${ICONE.proxima}</button>
+            <button type="button" class="btn icon" aria-label="Próxima semana" data-acao="semana" data-passo="1">${ICONE.proxima}</button>
           </div>
           ${estaSemana ? '' : '<button type="button" class="btn" data-acao="esta-semana">Esta semana</button>'}
         </div>
@@ -112,8 +112,8 @@ export function telaPainel(): Tela {
       return () => { desligarResumos.forEach(f => f()); cob?.(); };
     },
     acoes: {
-      semana: el => { s.semana = somarDias(s.semana, Number(el.dataset.passo)); ligarResumos(); redesenhar(); },
-      'esta-semana': () => { s.semana = segundaDaSemana(estado.hoje); ligarResumos(); redesenhar(); },
+      semana: el => { s.semana = semanaVizinha(s.semana, Number(el.dataset.passo)); ligarResumos(); redesenhar(); },
+      'esta-semana': () => { s.semana = inicioDaSemana(estado.hoje); ligarResumos(); redesenhar(); },
       abrir: el => ir({ org, loja: el.dataset.loja ?? '', tela: 'escala', semana: s.semana }),
       coberturas: () => ir({ org, tela: 'coberturas' }),
     },

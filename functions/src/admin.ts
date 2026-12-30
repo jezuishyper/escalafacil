@@ -4,7 +4,7 @@
 // (select), então esses dados nem saem do banco.
 import type { UserRecord } from 'firebase-admin/auth';
 import type { Firestore } from 'firebase-admin/firestore';
-import { segundaDaSemana, somarDias } from '@escalafacil/motor';
+import { inicioDaSemana, semanaVizinha, somarDias } from '@escalafacil/motor';
 import type {
   AcaoDoAdmin, Assinatura, Carimbo, Empresa, EmpresaNaLista, FichaDaEmpresa, Loja, Membro, SaudeDasFuncoes, StatusEmpresa,
   VisaoGeralDaPlataforma,
@@ -113,8 +113,8 @@ export async function listarEmpresas(ctx: Contexto): Promise<{ empresas: Empresa
 
 /** Últimas 8 semanas: lojas com a semana publicada, bloqueios por lei (resumos) e PDFs enviados pelo app. */
 async function usoDaEmpresa(db: Firestore, e: EmpresaLida, hoje: string): Promise<FichaDaEmpresa['uso']> {
-  const atual = segundaDaSemana(hoje);
-  const semanas = Array.from({ length: 8 }, (_, i) => somarDias(atual, (i - 7) * 7));
+  const atual = inicioDaSemana(hoje);
+  const semanas = Array.from({ length: 8 }, (_, i) => semanaVizinha(atual, i - 7));
   const primeira = semanas[0] ?? atual;
   const uso = new Map(semanas.map(s => [s, { semana: s, publicadas: 0, bloqueios: 0, pdfsEnviados: 0 }]));
   const desde = new Date(`${primeira}T03:00:00Z`); // meia-noite de São Paulo
@@ -125,11 +125,12 @@ async function usoDaEmpresa(db: Firestore, e: EmpresaLida, hoje: string): Promis
       loja.collection('resumos').where('semana', '>=', primeira).select('semana', 'bloqueios').get(),
       loja.collection('envios').where('quando', '>=', desde).select('quando').get(),
     ]);
-    new Set(pubs.docs.map(d => d.get('semana') as string)).forEach(s => { const u = uso.get(s); if (u) u.publicadas += 1; });
+    // Publicação de quando a semana começava na segunda conta na semana de agora que tem essa data.
+    new Set(pubs.docs.map(d => inicioDaSemana(d.get('semana') as string))).forEach(s => { const u = uso.get(s); if (u) u.publicadas += 1; });
     resumos.docs.forEach(d => { const u = uso.get(d.get('semana') as string); if (u) u.bloqueios += Number(d.get('bloqueios') ?? 0); });
     envios.docs.forEach(d => {
       const quando = (d.get('quando') as Carimbo | undefined)?.toDate?.();
-      const u = quando ? uso.get(segundaDaSemana(hojeNoFuso(quando))) : undefined;
+      const u = quando ? uso.get(inicioDaSemana(hojeNoFuso(quando))) : undefined;
       if (u) u.pdfsEnviados += 1;
     });
   }));

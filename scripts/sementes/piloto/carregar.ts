@@ -11,7 +11,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type DocumentReference } from 'firebase-admin/firestore';
 import {
-  montarSemana, paraEntrada, paraPacote, retratoDaConfig, segundaDaSemana, semanasParaLer, somarDias, validarSemana,
+  inicioDaSemana, montarSemana, paraEntrada, paraPacote, posicaoDoDomingo, retratoDaConfig, semanasParaLer, somarDias, validarSemana,
   type Celula, type HorasExternas, type Linhas, type PacoteRegras,
 } from '@escalafacil/motor';
 import type { Colaborador, ConfigLoja, FolhaDaPublicacao, LinhaDaSemana } from '../../../packages/tipos/src/index.ts';
@@ -104,8 +104,8 @@ const coberturas: Cobertura[] = [SEMANA_ATUAL, ...SEMANAS_DEPOIS].flatMap(semana
   return Array.from({ length: quantas }, (_, i): Cobertura => {
     const p = base.pessoas[15 + i * 2];
     const setores = destino.config.setores;
-    // Dia 3 (quinta) ou 5 (sábado) para não cair em feriado nem em dia que já passou.
-    return { pessoa: p?.id ?? '', base: base.id, destino: destino.id, dia: somarDias(semana, i % 2 ? 5 : 3), turno: p?.dados.turnoPadrao ?? '', setor: (setores.find(s => s.id === p?.dados.setor) ?? setores[0])?.id ?? '' };
+    // Quinta ou sábado, para não cair em feriado nem em dia que já passou.
+    return { pessoa: p?.id ?? '', base: base.id, destino: destino.id, dia: somarDias(semana, (i % 2 ? 5 : 3) + (posicaoDoDomingo(semana) === 0 ? 1 : 0)), turno: p?.dados.turnoPadrao ?? '', setor: (setores.find(s => s.id === p?.dados.setor) ?? setores[0])?.id ?? '' };
   });
 }));
 const externasDe = (l: LojaDoPiloto): HorasExternas => {
@@ -123,7 +123,7 @@ const pacotes = REGRAS.map(paraPacote);
 const pacoteAntes: PacoteRegras = { ...(pacotes[0] as PacoteRegras), id: 'antes-da-5x2', inicio: '2020-01-01', fim: somarDias(SEMANA_ATUAL, -1), limiteSemanalMin: 44 * 60, limiteDiarioMin: 8 * 60 + 48 };
 const FOLGA: Celula = { tipo: 'FOLGA', turnoId: '' };
 /** Semanas que ficam sem escala, para testar "Montar a escala". */
-const NAO_MONTADAS = new Set(['gravata-matriz|2026-12-28', 'gravata-delicatessen|2026-12-28']);
+const NAO_MONTADAS = new Set(['gravata-matriz|2026-12-27', 'gravata-delicatessen|2026-12-27']);
 
 /** As férias ficam na caixa delas: a linha da semana guarda só o que estava escalado. */
 const semFerias = (linhas: Linhas): Linhas => Object.fromEntries(Object.entries(linhas).map(([id, dias]) => [id, dias.map(c => (c.ferias ? { ...FOLGA } : c))]));
@@ -227,7 +227,7 @@ for (const c of coberturas) {
   await tentar(`Cobertura de ${c.pessoa} em ${c.dia}`, async () => {
     const { id } = await pedirCobertura(como(`supervisor-${c.destino}`), { org: ORG, lojaBase: c.base, lojaDestino: c.destino, colaboradorId: c.pessoa, dia: c.dia, turnoId: c.turno, setor: c.setor });
     // A última semana fica esperando resposta, para testar aprovar e recusar na tela.
-    if (segundaDaSemana(c.dia) !== SEMANAS_DEPOIS.at(-1)) await aprovarCobertura(como('dono'), { org: ORG, id });
+    if (inicioDaSemana(c.dia) !== SEMANAS_DEPOIS.at(-1)) await aprovarCobertura(como('dono'), { org: ORG, id });
   });
 }
 const publicar = (loja: string, semana: string) => tentar(`Publicar ${loja} em ${semana}`, () => publicarSemana(como(`gerente-${loja}`), { org: ORG, loja, semana }));

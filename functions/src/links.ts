@@ -7,7 +7,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Timestamp, type Firestore } from 'firebase-admin/firestore';
 import type { LinkDoPdf, Membro, Publicacao, Semana } from '@escalafacil/tipos';
-import { acessaLoja, erro, exigirSegunda, exigirTexto, membroAtivo, type Contexto } from './comum.js';
+import { acessaLoja, erro, exigirSemana, exigirTexto, membroAtivo, type Contexto } from './comum.js';
 import { gerarPdfsDaPublicacao, pastaDaPublicacao, type Balde } from './pdf.js';
 
 /** Abrir ou compartilhar o arquivo pelo app: 15 minutos. */
@@ -72,7 +72,7 @@ export const nomeDoArquivo = (quem: string, semana: string, versao: number) => `
 export async function linkDoPdf(ctx: Contexto, dados: { org?: unknown; loja?: unknown; semana?: unknown; colaboradorId?: unknown; para?: unknown }, chave: string, balde?: Balde) {
   const org = exigirTexto(dados.org, 'a empresa', 60);
   const loja = exigirTexto(dados.loja, 'a loja', 60);
-  const semana = exigirSegunda(dados.semana);
+  const semana = exigirSemana(dados.semana);
   const colab = dados.colaboradorId === undefined ? undefined : exigirTexto(dados.colaboradorId, 'a pessoa', 60);
   const para = dados.para === 'whatsapp' ? 'whatsapp' : 'app';
   const m = await membroAtivo(ctx, org);

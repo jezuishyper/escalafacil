@@ -1,12 +1,12 @@
 // Acompanhamento semanal do piloto: só LÊ o banco (não grava nada).
-// Uso: node acompanhamento/acompanhamento.ts --destino emulador|dev|prod --org piloto [--semana 2027-01-04]
-// Sem --semana, usa a semana que começa na próxima segunda (a que os gerentes estão montando).
+// Uso: node acompanhamento/acompanhamento.ts --destino emulador|dev|prod --org piloto [--semana 2027-01-03]
+// Sem --semana, usa a semana que começa no próximo domingo (a que os gerentes estão montando).
 // Erros do servidor não ficam no banco: veja o Error Reporting do projeto (link no fim).
 // Em cada loja que publicou, refaz a conta da lei sobre a última publicação da semana (lei.ts),
 // sem usar o resumo do servidor: é a rede de segurança do piloto.
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore, type Timestamp } from 'firebase-admin/firestore';
-import { NOMES_DIAS, paraPacote, semanasParaLer, type DadosDaLoja as DadosDoMotor, type HorasExternas, type Linhas } from '@escalafacil/motor';
+import { ehInicioDeSemana, inicioDaSemana, nomeCurtoDoDia, paraPacote, semanasParaLer, semanaVizinha, type DadosDaLoja as DadosDoMotor, type HorasExternas, type Linhas } from '@escalafacil/motor';
 import type { Cobertura, Colaborador, ConfigLoja, DocRegras, Empresa, Ferias, Jornada, LinhaDaSemana, Loja, Publicacao, RetratoDaConfig, Semana } from '@escalafacil/tipos';
 import { conferirLei } from './lei.ts';
 import { linhaDaLoja, relatorio, type DadosDaLoja } from './metricas.ts';
@@ -22,16 +22,14 @@ if (!projectId || !org) {
 }
 if (destino === 'emulador') process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080';
 
-/** Próxima segunda (ou hoje, se for segunda), no horário de Pernambuco. */
-function proximaSegunda(): string {
-  const hoje = new Date(Date.now() - 3 * 3_600_000);
-  const d = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), hoje.getUTCDate()));
-  d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7));
-  return d.toISOString().slice(0, 10);
+/** A próxima semana (ou a que começa hoje), no horário de Pernambuco. */
+function proximaSemana(): string {
+  const hoje = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
+  return ehInicioDeSemana(hoje) ? hoje : semanaVizinha(inicioDaSemana(hoje), 1);
 }
-const semana = arg('--semana') || proximaSegunda();
-if (!/^\d{4}-\d{2}-\d{2}$/.test(semana) || new Date(`${semana}T12:00:00Z`).getUTCDay() !== 1) {
-  console.error('A semana é a data da segunda-feira, como 2027-01-04.');
+const semana = arg('--semana') || proximaSemana();
+if (!/^\d{4}-\d{2}-\d{2}$/.test(semana) || !ehInicioDeSemana(semana)) {
+  console.error('A semana é a data do domingo em que ela começa, como 2027-01-03 (até 21/12/2026, a da segunda).');
   process.exit(1);
 }
 
@@ -87,7 +85,7 @@ async function conferirLoja(db: Firestore, lojaId: string, loja: Loja): Promise<
   const r = conferirLei(dados, lojaId, publicacao, semanas, externas, retratos);
   return {
     versao: r.versao, bloqueios: r.bloqueios, semCadastro: r.semCadastro.length,
-    problemas: r.problemas.map(p => `${p.pessoa}${p.dia === null ? '' : `, ${NOMES_DIAS[p.dia] ?? p.dia}`}: ${p.mensagem}`),
+    problemas: r.problemas.map(p => `${p.pessoa}${p.dia === null ? '' : `, ${nomeCurtoDoDia(semana, p.dia)}`}: ${p.mensagem}`),
   };
 }
 

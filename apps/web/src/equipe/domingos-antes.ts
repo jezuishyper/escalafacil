@@ -1,6 +1,6 @@
 // Domingos seguidos que a pessoa trabalhou antes de entrar no sistema (tela Equipe). O motor soma isso aos
 // domingos da escala para o rodízio (mulher: domingos alternados, CLT art. 386). Funções puras.
-import { segundaDaSemana, somarDias } from '@escalafacil/motor';
+import { diaDaSemana, inicioDaSemana, posicaoDoDomingo, somarDias } from '@escalafacil/motor';
 import type { Colaborador } from '@escalafacil/tipos';
 import { diaMes } from '../ui/html.js';
 
@@ -13,11 +13,14 @@ export type DomingosAntes = {
   semanaDoHistorico: string;
 };
 
+/** A segunda depois do último domingo que já passou (no próprio domingo, ele ainda não conta). */
+const depoisDoUltimoDomingo = (hoje: string) => somarDias(hoje, -diaDaSemana(hoje));
+
 /** O que o formulário mostra ao abrir. Valor fora do formato no banco conta como nenhum. */
 export function domingosDoCadastro(c: Colaborador | undefined, hoje: string): DomingosAntes {
   const n = Number(c?.domingosSeguidosAntes);
   const quantos = Number.isInteger(n) && n > 0 ? n : 0;
-  return { domingosSeguidosAntes: quantos, semanaDoHistorico: quantos ? (c?.semanaDoHistorico ?? '') : segundaDaSemana(hoje) };
+  return { domingosSeguidosAntes: quantos, semanaDoHistorico: quantos ? (c?.semanaDoHistorico ?? '') : depoisDoUltimoDomingo(hoje) };
 }
 
 export function opcoesDeQuantos(atual: number): { valor: number; rotulo: string }[] {
@@ -29,12 +32,14 @@ export function opcoesDeQuantos(atual: number): { valor: number; rotulo: string 
  * semana). O que já estava gravado continua na lista.
  */
 export function opcoesDeDomingo(hoje: string, gravada: string | undefined, atual: string): { valor: string; rotulo: string }[] {
-  const segunda = segundaDaSemana(hoje);
+  const inicio = inicioDaSemana(hoje);
+  const domingo = somarDias(inicio, posicaoDoDomingo(inicio));
+  // O que se grava é a segunda depois do domingo escolhido.
   const lista = [
-    { valor: segunda, rotulo: `${diaMes(somarDias(segunda, -1))} (semana passada)` },
-    { valor: somarDias(segunda, 7), rotulo: `${diaMes(somarDias(segunda, 6))} (esta semana)` },
+    { valor: somarDias(domingo, -6), rotulo: `${diaMes(somarDias(domingo, -7))} (semana passada)` },
+    { valor: somarDias(domingo, 1), rotulo: `${diaMes(domingo)} (esta semana)` },
   ];
-  for (const x of new Set([gravada ?? segunda, atual])) {
+  for (const x of new Set([gravada ?? depoisDoUltimoDomingo(hoje), atual])) {
     if (lista.some(o => o.valor === x)) continue;
     lista.push({ valor: x, rotulo: /^\d{4}-\d{2}-\d{2}$/.test(x) ? diaMes(somarDias(x, -1)) : 'O último antes da primeira escala' });
   }

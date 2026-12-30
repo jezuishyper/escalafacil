@@ -1,14 +1,17 @@
 // Estado interno de uma execução do motor: cópia das entradas, com as semanas num mapa por data.
 // As funções de montagem mexem nesta cópia; quem chama recebe só o resultado.
 import { escolherPacote, type PacoteRegras } from './pacote.js';
-import { segundaDaSemana, somarDias } from './datas.js';
+import { diaDaSemana, inicioDaSemana, somarDias } from './datas.js';
 import { intervalo, minutosLiquidos } from './tempo.js';
 import type {
   Celula, Colaborador, ConfigLoja, DiaFuncionamento, EntradaMotor, Feriado, HorasExternas, Linhas, ModoLoja, PeriodoDeFerias, QuemVem, Turno,
 } from './tipos.js';
 
 export type Contexto = {
-  /** Semana em foco (a da entrada). */
+  /**
+   * Primeiro dia da semana em foco (o da entrada): domingo, ou segunda nas semanas antigas. No motor inteiro, `segunda` é
+   * esse primeiro dia, e o dia da semana de cada posição sai da data (`diaDaSemana`), nunca da posição.
+   */
   segunda: string;
   loja: ConfigLoja;
   colaboradores: Colaborador[];
@@ -62,7 +65,7 @@ export const semanaVazia = (): Celula[] => Array.from({ length: 7 }, () => ({ ti
 export const pacoteDaSemana = (ctx: Contexto, segunda: string): PacoteRegras =>
   escolherPacote(ctx.pacotes, segunda, { antecipar: !!ctx.loja.anteciparFase40h });
 /** Pacote de hoje: para conferir turnos fora de uma semana (como são editados hoje). */
-export const pacoteDeHoje = (ctx: Contexto): PacoteRegras => pacoteDaSemana(ctx, segundaDaSemana(ctx.hoje));
+export const pacoteDeHoje = (ctx: Contexto): PacoteRegras => pacoteDaSemana(ctx, inicioDaSemana(ctx.hoje));
 
 export type LojaNaData = { dias: DiaFuncionamento[]; turnos: Turno[]; modo: ModoLoja; cidadeId: string };
 
@@ -75,7 +78,7 @@ export function lojaEm(ctx: Contexto, dataIso: string): LojaNaData {
 
 export const lojaNoDia = (ctx: Contexto, segunda: string, d: number): LojaNaData => lojaEm(ctx, somarDias(segunda, d));
 export const abreNo = (ctx: Contexto, segunda: string, d: number): boolean =>
-  (lojaNoDia(ctx, segunda, d).dias[d] ?? { aberto: true }).aberto;
+  (lojaNoDia(ctx, segunda, d).dias[diaDaSemana(somarDias(segunda, d))] ?? { aberto: true }).aberto;
 
 /** Turno pelo id: na versão da loja, na loja atual, nos arquivados; senão o primeiro da versão. */
 export function turnoPorId(ctx: Contexto, loja: LojaNaData, turnoId: string): Turno | null {
@@ -107,8 +110,8 @@ export function diaFechado(ctx: Contexto, segunda: string, d: number): boolean {
 }
 
 /** Turnos dentro do horário da loja naquele dia (ex.: domingo mais curto não pede o turno da tarde). */
-export function turnosNoDia(loja: LojaNaData, d: number): Turno[] {
-  const dia = loja.dias[d];
+export function turnosNoDia(loja: LojaNaData, data: string): Turno[] {
+  const dia = loja.dias[diaDaSemana(data)];
   if (!dia) return loja.turnos.slice(0, 1);
   const [abre, fecha] = intervalo(dia.inicio, dia.fim);
   const dentro = loja.turnos.filter(t => {
@@ -138,7 +141,7 @@ export function trabalhou(ctx: Contexto, colaboradorId: string, segunda: string,
   return cel?.tipo === 'TURNO' || externasNoDia(ctx, colaboradorId, somarDias(segunda, d)).length > 0;
 }
 
-/** Intervalos (em minutos desde a segunda da semana) das jornadas em outras lojas, de `de` a `ate` dias. */
+/** Intervalos (em minutos desde o primeiro dia da semana) das jornadas em outras lojas, de `de` a `ate` dias. */
 export function intervalosExternos(ctx: Contexto, colaboradorId: string, segunda: string, de: number, ate: number) {
   const lista: { dia: number; inicio: number; fim: number }[] = [];
   for (let d = de; d <= ate; d++) {

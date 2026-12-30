@@ -386,7 +386,7 @@ describe('importar configuração: mínimo por dia da semana e datas especiais',
   const SETORES_DIAS: string[][] = [
     ['SETORES'],
     [...CABECALHOS.setores, ...CABECALHOS.diasDoSetor],
-    ['Caixa', '2', 'por dia', '', '0', '', '', '', '3', ''],
+    ['Caixa', '2', 'por dia', '', '', '0', '', '', '', '3'],
     ['Fiscal', '1', '', '', '', '', '', '', '', ''],
     ['Administrativo', '1', 'por dia', '', '', '', '', '', '', ''],
   ];
@@ -410,6 +410,16 @@ describe('importar configuração: mínimo por dia da semana e datas especiais',
     ]);
     expect(lida.dias).toBeUndefined();
     expect(lida.turnos).toBeUndefined();
+  });
+
+  it('a planilha baixada antes (Segunda primeiro) entra igual: a leitura é pelo nome do dia', () => {
+    const { lida, erros } = lerAbaLoja([
+      [...CABECALHOS.horario], ...['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'].map(d => [d, '07:00', '20:00', 'Não']), ['Domingo', '08:00', '13:00', 'Não'],
+      [...CABECALHOS.setores, 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'], ['Caixa', '2', 'por dia', '', '0', '', '', '', '3', '5'],
+    ]);
+    expect(erros).toEqual([]);
+    expect(lida.setores?.[0]?.dias).toEqual({ seg: null, ter: 0, qua: null, qui: null, sex: null, sab: 3, dom: 5 });
+    expect(lida.dias?.[6]).toMatchObject({ inicio: '08:00', fim: '13:00' });
   });
 
   it('grava o mínimo por dia da semana e as datas especiais; a prévia mostra o que muda', () => {
@@ -457,7 +467,7 @@ describe('importar configuração: mínimo por dia da semana e datas especiais',
   it('erros com a linha: data que não existe, mínimo inválido, setor desconhecido, nome diferente na mesma data, dia inválido', () => {
     const lidas = lerAbaLoja([
       [...CABECALHOS.setores, ...CABECALHOS.diasDoSetor],
-      ['Caixa', '1', '', '', '', '', '', '', '51', ''],
+      ['Caixa', '1', '', '', '', '', '', '', '', '51'],
       [...CABECALHOS.datas],
       ['31/02/2027', 'Não existe', 'Caixa', '2'],
       ['24/12/2026', 'Véspera', 'Caixa', 'muitos'],
@@ -484,8 +494,8 @@ describe('importar configuração: mínimo por dia da semana e datas especiais',
     atual.datasEspeciais = [{ data: '2026-12-24', nome: 'Véspera de Natal', minimos: { cx: 4, fi: 2 } }, { data: '2026-12-31', nome: 'Réveillon', minimos: {} }];
     const bytes = arquivoDoModelo(XLSX, planilhaModelo(XLSX, { nomeLoja: 'Loja 1', config: atual }));
     const loja = XLSX.read(bytes, { type: 'array' }).Sheets.Loja as XLSX.WorkSheet;
-    expect(loja[`I${POSICOES.setoresCab}`]?.v).toBe('Sáb');
-    expect(loja[`I${POSICOES.setores[0]}`]?.v).toBe('3');
+    expect(loja[`J${POSICOES.setoresCab}`]?.v).toBe('Sáb');
+    expect(loja[`J${POSICOES.setores[0]}`]?.v).toBe('3');
     expect(loja[`A${POSICOES.datasCab}`]?.v).toBe('Data');
     expect(loja[`A${POSICOES.datasCab + 1}`]?.v).toBe('24/12/2026');
     const r = planejar(atual, await lerXlsxLoja(bytesDe(bytes)));
@@ -496,7 +506,7 @@ describe('importar configuração: mínimo por dia da semana e datas especiais',
     expect(POSICOES.datasTitulo).toBeGreaterThan(POSICOES.setores[1]);
   });
 
-  it('com Seg..Dom e DATAS ESPECIAIS, as listas da aba Equipe apontam para os setores (A24:A53) e os turnos (A17:A20) da aba Loja', () => {
+  it('com Dom..Sáb e DATAS ESPECIAIS, as listas da aba Equipe apontam para os setores (A24:A53) e os turnos (A17:A20) da aba Loja', () => {
     const atual = santana();
     atual.turnos = ['T1', 'T2', 'T3', 'T4'].map((codigo, i) => ({ id: `t${i}`, nome: `Turno ${i + 1}`, codigo, inicio: '07:00', fim: '15:24', pausaMin: 60 }));
     const [cx] = atual.setores;
@@ -518,7 +528,7 @@ describe('importar configuração: mínimo por dia da semana e datas especiais',
     expect([24, 25, 26].map(a)).toEqual(['Caixa', 'Fiscal', 'Administrativo']);
     expect(Array.from({ length: 27 }, (_, i) => a(27 + i)).filter(v => v !== undefined && v !== '')).toEqual([]);
     // As colunas dos dias ficam à direita (D a J da linha 23), e as datas especiais começam abaixo da faixa dos setores.
-    expect(['D', 'E', 'F', 'G', 'H', 'I', 'J'].map(c => (loja[`${c}23`] as XLSX.CellObject | undefined)?.v)).toEqual(['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']);
+    expect(['D', 'E', 'F', 'G', 'H', 'I', 'J'].map(c => (loja[`${c}23`] as XLSX.CellObject | undefined)?.v)).toEqual(['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']);
     expect(String(a(55))).toMatch(/^DATAS ESPECIAIS/);
     expect(a(56)).toBe('Data');
     expect([57, 58, 59].map(a)).toEqual(['24/12/2026', '24/12/2026', '24/12/2026']);

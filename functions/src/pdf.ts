@@ -4,7 +4,7 @@
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import type { Loja, PdfDaPublicacao, Publicacao, Semana } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
-import { erro, exigirPapel, exigirSegunda, exigirTexto, lojaGravavel, type Contexto } from './comum.js';
+import { erro, exigirPapel, exigirSemana, exigirTexto, lojaGravavel, type Contexto } from './comum.js';
 import { desenharEscalaDaLoja, desenharEscalaDaPessoa } from './modelos/desenho.js';
 import { modeloDaEscala } from './modelos/modelo.js';
 
@@ -85,7 +85,7 @@ export async function aoPublicar(db: Firestore, balde: Balde, org: string, loja:
 export async function gerarPdfDaSemana(ctx: Contexto, dados: { org?: unknown; loja?: unknown; semana?: unknown }, balde: Balde) {
   const org = exigirTexto(dados.org, 'a empresa', 60);
   const loja = exigirTexto(dados.loja, 'a loja', 60);
-  const semana = exigirSegunda(dados.semana);
+  const semana = exigirSemana(dados.semana);
   await exigirPapel(ctx, org, ['dono', 'supervisor', 'gerente'], loja);
   // Loja suspensa ou cancelada recusa antes de gerar ou gravar qualquer coisa (achado 3.2).
   await lojaGravavel(ctx, org, loja);

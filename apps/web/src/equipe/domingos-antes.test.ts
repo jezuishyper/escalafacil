@@ -9,7 +9,7 @@ import { domingosDoCadastro, opcoesDeDomingo, opcoesDeQuantos } from './domingos
 
 const HOJE = '2026-12-30'; // quarta
 const SEG = '2026-12-28';
-const PROX = '2027-01-04';
+const [ESTA, PROX, DEPOIS] = ['2026-12-27', '2027-01-03', '2027-01-10'] as const; // as semanas, de domingo a sábado
 const ana: Colaborador = { nome: 'Ana', funcao: 'Caixa', setor: 'cx', turnoPadrao: 't1', sexo: 'F', consentimentoWhatsApp: false, ativo: true, historicoLojas: [], tipo: 'fixa' };
 const form = (c: Colaborador, o: Partial<{ domingosSeguidosAntes: number; semanaDoHistorico: string; tipo: 'fixa' | 'folguista'; funcao: string }> = {}) => ({
   nome: c.nome, funcao: c.funcao, setor: c.setor, turnoPadrao: c.turnoPadrao, sexo: c.sexo, consentimentoWhatsApp: false, tipo: c.tipo ?? 'fixa' as const, ...domingosDoCadastro(c, HOJE), ...o,
@@ -17,19 +17,20 @@ const form = (c: Colaborador, o: Partial<{ domingosSeguidosAntes: number; semana
 const gravar = (c: Colaborador, o: Parameters<typeof form>[1] = {}) => cadastroParaGravar(c, form(c, o), { temTelefone: false });
 
 describe('Domingos trabalhados antes do sistema: o que a tela mostra', () => {
-  it('sem o dado (ou fora do formato no banco): nenhum, contando até o domingo passado', () => {
+  it('sem o dado (ou fora do formato no banco): nenhum, contando até o último domingo que passou', () => {
     expect(domingosDoCadastro(undefined, HOJE)).toEqual({ domingosSeguidosAntes: 0, semanaDoHistorico: SEG });
     expect(domingosDoCadastro({ ...ana, domingosSeguidosAntes: -5 }, HOJE).domingosSeguidosAntes).toBe(0);
     expect(domingosDoCadastro({ ...ana, domingosSeguidosAntes: 'muitos' as unknown as number }, HOJE).domingosSeguidosAntes).toBe(0);
   });
   it('oferece o domingo da semana passada e o desta; o gravado antes continua na lista', () => {
     expect(opcoesDeDomingo(HOJE, undefined, SEG)).toEqual([
-      { valor: SEG, rotulo: '27/12 (semana passada)' }, { valor: PROX, rotulo: '03/01 (esta semana)' }]);
+      { valor: '2026-12-21', rotulo: '20/12 (semana passada)' }, { valor: SEG, rotulo: '27/12 (esta semana)' }]);
     expect(opcoesDeDomingo(HOJE, '2026-12-14', SEG).at(-1)).toEqual({ valor: '2026-12-14', rotulo: '13/12' });
     expect(opcoesDeDomingo(HOJE, '', '').at(-1)).toEqual({ valor: '', rotulo: 'O último antes da primeira escala' });
   });
   it('num domingo, "esta semana" é hoje', () => {
-    expect(opcoesDeDomingo('2027-01-03', undefined, SEG)[1]?.rotulo).toBe('03/01 (esta semana)');
+    expect(opcoesDeDomingo('2027-01-03', undefined, SEG).map(o => o.rotulo)).toEqual(['27/12 (semana passada)', '03/01 (esta semana)']);
+    expect(domingosDoCadastro(undefined, '2027-01-03').semanaDoHistorico).toBe(SEG); // o de hoje só entra se a pessoa escolher
   });
   it('de nenhum a 4; um valor maior já gravado aparece', () => {
     expect(opcoesDeQuantos(0).map(x => x.valor)).toEqual([0, 1, 2, 3, 4]);
@@ -80,26 +81,26 @@ describe('Domingos trabalhados antes do sistema: o efeito na escala', () => {
     })),
     ...o,
   });
-  const noDomingo = (l: Linhas) => Object.keys(l).filter(id => l[id]?.[6]?.tipo === 'TURNO');
+  const noDomingo = (l: Linhas) => Object.keys(l).filter(id => l[id]?.[0]?.tipo === 'TURNO');
   const T: Celula = { tipo: 'TURNO', turnoId: 't1' }, F: Celula = { tipo: 'FOLGA', turnoId: '' };
 
   it('mulher que trabalhou o domingo passado folga neste, e quem folgou trabalha (nas duas ordens)', () => {
     const trabalhou = gravar(ana, { domingosSeguidosAntes: 1 });
-    expect(noDomingo(montarSemana(entrada(SEG, { a: trabalhou, b: ana })))).toEqual(['b']);
-    expect(noDomingo(montarSemana(entrada(SEG, { a: ana, b: trabalhou })))).toEqual(['a']);
+    expect(noDomingo(montarSemana(entrada(PROX, { a: trabalhou, b: ana })))).toEqual(['b']);
+    expect(noDomingo(montarSemana(entrada(PROX, { a: ana, b: trabalhou })))).toEqual(['a']);
   });
   it('escalada mesmo assim, a semana fica fora da regra; sem o campo, o sistema não teria como saber', () => {
-    const semana = { a: [F, F, T, T, T, T, T] };
-    const domingo = (c: Colaborador) => validarSemana(entrada(SEG, { a: c }, { semana })).problemas.filter(x => x.mensagem.includes('domingos seguidos')).length;
+    const semana = { a: [T, F, F, T, T, T, T] };
+    const domingo = (c: Colaborador) => validarSemana(entrada(PROX, { a: c }, { semana })).problemas.filter(x => x.mensagem.includes('domingos seguidos')).length;
     expect(domingo(gravar(ana, { domingosSeguidosAntes: 1 }))).toBe(1);
     expect(domingo(ana)).toBe(0);
   });
   it('na semana seguinte, depois da folga no domingo, ela volta a poder trabalhar', () => {
     const c = gravar(ana, { domingosSeguidosAntes: 1 });
-    expect(noDomingo(montarSemana(entrada(PROX, { a: c }, { semanaAnterior: { a: [T, T, T, T, T, F, F] } })))).toEqual(['a']);
+    expect(noDomingo(montarSemana(entrada(DEPOIS, { a: c }, { semanaAnterior: { a: [F, T, T, T, T, T, F] } })))).toEqual(['a']);
   });
-  it('primeira escala só na semana que vem: contando até o domingo desta semana, a folga sai certa', () => {
-    const c = gravar(ana, { domingosSeguidosAntes: 1, semanaDoHistorico: PROX });
-    expect(noDomingo(montarSemana(entrada(PROX, { a: c, b: ana })))).toEqual(['b']);
+  it('primeira escala já nesta semana: contando até o domingo da semana passada, a folga sai certa', () => {
+    const c = gravar(ana, { domingosSeguidosAntes: 1, semanaDoHistorico: '2026-12-21' });
+    expect(noDomingo(montarSemana(entrada(ESTA, { a: c, b: ana })))).toEqual(['b']);
   });
 });

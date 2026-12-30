@@ -6,8 +6,8 @@ import type { ConfigLoja, RetratoDaConfig } from '@escalafacil/tipos';
 import { estado, ligarEventos, mostrar } from '../app/nucleo.js';
 import { telaEscala } from './escala.js';
 
-// A semana de 25 a 31/01/2027 fecha janeiro; a seguinte começa em 01/02, uma segunda.
-const [ANTES, SEG, DEPOIS] = ['2027-01-18', '2027-01-25', '2027-02-01'] as const;
+// A semana de 24 a 30/01/2027, e a seguinte, que atravessa a virada do mês.
+const [ANTES, SEG, DEPOIS] = ['2027-01-17', '2027-01-24', '2027-01-31'] as const;
 const PACOTE: PacoteRegras = {
   id: '2026-12-42h', versao: 1, inicio: '2026-12-16', fim: '2027-12-15',
   limiteSemanalMin: 2520, limiteDiarioMin: 504, divisorSalarioHora: 210, folgasPorSemana: 2, maxDiasSeguidos: 6,
@@ -25,7 +25,7 @@ const config: ConfigLoja = {
 const loja = { id: 'l1', nome: 'Loja', cidade: 'C', cidadeId: 'c', uf: 'PE', segmento: 'comercio', cnpj: '', fuso: 'America/Recife', assinatura: { status: 'ativa', plano: 'mensal' } };
 const ana = { id: 'ana', nome: 'Ana Teste', funcao: '', setor: 'cx', turnoPadrao: 't1', sexo: 'F', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] };
 const semana = (trabalha: number[]) => [0, 1, 2, 3, 4, 5, 6].map((d): Celula => (trabalha.includes(d) ? { tipo: 'TURNO', turnoId: 't1' } : { tipo: 'FOLGA', turnoId: '' }));
-const [SEG_A_SEX, QUA_A_DOM] = [semana([0, 1, 2, 3, 4]), semana([2, 3, 4, 5, 6])];
+const [DOM_A_QUI, TER_A_SAB] = [semana([0, 1, 2, 3, 4]), semana([2, 3, 4, 5, 6])];
 const dados = vi.hoisted(() => ({ depois: undefined as unknown, publicada: false }));
 type Avisar = (x: unknown) => void;
 
@@ -38,19 +38,19 @@ vi.mock('../dados/ferias.js', async original => ({ ...await original<object>(), 
 vi.mock('../dados/escala.js', async original => ({
   ...await original<object>(),
   lerVariasSemanas: () => Promise.resolve({
-    linhas: new Map([[ANTES, { ana: SEG_A_SEX }], [DEPOIS, { ana: dados.depois }]]), primeiraPublicada: ANTES,
+    linhas: new Map([[ANTES, { ana: DOM_A_QUI }], [DEPOIS, { ana: dados.depois }]]), primeiraPublicada: ANTES,
     jaPublicadas: dados.publicada ? [ANTES, DEPOIS] : [ANTES],
     retratos: new Map(dados.publicada ? [[DEPOIS, { ...config, ferias: {} } as unknown as RetratoDaConfig]] : []),
   }),
   observarTurnosProntos: () => () => undefined,
   observarSemana: (_o: string, _l: string, _s: string, f: Avisar) => {
-    f({ semana: { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' }, linhas: { ana: { dias: QUA_A_DOM, ausencias: [], versao: 1, atualizadoPor: 'x' } }, pendente: false, carregada: true });
+    f({ semana: { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' }, linhas: { ana: { dias: TER_A_SAB, ausencias: [], versao: 1, atualizadoPor: 'x' } }, pendente: false, carregada: true });
     return parar;
   },
 }));
 
 beforeAll(() => { document.body.innerHTML = '<div id="app"></div>'; ligarEventos(); });
-beforeEach(() => { Object.assign(estado, { org: 'o', hoje: '2027-01-18', usuario: { uid: 'u' }, empresa: { modoEquipe: 'independentes' }, membro: { papel: 'dono', lojas: [], ativo: true } }); });
+beforeEach(() => { Object.assign(estado, { org: 'o', hoje: '2027-01-17', usuario: { uid: 'u' }, empresa: { modoEquipe: 'independentes' }, membro: { papel: 'dono', lojas: [], ativo: true } }); });
 
 async function abrir(depois: Celula[], publicada = false): Promise<string> {
   Object.assign(dados, { depois, publicada });
@@ -60,24 +60,24 @@ async function abrir(depois: Celula[], publicada = false): Promise<string> {
 }
 
 it('o rascunho da semana seguinte não aponta problema aqui, e o Escaleto avisa quem vai precisar de ajuste lá', async () => {
-  const texto = await abrir(SEG_A_SEX);
+  const texto = await abrir(DOM_A_QUI);
   expect(texto).not.toContain('dias seguidos de trabalho');
-  expect(texto).toContain('Na semana seguinte (1 a 7 de fevereiro), 1 pessoa vai precisar de ajuste');
+  expect(texto).toContain('Na semana seguinte (31 de janeiro a 6 de fevereiro), 1 pessoa vai precisar de ajuste');
   expect(texto).toContain('Ana Teste');
 });
 it('sem conflito no rascunho da frente, nenhum aviso', async () => {
   expect(await abrir(semana([2, 3, 4, 5]))).not.toContain('vai precisar de ajuste');
 });
 it('a seguinte já publicada manda: o problema aparece aqui', async () => {
-  const texto = await abrir(SEG_A_SEX, true);
+  const texto = await abrir(DOM_A_QUI, true);
   expect(texto).toContain('10 dias seguidos');
   expect(texto).not.toContain('vai precisar de ajuste');
 });
 it('a semana da pessoa mostra a conta do mês e diz o que não recomeça no dia 1º', async () => {
-  await abrir(SEG_A_SEX);
+  await abrir(DOM_A_QUI);
   document.querySelector<HTMLElement>('[data-acao="pessoa"][data-colab="ana"]')?.click();
   const painel = document.querySelector('.panel')?.textContent.replace(/\s+/g, ' ') ?? '';
-  expect(painel).toContain('Janeiro, do dia 18 ao dia 31');
+  expect(painel).toContain('Janeiro, do dia 17 ao dia 30');
   expect(painel).toContain('Domingos1 trabalhado, 1 de folga');
   expect(painel).toContain('Os limites de domingos e de dias seguidos continuam valendo de um mês para o outro.');
 });

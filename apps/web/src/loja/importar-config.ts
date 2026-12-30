@@ -12,6 +12,7 @@ import { normalizar } from '../equipe/importacao.js';
 import { CODIGO_MAX, conferirCodigos, normalizarCodigo } from './codigo-turno.js';
 import { horarioSugerido } from './horario-loja.js';
 import { arrumarSetoresDosTurnos, conferirSetoresDosTurnos, lerSetoresDoTurno, nomesDosSetores } from './setores-do-turno.js';
+import { ORDEM_DOS_DIAS } from '../ui/html.js';
 import { datasDaConfig, MAX_DATAS_ESPECIAIS, MAX_MINIMO, resumoDosDias, ROTULOS_DOS_DIAS, SIGLAS } from './minimos-do-dia.js';
 
 export const MAX_TURNOS = 4;
@@ -577,11 +578,11 @@ export function abaLoja(nomeLoja: string, config: Pick<ConfigLoja, 'dias' | 'tur
   const dias = config?.dias ?? [];
   const todos = horarioSugerido(dias);
   por(POSICOES.todos, [LINHA_TODOS, todos.inicio || '07:00', todos.fim || '20:00', '']);
-  NOMES_DIAS_COMPLETOS.forEach((nome, d) => {
+  ORDEM_DOS_DIAS.forEach((d, linha) => {
     const x = dias.find(y => y.dia === d);
     const fechado = x ? !x.aberto : d === 6;
     const igual = !x || fechado || (x.inicio === todos.inicio && x.fim === todos.fim);
-    por(POSICOES.primeiroDia + d, [nome, igual ? '' : (x?.inicio ?? ''), igual ? '' : (x?.fim ?? ''), SIM_NAO(fechado)]);
+    por(POSICOES.primeiroDia + linha, [NOMES_DIAS_COMPLETOS[d] ?? '', igual ? '' : (x?.inicio ?? ''), igual ? '' : (x?.fim ?? ''), SIM_NAO(fechado)]);
   });
   const quantos = config?.turnos.length ?? 0;
   por(POSICOES.turnosTitulo, [quantos > MAX_TURNOS

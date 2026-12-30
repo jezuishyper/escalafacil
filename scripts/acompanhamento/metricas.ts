@@ -31,10 +31,10 @@ export type LinhaDoAcompanhamento = {
   problemasDaLei: string[];
 };
 
-/** Prazo: publicada antes da segunda-feira da semana começar (00:00 no horário de Pernambuco, UTC-3). */
-export const prazoDaSemana = (segunda: string): Date => new Date(`${segunda}T00:00:00-03:00`);
+/** Prazo: publicada antes de a semana começar (00:00 no horário de Pernambuco, UTC-3). */
+export const prazoDaSemana = (semana: string): Date => new Date(`${semana}T00:00:00-03:00`);
 
-export function linhaDaLoja(segunda: string, l: DadosDaLoja): LinhaDoAcompanhamento {
+export function linhaDaLoja(semana: string, l: DadosDaLoja): LinhaDoAcompanhamento {
   const s = l.semana;
   const publicada = s?.status === 'publicada';
   const situacao = !s ? 'não montada' : publicada ? `publicada (versão ${s.versao})` : s.versao > 1 ? `reaberta (versão ${s.versao})` : 'rascunho';
@@ -42,7 +42,7 @@ export function linhaDaLoja(segunda: string, l: DadosDaLoja): LinhaDoAcompanhame
   return {
     loja: l.nome,
     situacao,
-    noPrazo: l.primeiraPublicacao ? l.primeiraPublicacao < prazoDaSemana(segunda) : undefined,
+    noPrazo: l.primeiraPublicacao ? l.primeiraPublicacao < prazoDaSemana(semana) : undefined,
     minutosParaMontar: montar !== undefined && montar >= 0 ? montar : undefined,
     reaberturas: s ? s.versao - 1 : 0,
     bloqueios: l.resumo?.bloqueios ?? 0,

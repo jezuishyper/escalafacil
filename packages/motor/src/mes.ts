@@ -2,7 +2,7 @@
 // na montagem. Os limites da lei (domingos seguidos, dias seguidos, descanso) NÃO usam esta conta: eles são da
 // sequência da pessoa e atravessam a virada do mês (`historico`, em regras.ts).
 import { contaComoFeriado, criarContexto, externasNoDia, feriadoNaData, linhaDe, temExterna, type Contexto } from './contexto.js';
-import { mesDe, somarDias } from './datas.js';
+import { mesDe, posicaoDoDomingo, somarDias } from './datas.js';
 import type { Colaborador, EntradaMotor } from './tipos.js';
 
 export type ContaDoMes = {
@@ -13,7 +13,7 @@ export type ContaDoMes = {
   ate: string;
   diasTrabalhados: number;
   folgas: number;
-  /** Descanso em feriado de segunda a sábado: é à parte das folgas da semana. */
+  /** Descanso em feriado que não cai no domingo: é à parte das folgas da semana. */
   descansosDeFeriado: number;
   /** Férias, falta e atestado: nem trabalho nem folga. */
   ausencias: number;
@@ -26,23 +26,25 @@ export type ContaDoMes = {
  * No primeiro domingo do mês todos têm zero, e quem desempata é o último domingo trabalhado (semanasDesdeDomingo).
  */
 export function domingosNoMes(ctx: Contexto, c: Colaborador, segunda: string): number {
-  const mes = mesDe(somarDias(segunda, 6));
+  const dom = posicaoDoDomingo(segunda);
+  const mes = mesDe(somarDias(segunda, dom));
   let n = 0;
-  for (let w = somarDias(segunda, -7); mesDe(somarDias(w, 6)) === mes; w = somarDias(w, -7)) {
-    if (linhaDe(ctx, w, c.id)?.[6]?.tipo === 'TURNO' || temExterna(ctx, c.id, w, 6)) n++;
+  for (let w = somarDias(segunda, -7); mesDe(somarDias(w, dom)) === mes; w = somarDias(w, -7)) {
+    if (linhaDe(ctx, w, c.id)?.[dom]?.tipo === 'TURNO' || temExterna(ctx, c.id, w, dom)) n++;
   }
   return n;
 }
 
 /**
- * A conta de cada mês que passa pela semana, do dia 1º até o domingo dela. Semana que atravessa a virada tem dois
+ * A conta de cada mês que passa pela semana, do dia 1º até o último dia dela. Semana que atravessa a virada tem dois
  * meses: o que fecha e o que começa, e cada dia entra só no seu. Só contam os dias com escala: semana que o motor
  * recebe vazia (antes da primeira publicada da loja) e semana sem a linha da pessoa ficam de fora.
  */
 export function contasDoMes(entrada: EntradaMotor, colaboradorId: string): ContaDoMes[] {
   const ctx = criarContexto(entrada);
   const { segunda } = entrada;
-  const domingo = somarDias(segunda, 6);
+  const dom = posicaoDoDomingo(segunda);
+  const ultimo = somarDias(segunda, 6);
   const contas = new Map<string, ContaDoMes>();
   // O dia 1º fica, no máximo, 5 semanas antes; `semanasParaLer` traz 8.
   for (let n = 5; n >= 0; n--) {
@@ -51,7 +53,7 @@ export function contasDoMes(entrada: EntradaMotor, colaboradorId: string): Conta
     for (let d = 0; d < 7; d++) {
       const data = somarDias(w, d);
       const mes = mesDe(data);
-      if (mes !== mesDe(segunda) && mes !== mesDe(domingo)) continue;
+      if (mes !== mesDe(segunda) && mes !== mesDe(ultimo)) continue;
       const fora = externasNoDia(ctx, colaboradorId, data).length > 0;
       const cel = linha?.[d];
       if (!cel && !fora) continue;
@@ -63,14 +65,14 @@ export function contasDoMes(entrada: EntradaMotor, colaboradorId: string): Conta
       conta.ate = data;
       if (cel?.tipo === 'TURNO' || fora) {
         conta.diasTrabalhados++;
-        if (d === 6) conta.domingosTrabalhados++;
+        if (d === dom) conta.domingosTrabalhados++;
       } else if (cel?.tipo === 'AUSENCIA') {
         conta.ausencias++;
-      } else if (d < 6 && contaComoFeriado(feriadoNaData(ctx, ctx.loja, data))) {
+      } else if (d !== dom && contaComoFeriado(feriadoNaData(ctx, ctx.loja, data))) {
         conta.descansosDeFeriado++;
       } else {
         conta.folgas++;
-        if (d === 6) conta.domingosDeFolga++;
+        if (d === dom) conta.domingosDeFolga++;
       }
     }
   }

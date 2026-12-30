@@ -1,12 +1,12 @@
 // Entrar. Não há "criar conta": empresas são cadastradas pelo admin da plataforma e as
 // pessoas chegam por convite (link para definir a senha). Visual da tela de entrada do legado.
-import { NOMES_DIAS } from '@escalafacil/motor';
 import { mensagemDeErro } from '../dados/erros.js';
 import { confirmarCodigo, entrar, esqueciSenha, usarCodigoDeRecuperacao } from '../dados/sessao.js';
 import type { Tela } from '../app/nucleo.js';
 import { redesenhar } from '../app/nucleo.js';
 import { LOGO, esc } from '../ui/html.js';
 
+const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 let animou = false;
 
 export function telaEntrar(): Tela {
@@ -23,8 +23,8 @@ export function telaEntrar(): Tela {
             <div class="logo">${LOGO}EscalaFácil</div>
             <b>A escala da semana montada com as regras da 5x2.</b>
             <div class="demo ${tocar}" aria-hidden="true">
-              <span></span>${NOMES_DIAS.map(d => `<span class="d">${d}</span>`).join('')}
-              ${demo.map(([nome, folgas, tarde], r) => `<span>${nome}</span>${NOMES_DIAS.map((_, d) => folgas.includes(d)
+              <span></span>${DIAS.map(d => `<span class="d">${d}</span>`).join('')}
+              ${demo.map(([nome, folgas, tarde], r) => `<span>${nome}</span>${DIAS.map((_, d) => folgas.includes(d)
                 ? `<span class="f" style="--n:${r + d}">Folga</span>`
                 : `<span class="w"><span class="bar"><i style="left:${tarde ? 33 : 0}%;width:67%"></i></span></span>`).join('')}`).join('')}
             </div>

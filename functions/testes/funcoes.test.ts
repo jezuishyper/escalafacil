@@ -12,9 +12,9 @@ import { atualizarResumo, resumosDepoisDaPrimeira } from '../src/resumos.js';
 import type { Semana } from '@escalafacil/tipos';
 import { AGORA, F, T, aceitar, auth, ctx, ctxAdmin, db, emailsEnviados, falha, limpar, usuario } from './ambiente.js';
 
-const SEMANA = '2027-01-04'; // sem feriado
+const SEMANA = '2027-01-03'; // sem feriado
 const lojaDados = (nome: string) => ({ nome, cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio' });
-const cincoDias = [T(), T(), T(), T(), T(), F, F];
+const cincoDias = [F, T(), T(), T(), T(), T(), F];
 
 let org = '';
 let loja1 = '';
@@ -264,7 +264,7 @@ describe('alterarModoEquipe', () => {
 describe('publicarSemana e reabrirSemana', () => {
   beforeEach(montarEmpresa);
   it('publica a semana dentro da regra: publicação imutável com hash e pacote', async () => {
-    await rascunho(loja1, SEMANA, { ana: cincoDias, bruno: [F, T(), T(), T(), T(), T(), F] });
+    await rascunho(loja1, SEMANA, { ana: cincoDias, bruno: [F, F, T(), T(), T(), T(), T()] });
     const r = await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA });
     expect(r).toMatchObject({ publicacaoId: `${SEMANA}_v1`, pacote: '2026-12-42h' });
     const pub = (await db.doc(`orgs/${org}/lojas/${loja1}/publicacoes/${SEMANA}_v1`).get()).data();
@@ -275,7 +275,7 @@ describe('publicarSemana e reabrirSemana', () => {
     await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'já está publicada');
   });
   it('recusa a semana com problema que bloqueia e diz quais', async () => {
-    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), T(), T(), F] });
+    await rascunho(loja1, SEMANA, { ana: [F, T(), T(), T(), T(), T(), T()] });
     const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'corrigir antes de publicar');
     expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(['regime-5x2', 'limite-semanal']);
     expect((await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}`).get()).get('status')).toBe('rascunho');
@@ -291,19 +291,19 @@ describe('publicarSemana e reabrirSemana', () => {
       nome: 'Zeca Lima', funcao: 'Caixa', setor: '', turnoPadrao: '', sexo: 'M', consentimentoWhatsApp: false, ativo: true, historicoLojas: [], tipo: 'folguista',
     });
     const Z = (turnoId: string) => ({ tipo: 'TURNO', turnoId, setorId: 'geral' });
-    await rascunho(loja1, SEMANA, { ana: cincoDias, zeca: [Z('noite'), Z('manha'), Z('manha'), Z('manha'), Z('manha'), Z('manha'), F] }); // domingo a loja não abre
+    await rascunho(loja1, SEMANA, { ana: cincoDias, zeca: [F, Z('noite'), Z('manha'), Z('manha'), Z('manha'), Z('manha'), Z('manha')] }); // domingo a loja não abre
     const r = await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA });
     const pub = (await db.doc(`${L}/publicacoes/${r.publicacaoId}`).get()).data();
     expect(pub?.folha.pessoas.zeca).toEqual({ nome: 'Zeca Lima', funcao: 'Caixa', setor: '', folguista: true });
-    expect(pub?.linhas.zeca[0]).toEqual(Z('noite'));
+    expect(pub?.linhas.zeca[1]).toEqual(Z('noite'));
     // Turno de 9h num dia: o limite do dia bloqueia também para o folguista.
-    await rascunho(loja1, '2027-01-11', { zeca: [Z('longo'), F, F, F, F, F, F] });
-    const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2027-01-11' }), 'failed-precondition', 'corrigir antes de publicar');
+    await rascunho(loja1, '2027-01-10', { zeca: [F, Z('longo'), F, F, F, F, F] });
+    const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2027-01-10' }), 'failed-precondition', 'corrigir antes de publicar');
     expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(['limite-diario']);
   });
   describe('a contagem começa na primeira semana publicada', () => {
-    const [S1, S2, S3] = [SEMANA, '2027-01-11', '2027-01-18'] as const;
-    const comDomingo = [F, F, T(), T(), T(), T(), T()];
+    const [S1, S2, S3] = [SEMANA, '2027-01-10', '2027-01-17'] as const;
+    const comDomingo = [T(), F, F, T(), T(), T(), T()];
     beforeEach(async () => {
       const config = db.doc(`orgs/${org}/lojas/${loja1}/config/atual`);
       const dias = (await config.get()).get('dias') as object[];
@@ -334,7 +334,7 @@ describe('publicarSemana e reabrirSemana', () => {
       expect((await publicar(S1)).alertas).toBe(0);
       expect(chaves(await falha(publicar(S2), 'failed-precondition', 'corrigir antes de publicar'))).toEqual(['domingo']);
       // Corrigida (folga no domingo), a do meio entra, com a terceira ainda em rascunho.
-      await rascunho(loja1, S2, { ana: [T(), F, T(), T(), T(), T(), F] });
+      await rascunho(loja1, S2, { ana: [F, T(), F, T(), T(), T(), T()] });
       await rascunho(loja1, S3, { ana: comDomingo });
       expect((await publicar(S2)).alertas).toBe(0);
     });
@@ -357,7 +357,7 @@ describe('publicarSemana e reabrirSemana', () => {
   });
   it('mínimos do dia fora do formato no banco não impedem publicar e dão o mesmo resultado de sem o campo', async () => {
     const L = `orgs/${org}/lojas/${loja1}`;
-    const linhas = { ana: cincoDias, bruno: [F, T(), T(), T(), T(), T(), F] };
+    const linhas = { ana: cincoDias, bruno: [F, F, T(), T(), T(), T(), T()] };
     // Sem os campos novos: a referência.
     await rascunho(loja1, SEMANA, linhas);
     const ref = await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA });
@@ -365,8 +365,8 @@ describe('publicarSemana e reabrirSemana', () => {
     // As regras não conferem item por item: valores errados gravados direto no banco.
     const setores = (await db.doc(`${L}/config/atual`).get()).get('setores') as Record<string, unknown>[];
     for (const [semana, datasEspeciais] of [
-      ['2027-01-11', { '2027-01-15': { geral: 4 } }],
-      ['2027-01-18', [null, 'texto', { data: '2027-02-30', nome: 'X', minimos: { geral: 4 } }, { data: '2027-01-22', nome: 9, minimos: { geral: 'quatro', apagado: 4 } }]],
+      ['2027-01-10', { '2027-01-15': { geral: 4 } }],
+      ['2027-01-17', [null, 'texto', { data: '2027-02-30', nome: 'X', minimos: { geral: 4 } }, { data: '2027-01-22', nome: 9, minimos: { geral: 'quatro', apagado: 4 } }]],
     ] as const) {
       await db.doc(`${L}/config/atual`).update({ setores: setores.map(x => ({ ...x, minimoPorDia: { sab: 3.5, dom: -1, sabado: 3, seg: '2' } })), datasEspeciais });
       await rascunho(loja1, semana, linhas);
@@ -379,7 +379,7 @@ describe('publicarSemana e reabrirSemana', () => {
   it('publicada antes de a loja ter datas especiais: reabrir e publicar de novo não pega as datas de hoje', async () => {
     const L = `orgs/${org}/lojas/${loja1}`;
     const pedido = { org, loja: loja1, semana: SEMANA };
-    await rascunho(loja1, SEMANA, { ana: cincoDias, bruno: [F, T(), T(), T(), T(), T(), F] });
+    await rascunho(loja1, SEMANA, { ana: cincoDias, bruno: [F, F, T(), T(), T(), T(), T()] });
     await publicarSemana(ctx('g1'), pedido);
     const v1 = (await db.doc(`${L}/publicacoes/${SEMANA}_v1`).get()).get('config') as Record<string, unknown>;
     expect(v1).not.toHaveProperty('datasEspeciais');
@@ -426,28 +426,29 @@ describe('publicarSemana e reabrirSemana', () => {
     };
     const tarde = { id: 'tarde', nome: 'Tarde', codigo: 'T', inicio: '13:00', fim: '20:30', pausaMin: 60 };
     await db.doc(`orgs/${org}/lojas/${loja1}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 }, tarde] });
-    await rascunho(loja1, SEMANA, { ana: [T('tarde'), T(), T(), T(), T(), F, F] }); // 20h30 → 7h = 10h30
-    expect(await regras()).toEqual(['descanso-entre-jornadas:1']);
-    await rascunho(loja1, '2026-12-28', { ana: [F, T(), T(), T(), F, T(), T('tarde')] });
+    await rascunho(loja1, SEMANA, { ana: [F, T('tarde'), T(), T(), T(), T(), F] }); // 20h30 → 7h = 10h30
+    expect(await regras()).toEqual(['descanso-entre-jornadas:2']);
+    await rascunho(loja1, '2026-12-27', { ana: [F, F, T(), T(), T(), T(), T('tarde')] });
     await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
     // A semana anterior só conta depois da primeira publicada (aqui, ela mesma).
     expect(await regras()).not.toContain('descanso-entre-jornadas:0');
+    // Publicada quando a semana ainda começava na segunda: vale para a semana de agora, que começa no dia 27.
     await db.doc(`orgs/${org}/lojas/${loja1}/publicacoes/2026-12-28_v1`).set({ semana: '2026-12-28', versao: 1 });
     expect(await regras()).toContain('descanso-entre-jornadas:0');
     // Cobertura aprovada quando cabia; depois a escala da loja dela mudou e deixou de caber.
-    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/2026-12-28/linhas/ana`).delete();
+    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/2026-12-27/linhas/ana`).delete();
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
     await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
     await db.doc(`orgs/${org}/lojas/${loja2}/config/atual`).update({ turnos: [tarde] });
-    await rascunho(loja1, SEMANA, { ana: [F, F, F, F, T(), T(), F] });
-    const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'tarde', setor: 'geral', dia: SEMANA });
+    await rascunho(loja1, SEMANA, { ana: [F, F, F, F, F, T(), T()] });
+    const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'tarde', setor: 'geral', dia: '2027-01-04' });
     await aprovarCobertura(ctx('sup'), { org, id });
-    await rascunho(loja1, SEMANA, { ana: [F, T(), T(), T(), T(), F, F] });
-    expect(await regras()).toEqual(['descanso-entre-jornadas:1']);
+    await rascunho(loja1, SEMANA, { ana: [F, F, T(), T(), T(), T(), F] });
+    expect(await regras()).toEqual(['descanso-entre-jornadas:2']);
   });
   it('semana publicada fica congelada: mudar o turno em Loja só vale para rascunhos', async () => {
     const L = `orgs/${org}/lojas/${loja1}`;
-    const OUTRA = '2027-01-11';
+    const OUTRA = '2027-01-10';
     await rascunho(loja1, SEMANA, { ana: cincoDias });
     await rascunho(loja1, OUTRA, { ana: cincoDias });
     await publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA });
@@ -490,19 +491,20 @@ describe('publicarSemana e reabrirSemana', () => {
   });
   it('depois de 15/12/2027 o limite é 40h e 8h: o turno de 8h24 é recusado', async () => {
     await db.doc(`orgs/${org}/lojas/${loja1}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '16:24', pausaMin: 60 }] });
-    await rascunho(loja1, '2028-01-03', { ana: cincoDias });
-    const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2028-01-03' }), 'failed-precondition');
+    await rascunho(loja1, '2028-01-02', { ana: cincoDias });
+    const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2028-01-02' }), 'failed-precondition');
     expect((e.details as { problemas: { mensagem: string }[] }).problemas.map(p => p.mensagem)).toContain('Seriam 42h na semana. O máximo é 40h.');
   });
   it('usa o pacote da semana: 40h na semana da virada (13/12/2027)', async () => {
-    await rascunho(loja1, '2027-12-13', { ana: cincoDias });
-    expect((await publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2027-12-13' })).pacote).toBe('2026-12-40h');
+    await rascunho(loja1, '2027-12-12', { ana: cincoDias });
+    expect((await publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2027-12-12' })).pacote).toBe('2026-12-40h');
   });
-  it('quem não pode publicar: gerente de outra loja, leitura, loja suspensa, semana que não é segunda', async () => {
+  it('quem não pode publicar: gerente de outra loja, leitura, loja suspensa, semana que não começa no domingo', async () => {
     await rascunho(loja1, SEMANA, { ana: cincoDias });
     await falha(publicarSemana(ctx('g2'), { org, loja: loja1, semana: SEMANA }), 'permission-denied');
     await falha(publicarSemana(ctx('leit'), { org, loja: loja1, semana: SEMANA }), 'permission-denied');
-    await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2027-01-05' }), 'invalid-argument', 'segunda-feira');
+    await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2027-01-05' }), 'invalid-argument', 'num domingo');
+    await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2027-01-04' }), 'invalid-argument', 'num domingo'); // a segunda, de antes de 27/12/2026
     await db.doc(`orgs/${org}/lojas/${loja1}`).update({ 'assinatura.status': 'suspensa' });
     await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'está suspensa');
   });
@@ -538,15 +540,26 @@ describe('semana anterior às regras da 5x2', () => {
 describe('gerarResumo', () => {
   beforeEach(montarEmpresa);
   it('resume horas, alertas, bloqueios e status da semana', async () => {
-    await rascunho(loja1, SEMANA, { ana: cincoDias, bruno: [T(), T(), T(), T(), T(), T(), F] });
+    await rascunho(loja1, SEMANA, { ana: cincoDias, bruno: [F, T(), T(), T(), T(), T(), T()] });
     await atualizarResumo(db, org, loja1, SEMANA, AGORA);
     expect((await db.doc(`orgs/${org}/lojas/${loja1}/resumos/${SEMANA}`).get()).data()).toMatchObject({
       semana: SEMANA, status: 'rascunho', minutosPorColaborador: { ana: 2200, bruno: 2640 }, bloqueios: 2, alertas: 0, coberturas: 0,
     });
   });
   it('semana sem escala fica "vazia"', async () => {
-    await atualizarResumo(db, org, loja1, '2027-01-11', AGORA);
-    expect((await db.doc(`orgs/${org}/lojas/${loja1}/resumos/2027-01-11`).get()).get('status')).toBe('vazia');
+    await atualizarResumo(db, org, loja1, '2027-01-10', AGORA);
+    expect((await db.doc(`orgs/${org}/lojas/${loja1}/resumos/2027-01-10`).get()).get('status')).toBe('vazia');
+  });
+  it('semana gravada quando começava na segunda (de 28/12/2026 em diante): não faz resumo', async () => {
+    await rascunho(loja1, '2027-01-04', { ana: cincoDias });
+    expect(await atualizarResumo(db, org, loja1, '2027-01-04', AGORA)).toBe('semana-antiga');
+    expect((await db.doc(`orgs/${org}/lojas/${loja1}/resumos/2027-01-04`).get()).exists).toBe(false);
+  });
+  it('publicar, reabrir e atualizar só aceitam a semana que começa no domingo', async () => {
+    for (const semana of ['2026-12-28', '2027-01-04', '2027-01-09']) {
+      const pedido = { org, loja: loja1, semana, motivo: 'Teste da semana' };
+      for (const f of [publicarSemana, reabrirSemana]) await expect(f(ctx('g1'), pedido)).rejects.toThrow('A semana precisa começar num domingo.');
+    }
   });
 
   describe('muitas linhas gravadas de uma vez', () => {
@@ -570,7 +583,7 @@ describe('gerarResumo', () => {
     it('linha gravada depois do último cálculo: calcula de novo e o resumo mostra a mudança', async () => {
       await rascunho(loja1, SEMANA, { ana: cincoDias, bruno: cincoDias });
       await atualizarResumo(db, org, loja1, SEMANA, AGORA, await gravadaEm('bruno'));
-      await linha('bruno').update({ dias: [T(), T(), T(), T(), T(), T(), F] });
+      await linha('bruno').update({ dias: [F, T(), T(), T(), T(), T(), T()] });
       expect(await atualizarResumo(db, org, loja1, SEMANA, AGORA, await gravadaEm('bruno'))).toBe('calculado');
       expect((await ref().get()).get('minutosPorColaborador')).toEqual({ ana: 2200, bruno: 2640 });
     });
@@ -604,7 +617,7 @@ describe('pedirCobertura e aprovarCobertura', () => {
 
   it('aprova rodando o motor nas duas lojas e atualiza a jornada', async () => {
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
-    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja1, SEMANA, { ana: [F, T(), T(), T(), T(), F, F] });
     const { id } = await pedirCobertura(ctx('g2'), pedido());
     await falha(aprovarCobertura(ctx('g2'), { org, id }), 'permission-denied'); // gerente não aprova
     await falha(aprovarCobertura(ctx('dono'), { org, id: 'nao-existe' }), 'not-found');
@@ -619,7 +632,7 @@ describe('pedirCobertura e aprovarCobertura', () => {
 
   it('a loja que recebe vê quem vem: nome, função, loja de origem e turno ficam na cobertura', async () => {
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
-    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja1, SEMANA, { ana: [F, T(), T(), T(), T(), F, F] });
     const { id } = await pedirCobertura(ctx('g2'), pedido());
     const ver = async () => (await db.doc(`orgs/${org}/coberturas/${id}`).get()).data();
     const pessoa = { nome: 'Ana Souza', funcao: 'Caixa', nomeLojaBase: 'Centro' };
@@ -634,7 +647,7 @@ describe('pedirCobertura e aprovarCobertura', () => {
 
   it('cobertura numa semana já publicada usa o horário com que ela foi publicada', async () => {
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
-    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja1, SEMANA, { ana: [F, T(), T(), T(), T(), F, F] });
     await rascunho(loja2, SEMANA, { bruno: cincoDias });
     await publicarSemana(ctx('g2'), { org, loja: loja2, semana: SEMANA });
     await db.doc(`orgs/${org}/lojas/${loja2}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Cedo', codigo: 'C', inicio: '05:00', fim: '13:20', pausaMin: 60 }] });
@@ -656,7 +669,7 @@ describe('pedirCobertura e aprovarCobertura', () => {
   it('recusa aprovar cobertura num turno com intervalo abaixo do mínimo', async () => {
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
     await db.doc(`orgs/${org}/lojas/${loja2}/config/atual`).update({ turnos: [{ id: 'manha', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:00', pausaMin: 30 }] });
-    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja1, SEMANA, { ana: [F, T(), T(), T(), T(), F, F] });
     const { id } = await pedirCobertura(ctx('g2'), pedido());
     const e = await falha(aprovarCobertura(ctx('dono'), { org, id }), 'failed-precondition', 'fora da regra');
     expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(['turno-pausa-minima']);
@@ -667,7 +680,7 @@ describe('pedirCobertura e aprovarCobertura', () => {
     await db.doc(`orgs/${org}/lojas/${loja2}/config/atual`).update({
       turnos: [{ id: 'noite', nome: 'Noite', codigo: 'N', inicio: '22:00', fim: '06:00', pausaMin: 60 }],
     });
-    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] }); // quinta às 7h na loja 1
+    await rascunho(loja1, SEMANA, { ana: [F, T(), T(), T(), T(), F, F] }); // quinta às 7h na loja 1
     const { id } = await pedirCobertura(ctx('g2'), { ...pedido('2027-01-06'), turnoId: 'noite' }); // quarta 22h às 6h
     const e = await falha(aprovarCobertura(ctx('dono'), { org, id }), 'failed-precondition');
     expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toContain('descanso-entre-jornadas');
@@ -675,7 +688,7 @@ describe('pedirCobertura e aprovarCobertura', () => {
 
   it('o resumo da loja de destino conta a cobertura aprovada; recusar também é registrado', async () => {
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
-    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja1, SEMANA, { ana: [F, T(), T(), T(), T(), F, F] });
     const { id } = await pedirCobertura(ctx('g2'), pedido());
     await aprovarCobertura(ctx('dono'), { org, id });
     await atualizarResumo(db, org, loja2, SEMANA, AGORA);
@@ -696,7 +709,7 @@ describe('cancelarCobertura', () => {
     await montarEmpresa();
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
     await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
-    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), F, F, F, F] });
+    await rascunho(loja1, SEMANA, { ana: [F, T(), T(), T(), F, F, F] });
   });
 
   it('pedido sem resposta: quem gere a loja que pediu cancela; a loja da pessoa e a leitura não', async () => {
@@ -761,8 +774,8 @@ describe('cancelarCobertura', () => {
 });
 
 describe('férias por período', () => {
-  const S2 = '2027-01-11';
-  const S3 = '2027-01-18';
+  const S2 = '2027-01-10';
+  const S3 = '2027-01-17';
   const ferias = (extra: object = {}) => ({ org, loja: loja1, colaboradorId: 'ana', inicio: '2027-01-07', fim: '2027-01-19', ...extra });
   const semana = async (s: string) => (await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${s}`).get()).data();
   const minutos = async (s: string) => {
@@ -827,13 +840,13 @@ describe('férias por período', () => {
     await falha(marcarFerias(ctx('g1'), ferias({ inicio: '2027-02-05', fim: '2027-02-10' })), 'already-exists', 'já tem férias');
     await marcarFerias(ctx('g1'), ferias({ inicio: '2027-02-06', fim: '2027-02-10' }));
     await db.doc(`orgs/${org}/lojas/${loja1}`).update({ 'assinatura.status': 'suspensa' });
-    await falha(marcarFerias(ctx('g1'), ferias({ inicio: '2027-05-01', fim: '2027-05-10' })), 'failed-precondition', 'só para consulta');
+    await falha(marcarFerias(ctx('g1'), ferias({ inicio: '2027-05-01', fim: '2027-05-09' })), 'failed-precondition', 'só para consulta');
   });
 
   it('de férias não dá para cobrir outra loja; cobertura já aprovada é avisada', async () => {
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
     await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
-    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja1, SEMANA, { ana: [F, T(), T(), T(), T(), F, F] });
     const pedido = { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral' };
     const { id } = await pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-09' });
     const outra = await pedirCobertura(ctx('g2'), { ...pedido, dia: '2027-01-15' });
@@ -849,7 +862,7 @@ describe('horasEmOutrasLojas', () => {
     await montarEmpresa();
     await db.doc(`orgs/${org}`).update({ modoEquipe: 'compartilhada' });
     await db.doc(`orgs/${org}/grupos/g`).set({ nome: 'Campinas', lojas: [loja1, loja2] });
-    await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja1, SEMANA, { ana: [F, T(), T(), T(), T(), F, F] });
     const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
     await aprovarCobertura(ctx('dono'), { org, id });
   });
@@ -891,7 +904,7 @@ describe('loja suspensa ou cancelada fica só em leitura', () => {
       await publicarSemana(ctx('dono'), { org, loja: loja1, semana: SEMANA });
       await statusDe(loja1, status);
       await falha(reabrirSemana(ctx('dono'), { org, loja: loja1, semana: SEMANA, motivo: 'x' }), 'failed-precondition', 'só para consulta');
-      await falha(publicarSemana(ctx('dono'), { org, loja: loja1, semana: '2027-01-11' }), 'failed-precondition', 'só para consulta');
+      await falha(publicarSemana(ctx('dono'), { org, loja: loja1, semana: '2027-01-10' }), 'failed-precondition', 'só para consulta');
       expect((await publicarSemana(ctx('dono'), { org, loja: loja2, semana: SEMANA })).publicacaoId).toBe(`${SEMANA}_v1`);
       expect((await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}`).get()).get('status')).toBe('publicada');
     });
@@ -905,7 +918,7 @@ describe('loja suspensa ou cancelada fica só em leitura', () => {
     });
 
     it(`${status}: não aprova cobertura já pedida, seja qual for das duas lojas`, async () => {
-      await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+      await rascunho(loja1, SEMANA, { ana: [F, T(), T(), T(), T(), F, F] });
       for (const loja of [loja1, loja2]) {
         const { id } = await pedirCobertura(ctx('dono'), pedido);
         await statusDe(loja, status);

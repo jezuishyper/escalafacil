@@ -22,6 +22,7 @@
     "semente:piloto:dev": "npm run build -w @escalafacil/motor --prefix .. && node sementes/piloto/executar.mjs --destino dev",
     "cpf:remover-invalido:dev": "npm run build -w @escalafacil/motor --prefix .. && node manutencao/remover-cpf-invalido.ts --destino dev",
     "jornadas:migrar:dev": "node manutencao/migrar-jornadas.ts --destino dev",
+    "semanas:domingo": "npm run build -w @escalafacil/motor --prefix .. && node manutencao/semanas-no-domingo.ts",
     "empresa:remover": "node manutencao/remover-empresa.ts"
   },
   "dependencies": {

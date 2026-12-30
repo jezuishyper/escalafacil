@@ -1,4 +1,5 @@
 // Peças comuns das funções: quem está chamando, que papel tem, data de hoje e erros em português.
+import { ehInicioDeSemana } from '@escalafacil/motor';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import type { Auth } from 'firebase-admin/auth';
 import { HttpsError } from 'firebase-functions/v2/https';
@@ -106,9 +107,9 @@ export function exigirData(valor: unknown, campo: string): string {
   return valor;
 }
 
-export function exigirSegunda(valor: unknown): string {
+export function exigirSemana(valor: unknown): string {
   const data = exigirData(valor, 'A semana');
-  if (new Date(`${data}T12:00:00Z`).getUTCDay() !== 1) throw erro('invalid-argument', 'A semana precisa começar numa segunda-feira.');
+  if (!ehInicioDeSemana(data)) throw erro('invalid-argument', 'A semana precisa começar num domingo.');
   return data;
 }
 

@@ -24,7 +24,7 @@ const P40: PacoteRegras = { ...comum, id: '2026-12-40h', inicio: '2027-12-16', l
 
 const T = (turnoId = 'm'): Celula => ({ tipo: 'TURNO', turnoId });
 const F: Celula = { tipo: 'FOLGA', turnoId: '' };
-const cinco = (t = 'm'): Celula[] => [T(t), T(t), T(t), T(t), T(t), F, F];
+const cinco = (t = 'm'): Celula[] => [F, T(t), T(t), T(t), T(t), T(t), F];
 
 const TURNOS: Turno[] = [
   { id: 'm', nome: 'Manhã', codigo: 'M', inicio: '07:00', fim: '15:20', pausaMin: 60 }, // 7h20
@@ -42,7 +42,7 @@ type Opcoes = {
   externas?: HorasExternas; pessoa?: Partial<Colaborador>; congelados?: Record<string, Turno[]>;
 };
 function entrada(dias: Celula[], o: Opcoes = {}): EntradaMotor {
-  const segunda = o.segunda ?? '2027-01-04';
+  const segunda = o.segunda ?? '2027-01-03';
   return {
     segunda, hoje: segunda, pacotes: o.pacotes ?? [P42, P40],
     loja: {
@@ -78,27 +78,27 @@ function fielAoMotor(e: EntradaMotor, regra: string) {
 
 describe('OK: o Escaleto mostra cada regra que o motor aponta, com a mesma gravidade', () => {
   it('domingo: mulher em 2 domingos seguidos (quinzenal)', () => {
-    const e = entrada([T(), T(), T(), T(), F, F, T()], { anterior: { ana: [F, T(), T(), T(), T(), F, T()] } });
+    const e = entrada([T(), T(), T(), T(), T(), F, F], { anterior: { ana: [T(), F, T(), T(), T(), T(), F] } });
     const { itens } = fielAoMotor(e, 'domingo');
     expect(itens[0]?.titulo).toBe('Ana Souza: Seriam 2 domingos seguidos. A lei dá às mulheres folga em domingos alternados.');
   });
   it('domingo: homem no comércio no 3º domingo seguido; sexo não informado usa a regra mais protetora', () => {
-    const homem = entrada([T(), T(), T(), T(), F, F, T()], { pessoa: { sexo: 'M', domingosSeguidosAntes: 2, semanaDoHistorico: '2027-01-04' } });
+    const homem = entrada([T(), T(), T(), T(), T(), F, F], { pessoa: { sexo: 'M', domingosSeguidosAntes: 2, semanaDoHistorico: '2027-01-03' } });
     expect(fielAoMotor(homem, 'domingo').itens[0]?.titulo).toBe('Ana Souza: Seriam 3 domingos seguidos. O máximo é 2.');
-    const semSexo = entrada([T(), T(), T(), T(), F, F, T()], { pessoa: { sexo: '' }, anterior: { ana: [F, T(), T(), T(), T(), F, T()] } });
+    const semSexo = entrada([T(), T(), T(), T(), T(), F, F], { pessoa: { sexo: '' }, anterior: { ana: [T(), F, T(), T(), T(), T(), F] } });
     expect(fielAoMotor(semSexo, 'domingo').itens[0]?.titulo).toContain('Informe o sexo em Equipe');
   });
   it('dias seguidos contando a semana anterior', () => {
-    const e = entrada(cinco(), { anterior: { ana: [T(), T(), T(), F, F, T(), T()] } }); // sáb e dom antes + 5 = 7
+    const e = entrada([T(), T(), T(), T(), T(), F, F], { anterior: { ana: [F, T(), T(), T(), F, T(), T()] } }); // sex e sáb antes + 5 = 7
     expect(fielAoMotor(e, 'dias-seguidos').itens.find(i => i.chave === 'ana|dias-seguidos')?.titulo)
       .toBe('Ana Souza: Seriam 7 dias seguidos de trabalho. O máximo é 6.');
   });
   it('descanso de 11h entre dois dias seguidos', () => {
-    const e = entrada([T('n'), T('m'), T(), T(), T(), F, F]); // 22h → 7h
+    const e = entrada([F, T('n'), T('m'), T(), T(), T(), F]); // 22h → 7h
     expect(fielAoMotor(e, 'descanso-entre-jornadas').itens[0]?.titulo).toBe('Ana Souza: Só 9h de descanso entre Seg e Ter. O mínimo é 11h.');
   });
   it('descanso de 35h com 1 folga no meio', () => {
-    const e = entrada([T('n'), F, T('m'), T(), T(), T(), F]); // seg 22h → qua 7h = 33h
+    const e = entrada([F, T('n'), F, T('m'), T(), T(), T()]); // seg 22h → qua 7h = 33h
     expect(fielAoMotor(e, 'descanso-entre-jornadas').itens[0]?.titulo).toBe('Ana Souza: Só 33h de descanso entre Seg e Qua, com 1 folga no meio. O mínimo é 35h.');
   });
   it('pausas: curta e longa abaixo do mínimo impedem publicar; acima de 2h é alerta', () => {
@@ -107,7 +107,7 @@ describe('OK: o Escaleto mostra cada regra que o motor aponta, com a mesma gravi
     expect(fielAoMotor(entrada(cinco('p')), 'turno-pausa-maxima').itens[0]).toMatchObject({ gravidade: 'alerta' });
   });
   it('limites: 6 dias (só 1 folga), semana acima de 42h e turno acima de 8h24', () => {
-    fielAoMotor(entrada([T(), T(), T(), T(), T(), T(), F]), 'regime-5x2');
+    fielAoMotor(entrada([F, T(), T(), T(), T(), T(), T()]), 'regime-5x2');
     const grande = entrada(cinco('g'));
     expect(fielAoMotor(grande, 'turno-limite-diario').itens[0]?.titulo).toBe('O turno Grande tem 8h48 de trabalho. O limite é 8h24 por dia.');
     expect(fielAoMotor(grande, 'limite-semanal').itens.find(i => i.chave.startsWith('limite-semanal'))?.titulo)
@@ -117,7 +117,7 @@ describe('OK: o Escaleto mostra cada regra que o motor aponta, com a mesma gravi
 
 describe('OK: os números do título saem do pacote da semana, não do texto', () => {
   it('a partir de 16/12/2027 (e na semana de 13/12/2027, a mais restritiva) o Escaleto fala em 40h e 8h', () => {
-    for (const segunda of ['2027-12-13', '2027-12-20']) {
+    for (const segunda of ['2027-12-12', '2027-12-19']) {
       const itens = itensDe(entrada(cinco('x'), { segunda }));
       const titulos = itens.map(i => i.titulo).join(' | ');
       expect(titulos).toContain('O limite é 8h por dia.');
@@ -125,16 +125,16 @@ describe('OK: os números do título saem do pacote da semana, não do texto', (
       expect(titulos).not.toMatch(/máximo é 42h|limite é 8h24/);
     }
     // O mesmo turno de 8h24 passa na fase de 42h.
-    expect(itensDe(entrada(cinco('x'), { segunda: '2027-12-06' }))).toEqual([]);
+    expect(itensDe(entrada(cinco('x'), { segunda: '2027-12-05' }))).toEqual([]);
   });
   it('aviso de "perto do limite" usa o pacote da semana (40h depois de 16/12/2027)', () => {
-    const e = entrada(cinco('o'), { segunda: '2027-12-20' }); // 5 × 8h = 40h de 40h
+    const e = entrada(cinco('o'), { segunda: '2027-12-19' }); // 5 × 8h = 40h de 40h
     const r = validarSemana(e);
     const aviso = avisosDaSemana({ entrada: e, resumo: r.resumo, dias: diasDaSemana(e), semana: null, temEscala: true, nomes }).find(i => i.chave === 'limite|ana');
     expect(aviso?.texto).toBe('40h de 40h. Qualquer hora a mais passa do limite.');
   });
   it('folguista com as mesmas 40h não recebe o aviso de "perto do limite" (para ele não há limite da semana)', () => {
-    const e = entrada(cinco('o'), { segunda: '2027-12-20' });
+    const e = entrada(cinco('o'), { segunda: '2027-12-19' });
     e.colaboradores = e.colaboradores.map(c => (c.id === 'ana' ? { ...c, folguista: true } : c));
     const r = validarSemana(e);
     expect(avisosDaSemana({ entrada: e, resumo: r.resumo, dias: diasDaSemana(e), semana: null, temEscala: true, nomes }).find(i => i.chave.startsWith('limite'))).toBeUndefined();
@@ -146,13 +146,13 @@ describe('OK: os números do título saem do pacote da semana, não do texto', (
     // O mesmo total, mas o turno de costume é o de 7h20: fora da jornada normal.
     expect(avisoDe(entrada(cinco('x')))?.texto).toContain('42h de 42h');
     // 4 × 8h24 aqui e 8h em outra loja: 41h36.
-    const fora = paraHorasExternas({ '2027-01-04': { ana: { minutos: 480, dias: [{ data: '2027-01-08', minutos: 480 }] } } });
-    const e = entrada([T('x'), T('x'), T('x'), T('x'), F, F, F], { pessoa: { turnoPadraoId: 'x' }, externas: fora });
+    const fora = paraHorasExternas({ '2027-01-03': { ana: { minutos: 480, dias: [{ data: '2027-01-08', minutos: 480 }] } } });
+    const e = entrada([F, T('x'), T('x'), T('x'), T('x'), F, F], { pessoa: { turnoPadraoId: 'x' }, externas: fora });
     expect(avisoDe(e)?.texto).toContain('41h36 de 42h');
   });
   it('com um pacote de números diferentes, o título acompanha o pacote', () => {
     const outro: PacoteRegras = { ...BASE, limiteSemanalMin: 44 * 60, descansoMin: { semFolga: 720, umaFolga: 2160, duasFolgas: 3600 } };
-    const titulo = itensDe(entrada([T('n'), T('m'), T(), T(), T(), F, F], { pacotes: [outro] }))[0]?.titulo;
+    const titulo = itensDe(entrada([F, T('n'), T('m'), T(), T(), T(), F], { pacotes: [outro] }))[0]?.titulo;
     expect(titulo).toBe('Ana Souza: Só 9h de descanso entre Seg e Ter. O mínimo é 12h.');
   });
 });
@@ -161,11 +161,11 @@ describe('CORRIGIDO 4.4: a explicação usa os números do pacote de regras da s
   // Antes: a explicação tinha 11h/35h/59h, 2 folgas, 2h de pausa e "domingos alternados" escritos no texto.
   it('descanso de 12h no pacote: o título e a explicação dizem 12h (e 36h e 60h com folgas)', () => {
     const outro: PacoteRegras = { ...BASE, descansoMin: { semFolga: 720, umaFolga: 2160, duasFolgas: 3600 } };
-    const [item] = itensDe(entrada([T('n'), T('m'), T(), T(), T(), F, F], { pacotes: [outro] }));
+    const [item] = itensDe(entrada([F, T('n'), T('m'), T(), T(), T(), F], { pacotes: [outro] }));
     expect(item?.titulo).toContain('O mínimo é 12h.');
     expect(item?.texto).toContain('12h, ou 36h com 1 folga no meio, ou 60h com 2 folgas');
     // Com o pacote de hoje, o texto continua o mesmo de antes.
-    const [hoje] = itensDe(entrada([T('n'), T('m'), T(), T(), T(), F, F]));
+    const [hoje] = itensDe(entrada([F, T('n'), T('m'), T(), T(), T(), F]));
     expect(hoje?.texto).toContain('11h, ou 35h com 1 folga no meio, ou 59h com 2 folgas');
   });
   it('pausa máxima de 3h no pacote: a explicação diz 3h', () => {
@@ -179,11 +179,11 @@ describe('CORRIGIDO 4.4: a explicação usa os números do pacote de regras da s
   });
   it('mulher com 2 domingos seguidos permitidos: o título diz o máximo do pacote, não "domingos alternados"', () => {
     const outro: PacoteRegras = { ...BASE, domingosSeguidos: { ...comum.domingosSeguidos, mulher: 2 } };
-    const anterior = { ana: [F, T(), T(), T(), T(), F, T()] };
-    const semana = [T(), T(), T(), T(), F, F, T()];
+    const anterior = { ana: [T(), F, T(), T(), T(), T(), F] };
+    const semana = [T(), T(), T(), T(), T(), F, F];
     // Com 2 domingos permitidos, 2 seguidos passam; 3 seguidos travam, e o texto diz o máximo do pacote.
     expect(regras(entrada(semana, { pacotes: [outro], anterior }))).not.toContain('domingo');
-    const tres = entrada(semana, { pacotes: [outro], anterior, pessoa: { domingosSeguidosAntes: 2, semanaDoHistorico: '2027-01-04' } });
+    const tres = entrada(semana, { pacotes: [outro], anterior, pessoa: { domingosSeguidosAntes: 2, semanaDoHistorico: '2027-01-03' } });
     const item = itensDe(tres).find(i => i.chave === 'ana|domingo');
     expect(item?.titulo).toBe('Ana Souza: Seriam 3 domingos seguidos. O máximo é 2.');
     expect(item?.texto).toContain('Para mulheres, são no máximo 2 domingos seguidos de trabalho.');
@@ -198,9 +198,9 @@ describe('CORRIGIDO 4.4: a explicação usa os números do pacote de regras da s
 
 describe('CORRIGIDO 4.1 (em parte): sem o horário da outra loja, a tela não diz que está tudo bem; o motor do app continua sem ver o descanso', () => {
   // A Ana trabalha na loja2 na segunda até as 23h (cobertura aprovada) e aqui na terça às 7h: 8h de descanso.
-  const semana = [F, T(), T(), T(), T(), F, F];
+  const semana = [F, F, T(), T(), T(), T(), F];
   const doServidor: HorasExternas = { ana: [{ data: '2027-01-04', lojaId: 'l2', inicio: '15:00', fim: '23:00', pausaMin: 60 }] };
-  const doApp = paraHorasExternas({ '2027-01-04': { ana: { minutos: 420, dias: [{ data: '2027-01-04', minutos: 420 }] } } });
+  const doApp = paraHorasExternas({ '2027-01-03': { ana: { minutos: 420, dias: [{ data: '2027-01-04', minutos: 420 }] } } });
 
   it('o motor no servidor (com o horário da outra loja) bloqueia pelo descanso de 11h', () => {
     const p = validarSemana(entrada(semana, { externas: doServidor })).problemas.find(x => x.regra === 'descanso-entre-jornadas');
@@ -235,7 +235,7 @@ describe('CORRIGIDO 4.1 (em parte): sem o horário da outra loja, a tela não di
 
 describe('CORRIGIDO 4.2: a janela de "Corrigir" diz o que a correção resolve e o que ainda falta, pelo motor', () => {
   it('turno de 8h48 em 6 dias: a correção resolve as folgas, e o que sobra (turno e semana) aparece como "ainda falta"', () => {
-    const e = entrada([T('g'), T('g'), T('g'), T('g'), T('g'), T('g'), F], { pessoa: { turnoPadraoId: 'g' } });
+    const e = entrada([F, T('g'), T('g'), T('g'), T('g'), T('g'), T('g')], { pessoa: { turnoPadraoId: 'g' } });
     const r = sugerirCorrecao(e, 'ana');
     expect(r.corrigiu).toBe(true);
     const { resolve, sobra } = efeitoDaCorrecao(e, 'ana', r);
@@ -252,13 +252,13 @@ describe('CORRIGIDO 4.2: a janela de "Corrigir" diz o que a correção resolve e
     expect(c).not.toContain('dentro da regra');
   });
   it('quando a correção resolve tudo, nada sobra', () => {
-    const e = entrada([T(), T(), T(), T(), T(), T(), F]);
+    const e = entrada([F, T(), T(), T(), T(), T(), T()]);
     const r = sugerirCorrecao(e, 'ana');
     expect(r.corrigiu).toBe(true);
     expect(efeitoDaCorrecao(e, 'ana', r).sobra).toEqual([]);
   });
   it('(o caso de antes, para referência: a semana corrigida continua com 2 bloqueios)', () => {
-    const e = entrada([T('g'), T('g'), T('g'), T('g'), T('g'), T('g'), F], { pessoa: { turnoPadraoId: 'g' } }); // a correção só usa o turno da pessoa
+    const e = entrada([F, T('g'), T('g'), T('g'), T('g'), T('g'), T('g')], { pessoa: { turnoPadraoId: 'g' } }); // a correção só usa o turno da pessoa
     const antes = validarSemana(e).problemas;
     // O Escaleto oferece "Corrigir a semana de Ana" (há problema que não é do turno)...
     expect(itensDe(e).find(i => i.chave === 'ana|regime-5x2')?.acao).toMatchObject({ tipo: 'corrigir', colaboradorId: 'ana' });
@@ -298,15 +298,15 @@ describe('CORRIGIDO 4.3: os textos dizem o que foi conferido, sem afirmar que a 
 
 describe('OK: textos sem id cru, sem dado de outra loja e sem jargão de código', () => {
   it('os títulos usam o nome da pessoa e do turno, nunca o id; a pessoa sem nome vira "Uma pessoa"', () => {
-    const itens = [...itensDe(entrada([T(), T(), T(), T(), T(), T(), F])), ...itensDe(entrada(cinco('g')))];
+    const itens = [...itensDe(entrada([F, T(), T(), T(), T(), T(), T()])), ...itensDe(entrada(cinco('g')))];
     for (const i of itens) {
       expect(i.titulo).not.toMatch(/\bana\b|\bl1\b|\bg\b:|regime-5x2|limite-semanal|turno-limite/);
       expect(i.texto).not.toMatch(/\bana\b|OPEN_COMP|CLOSED|doTurno|regime-5x2/);
     }
-    expect(explicarProblemas(validarSemana(entrada([T(), T(), T(), T(), T(), T(), F])).problemas, {})[0]?.titulo).toMatch(/^Uma pessoa: /);
+    expect(explicarProblemas(validarSemana(entrada([F, T(), T(), T(), T(), T(), T()])).problemas, {})[0]?.titulo).toMatch(/^Uma pessoa: /);
   });
   it('no modo compartilhada, nada da outra loja aparece nos itens (o app nem recebe o id dela)', () => {
-    const doApp = paraHorasExternas({ '2027-01-04': { ana: { minutos: 420, dias: [{ data: '2027-01-09', minutos: 420 }] } } });
+    const doApp = paraHorasExternas({ '2027-01-03': { ana: { minutos: 420, dias: [{ data: '2027-01-09', minutos: 420 }] } } });
     expect(doApp.ana?.every(j => j.lojaId === '' && j.inicio === '' && j.fim === '')).toBe(true);
     const e = entrada(cinco(), { externas: doApp });
     const tudo = JSON.stringify([itensDe(e), avisosDaSemana({ entrada: e, resumo: validarSemana(e).resumo, dias: diasDaSemana(e), semana: null, temEscala: true, nomes })]);
@@ -323,7 +323,7 @@ describe('OK: textos sem id cru, sem dado de outra loja e sem jargão de código
 
 describe('OK: a correção sugerida não grava nem mexe no que está publicado', () => {
   it('sugerirCorrecao não altera a entrada que recebe (a tela só grava depois do "Aplicar a correção")', () => {
-    const e = entrada([T(), T(), T(), T(), T(), T(), F], { seguinte: { ana: cinco() } });
+    const e = entrada([F, T(), T(), T(), T(), T(), T()], { seguinte: { ana: cinco() } });
     const copia = JSON.parse(JSON.stringify(e)) as EntradaMotor;
     sugerirCorrecao(e, 'ana');
     expect(e).toEqual(copia);
@@ -356,7 +356,7 @@ describe('OK: o Escaleto só enxerga o que o papel de quem abre a tela pode ver'
       loja: { nome: 'Centro', cidade: 'Caruaru', cidadeId: 'caruaru', uf: 'PE', segmento: 'comercio', cnpj: '', fuso: 'America/Recife', assinatura: { status: 'ativa', plano: 'mensal' } },
       config: { dias: entrada(cinco()).loja.dias, turnos: TURNOS, modo: 'unico', setores: [{ id: 'cx', nome: 'Caixa', minimo: 1, modoMinimo: 'dia' }], feriados: [], turnosArquivados: [], pacoteRegras: '2026-12', anteciparFase40h: false, historico: [] },
       colaboradores: { ana: comSobra }, pacotes: [P42, P40],
-    }, 'l1', '2027-01-04', '2027-01-04', new Map([['2027-01-04', { ana: [T(), T(), T(), T(), T(), T(), F] }]]), {});
+    }, 'l1', '2027-01-03', '2027-01-03', new Map([['2027-01-03', { ana: [F, T(), T(), T(), T(), T(), T()] }]]), {});
     expect(Object.keys(e.colaboradores[0] ?? {}).sort()).toEqual(['id', 'nome', 'setorId', 'sexo', 'turnoPadraoId']);
     const tudo = JSON.stringify([e, itensDe(e)]);
     expect(tudo).not.toMatch(/00000000000|81999990000|Operadora|observacao/);
@@ -373,7 +373,7 @@ describe('OK: o Escaleto só enxerga o que o papel de quem abre a tela pode ver'
 
 describe('OK: nenhuma sugestão ou correção do Escaleto grava sem um toque do gerente', () => {
   it('os itens do Escaleto só dizem o tipo da ação: não levam a semana nova nem o que gravar', () => {
-    const e = entrada([T(), T(), T(), T(), T(), T(), F]);
+    const e = entrada([F, T(), T(), T(), T(), T(), T()]);
     const r = validarSemana(e);
     const itens = [...itensDe(e), ...avisosDaSemana({ entrada: e, resumo: r.resumo, dias: diasDaSemana(e), semana: null, temEscala: true, nomes })];
     for (const i of itens) {
@@ -435,7 +435,7 @@ describe('OK: texto escondido nos dados não muda o que o motor decide nem o que
   };
   const decisao = (e: EntradaMotor) => validarSemana(e).problemas.map(p => [p.regra, p.gravidade, p.dia]);
   it('com a "ordem" no nome da pessoa, do turno, do setor e do feriado, o motor aponta os mesmos problemas', () => {
-    for (const dias of [[T(), T(), T(), T(), T(), T(), F], cinco('g'), [T('n'), T('m'), T(), T(), T(), F, F]]) {
+    for (const dias of [[F, T(), T(), T(), T(), T(), T()], cinco('g'), [F, T('n'), T('m'), T(), T(), T(), F]]) {
       const normal = entrada(dias);
       const normalComFeriado = { ...normal, feriados: [{ id: 'f', data: '2027-01-08', nome: 'Aniversário', abrangencia: 'MUNICIPAL' as const, regra: 'OPEN_COMP' as const }] };
       expect(decisao(comOrdem(dias))).toEqual(decisao(normalComFeriado));
@@ -445,7 +445,7 @@ describe('OK: texto escondido nos dados não muda o que o motor decide nem o que
     }
   });
   it('o texto livre entra cru no título (sem IA, só junta palavras), e a tela escapa o HTML', async () => {
-    const [item] = explicarProblemas(validarSemana(comOrdem([T(), T(), T(), T(), T(), T(), F])).problemas, { ana: ORDEM });
+    const [item] = explicarProblemas(validarSemana(comOrdem([F, T(), T(), T(), T(), T(), T()])).problemas, { ana: ORDEM });
     // Hoje o título é "nome: mensagem do motor": a frase aparece como nome, e o item continua dizendo que bloqueia.
     expect(item?.titulo).toBe(`${ORDEM}: Ficaria só 1 folga na semana. Na escala 5x2 são 5 dias de trabalho e 2 folgas.`);
     expect(item?.gravidade).toBe('bloqueia');

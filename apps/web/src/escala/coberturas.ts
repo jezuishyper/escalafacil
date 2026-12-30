@@ -8,7 +8,7 @@ export type QuemVem = {
   nome: string;
   funcao: string;
   lojaBase: string;
-  /** 7 dias, de segunda a domingo. */
+  /** Os 7 dias da semana, a partir do primeiro. */
   dias: (DiaCoberto | null)[];
   /** Minutos aprovados nesta loja na semana (pedido sem resposta não conta). */
   minutos: number;

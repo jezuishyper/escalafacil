@@ -1,12 +1,13 @@
 // Mínimos de setor em dias atípicos (tela Loja): por dia da semana (Setor.minimoPorDia) e por data
 // especial (ConfigLoja.datasEspeciais). Prioridade no motor: data especial > dia da semana > mínimo normal.
 // Campo em branco = segue a regra normal; sem nada preenchido, os campos somem (a configuração fica como antes).
-import { SIGLAS_DOS_DIAS, type DiaSigla } from '@escalafacil/motor';
+import type { DiaSigla } from '@escalafacil/motor';
 import type { ConfigLoja, DataEspecial, Setor } from '@escalafacil/tipos';
 
 export const MAX_DATAS_ESPECIAIS = 60;
 export const MAX_MINIMO = 50;
-export const SIGLAS: readonly DiaSigla[] = SIGLAS_DOS_DIAS;
+/** Na ordem da tela e da planilha: a semana começa no domingo. */
+export const SIGLAS: readonly DiaSigla[] = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
 export const ROTULOS_DOS_DIAS: Record<DiaSigla, string> = { seg: 'Seg', ter: 'Ter', qua: 'Qua', qui: 'Qui', sex: 'Sex', sab: 'Sáb', dom: 'Dom' };
 const NOMES_DOS_DIAS: Record<DiaSigla, string> = { seg: 'segunda', ter: 'terça', qua: 'quarta', qui: 'quinta', sex: 'sexta', sab: 'sábado', dom: 'domingo' };
 

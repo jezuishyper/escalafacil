@@ -11,7 +11,7 @@ import { F, T, aceitar, balde, ctx, ctxAdmin, db, falha, limpar, usuario } from 
 /** CPF válido só para teste: dígitos calculados na hora (nenhum CPF válido escrito no código). */
 const CPF = `100200300${digitosVerificadoresCpf('100200300')}`;
 
-const SEMANA = '2027-01-04';
+const SEMANA = '2027-01-03';
 let org = '';
 let loja = '';
 
@@ -36,7 +36,7 @@ beforeEach(async () => {
   await db.doc(`orgs/${org}/lojas/${loja}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
   for (const id of ['ana', 'bruno']) {
     await db.doc(`orgs/${org}/lojas/${loja}/semanas/${SEMANA}/linhas/${id}`).set({
-      dias: [T(), T(), T(), T(), T(), F, F], ausencias: [], versao: 1, atualizadoPor: 'g1',
+      dias: [F, T(), T(), T(), T(), T(), F], ausencias: [], versao: 1, atualizadoPor: 'g1',
     });
   }
 });

@@ -8,7 +8,7 @@ import { logger, setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentCreated, onDocumentWritten, type Change, type DocumentSnapshot, type FirestoreEvent } from 'firebase-functions/v2/firestore';
 import { defineSecret } from 'firebase-functions/params';
 import { onCall, onRequest, type CallableRequest } from 'firebase-functions/v2/https';
-import { segundaDaSemana } from '@escalafacil/motor';
+import { inicioDaSemana } from '@escalafacil/motor';
 import type { Cobertura, Semana } from '@escalafacil/tipos';
 import type { Contexto } from './comum.js';
 import { acaoDoAdmin as acaoAdm, fichaDaEmpresa as fichaEmp, listarEmpresas as listarEmp, saudeDasFuncoes as saudeFn, visaoGeral as visaoGer } from './admin.js';
@@ -107,7 +107,7 @@ export const gerarPdfs = onDocumentCreated({ document: 'orgs/{org}/lojas/{loja}/
 export const gerarResumoDaCobertura = onDocumentWritten('orgs/{org}/coberturas/{id}', async ev => {
   const c = (ev.data?.after.data() ?? ev.data?.before.data()) as Cobertura | undefined;
   if (!c) return;
-  await Promise.all([c.lojaBase, c.lojaDestino].map(l => atualizarResumo(db, ev.params.org, l, segundaDaSemana(c.dia), new Date(), mudouEm(ev))));
+  await Promise.all([c.lojaBase, c.lojaDestino].map(l => atualizarResumo(db, ev.params.org, l, inicioDaSemana(c.dia), new Date(), mudouEm(ev))));
 });
 
 /** Pessoa desligada: cancela as coberturas dela de hoje em diante, nas duas lojas (achado 2.4). */

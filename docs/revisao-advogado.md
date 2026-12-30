@@ -210,6 +210,16 @@ Com a concordância do empregado, as férias podem ser divididas em até 3 perí
 - Para contar os períodos, é preciso saber o período aquisitivo de cada pessoa (a data de admissão), que hoje não é pedida. Vale passar a pedir?
 - A concordância do empregado precisa ficar registrada no sistema?
 
+### 5.12 Semana de domingo a sábado
+Desde 27/12/2026 a escala vai de **domingo a sábado** (antes, de segunda a domingo), a pedido do cliente.
+
+**O que o sistema faz hoje:** confere o limite semanal (42h ou 40h) e as 2 folgas de domingo a sábado. Domingos seguidos, dias seguidos e descanso não dependem do dia em que a semana começa.
+
+**Perguntas:**
+- O limite semanal e as 2 folgas podem ser contados de domingo a sábado?
+- O Decreto 10.854/2021, art. 158, § 4º, fala em semana de segunda a domingo para o pagamento da remuneração (lido só em resumo: conferir o texto e se está em vigor). Isso muda algo na escala ou só na folha de pagamento?
+- Na troca, o domingo 27/12/2026 está na última semana antiga e na primeira nova. Há algum cuidado a tomar?
+
 ### 5.11 Bases legais citadas
 Confirmar todas as citações das seções 2 e 3, em especial:
 - EC 141/2026 e Portaria MTE 2.041/2026, art. 4º;

@@ -8,7 +8,7 @@ const cobertura = (c: Partial<Cobertura>): Cobertura => ({
   pedidaEm: { seconds: 0, nanoseconds: 0, toDate: () => new Date(0) },
   nome: 'Ana Souza', funcao: 'Caixa', nomeLojaBase: 'Centro', turno: { nome: 'Manhã', inicio: '07:00', fim: '15:20', pausaMin: 60 }, ...c,
 });
-const SEMANA = '2027-01-04';
+const SEMANA = '2027-01-03';
 
 describe('avisosDeCancelamento', () => {
   const c = { ...cobertura({ status: 'cancelada', canceladaPor: 'sup' }), id: 'c1' };
@@ -23,21 +23,21 @@ describe('avisosDeCancelamento', () => {
 
 describe('quemVemCobrir', () => {
   it('junta os dias da mesma pessoa e soma só as horas aprovadas', () => {
-    const [p, ...resto] = quemVemCobrir([cobertura({}), cobertura({ dia: '2027-01-10', status: 'pedida' })], SEMANA);
+    const [p, ...resto] = quemVemCobrir([cobertura({}), cobertura({ dia: '2027-01-09', status: 'pedida' })], SEMANA);
     expect(resto).toEqual([]);
     expect(p).toMatchObject({ nome: 'Ana Souza', funcao: 'Caixa', lojaBase: 'Centro', minutos: 440 });
-    expect(p?.dias[2]).toEqual({ turnoId: 'm', turno: 'Manhã', setorId: 'cx', inicio: '07:00', fim: '15:20', pedida: false });
+    expect(p?.dias[3]).toEqual({ turnoId: 'm', turno: 'Manhã', setorId: 'cx', inicio: '07:00', fim: '15:20', pedida: false });
     expect(p?.dias[6]).toMatchObject({ pedida: true });
     expect(p?.dias.filter(Boolean)).toHaveLength(2);
   });
   it('recusada, cancelada e de outra semana ficam de fora', () => {
-    expect(quemVemCobrir([cobertura({ status: 'recusada' }), cobertura({ status: 'cancelada' }), cobertura({ dia: '2027-01-11' })], SEMANA)).toEqual([]);
+    expect(quemVemCobrir([cobertura({ status: 'recusada' }), cobertura({ status: 'cancelada' }), cobertura({ dia: '2027-01-10' })], SEMANA)).toEqual([]);
   });
   it('no mesmo dia, a aprovada vale mais que o pedido, em qualquer ordem', () => {
     const duas = [cobertura({}), cobertura({ status: 'pedida' })];
     for (const lista of [duas, [...duas].reverse()]) {
       const [p] = quemVemCobrir(lista, SEMANA);
-      expect(p?.dias[2]?.pedida).toBe(false);
+      expect(p?.dias[3]?.pedida).toBe(false);
       expect(p?.minutos).toBe(440);
     }
   });

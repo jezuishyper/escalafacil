@@ -20,7 +20,7 @@ import { publicarSemana } from '../src/publicar.js';
 import { codigosDoAdmin, recuperarDuasEtapas } from '../src/recuperacao.js';
 import { AGORA, F, T, aceitar, auth, balde, ctx, ctxAdmin, db, emailsEnviados, falha, limpar, usuario } from './ambiente.js';
 
-const SEMANA = '2027-01-04'; // segunda; sem feriado
+const SEMANA = '2027-01-03'; // domingo; sem feriado
 const lojaDados = (nome: string) => ({ nome, cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio' });
 
 // ---------- Auth do emulador pela API pública (o que qualquer pessoa faz com a apiKey do init.json) ----------
@@ -257,7 +257,7 @@ describe('CORRIGIDO 6.4: convites com limite por dia, e o PDF pronto não é ref
   it('gerarPdf não refaz o PDF pronto; com o PDF em erro, gera de novo e registra na Auditoria', async () => {
     const { org, loja } = await empresaComDados();
     await db.doc(`orgs/${org}/lojas/${loja}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
-    await db.doc(`orgs/${org}/lojas/${loja}/semanas/${SEMANA}/linhas/ana`).set({ dias: [T(), T(), T(), T(), T(), F, F], ausencias: [], versao: 1, atualizadoPor: 'dono' });
+    await db.doc(`orgs/${org}/lojas/${loja}/semanas/${SEMANA}/linhas/ana`).set({ dias: [F, T(), T(), T(), T(), T(), F], ausencias: [], versao: 1, atualizadoPor: 'dono' });
     const { publicacaoId } = await publicarSemana(ctx('dono'), { org, loja, semana: SEMANA });
     await aoPublicar(db, balde, org, loja, publicacaoId);
     const publicacao = db.doc(`orgs/${org}/lojas/${loja}/publicacoes/${publicacaoId}`);

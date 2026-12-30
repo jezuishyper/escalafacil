@@ -20,16 +20,33 @@ function escreverDataIso(data: Date): string {
 }
 
 /**
- * Devolve a segunda-feira da semana da data informada (chave de `semanas/{semana}`).
- * A semana vai de segunda a domingo.
+ * A semana começa no domingo (Jezuis, 30/12/2026), a partir desta data. As de antes já tinham passado e continuam
+ * de segunda a domingo, como foram publicadas. O domingo 27/12/2026 aparece nas duas: na última antiga e na primeira nova.
  */
-export function segundaDaSemana(iso: string): string {
-  const data = lerDataIso(iso);
-  const diaDaSemana = data.getUTCDay(); // 0 = domingo
-  const voltar = diaDaSemana === 0 ? 6 : diaDaSemana - 1;
-  data.setUTCDate(data.getUTCDate() - voltar);
-  return escreverDataIso(data);
+export const PRIMEIRA_SEMANA_NO_DOMINGO = '2026-12-27';
+
+/** Dia da semana da data, na ordem da configuração da loja: 0 = segunda ... 6 = domingo. */
+export const diaDaSemana = (iso: string): number => (lerDataIso(iso).getUTCDay() + 6) % 7;
+
+/** Em que posição (0 a 6) está o domingo da semana que começa em `inicio`: 0 na que começa no domingo, 6 na antiga. */
+export const posicaoDoDomingo = (inicio: string): number => 6 - diaDaSemana(inicio);
+
+/** Primeiro dia da semana da data (chave de `semanas/{semana}`): o domingo, ou a segunda nas semanas antigas. */
+export function inicioDaSemana(iso: string): string {
+  const dia = diaDaSemana(iso);
+  return somarDias(iso, iso >= PRIMEIRA_SEMANA_NO_DOMINGO ? -((dia + 1) % 7) : -dia);
 }
+
+/** A semana que fica `n` semanas depois (ou antes, se negativo). Só difere de 7 em 7 dias na passagem de 21/12 para 27/12/2026. */
+export function semanaVizinha(semana: string, n: number): string {
+  let s = semana;
+  for (let i = 0; i < n; i++) s = s < PRIMEIRA_SEMANA_NO_DOMINGO && somarDias(s, 7) > PRIMEIRA_SEMANA_NO_DOMINGO ? PRIMEIRA_SEMANA_NO_DOMINGO : somarDias(s, 7);
+  for (let i = 0; i > n; i--) s = somarDias(s, s === PRIMEIRA_SEMANA_NO_DOMINGO ? -6 : -7);
+  return s;
+}
+
+/** A data é o primeiro dia de uma semana? */
+export const ehInicioDeSemana = (iso: string): boolean => inicioDaSemana(iso) === iso;
 
 /** Soma dias a uma data ISO. */
 export function somarDias(iso: string, dias: number): string {
@@ -48,6 +65,6 @@ export function diaMesBr(iso: string): string {
 }
 
 /** Número da semana desde 01/01/1970 (arredondado), usado para variar o rodízio de semana a semana. */
-export function numeroDaSemana(segundaIso: string): number {
-  return Math.round(lerDataIso(segundaIso).getTime() / 604800000);
+export function numeroDaSemana(inicioIso: string): number {
+  return Math.round(lerDataIso(inicioIso).getTime() / 604800000);
 }

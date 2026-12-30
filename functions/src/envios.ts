@@ -4,7 +4,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import type { CanalDeEnvio, Cobertura, Envio, Publicacao, Semana, TipoDeEnvio } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
-import { erro, exigirPapel, exigirSegunda, exigirTexto, type Contexto } from './comum.js';
+import { erro, exigirPapel, exigirSemana, exigirTexto, type Contexto } from './comum.js';
 
 const TIPOS: TipoDeEnvio[] = ['loja', 'individual', 'cobertura'];
 const CANAIS: CanalDeEnvio[] = ['compartilhar', 'whatsapp-web'];
@@ -34,7 +34,7 @@ export async function registrarEnvio(ctx: Contexto, dados: Pedido) {
     Object.assign(envio, { coberturaId, assunto, semana: c.dia });
     oQue = `enviou o aviso de cobertura (${assunto}) de ${c.nome ?? 'uma pessoa'} ${NOME_DO_CANAL[canal]}`;
   } else {
-    const semana = exigirSegunda(dados.semana);
+    const semana = exigirSemana(dados.semana);
     const s = (await ctx.db.doc(`orgs/${org}/lojas/${loja}/semanas/${semana}`).get()).data() as Semana | undefined;
     if (s?.status !== 'publicada') throw erro('failed-precondition', 'Só dá para enviar a escala da semana publicada.');
     const publicacaoId = `${semana}_v${s.versao}`;

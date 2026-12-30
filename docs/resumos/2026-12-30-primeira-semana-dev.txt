@@ -1,0 +1,43 @@
+ESCALAFÁCIL - CONTAGEM A PARTIR DA PRIMEIRA SEMANA PUBLICADA, NO DEV
+Data: 30/12/2026, 00:55 a 01:07 (horários lidos do relógio, em Brasília)
+
+1. PEDIDO
+"Juntei, use o dev".
+
+2. O QUE FOI FEITO
+- Conferido: PR 68 juntado às 00:55 (merge 146fd1b), testes do GitHub verdes.
+- main local atualizada para 146fd1b.
+- 00:56:03 a 01:05:43: bash scripts/producao/deploy.sh dev, saída 0, "tudo certo", na primeira tentativa.
+  Versão etapa-7.11-6-g146fd1b.
+
+3. RESULTADOS
+- Testes do deploy: motor 281, servidor 228, app 344, scripts 73, regras 206 = 1132, todos passando.
+- 36 funções, todas ACTIVE.
+- Site: os 23 arquivos publicados são iguais aos gerados aqui (os mapas .map não são publicados).
+- 0 erros nos registros do dev desde as 00:56.
+- Tela de entrar no Chrome, computador e celular simulado: sem erro e sem rolagem para o lado.
+- Link falso de PDF recusado (403); backups diário e semanal agendados.
+
+4. ROTEIRO DE TESTE (dev, numa loja sem nenhuma semana publicada)
+1) Montar duas semanas seguidas, sem publicar: nenhuma aponta domingo por causa da outra, e o Escaleto diz que a
+   contagem começa na primeira semana publicada.
+2) Publicar a primeira: ela continua sem problema.
+3) Abrir a segunda: agora ela segue a primeira. Se as mesmas pessoas estiverem no domingo, aparece o aviso.
+4) "Corrigir todas" ou "Refazer escala": o aviso some.
+5) Publicar a segunda.
+Quem estava com a página aberta precisa recarregar.
+
+5. ARQUIVOS MUDADOS NESTA TAREFA
+CLAUDE.md, docs/estado-atual.md e este resumo (branch registro-primeira-semana-dev, só documentação, sem PR: vai junto com
+o próximo PR de trabalho).
+
+6. NÃO TESTADO
+- As telas de dentro no dev, com login (precisa da conta do Jezuis). O caminho completo foi usado no emulador.
+- Celular de verdade e uso sem internet.
+
+7. DECISÕES TOMADAS SEM PERGUNTAR
+Nenhuma.
+
+8. PENDÊNCIAS
+- Teste do Jezuis no dev; depois, o prod só com o pedido dele (backup novo e tag nova antes).
+- Santana, loja 1: a primeira publicada é a de 14/12/2026. Se foi só ensaio, o Jezuis decide o que fazer.

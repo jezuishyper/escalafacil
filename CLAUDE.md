@@ -140,9 +140,9 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 10. Ao ler a configuração do Auth ou de qualquer serviço (dev ou prod), peça **só os campos necessários**: `fields=` na leitura (ex.: `.../config?fields=mfa,authorizedDomains,client.permissions`) e `updateMask=` na gravação. **Nunca mostre** `hashConfig`, `signerKey`, `saltSeparator`, chave de API, token, senha ou qualquer segredo, nem na saída de um comando: filtre antes de imprimir.
 
 ## Andamento
-Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). Situação em 29/12/2026:
+Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). Situação em 30/12/2026:
 - **Prod:** **`etapa-7.11`** (`e22fc01`), desde 29/12/2026, 08:08 de Brasília.
-- **Dev:** `main` em `e22fc01` (o mesmo código do prod), desde 29/12/2026, 07:54.
+- **Dev:** `main` em `146fd1b` (prod + #68, contagem a partir da primeira semana publicada), desde 30/12/2026, 01:05.
 
 O que cada versão trouxe depois da etapa 7:
 | Tag | O que entrou |

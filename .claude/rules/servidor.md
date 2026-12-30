@@ -9,6 +9,7 @@ Carrega ao abrir qualquer arquivo das Cloud Functions v2 (TypeScript, `southamer
 ## Como as funções são feitas
 - A lógica fica nos módulos de `functions/src/`; `index.ts` só liga ao Firebase. Cada função chamável recebe um `Contexto` (banco, auth, uid de quem chamou, relógio) e os dados, confere papel e loja de quem chama e grava na Auditoria.
 - Plano, status de assinatura, papéis, publicações, resumos, jornadas, coberturas e auditoria: **só o servidor grava**.
+- A semana é aceita só pelo dia em que começa (`exigirSemana`, `comum.ts`: domingo desde 27/12/2026). `atualizarResumo` não faz resumo de semana antiga convertida (`'semana-antiga'`).
 - Semana publicada é imutável. Mudar depois = nova versão com motivo, feita pelo servidor.
 - Uma loja com assinatura suspensa fica só em leitura; as outras seguem normais.
 - O servidor recusa publicar acima do limite semanal ou diário, com intervalo abaixo do mínimo da lei ou sem as 11h entre jornadas.

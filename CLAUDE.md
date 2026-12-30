@@ -124,7 +124,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 | Recuperação do admin | admins/{uid} | servidor (e o script) | `functions/src/recuperacao.ts` · `scripts/admin-recuperar.ts` · `apps/web/src/telas/admin-seguranca.ts` |
 | Eventos de pagamento | webhookEvents/{id} | servidor | `functions/src/asaas.ts` (fase 2) |
 
-`{semana}` = data da segunda-feira em ISO (`2026-12-14`). Os tipos de cada caixa ficam em `packages/tipos/src/index.ts`. Se criar ou mudar uma caixa, **atualize este mapa, o `.claude/rules/caixas.md` e os tipos no mesmo commit**.
+`{semana}` = data do primeiro dia da semana em ISO: o domingo (`2026-12-27`), de domingo a sábado, desde 27/12/2026; até a de `2026-12-21`, a segunda-feira. Os tipos de cada caixa ficam em `packages/tipos/src/index.ts`. Se criar ou mudar uma caixa, **atualize este mapa, o `.claude/rules/caixas.md` e os tipos no mesmo commit**.
 
 ## Regras fixas de segurança e qualidade
 1. Regras do banco **negam tudo por padrão**. Acesso a loja = membro ativo com papel `dono` ou loja na lista.

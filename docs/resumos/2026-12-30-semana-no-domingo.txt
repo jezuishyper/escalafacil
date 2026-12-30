@@ -1,0 +1,70 @@
+A SEMANA COMEÇA NO DOMINGO (DOMINGO A SÁBADO)
+Data: 30/12/2026, 16:50 (Brasília)
+Branch: semana-no-domingo. Nada publicado: dev e prod não foram tocados.
+
+PEDIDO
+"Não precisa mais fazer isso. Descarte. [...] Hoje, a nossa planilha começa pela segunda, mas deve começar pelo domingo, porque fica melhor para montar a estrutura. Então, faça a bateria de testes e altere não só o layout quanto o motor".
+Vale também o pedido anterior: chegar aos clientes ativos, que estão parados esperando a atualização.
+
+O QUE MUDOU
+1. Descartado o corte da semana na virada do mês (PR 70, fechado sem juntar).
+2. Motor: a semana vai de domingo a sábado a partir de 27/12/2026. Limite de 42h e 2 folgas são contados de domingo a sábado. O dia da semana sai sempre da data.
+3. Semanas de antes (até a de 21/12/2026) ficam de segunda a domingo, como foram publicadas. O domingo 27/12/2026 aparece nas duas: na última antiga e na primeira nova.
+4. Telas: Dom a Sáb na Escala (computador, tablet, celular), no Painel, na Loja e nas mensagens. PDF da loja e de cada pessoa também.
+5. Planilha modelo com Domingo primeiro. A planilha antiga, com Segunda primeiro, continua sendo lida (vale o nome do dia).
+6. Servidor e banco só aceitam a semana que começa no domingo (até 26/12/2026, na segunda).
+7. Script novo para as semanas que os clientes já gravaram: scripts/manutencao/semanas-no-domingo.ts. Cada dia fica na mesma data, a semana nova nasce em rascunho e nada é apagado. O padrão é simular.
+Os setores, turnos e horários da loja não mudam no banco.
+
+ARQUIVOS PRINCIPAIS
+packages/motor/src/datas.ts, tempo.ts, contexto.ts, regras.ts, montagem.ts, mes.ts, visao.ts, banco.ts, pacote.ts
+functions/src/comum.ts, resumos.ts, publicar.ts, coberturas.ts, ferias.ts, entrada.ts, folha.ts, admin.ts, modelos/modelo.ts
+firestore.rules (semanaValida)
+apps/web/src/telas/escala.ts, loja.ts, painel-dono.ts; src/loja/importar-config.ts; src/equipe/modelo-planilha.ts
+scripts/manutencao/semanas-no-domingo.ts, scripts/acompanhamento/, scripts/sementes/piloto/
+
+TESTES (30/12/2026, 16:41 a 16:45)
+- Motor 309, servidor 231, app 354, scripts 77, regras do banco 206. Total 1.177, todos passando. Tipos e lint sem erro.
+- Na primeira rodada, a faixa dos scripts não começou: um emulador meu da prova anterior ocupava a porta. Encerrado e repetida: 77 de 77.
+- Prova de que os testes pegam o erro (com o erro de volta): motor e app 12 falhas (7 e 5), regras do banco 1, servidor 1, script 2. Restaurado depois.
+- Não foi feita prova própria para a mensagem "A semana precisa começar num domingo." do servidor (o teste existe e passa).
+- No navegador, no emulador, com dados de teste: montar, publicar, setas entre 21/12, 27/12 e 03/01, tela Loja, Painel, tablet e celular. 0 erros no console.
+- Conversão de ponta a ponta no emulador: 2 semanas antigas convertidas; 1 delas aberta no app, quem saiu da regra corrigido pelo "Corrigir", terminando em "Semana pronta".
+- PDF: texto da loja e de uma pessoa com Domingo primeiro; o desenho conferido foi o da pessoa.
+- O Painel mostra 41, 4 e 6 problemas em 3 lojas de teste: são da semente, o dev já mostrava os mesmos números antes da mudança.
+
+SIMULAÇÃO NO PROD (só leitura, só contagens)
+7 semanas a converter, 0 para conferir à mão. Nada foi gravado.
+- Empresa 1, loja 1 (5 semanas): 28/12 e 04/01 (publicadas), 11/01, 01/02 e 15/03 (rascunhos).
+- Empresa 2, loja 1 (2 semanas): 28/12 e 04/01 (rascunhos).
+Quem sai da regra porque o domingo passa a contar com os 6 dias seguintes:
+- Empresa 1: 1 pessoa na semana de 27/12 e 1 na de 03/01. As outras 3 semanas, 0. "Corrigir" resolve as duas.
+- Empresa 2: 30 pessoas na de 27/12 e 26 na de 03/01. A de 03/01 se resolve inteira com "Refazer" ou "Corrigir". Na de 27/12, que já está em andamento, dias passados não mudam: ficam 4 pessoas sem solução se corrigida em 31/12, 10 em 01/01 e 15 em 02/01.
+Domingos que ficam só na semana antiga, porque a semana nova deles ainda não foi montada: 17/01, 07/02 e 21/03 (empresa 1) e 10/01 (empresa 2).
+No dev, a simulação deu 13 semanas, 0 para conferir à mão.
+
+COMO PUBLICAR (só com o pedido do Jezuis)
+Dev: deploy e, em seguida, npm run semanas:domingo -w scripts -- --destino dev --aplicar
+Prod, numa janela só, com os clientes parados: simulação de novo, backup novo, tag, deploy, conversão com --aplicar --confirmo-producao, conferência. O prod está na etapa-7.12: esta publicação leva junto a conta do mês (PR 69).
+A conversão tem de vir logo depois do deploy: sem ela, as semanas já gravadas de 28/12 em diante não aparecem na tela.
+Depois, os clientes recarregam a página, abrem 27/12 e 03/01, corrigem e publicam. As duas semanas já publicadas da empresa 1 precisam ser publicadas de novo.
+
+LEI (CONFIRMAR COM O ADVOGADO)
+Não achei regra que diga em que dia a semana de trabalho tem de começar. O Decreto 10.854/2021, art. 158, § 4º, fala em semana de segunda a domingo para o pagamento da remuneração. Li isso num resumo da página, não no texto completo. Pergunta nova em docs/revisao-advogado.md, 5.12.
+
+NÃO TESTADO
+- No dev e no prod publicados; Safari, iPhone de verdade e impressora.
+- Celular aberto na versão velha durante a troca (as regras do banco recusam a gravação; a pessoa precisa recarregar).
+
+DECISÕES TOMADAS SEM PERGUNTAR
+- Começar em 27/12/2026, e não em 03/01: assim a semana de hoje já aparece de domingo a sábado e a de 21/12, já terminada, fica intacta.
+- Semana convertida nasce em rascunho, mesmo a que estava publicada: a conta da semana mudou e quem responde pela escala confere antes de publicar.
+- Publicações antigas continuam no Histórico como estavam.
+- A configuração da loja continua guardada com segunda primeiro; só a tela muda a ordem.
+
+PRINTS (dados de teste)
+docs/visual/2026-12-30/semana-no-domingo-1-computador.png, -2-publicada.png, -3-celular.png, -4-tablet.png, -5-loja.png, -6-painel.png, -7-pdf-da-loja.pdf, -8-celular-dias.png
+
+PENDÊNCIAS
+1. Jezuis juntar o PR e dizer onde publicar.
+2. Advogado: pergunta 5.12.

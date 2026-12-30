@@ -1,4 +1,4 @@
-Última atualização: 17db6a4
+Última atualização: f130c4d
 
 # Estado atual do EscalaFácil
 
@@ -127,6 +127,7 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 - **Simulação do #26 no prod** (só leitura): empresa `GC7ZeESW1nDIcEdTYLil` "Supermercado Santana" (loja "Santana Centro", Gravatá), 55 documentos, 0 arquivos, sem assinatura, 2 contas (dono e gerente, nenhuma é admin).
 
 ## Pendências, em ordem
+- **Semana de domingo a sábado** (branch `semana-no-domingo`, 30/12/2026; não publicada): pronta e testada nesta máquina. Substitui a ideia de cortar a semana na virada do mês, descartada pelo Jezuis (PR #70 fechado). Falta: o Jezuis juntar o PR e dizer onde publicar. **Ordem no prod (uma janela só, com os clientes parados):** backup novo, tag, deploy (leva junto o #69), `semanas-no-domingo` com `--aplicar` e conferência. Depois, os clientes abrem 27/12 e 03/01, usam "Corrigir" ou "Refazer" e publicam. Simulação no prod em 30/12/2026: 7 semanas, 0 para conferir à mão. Resumo: `docs/resumos/2026-12-30-semana-no-domingo.txt`.
 - **Conta do mês e rascunho da frente** (#69, juntado em 30/12/2026): no dev desde 30/12/2026, 15:12. Falta o teste do Jezuis; no prod, só com o pedido dele (antes: simulação só leitura do Santana, backup novo e tag). Os rascunhos já abertos à frente podem passar a apontar pessoas quando forem abertos: é o esperado, e "Corrigir" resolve.
 - **Contagem a partir da primeira semana publicada** (#68): no prod desde 30/12/2026 (`etapa-7.12`), depois do teste do Jezuis no dev ("passou"). Falta olhar no prod com login. No Santana, a loja 1 conta desde 14/12/2026 (primeira publicada) e a loja 2 começa do zero; se as semanas de 14/12 e 21/12 da loja 1 foram só ensaio, o Jezuis decide o que fazer. A outra empresa tem 3 semanas em rascunho e nenhuma publicada (30/12/2026): ao publicar a primeira, as outras podem pedir "Corrigir todas" ou "Refazer escala".
 - **Visual novo e os 14 pontos do diagnóstico** (#66 e #67): no prod desde 29/12/2026 (`etapa-7.11`), depois do teste do Jezuis no dev ("Passou"). Falta olhar no prod com login, no Safari, num iPhone de verdade e numa impressora.
@@ -222,6 +223,8 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 ## Decisões
 | Data | Decisão | Motivo | Fonte |
 |---|---|---|---|
+| 30/12/2026 | A semana da escala começa no domingo (domingo a sábado), na tela e no motor, a partir de 27/12/2026; as de antes ficam como foram publicadas | "Fica melhor para montar a estrutura" | Pedido do Jezuis em 30/12/2026; `docs/resumos/2026-12-30-semana-no-domingo.txt` |
+| 30/12/2026 | Descartado: cortar a semana na virada do mês (PR #70, fechado) | O cliente queria a semana começando no domingo | Pedido do Jezuis em 30/12/2026 |
 | 30/12/2026 | A conta de cada pessoa (domingos, folgas, dias) recomeça no dia 1º, e o rodízio de domingos também; os limites da lei continuam atravessando o mês | "Comece sempre pelo dia primeiro, mas que não tenha brechas"; zerar os limites deixaria a mulher com 2 domingos seguidos e o homem com 4 | Pedidos do Jezuis em 30/12/2026; `docs/resumos/2026-12-30-conta-do-mes.txt` |
 | 30/12/2026 | Rascunho de semana que vem depois não trava a semana em que se mexe; só a já publicada um dia (a reaberta também) manda para trás | O cliente tinha de ir à semana da frente adiantar uma folga para conseguir mexer na atual | Áudio do cliente enviado pelo Jezuis em 30/12/2026; mesmo resumo |
 | 30/12/2026 | A contagem de domingos, dias seguidos e descanso começa na primeira semana publicada da loja; rascunho de antes não conta | Até lá ninguém trabalhou domingo nem folgou no sistema | Pedido do Jezuis em 29/12/2026; `docs/resumos/2026-12-30-primeira-semana-publicada.txt` |

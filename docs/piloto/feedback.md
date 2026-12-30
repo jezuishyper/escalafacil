@@ -30,12 +30,12 @@ Guarde cada relato numa lista simples (planilha ou caderno): data, loja, tipo, o
 
 ## O que você acompanha toda semana
 
-**Quando:** segunda de manhã, sobre a semana que começa naquele dia.
+**Quando:** segunda de manhã, sobre a semana que começou no domingo.
 
 **1. Rode o acompanhamento** (só lê o banco, não muda nada):
 
 ```
-npm run acompanhamento -w scripts -- --destino prod --org <empresa> --semana <segunda-feira>
+npm run acompanhamento -w scripts -- --destino prod --org <empresa> --semana <domingo>
 ```
 
 Ele mostra, por loja e no total:
@@ -43,7 +43,7 @@ Ele mostra, por loja e no total:
 | O quê | Como ler |
 |---|---|
 | **Escalas publicadas** | Quantas lojas publicaram e em que versão |
-| **No prazo** | Publicada antes da segunda começar |
+| **No prazo** | Publicada antes do domingo em que a semana começa |
 | **Bloqueios por lei** | Problemas que impedem publicar. Numa loja que não publicou, mostram o que falta corrigir |
 | **Reaberturas** | Quantas vezes a semana foi reaberta depois de publicada. Muitas reaberturas indicam escala mal conferida ou mudança de última hora |
 | **Tempo para montar** | Da criação do rascunho até a primeira publicação. É uma medida aproximada: inclui as pausas do gerente |

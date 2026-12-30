@@ -25,6 +25,8 @@ export type DadosDaLoja = {
    * null = nenhuma foi publicada ainda. Sem o campo = não se sabe (sem internet): contam todas as semanas lidas.
    */
   primeiraPublicada?: string | null;
+  /** Semanas lidas que já foram publicadas um dia, inclusive as reabertas (a equipe tem a versão publicada na mão). */
+  jaPublicadas?: string[];
 };
 
 /**
@@ -100,10 +102,11 @@ export function paraEntrada(
   const em = (n: number): Linhas => {
     const s = somarDias(semana, 7 * n);
     if (n !== 0 && !contaParaAsVizinhas(s, dados.primeiraPublicada)) return {};
-    // Rascunho que vem depois não conta para esta semana, publicada ou não: é ele que segue as de antes, e a conferência
-    // dele olha para trás (áudio do cliente, 30/12/2026: rascunhos da frente travavam a semana em que se mexia).
-    // Só a publicada, que não muda mais, manda para trás.
-    if (n > 0 && !publicada(s)) return {};
+    // Rascunho que vem depois e nunca foi publicado não conta para esta semana: é ele que segue as de antes, e a
+    // conferência dele olha para trás (áudio do cliente, 30/12/2026: rascunhos da frente travavam a semana em que se
+    // mexia). A publicada e a reaberta mandam para trás: a equipe já recebeu. Só a semana já publicada não ganha
+    // problema por causa da reaberta que vem depois, que ainda vai ser conferida ao publicar de novo.
+    if (n > 0 && !publicada(s) && (publicada(semana) || !(retratos.has(s) || dados.jaPublicadas?.includes(s)))) return {};
     const guardadas = retratos.get(s)?.ferias;
     return Object.fromEntries(Object.entries(semanas.get(s) ?? {}).map(([id, dias]) =>
       [id, comFerias(dias, guardadas ? guardadas[id] ?? [] : diasDeFerias(ferias[id], s))]));

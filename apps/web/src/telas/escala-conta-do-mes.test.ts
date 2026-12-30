@@ -39,6 +39,7 @@ vi.mock('../dados/escala.js', async original => ({
   ...await original<object>(),
   lerVariasSemanas: () => Promise.resolve({
     linhas: new Map([[ANTES, { ana: SEG_A_SEX }], [DEPOIS, { ana: dados.depois }]]), primeiraPublicada: ANTES,
+    jaPublicadas: dados.publicada ? [ANTES, DEPOIS] : [ANTES],
     retratos: new Map(dados.publicada ? [[DEPOIS, { ...config, ferias: {} } as unknown as RetratoDaConfig]] : []),
   }),
   observarTurnosProntos: () => () => undefined,

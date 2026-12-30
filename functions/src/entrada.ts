@@ -38,11 +38,17 @@ export async function lerLinhas(db: Firestore, fonte: Fonte, org: string, lojaId
 
 /** Configuração guardada em cada semana publicada ou reaberta (as publicadas antes de existir o retrato usam a atual). */
 export async function lerRetratos(db: Firestore, fonte: Fonte, org: string, lojaId: string, semanas: string[]): Promise<Map<string, RetratoDaConfig>> {
+  return (await lerSituacoes(db, fonte, org, lojaId, semanas)).retratos;
+}
+
+/** Os retratos e quais semanas já foram publicadas um dia: a reaberta tem versão acima de 1, mesmo sem retrato ("usar a configuração de hoje"). */
+async function lerSituacoes(db: Firestore, fonte: Fonte, org: string, lojaId: string, semanas: string[]) {
   const docs = await Promise.all(semanas.map(s => lerDoc(db, fonte, `orgs/${org}/lojas/${lojaId}/semanas/${s}`)));
-  return new Map(docs.flatMap((d, i) => {
-    const s = d.data() as Semana | undefined;
-    return s?.retrato ? [[semanas[i] ?? '', s.retrato] as const] : [];
-  }));
+  const lidas = docs.flatMap((d, i) => { const s = d.data() as Semana | undefined; return s ? [[semanas[i] ?? '', s] as const] : []; });
+  return {
+    retratos: new Map(lidas.flatMap(([semana, s]) => (s.retrato ? [[semana, s.retrato] as const] : []))),
+    jaPublicadas: lidas.filter(([, s]) => s.status === 'publicada' || s.versao > 1).map(([semana]) => semana),
+  };
 }
 
 /** Segunda da primeira semana publicada da loja, ou null: a contagem de domingos e folgas começa nela. */
@@ -76,9 +82,9 @@ export async function lerHorasExternas(db: Firestore, fonte: Fonte, org: string,
 /** Lê tudo e monta a entrada do motor para a loja e a semana. */
 export async function montarEntrada(db: Firestore, fonte: Fonte, org: string, lojaId: string, semana: string, hoje: string) {
   const [daLoja, primeiraPublicada] = await Promise.all([lerDadosDaLoja(db, fonte, org, lojaId), lerPrimeiraPublicada(db, fonte, org, lojaId)]);
-  const dados: DadosDaLoja = { ...daLoja, primeiraPublicada };
   const datas = semanasParaLer(semana);
-  const [retratos, ...linhas] = await Promise.all([lerRetratos(db, fonte, org, lojaId, datas), ...datas.map(w => lerLinhas(db, fonte, org, lojaId, w))]);
+  const [{ retratos, jaPublicadas }, ...linhas] = await Promise.all([lerSituacoes(db, fonte, org, lojaId, datas), ...datas.map(w => lerLinhas(db, fonte, org, lojaId, w))]);
+  const dados: DadosDaLoja = { ...daLoja, primeiraPublicada, jaPublicadas };
   const semanas = new Map(datas.map((w, i) => [w, linhas[i] ?? {}]));
   const externas = await lerHorasExternas(db, fonte, org, lojaId, datas);
   return { dados, entrada: paraEntrada(dados, lojaId, semana, hoje, semanas, externas, retratos) };

@@ -17,8 +17,9 @@ const config: ConfigLoja = {
   feriados: [], turnosArquivados: [], pacoteRegras: '2026-12', anteciparFase40h: false, historico: [],
 };
 const pessoa = (sexo: 'M' | 'F'): Colaborador => ({ nome: 'Ana', funcao: '', setor: 'geral', turnoPadrao: 'm', sexo, consentimentoWhatsApp: false, ativo: true, historicoLojas: [] });
-const ler = (semana: string, semanas: Record<string, Linhas>, publicadas: string[] = [], sexo: 'M' | 'F' = 'M') => paraEntrada(
-  { loja, config, colaboradores: { ana: pessoa(sexo) }, pacotes: [PACOTE_FASE1], primeiraPublicada: S1 }, 'l1', semana, S1, new Map(Object.entries(semanas)), {},
+/** `reabertas`: já publicadas um dia, com ou sem o retrato ("usar a configuração de hoje" tira). */
+const ler = (semana: string, semanas: Record<string, Linhas>, publicadas: string[] = [], sexo: 'M' | 'F' = 'M', reabertas: string[] = []) => paraEntrada(
+  { loja, config, colaboradores: { ana: pessoa(sexo) }, pacotes: [PACOTE_FASE1], primeiraPublicada: S1, jaPublicadas: [...publicadas, ...reabertas] }, 'l1', semana, S1, new Map(Object.entries(semanas)), {},
   new Map(publicadas.map(s => [s, retratoDaConfig(config, s, semanas[s] ?? {})])),
 );
 const bloqueios = (e: ReturnType<typeof ler>) => validarSemana(e).problemas.filter(p => p.gravidade === 'bloqueia').map(p => p.chave);
@@ -34,6 +35,14 @@ describe('rascunho de semana que vem depois não trava a semana em que se mexe',
 
   it('a semana seguinte já publicada não muda mais: aí a mudança continua recusada', () => {
     expect(simular(ler(S2, tres, [S1, S3]), 'ana', QUA_A_DOM).problemasNovos.map(p => p.mensagem)).toEqual(['Seriam 10 dias seguidos de trabalho. O máximo é 6.']);
+  });
+
+  it('a seguinte reaberta também manda: a equipe tem a versão publicada na mão, mesmo que ninguém publique de novo', () => {
+    expect(simular(ler(S2, tres, [S1], 'M', [S3]), 'ana', QUA_A_DOM).problemasNovos.map(p => p.chave)).toEqual(['consec']);
+    // A já publicada não ganha problema por causa dela: a reaberta é que será conferida ao publicar de novo.
+    const par = { ...tres, [S2]: { ana: QUA_A_DOM } };
+    expect(bloqueios(ler(S2, par, [S1, S2], 'M', [S3]))).toEqual([]);
+    expect(bloqueios(ler(S3, par, [S1, S2], 'M', [S3]))).toContain('consec');
   });
 
   it('o rascunho da frente é que aponta o problema, e a correção dele resolve sem mexer na de antes', () => {

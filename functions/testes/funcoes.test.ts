@@ -1,7 +1,7 @@
 // Testes das funções do servidor nos emuladores de Auth e Firestore.
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { aprovarCobertura, cancelarCobertura, horasEmOutrasLojas, pedirCobertura } from '../src/coberturas.js';
 import { alterarModoEquipe, criarEmpresa, renomear } from '../src/empresa.js';
 import { cancelarFerias, marcarFerias } from '../src/ferias.js';
@@ -324,6 +324,19 @@ describe('publicarSemana e reabrirSemana', () => {
       await falha(publicar(S3), 'failed-precondition', 'corrigir antes de publicar');
       // E a mais velha não passa por cima da que já foi publicada depois dela.
       await falha(publicar(S1), 'failed-precondition', 'corrigir antes de publicar');
+      // Nem sem o retrato (a reaberta que passou a usar a configuração de hoje).
+      await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${S2}`).update({ retrato: FieldValue.delete() });
+      await falha(publicar(S1), 'failed-precondition', 'corrigir antes de publicar');
+    });
+
+    it('rascunho da semana seguinte não impede publicar esta; ao publicar a seguinte, ela é que é recusada', async () => {
+      for (const s of [S1, S2]) await rascunho(loja1, s, { ana: comDomingo });
+      expect((await publicar(S1)).alertas).toBe(0);
+      expect(chaves(await falha(publicar(S2), 'failed-precondition', 'corrigir antes de publicar'))).toEqual(['domingo']);
+      // Corrigida (folga no domingo), a do meio entra, com a terceira ainda em rascunho.
+      await rascunho(loja1, S2, { ana: [T(), F, T(), T(), T(), T(), F] });
+      await rascunho(loja1, S3, { ana: comDomingo });
+      expect((await publicar(S2)).alertas).toBe(0);
     });
 
     it('ao publicar a primeira, refaz o resumo dos rascunhos seguintes; nas outras publicações, não', async () => {

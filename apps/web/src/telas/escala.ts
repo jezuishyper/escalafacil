@@ -133,7 +133,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const retratos = new Map([...vizinhas.retratos, ...(retrato ? [[segunda, retrato] as const] : [])]);
     const colaboradores = Object.fromEntries(equipe.map(c => [c.id, c]));
     const primeira = primeiraPublicada();
-    return paraEntrada({ loja, config, colaboradores, pacotes, ferias, coberturas: s.coberturas, ...(primeira !== undefined ? { primeiraPublicada: primeira } : {}) }, lojaId, da, estado.hoje, semanas, externas, retratos);
+    return paraEntrada({ loja, config, colaboradores, pacotes, ferias, coberturas: s.coberturas, jaPublicadas: vizinhas.jaPublicadas ?? [], ...(primeira !== undefined ? { primeiraPublicada: primeira } : {}) }, lojaId, da, estado.hoje, semanas, externas, retratos);
   }
 
   function calcular(): Calculo | null {
@@ -157,7 +157,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const pacote = escolherPacote(pacotes, segunda, { antecipar: !!config.anteciparFase40h });
     const calc: Calculo = { entrada, validacao, faltas, dias, pacote, itens: [], pessoas };
     const seguinte = somarDias(segunda, 7);
-    const daSeguinte = temPacote(pacotes, seguinte) && !vizinhas.retratos.get(seguinte)?.ferias ? entradaCom(semana.semana?.retrato, seguinte) : null;
+    const daSeguinte = temPacote(pacotes, seguinte) && !vizinhas.jaPublicadas?.includes(seguinte) ? entradaCom(semana.semana?.retrato, seguinte) : null;
     calc.naSeguinte = daSeguinte ? quemPrecisaDeAjuste(daSeguinte) : [];
     calc.itens = itensDoEscaleto(calc, faltas);
     cache = { chave, vizinhas, calc };

@@ -1,0 +1,55 @@
+ETAPA 7.13 NO PROD: SEMANA DE DOMINGO A SÁBADO E CONTA DO MÊS
+Data: 30/12/2026, 17:40 a 17:51 (horários lidos do relógio, em Brasília)
+
+PEDIDO
+"Tente de novo": repetir a publicação que parou às 17:33 (docs/resumos/2026-12-30-etapa-7.13-prod-tentativa.txt).
+
+O QUE ENTROU
+- #71: a semana vai de domingo a sábado a partir de 27/12/2026. As de antes ficam como foram publicadas.
+- #69: a conta do mês começa no dia 1º, e o rascunho da semana da frente não trava a atual.
+
+O QUE FOI FEITO
+- Backup manual novo: gs://escalafacil-prod-83fed-backups/manual-2026-12-30-antes-etapa-7.13-tentativa-2, SUCCESSFUL, 466 documentos. Nada tinha mudado desde a primeira tentativa.
+- 17:41:18 a 17:50:28: deploy.sh prod --confirmo-producao na tag etapa-7.13 (bae6b74), com FIREBASE_FUNCTIONS_DISCOVERY_OUTPUT_PATH=true (a leitura por arquivo). Saída 0, "tudo certo".
+- 17:50:41 a 17:50:45: conversão das semanas já gravadas (semanas-no-domingo.ts --destino prod --aplicar --confirmo-producao). 7 convertidas, 0 para conferir à mão.
+
+CONFERÊNCIA
+- Testes do deploy: motor 309, servidor 231, app 354, scripts 77, regras 206. Total 1.177, todos passando.
+- 36 funções ACTIVE, atualizadas às 17:49. Site: 24 de 24 arquivos iguais aos gerados aqui. Tela de entrar abre sem erro.
+- Semanas convertidas, dia a dia: mesmas pessoas, 0 dias diferentes, 0 domingos diferentes.
+- Banco inteiro: 466 documentos antes; 212 novos (semanas novas, linhas e resumos do Painel), 5 mudados (os rascunhos antigos, marcados "convertida"), 0 apagados. Publicações antigas intactas.
+- Rodar a simulação de novo dá 0 semanas a converter.
+- Registros desde as 17:41: 0 erros; 1 aviso, que é o teste do link falso de PDF, recusado como deve ser.
+- Nada foi configurado no Santana (setores, turnos, equipe e regras iguais).
+
+COMO FICARAM AS SEMANAS (todas em rascunho)
+Problemas que impedem publicar (uma pessoa pode ter mais de um):
+- Santana, loja 1: 27/12, 1 problema (1 pessoa); 03/01, 2 problemas (1 pessoa); 10/01, 31/01 e 14/03, 0. A loja 2 não tinha semanas.
+- Outra empresa: 27/12, 42 problemas (30 pessoas); 03/01, 45 problemas (26 pessoas).
+
+O QUE CADA CLIENTE FAZ
+Todos: recarregar a página antes de usar (no celular, fechar e abrir de novo).
+Santana, loja 1: abrir 27/12 e 03/01, usar "Corrigir" na pessoa apontada e publicar as duas de novo.
+Outra empresa:
+- 03/01: "Refazer escala" ou "Corrigir todas" resolve tudo; depois publicar.
+- 27/12 já está em andamento e os dias passados não mudam. Quanto antes corrigir, melhor: sobram 4 pessoas fora da regra em 31/12, 10 em 01/01 e 15 em 02/01. Com pessoa fora da regra, o sistema não deixa publicar essa semana.
+Domingos que só aparecem depois de montar a semana nova deles: 17/01, 07/02 e 21/03 (Santana) e 10/01 (outra empresa).
+
+COMO VOLTAR PARA A etapa-7.12
+Cópia pronta: C:/Users/jezui/AppData/Local/Temp/claude/s/417677591104/scratchpad/volta-712
+No Git Bash, dentro dela:
+  FIREBASE_FUNCTIONS_DISCOVERY_OUTPUT_PATH=true bash scripts/producao/deploy.sh prod --confirmo-producao
+Depois da volta, os 5 rascunhos antigos precisam sair de "convertida" para "rascunho" (não há script pronto). O que for gravado nas semanas novas não aparece na versão antiga.
+
+NÃO TESTADO
+- As telas de dentro no prod, com login.
+- Safari, iPhone de verdade e impressora.
+- O comando de volta.
+
+DECISÕES TOMADAS SEM PERGUNTAR
+- Nenhuma além do que foi pedido.
+
+PENDÊNCIAS
+1. Clientes: os passos acima.
+2. Pôr a leitura por arquivo no deploy.sh, no próximo PR de trabalho: sem ela, cerca de 1 em cada 20 publicações pode parar antes de enviar.
+3. Advogado: pergunta 5.12 em docs/revisao-advogado.md (limite semanal contado de domingo a sábado).

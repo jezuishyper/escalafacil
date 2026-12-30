@@ -36,9 +36,9 @@ function diaNoContexto(ctx: Contexto, segunda: string, d: number): DiaDaLoja {
   return {
     data, fechado, feriado,
     feriadoQueConta: !fechado && contaComoFeriado(feriado),
-    turnos: turnosNoDia(loja, d),
+    turnos: turnosNoDia(loja, data),
     modoMinimo: Object.fromEntries(ctx.loja.setores.map(s => [s.id, modoMinimoEfetivo(configDoDia, s)])),
-    minimos: Object.fromEntries(ctx.loja.setores.map(s => [s.id, minimoDoDia(ctx.loja, s, data, d)])),
+    minimos: Object.fromEntries(ctx.loja.setores.map(s => [s.id, minimoDoDia(ctx.loja, s, data)])),
     dataEspecial: dataEspecialNoDia(ctx.loja, data)?.nome ?? '',
   };
 }

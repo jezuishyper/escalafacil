@@ -4,9 +4,9 @@ import {
   abreNo, contaComoFeriado, diaFechado, externasNoDia, feriadoNaData, intervalosExternos, linhaDe,
   minutosExternos, pacoteDaSemana, pacoteDeHoje, temExterna, trabalhou, turnoDaSemana, type Contexto, type LojaNaData,
 } from './contexto.js';
-import { diaMesBr, somarDias } from './datas.js';
+import { diaMesBr, somarDias, posicaoDoDomingo } from './datas.js';
 import type { PacoteRegras } from './pacote.js';
-import { NOMES_DIAS, NOMES_DIAS_COMPLETOS, formatarHoras, intervalo, minutosLiquidos, paraHorario } from './tempo.js';
+import { formatarHoras, intervalo, minutosLiquidos, noDiaDaSemana, nomeCurtoDoDia, nomeDoDia, paraHorario } from './tempo.js';
 import type { Celula, Colaborador, Segmento, Turno } from './tipos.js';
 
 /** Um problema encontrado: `chave` identifica a regra (e o dia), `tamanho` mede a gravidade. */
@@ -27,7 +27,7 @@ export type Validacao = {
 export type Historico = {
   seguidos: number;
   domingos: number;
-  /** Último dia trabalhado antes da semana (dia relativo à segunda, negativo). */
+  /** Último dia trabalhado antes da semana (posição em relação ao primeiro dia dela, negativa). */
   ultimo: { dia: number; turnoId: string; externo: boolean } | null;
 };
 
@@ -44,7 +44,8 @@ export function maxDomingosSeguidos(c: Colaborador, segmento: Segmento, p: Pacot
 /**
  * O que a pessoa já trabalhou antes desta semana, lido das semanas anteriores.
  * Os campos informados à mão valem para a semana em que foram informados
- * (ou para a primeira semana com escala, se nunca foram editados).
+ * (ou para a primeira semana com escala, se nunca foram editados): contam até a véspera de `semanaDoHistorico`, que é a
+ * segunda depois do último domingo informado. Na semana que começa no domingo, essa véspera é o primeiro dia dela.
  */
 export function historico(ctx: Contexto, c: Colaborador, segunda: string): Historico {
   const manualDias = Number(c.diasSeguidosAntes) || 0;
@@ -53,6 +54,13 @@ export function historico(ctx: Contexto, c: Colaborador, segunda: string): Histo
   let diasAbertos = true, domingosAbertos = true;
   let ultimo: Historico['ultimo'] = null;
   let atual = segunda;
+  const dom = posicaoDoDomingo(segunda);
+  const desde = c.semanaDoHistorico ?? '';
+  // O último domingo informado é o que abre esta semana: ele está na escala, e antes dele vai um a menos.
+  if (desde && desde === somarDias(segunda, 1)) {
+    minSeguidos = Math.max(0, manualDias - 1);
+    minDomingos = Math.max(0, manualDomingos - 1);
+  }
 
   for (let volta = 1; volta <= 60; volta++) {
     const anteriorIso = somarDias(atual, -7);
@@ -65,9 +73,18 @@ export function historico(ctx: Contexto, c: Colaborador, segunda: string): Histo
       if (domingosAbertos) minDomingos = domingos + manualDomingos;
     }
     const externa = [0, 1, 2, 3, 4, 5, 6].some(d => externasNoDia(ctx, c.id, somarDias(anteriorIso, d)).length);
-    if (!anterior && !externa) break;
+    const naSemana = (d: number) => !!desde && desde === somarDias(anteriorIso, d + 1) && d < 6;
+    if (!anterior && !externa) {
+      // Sem escala na semana em que o informado termina: os dias depois dele não se conhecem, mas os domingos valem.
+      if (domingosAbertos && naSemana(dom)) minDomingos = domingos + manualDomingos;
+      break;
+    }
     const linha = anterior ?? [];
     for (let d = 6; d >= 0; d--) {
+      if (naSemana(d)) {
+        if (diasAbertos) minSeguidos = seguidos + manualDias;
+        if (domingosAbertos) minDomingos = domingos + manualDomingos;
+      }
       if (trabalhou(ctx, c.id, anteriorIso, d, linha[d])) {
         if (diasAbertos) seguidos++;
         if (!ultimo) {
@@ -77,9 +94,9 @@ export function historico(ctx: Contexto, c: Colaborador, segunda: string): Histo
       } else {
         diasAbertos = false;
       }
+      // A regra é da pessoa: domingo trabalhado em outra loja também conta.
+      if (d === dom) { if (trabalhou(ctx, c.id, anteriorIso, d, linha[d])) { if (domingosAbertos) domingos++; } else domingosAbertos = false; }
     }
-    // A regra é da pessoa: domingo trabalhado em outra loja também conta.
-    if (linha[6]?.tipo === 'TURNO' || temExterna(ctx, c.id, anteriorIso, 6)) { if (domingosAbertos) domingos++; } else domingosAbertos = false;
     atual = anteriorIso;
     if (!diasAbertos && !domingosAbertos) break;
   }
@@ -89,7 +106,8 @@ export function historico(ctx: Contexto, c: Colaborador, segunda: string): Histo
 /** Domingos seguidos se a pessoa trabalhar no domingo desta semana. */
 export function domingosSeguidos(ctx: Contexto, c: Colaborador, segunda: string): number {
   let seq = historico(ctx, c, segunda).domingos + 1;
-  const domingoTrabalhado = (w: string) => linhaDe(ctx, w, c.id)?.[6]?.tipo === 'TURNO' || temExterna(ctx, c.id, w, 6);
+  const dom = posicaoDoDomingo(segunda);
+  const domingoTrabalhado = (w: string) => linhaDe(ctx, w, c.id)?.[dom]?.tipo === 'TURNO' || temExterna(ctx, c.id, w, dom);
   for (let w = somarDias(segunda, 7); domingoTrabalhado(w); w = somarDias(w, 7)) seq++;
   return seq;
 }
@@ -112,16 +130,17 @@ export function cota(ctx: Contexto, c: Colaborador, celulas: Celula[], segunda: 
   // A regra é da pessoa: dia trabalhado em outra loja também é dia de trabalho na 5x2.
   const externo = (d: number) => temExterna(ctx, c.id, segunda, d);
   const ocupado = (d: number) => celulas[d]?.tipo === 'TURNO' || celulas[d]?.tipo === 'AUSENCIA' || externo(d);
+  const dom = posicaoDoDomingo(segunda);
   let feriados = 0;
-  const abertos: number[] = [];
+  let abertos: number[] = [];
   for (let d = 0; d < 7; d++) {
     // Feriado como "dia normal na escala" (OPEN_NORMAL) não mexe na cota.
     const conta = contaComoFeriado(feriadoNaData(ctx, ctx.loja, somarDias(segunda, d)));
-    if (d < 6 && conta && abreNo(ctx, segunda, d) && !ocupado(d)) feriados++;
-    if (!diaFechado(ctx, segunda, d) && !(d < 6 && conta && !ocupado(d))) abertos.push(d);
+    if (d !== dom && conta && abreNo(ctx, segunda, d) && !ocupado(d)) feriados++;
+    if (!diaFechado(ctx, segunda, d) && !(d !== dom && conta && !ocupado(d))) abertos.push(d);
   }
-  if (!diaFechado(ctx, segunda, 6) && !ocupado(6)
-    && domingosSeguidos(ctx, c, segunda) > maxDomingosSeguidos(c, ctx.loja.segmento, p)) abertos.pop();
+  if (!diaFechado(ctx, segunda, dom) && !ocupado(dom)
+    && domingosSeguidos(ctx, c, segunda) > maxDomingosSeguidos(c, ctx.loja.segmento, p)) abertos = abertos.filter(d => d !== dom);
   const max = 7 - p.folgasPorSemana - feriados;
   let min = Math.min(max, abertos.length);
   // Quem já vem de dias seguidos pode não caber em todos: vale o máximo sem passar do limite de dias seguidos.
@@ -213,17 +232,16 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
     const data = datas[d] ?? '';
     const feriado = feriadoNaData(ctx, loja, data);
     const externos = minutosExternos(ctx, c.id, data);
-    const nomeDia = NOMES_DIAS_COMPLETOS[d] ?? '';
 
     if (cel.tipo === 'TURNO') {
       diasTrabalhados++;
       seguidos++;
       if (seguidos > maxSeguidos) maxSeguidos = seguidos;
-      if (!abreNo(ctx, segunda, d)) add(`closed:${d}`, 1, `A loja não abre ${d > 4 ? 'no' : 'na'} ${nomeDia.toLowerCase()}.`);
+      if (!abreNo(ctx, segunda, d)) add(`closed:${d}`, 1, `A loja não abre ${noDiaDaSemana(segunda, d)}.`);
       if (feriado?.regra === 'CLOSED') {
         add(`holiday:${d}`, 1, `A loja fecha no feriado de ${diaMesBr(data)} (${feriado.nome}).`);
       } else if (feriado?.regra === 'OPEN_COMP') {
-        avisos.push(`${nomeDia}: Feriado "${feriado.nome}" (adicional/compensação 100%).`);
+        avisos.push(`${nomeDoDia(segunda, d)}: Feriado "${feriado.nome}" (adicional/compensação 100%).`);
       }
       const turno = turnoDaSemana(ctx, loja, segunda, cel.turnoId);
       const liquido = minutosLiquidos(turno);
@@ -231,7 +249,7 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
       limitados += Math.min(liquido, p.limiteDiarioMin);
       if (turno) usados.set(turno.id, turno);
       if (externos && liquido + externos > p.limiteDiarioMin) {
-        add(`daily:${d}`, liquido + externos, `Seriam ${formatarHoras(liquido + externos)} ${d > 4 ? 'no' : 'na'} ${nomeDia.toLowerCase()}, somando as lojas. O limite é ${formatarHoras(p.limiteDiarioMin)} por dia.`);
+        add(`daily:${d}`, liquido + externos, `Seriam ${formatarHoras(liquido + externos)} ${noDiaDaSemana(segunda, d)}, somando as lojas. O limite é ${formatarHoras(p.limiteDiarioMin)} por dia.`);
       }
     } else {
       if (cel.tipo === 'FOLGA') folgas++;
@@ -248,7 +266,7 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
       limitados += Math.min(externos, p.limiteDiarioMin);
     }
     // Domingo trabalhado aqui ou em outra loja: o rodízio de domingos é da pessoa.
-    if (d === 6 && (cel.tipo === 'TURNO' || externasNoDia(ctx, c.id, data).length)) {
+    if (d === posicaoDoDomingo(segunda) && (cel.tipo === 'TURNO' || externasNoDia(ctx, c.id, data).length)) {
       const seq = domingosSeguidos(ctx, c, segunda);
       const max = maxDomingosSeguidos(c, ctx.loja.segmento, p);
       if (seq > max) {
@@ -319,7 +337,7 @@ export function validar(ctx: Contexto, c: Colaborador, celulas: Celula[], segund
     2: { min: p.descansoMin.umaFolga, rotulo: ', com 1 folga no meio' },
     3: { min: p.descansoMin.duasFolgas, rotulo: ', com 2 folgas no meio' },
   };
-  const nomeDia = (d: number) => NOMES_DIAS[((d % 7) + 7) % 7];
+  const nomeDia = (d: number) => nomeCurtoDoDia(segunda, d);
   lista.forEach((atual, i) => {
     const anterior = lista[i - 1];
     const regra = anterior && regrasDescanso[atual.dia - anterior.dia];
@@ -356,20 +374,19 @@ function validarFolguista(ctx: Contexto, c: Colaborador, celulas: Celula[], segu
   for (let d = 0; d < 7; d++) {
     const cel: Celula = celulas[d] ?? { tipo: 'FOLGA', turnoId: '' };
     const data = somarDias(segunda, d);
-    const nomeDia = (NOMES_DIAS_COMPLETOS[d] ?? '').toLowerCase();
     const externos = minutosExternos(ctx, c.id, data);
     minutos += externos;
     if (cel.tipo !== 'TURNO') { if (cel.tipo === 'FOLGA') folgas++; continue; }
     diasTrabalhados++;
     const feriado = feriadoNaData(ctx, loja, data);
-    if (!abreNo(ctx, segunda, d)) ocorrencias.push({ chave: `closed:${d}`, tamanho: 1, texto: `A loja não abre ${d > 4 ? 'no' : 'na'} ${nomeDia}.`, doTurno: false });
+    if (!abreNo(ctx, segunda, d)) ocorrencias.push({ chave: `closed:${d}`, tamanho: 1, texto: `A loja não abre ${noDiaDaSemana(segunda, d)}.`, doTurno: false });
     if (feriado?.regra === 'CLOSED') ocorrencias.push({ chave: `holiday:${d}`, tamanho: 1, texto: `A loja fecha no feriado de ${diaMesBr(data)} (${feriado.nome}).`, doTurno: false });
-    else if (feriado?.regra === 'OPEN_COMP') avisos.push(`${NOMES_DIAS_COMPLETOS[d] ?? ''}: Feriado "${feriado.nome}" (adicional/compensação 100%).`);
+    else if (feriado?.regra === 'OPEN_COMP') avisos.push(`${nomeDoDia(segunda, d)}: Feriado "${feriado.nome}" (adicional/compensação 100%).`);
     const liquido = minutosLiquidos(turnoDaSemana(ctx, loja, segunda, cel.turnoId));
     minutos += liquido;
     if (liquido + externos > p.limiteDiarioMin) {
       ocorrencias.push({ chave: `daily:${d}`, tamanho: liquido + externos, doTurno: false,
-        texto: `Seriam ${formatarHoras(liquido + externos)} ${d > 4 ? 'no' : 'na'} ${nomeDia}${externos ? ', somando as lojas' : ''}. O limite é ${formatarHoras(p.limiteDiarioMin)} por dia.` });
+        texto: `Seriam ${formatarHoras(liquido + externos)} ${noDiaDaSemana(segunda, d)}${externos ? ', somando as lojas' : ''}. O limite é ${formatarHoras(p.limiteDiarioMin)} por dia.` });
     }
   }
   return { valido: !ocorrencias.length, valido5x2: !ocorrencias.length, ocorrencias, avisos, diasTrabalhados, folgas, maxSeguidos: 0, minutos };
@@ -387,9 +404,10 @@ export function novasOcorrencias(ctx: Contexto, c: Colaborador, atual: Celula[],
 
 /** Semanas desde o último domingo trabalhado (até 8), para o rodízio de domingos. */
 export function semanasDesdeDomingo(ctx: Contexto, c: Colaborador, segunda: string): number {
+  const dom = posicaoDoDomingo(segunda);
   for (let n = 1; n <= 8; n++) {
     const w = somarDias(segunda, -7 * n);
-    if (linhaDe(ctx, w, c.id)?.[6]?.tipo === 'TURNO' || temExterna(ctx, c.id, w, 6)) return n;
+    if (linhaDe(ctx, w, c.id)?.[dom]?.tipo === 'TURNO' || temExterna(ctx, c.id, w, dom)) return n;
   }
   return Number(c.domingosSeguidosAntes) > 0 ? 8 : 9;
 }

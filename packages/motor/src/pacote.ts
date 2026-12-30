@@ -41,21 +41,21 @@ export type OpcoesPacote = {
 };
 
 /** Há pacote de regras para a semana? Semanas anteriores à 5x2 (antes de 16/12/2026) não têm: ficam só para consulta. */
-export const temPacote = (pacotes: readonly PacoteRegras[], segundaIso: string): boolean =>
-  pacotes.some(p => p.inicio <= somarDias(segundaIso, 6) && (!p.fim || p.fim >= segundaIso));
+export const temPacote = (pacotes: readonly PacoteRegras[], inicioIso: string): boolean =>
+  pacotes.some(p => p.inicio <= somarDias(inicioIso, 6) && (!p.fim || p.fim >= inicioIso));
 
 /**
- * Pacote que vale para a semana (segunda a domingo).
+ * Pacote que vale para a semana (do primeiro ao último dia dela).
  * - Semana inteira numa fase: o pacote dessa fase.
  * - Semana com dias em duas fases (ex.: 13 a 19/12/2027): o mais restritivo, na semana inteira,
  *   até o advogado confirmar outra leitura (ver docs/revisao-advogado.md).
  * - Loja que adiantou a fase: o mais restritivo entre o vigente e os que ainda vão começar.
  */
-export function escolherPacote(pacotes: readonly PacoteRegras[], segundaIso: string, opcoes: OpcoesPacote = {}): PacoteRegras {
-  const domingoIso = somarDias(segundaIso, 6);
-  const tocaASemana = (p: PacoteRegras) => p.inicio <= domingoIso && (!p.fim || p.fim >= segundaIso);
+export function escolherPacote(pacotes: readonly PacoteRegras[], inicioIso: string, opcoes: OpcoesPacote = {}): PacoteRegras {
+  const fimIso = somarDias(inicioIso, 6);
+  const tocaASemana = (p: PacoteRegras) => p.inicio <= fimIso && (!p.fim || p.fim >= inicioIso);
   const vigentes = pacotes.filter(tocaASemana);
-  if (!vigentes.length) throw new Error(`Nenhum pacote de regras vale para a semana de ${segundaIso}.`);
-  const candidatos = opcoes.antecipar ? [...vigentes, ...pacotes.filter(p => p.inicio > domingoIso)] : vigentes;
+  if (!vigentes.length) throw new Error(`Nenhum pacote de regras vale para a semana de ${inicioIso}.`);
+  const candidatos = opcoes.antecipar ? [...vigentes, ...pacotes.filter(p => p.inicio > fimIso)] : vigentes;
   return [...candidatos].sort(maisRestritivo)[0] as PacoteRegras;
 }

@@ -1,8 +1,18 @@
 // Horários e durações, em minutos.
+import { diaDaSemana, somarDias } from './datas.js';
 import type { Turno } from './tipos.js';
 
+// Na ordem da configuração da loja (segunda a domingo). Para os dias de uma semana da escala, use nomeDoDia.
 export const NOMES_DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 export const NOMES_DIAS_COMPLETOS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+
+/** Nome curto do dia que está na posição `d` da semana que começa em `inicio` ("Dom", na posição 0 da que começa no domingo). */
+export const nomeCurtoDoDia = (inicio: string, d: number): string => NOMES_DIAS[diaDaSemana(somarDias(inicio, d))] ?? '';
+/** O mesmo, por extenso: "Domingo". */
+export const nomeDoDia = (inicio: string, d: number): string => NOMES_DIAS_COMPLETOS[diaDaSemana(somarDias(inicio, d))] ?? '';
+/** "no domingo", "na segunda". */
+export const noDiaDaSemana = (inicio: string, d: number): string =>
+  `${diaDaSemana(somarDias(inicio, d)) > 4 ? 'no' : 'na'} ${nomeDoDia(inicio, d).toLowerCase()}`;
 
 /** "07:30" → 450. Texto inválido vale 0. */
 export function paraMinutos(hhmm: string | undefined): number {

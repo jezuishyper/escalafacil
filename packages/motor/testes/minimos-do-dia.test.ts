@@ -37,16 +37,16 @@ describe('prioridade do mínimo do dia', () => {
   const loja = { datasEspeciais: [{ data: '2027-01-09', nome: 'Inventário', minimos: { cx: 5 } }, { data: '2027-01-07', nome: 'Outro setor', minimos: { ac: 4 } }] };
 
   it('data especial > dia da semana > mínimo normal', () => {
-    expect(minimoDoDia(loja, setor, '2027-01-04', 0)).toBe(2); // segunda: normal
-    expect(minimoDoDia(loja, setor, '2027-01-05', 1)).toBe(0); // terça: dia da semana (zero vale como está)
-    expect(minimoDoDia(loja, setor, '2027-01-16', 5)).toBe(3); // sábado comum: dia da semana
-    expect(minimoDoDia(loja, setor, '2027-01-09', 5)).toBe(5); // sábado com data especial: a data ganha
-    expect(minimoDoDia(loja, setor, '2027-01-07', 3)).toBe(2); // data especial sem valor para o Caixa: regra normal
+    expect(minimoDoDia(loja, setor, '2027-01-04')).toBe(2); // segunda: normal
+    expect(minimoDoDia(loja, setor, '2027-01-05')).toBe(0); // terça: dia da semana (zero vale como está)
+    expect(minimoDoDia(loja, setor, '2027-01-16')).toBe(3); // sábado comum: dia da semana
+    expect(minimoDoDia(loja, setor, '2027-01-09')).toBe(5); // sábado com data especial: a data ganha
+    expect(minimoDoDia(loja, setor, '2027-01-07')).toBe(2); // data especial sem valor para o Caixa: regra normal
   });
   it('sem nada configurado, o mínimo normal em todo dia', () => {
     const simples: Setor = { id: 'cx', nome: 'Caixa', minimo: 2, modoMinimo: 'dia' };
-    expect([0, 1, 2, 3, 4, 5, 6].map(d => minimoDoDia({}, simples, `2027-01-0${4 + d}`, d))).toEqual([2, 2, 2, 2, 2, 2, 2]);
-    expect(minimoDoDia({ datasEspeciais: [] }, { ...simples, minimoPorDia: {} }, '2027-01-09', 5)).toBe(2);
+    expect([0, 1, 2, 3, 4, 5, 6].map(d => minimoDoDia({}, simples, `2027-01-${String(4 + d).padStart(2, '0')}`))).toEqual([2, 2, 2, 2, 2, 2, 2]);
+    expect(minimoDoDia({ datasEspeciais: [] }, { ...simples, minimoPorDia: {} }, '2027-01-09')).toBe(2);
   });
   it('a tela recebe o mínimo e o nome da data especial de cada dia', () => {
     const dias = diasDaSemana(entrada({ minimo: 2, minimoPorDia: { sab: 3, ter: 0 } }, [{ data: '2027-01-08', nome: 'Véspera de Natal', minimos: { cx: 4 } }]));

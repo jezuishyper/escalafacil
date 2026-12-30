@@ -20,7 +20,7 @@ export type Celula = {
 /** Férias de uma pessoa, do primeiro ao último dia (os dois contam). */
 export type PeriodoDeFerias = { inicio: string; fim: string };
 
-/** Escala de uma semana: colaboradorId → 7 dias (segunda a domingo). */
+/** Escala de uma semana: colaboradorId → 7 dias, do primeiro ao último da semana (domingo a sábado; nas de antes de 27/12/2026, segunda a domingo). */
 export type Linhas = Record<string, Celula[]>;
 
 export type Turno = {
@@ -155,7 +155,7 @@ export type HorasExternas = Record<string, JornadaExterna[]>;
 export type QuemVem = { dia: number; turnoId: string; setorId: string };
 
 export type EntradaMotor = {
-  /** Segunda-feira da semana (ISO). */
+  /** Primeiro dia da semana (ISO): o domingo; até 21/12/2026, a segunda-feira. */
   segunda: string;
   loja: ConfigLoja;
   /** Pacotes de regras: o motor escolhe o vigente em cada semana. */

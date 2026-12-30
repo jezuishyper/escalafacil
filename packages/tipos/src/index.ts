@@ -236,7 +236,7 @@ export type RetratoDaConfig = Pick<ConfigLoja, 'dias' | 'turnos' | 'modo' | 'set
 
 export type StatusSemana = 'rascunho' | 'publicada';
 
-/** orgs/{org}/lojas/{loja}/semanas/{segunda} — rascunho pelo gerente; publicar só o servidor. */
+/** orgs/{org}/lojas/{loja}/semanas/{semana} — rascunho pelo gerente; publicar só o servidor. */
 export type Semana = {
   status: StatusSemana;
   versao: number;
@@ -261,9 +261,9 @@ export type Celula = {
   setorId?: string;
 };
 
-/** orgs/{org}/lojas/{loja}/semanas/{segunda}/linhas/{colab} — gerente, só em rascunho. */
+/** orgs/{org}/lojas/{loja}/semanas/{semana}/linhas/{colab} — gerente, só em rascunho. */
 export type LinhaDaSemana = {
-  dias: Celula[]; // 7: segunda a domingo
+  dias: Celula[]; // 7: do primeiro ao último dia da semana (domingo a sábado; antes de 27/12/2026, segunda a domingo)
   ausencias: { dia: number; motivo: string }[];
   /** Sobe 1 a cada gravação: avisa quando outro gerente mudou antes. */
   versao: number;
@@ -271,7 +271,7 @@ export type LinhaDaSemana = {
 };
 
 /**
- * orgs/{org}/lojas/{loja}/semanas/{segunda}/turnosProntos/{turno} — quem cuida do turno avisa que terminou.
+ * orgs/{org}/lojas/{loja}/semanas/{semana}/turnosProntos/{turno} — quem cuida do turno avisa que terminou.
  * Escreve: gerente (o de turno, só o dele), supervisor, dono; o servidor apaga quando as férias mudam. A marca só vale
  * enquanto a versão da semana e as linhas do turno forem as mesmas (apps/web/src/escala/turno-pronto.ts).
  */
@@ -493,7 +493,7 @@ export type FichaDaEmpresa = EmpresaNaLista & {
   dono?: { nome: string; email: string; jaEntrou: boolean };
   lojasDetalhe: { id: string; nome: string; cidade: string; uf: string; status: StatusAssinatura; faixa: string; valor: number }[];
   historico: { de: StatusEmpresa | null; para: StatusEmpresa; quando: string; origem: OrigemDoStatus; motivo: string }[];
-  /** Últimas 8 semanas, da mais antiga para a mais nova (segunda-feira em ISO). */
+  /** Últimas 8 semanas, da mais antiga para a mais nova (primeiro dia, em ISO). */
   uso: { semana: DataIso; publicadas: number; bloqueios: number; pdfsEnviados: number }[];
 };
 

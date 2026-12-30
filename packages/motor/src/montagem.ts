@@ -1,7 +1,7 @@
 // Montagem automática, busca de combinação e correção de uma pessoa (portadas do legado:
 // planWeek, searchWeek e fixPerson). Trabalham sobre o contexto da execução.
 import { abreNo, diaFechado, lojaNoDia, pacoteDaSemana, semanaVazia, setorNoDia, temExterna, turnosNoDia, vindosDeFora, type Contexto, type LojaNaData } from './contexto.js';
-import { numeroDaSemana, somarDias } from './datas.js';
+import { diaDaSemana, numeroDaSemana, posicaoDoDomingo, somarDias } from './datas.js';
 import { comFerias, diasDeFerias } from './ferias.js';
 import { domingosNoMes } from './mes.js';
 import { novasOcorrencias, semanasDesdeDomingo, validar } from './regras.js';
@@ -36,7 +36,7 @@ export function setoresDoTurno(t: Pick<Turno, 'setores'>): string[] | undefined 
 /** O setor trabalha neste turno? */
 export const turnoAtendeSetor = (t: Pick<Turno, 'setores'>, setorId: string): boolean => setoresDoTurno(t)?.includes(setorId) ?? true;
 /** Turnos do dia em que o mínimo "por turno" do setor é cobrado: os que cabem no horário e servem para o setor. */
-export const turnosDoSetorNoDia = (loja: LojaNaData, d: number, setorId: string): Turno[] => turnosNoDia(loja, d).filter(t => turnoAtendeSetor(t, setorId));
+export const turnosDoSetorNoDia = (loja: LojaNaData, data: string, setorId: string): Turno[] => turnosNoDia(loja, data).filter(t => turnoAtendeSetor(t, setorId));
 
 // As regras do banco não conferem item por item das listas: o que vier fora do formato é tratado como
 // "sem mínimo próprio" (ignorado, sem erro), e a escala fica como se o campo não existisse.
@@ -72,20 +72,20 @@ export const dataEspecialNoDia = (loja: Pick<ConfigLoja, 'datasEspeciais'>, data
 
 /**
  * Mínimo próprio do setor no dia, quando há um: data especial > dia da semana. Sem nenhum dos dois (ou
- * com valor fora do formato), undefined: vale o mínimo normal. `d`: 0 = segunda ... 6 = domingo.
+ * com valor fora do formato), undefined: vale o mínimo normal.
  */
-export function minimoProprioDoDia(loja: Pick<ConfigLoja, 'datasEspeciais'>, setor: Setor, data: string, d: number): number | undefined {
+export function minimoProprioDoDia(loja: Pick<ConfigLoja, 'datasEspeciais'>, setor: Setor, data: string): number | undefined {
   const especial = dataEspecialNoDia(loja, data)?.minimos[setor.id];
   if (minimoValido(especial)) return especial;
-  const sigla = SIGLAS_DOS_DIAS[d];
+  const sigla = SIGLAS_DOS_DIAS[diaDaSemana(data)];
   const porDia: unknown = setor.minimoPorDia;
   const doDia = sigla && ehMapa(porDia) ? porDia[sigla] : undefined;
   return minimoValido(doDia) ? doDia : undefined;
 }
 
 /** Mínimo do setor no dia: data especial > dia da semana > mínimo normal. */
-export const minimoDoDia = (loja: Pick<ConfigLoja, 'datasEspeciais'>, setor: Setor, data: string, d: number): number =>
-  minimoProprioDoDia(loja, setor, data, d) ?? setor.minimo;
+export const minimoDoDia = (loja: Pick<ConfigLoja, 'datasEspeciais'>, setor: Setor, data: string): number =>
+  minimoProprioDoDia(loja, setor, data) ?? setor.minimo;
 
 /**
  * Mínimo que a montagem persegue no dia. O mínimo normal zero vale 1 (como sempre foi: espalha a
@@ -93,7 +93,7 @@ export const minimoDoDia = (loja: Pick<ConfigLoja, 'datasEspeciais'>, setor: Set
  * diz que o dia não precisa de ninguém.
  */
 const minimoNaMontagem = (loja: ConfigLoja, setor: Setor | undefined, segunda: string, d: number): number =>
-  (setor ? minimoProprioDoDia(loja, setor, somarDias(segunda, d), d) : undefined) ?? (setor?.minimo || 1);
+  (setor ? minimoProprioDoDia(loja, setor, somarDias(segunda, d)) : undefined) ?? (setor?.minimo || 1);
 
 function semanaNoContexto(ctx: Contexto, segunda: string): Linhas {
   let semana = ctx.semanas.get(segunda);
@@ -123,6 +123,7 @@ export function montar(ctx: Contexto, segunda: string, todas: Colaborador[], man
   const nSemana = numeroDaSemana(segunda);
   const diasDeTrabalho = 7 - pacoteDaSemana(ctx, segunda).folgasPorSemana;
   const loja = ctx.loja;
+  const dom = posicaoDoDomingo(segunda);
 
   const travados = new Set<string>();
   pessoas.forEach(c => {
@@ -163,7 +164,7 @@ export function montar(ctx: Contexto, segunda: string, todas: Colaborador[], man
     }).length + foraNoDia(d, turnoId);
     // O turno cadastrado manda: a montagem nunca põe a pessoa em outro turno. Num turno que o setor não tem
     // (Turno.setores), a pessoa é montada do mesmo jeito, mas ali não há mínimo para cobrir.
-    const cabeNoDia = (d: number, proprio: string) => !porTurno || turnosDoSetorNoDia(lojaNoDia(ctx, segunda, d), d, setorId).some(t => t.id === proprio);
+    const cabeNoDia = (d: number, proprio: string) => !porTurno || turnosDoSetorNoDia(lojaNoDia(ctx, segunda, d), somarDias(segunda, d), setorId).some(t => t.id === proprio);
     const falta = (d: number, proprio: string) => (porTurno ? cabeNoDia(d, proprio) && contar(d, proprio) < minimo(d) : contar(d) < minimo(d));
     // Dia em outra loja (modo compartilhada) também ocupa um dos dias de trabalho da pessoa.
     const ocupados = (c: Colaborador) => linhaObrigatoria(semana, c.id)
@@ -184,11 +185,11 @@ export function montar(ctx: Contexto, segunda: string, todas: Colaborador[], man
     [...membros]
       .sort((a, b) => domingosNoMes(ctx, a, segunda) - domingosNoMes(ctx, b, segunda)
         || semanasDesdeDomingo(ctx, b, segunda) - semanasDesdeDomingo(ctx, a, segunda))
-      .forEach(c => { if (falta(6, turnoDe(c))) tentar(c, 6); });
+      .forEach(c => { if (falta(dom, turnoDe(c))) tentar(c, dom); });
 
     // Domingo só entra além do mínimo se a loja abre menos dias que os de trabalho, de segunda a sábado.
-    const dias = [0, 1, 2, 3, 4, 5];
-    if ([0, 1, 2, 3, 4, 5].filter(d => abreNo(ctx, segunda, d)).length < diasDeTrabalho) dias.push(6);
+    const dias = [0, 1, 2, 3, 4, 5, 6].filter(d => d !== dom);
+    if (dias.filter(d => abreNo(ctx, segunda, d)).length < diasDeTrabalho) dias.push(dom);
 
     membros.forEach((c, idx) => {
       const pendentes = new Set(dias);
@@ -256,7 +257,7 @@ export function buscar(ctx: Contexto, c: Colaborador, segunda: string, manterDia
       if (!(mascara >> i & 1)) return;
       candidata[d] = { tipo: 'TURNO', turnoId: proprio.id };
       const n = outros[i]?.[indice] ?? 0;
-      const conta = !porTurno || turnosDoSetorNoDia(lojaNoDia(ctx, segunda, d), d, c.setorId).some(x => x.id === proprio.id);
+      const conta = !porTurno || turnosDoSetorNoDia(lojaNoDia(ctx, segunda, d), somarDias(segunda, d), c.setorId).some(x => x.id === proprio.id);
       nota += (conta && n < minimoNaMontagem(loja, setor, segunda, d) ? 10 : 0) - n;
     });
     // Vale a regra da 5x2; alerta do próprio turno (ex.: turno de 9h) não impede a montagem.

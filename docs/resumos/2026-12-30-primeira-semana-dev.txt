@@ -32,12 +32,15 @@ CLAUDE.md, docs/estado-atual.md e este resumo (branch registro-primeira-semana-d
 o próximo PR de trabalho).
 
 6. NÃO TESTADO
-- As telas de dentro no dev, com login (precisa da conta do Jezuis). O caminho completo foi usado no emulador.
+- Pelo Claude: as telas de dentro no dev, com login. Quem testou foi o Jezuis (item 9).
 - Celular de verdade e uso sem internet.
 
 7. DECISÕES TOMADAS SEM PERGUNTAR
 Nenhuma.
 
 8. PENDÊNCIAS
-- Teste do Jezuis no dev; depois, o prod só com o pedido dele (backup novo e tag nova antes).
+- Prod: só com o pedido do Jezuis (backup novo e tag nova antes).
 - Santana, loja 1: a primeira publicada é a de 14/12/2026. Se foi só ensaio, o Jezuis decide o que fazer.
+
+9. TESTE DO JEZUIS NO DEV
+Resposta: "passou" (registrado em 30/12/2026, 01:11, Brasília). Sem outros detalhes informados.

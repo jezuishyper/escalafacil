@@ -1,0 +1,28 @@
+CONTAGEM A PARTIR DO DIA 1º DE CADA MÊS: ANÁLISE, SEM MUDANÇA NO CÓDIGO
+Data: 30/12/2026, 14:21 (Brasília)
+
+PEDIDO
+"preciso que você atualize o motor para que todos mês comece a contagem das escalas pelo dia primeiro."
+
+O QUE FOI FEITO (só leitura do código)
+- Lidos: .claude/rules/lei-e-motor.md, packages/motor/src/regras.ts (maxDomingosSeguidos, historico, domingosSeguidos, cota, validar), scripts/sementes/regras.ts, docs/revisao-advogado.md.
+- Nenhum código, banco, dev ou prod foi alterado. Nenhum teste rodado, porque nada mudou.
+
+COMO É HOJE
+- A conta de domingos seguidos e a de dias seguidos atravessam a virada do mês. Não existe nenhuma conta por mês no motor.
+- Domingos seguidos: mulher ou sexo não informado 1; homem no comércio 2. Dias seguidos: 6.
+- A conta começa na primeira semana publicada da loja (etapa-7.12).
+
+O QUE ACONTECERIA SE A CONTA ZERASSE NO DIA 1º
+- Mulher: trabalharia 31/01 e 07/02/2027 (2 domingos seguidos). O máximo é 1.
+- Homem no comércio: até 4 domingos seguidos (24/01, 31/01, 07/02 e 14/02/2027). O máximo é 2.
+- Dias seguidos: a sequência também poderia passar de 6 na virada.
+- As regras validadas pelo advogado em 16/12/2026 contam a sequência, não o mês. O sistema deixaria publicar escala fora delas.
+
+DECISÃO PENDENTE (Jezuis)
+1. Placar do mês (recomendado): domingos trabalhados e folgas de cada pessoa contados do dia 1º ao último dia; os limites da lei continuam atravessando o mês.
+2. Zerar também os limites no dia 1º: só depois do ok do advogado.
+3. Outra coisa: a escala ser montada do dia 1º ao fim do mês, e não de segunda a domingo.
+
+NÃO TESTADO: nada foi construído.
+PRÓXIMO PASSO: a resposta do Jezuis.

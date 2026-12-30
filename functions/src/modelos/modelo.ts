@@ -18,6 +18,8 @@ export type ModeloDaEscala = {
   substituida: string;
   motivo: string;
   dias: DiaDoPdf[];
+  /** Semana que atravessa a virada: os dois meses e os dias de cada um (0 = segunda). Num mês só, vazio. */
+  meses: { nome: string; de: number; ate: number }[];
   grupos: { setor: string; linhas: LinhaDoPdf[] }[];
   quemVem: { dia: string; nome: string; funcao: string; lojaBase: string; setor: string; horario: string }[];
   legenda: string;
@@ -29,6 +31,14 @@ const dataBr = (iso: string, ano = true) => {
   const [a, m, d] = iso.split('-');
   return ano ? `${d}/${m}/${a}` : `${d}/${m}`;
 };
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+/** "Dezembro de 2026" (dias 0 a 3) e "Janeiro de 2027" (4 a 6); vazio na semana de um mês só. */
+function mesesDaSemana(segunda: string): ModeloDaEscala['meses'] {
+  const mes = (d: number) => somar(segunda, d).slice(0, 7);
+  const virada = [1, 2, 3, 4, 5, 6].find(d => mes(d) !== mes(0));
+  const nome = (d: number) => `${MESES[Number(mes(d).slice(5)) - 1] ?? ''} de ${mes(d).slice(0, 4)}`;
+  return virada === undefined ? [] : [{ nome: nome(0), de: 0, ate: virada - 1 }, { nome: nome(virada), de: virada, ate: 6 }];
+}
 const somar = (iso: string, dias: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
 const horario = (t: Pick<Turno, 'inicio' | 'fim'>) => `${t.inicio}–${t.fim}`;
 /** "09:36–13:00 / 15:00–20:00" com a hora da pausa; "09:36–20:00" sem ela. */
@@ -125,6 +135,7 @@ export function modeloDaEscala(p: Publicacao, opcoes: { substituidaPor?: number 
     substituida: opcoes.substituidaPor ? `SUBSTITUÍDA pela versão ${opcoes.substituidaPor}. Não use esta escala: peça a versão ${opcoes.substituidaPor}.` : '',
     motivo: p.motivo ? `Mudança desta versão: ${p.motivo}` : '',
     dias: dias.map(({ nome, data, feriado }) => ({ nome, data, feriado })),
+    meses: mesesDaSemana(p.semana),
     grupos,
     quemVem: opcoes.so ? [] : f.quemVem.map(q => ({
       dia: `${dias[q.dia]?.nome ?? ''} ${dias[q.dia]?.data ?? ''}`.trim(), nome: q.nome, funcao: q.funcao, lojaBase: q.nomeLojaBase,

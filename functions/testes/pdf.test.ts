@@ -137,6 +137,23 @@ describe('PDF da loja: o que vai escrito', () => {
   });
 });
 
+describe('semana que atravessa o mês (foto do cliente, 30/12/2026)', () => {
+  const virada = () => publicacaoDeExemplo({ semana: '2026-12-28' });
+  it('diz os dois meses, e janeiro começa no dia 1º; semana de um mês só não leva a faixa', () => {
+    const m = modeloDaEscala(virada());
+    expect(m.meses).toEqual([{ nome: 'Dezembro de 2026', de: 0, ate: 3 }, { nome: 'Janeiro de 2027', de: 4, ate: 6 }]);
+    expect(m.dias[m.meses[1]?.de ?? 0]?.data).toBe('01/01');
+    expect(modeloDaEscala(publicacaoDeExemplo()).meses).toEqual([]);
+    expect(modeloDaEscala(publicacaoDeExemplo({ semana: '2027-02-01' })).meses).toEqual([]);
+  });
+  it('os dois arquivos saem, com a faixa dos meses', async () => {
+    const [loja, pessoa] = await Promise.all([desenharEscalaDaLoja(modeloDaEscala(virada())), desenharEscalaDaPessoa(modeloDaEscala(virada(), { so: 'ana' }))]);
+    for (const pdf of [loja, pessoa]) expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    const pasta = process.env.PDF_SAIDA;
+    if (pasta) { mkdirSync(pasta, { recursive: true }); writeFileSync(join(pasta, 'virada-loja.pdf'), loja); writeFileSync(join(pasta, 'virada-pessoa.pdf'), pessoa); }
+  });
+});
+
 describe('hora da pausa (B1)', () => {
   const comPausa = () => {
     const p = publicacaoDeExemplo();

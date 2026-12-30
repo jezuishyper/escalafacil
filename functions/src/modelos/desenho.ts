@@ -95,7 +95,24 @@ export async function desenharEscalaDaLoja(m: ModeloDaEscala, quando?: Date): Pr
   const LINHA = 26;
   const FIM = RODAPE - 10;
 
-  const cabecaDaTabela = (y: number): number => {
+  /** Na semana que atravessa o mês, um traço forte onde o mês começa. */
+  const virada = m.meses[1]?.de;
+  const tracoDaVirada = (y: number, h: number): void => {
+    if (virada === undefined) return;
+    const x = M + NOME + virada * DIA;
+    doc.moveTo(x, y).lineTo(x, y + h).lineWidth(2).strokeColor(COR.pine).stroke();
+  };
+
+  const cabecaDaTabela = (inicio: number): number => {
+    let y = inicio;
+    if (m.meses.length) {
+      for (const mes of m.meses) {
+        const [x, w] = [M + NOME + mes.de * DIA, (mes.ate - mes.de + 1) * DIA];
+        doc.rect(x, y, w, 15).lineWidth(0.5).fillAndStroke(COR.off, COR.pine);
+        texto(doc, mes.nome, x + 2, y + 4, { w: w - 4, tam: 8.5, negrito: true, cor: COR.pine, alinhar: 'center' });
+      }
+      y += 15;
+    }
     doc.rect(M, y, LARGURA, 30).fill(COR.cabeca);
     texto(doc, 'Nome', M + 6, y + 10, { w: NOME - 8, tam: 8.5, negrito: true });
     m.dias.forEach((d, i) => {
@@ -105,6 +122,7 @@ export async function desenharEscalaDaLoja(m: ModeloDaEscala, quando?: Date): Pr
     });
     texto(doc, 'Horas', M + NOME + 7 * DIA, y + 10, { w: HORAS, tam: 8.5, negrito: true, alinhar: 'center' });
     doc.rect(M, y, LARGURA, 30).lineWidth(0.5).strokeColor(COR.line).stroke();
+    tracoDaVirada(y, 30);
     return y + 30;
   };
   const faixaDoSetor = (setor: string, y: number): number => {
@@ -134,6 +152,7 @@ export async function desenharEscalaDaLoja(m: ModeloDaEscala, quando?: Date): Pr
       doc.lineWidth(0.5).strokeColor(COR.line);
       doc.rect(M, y, LARGURA, LINHA).stroke();
       for (let i = 0; i <= 7; i++) doc.moveTo(M + NOME + i * DIA, y).lineTo(M + NOME + i * DIA, y + LINHA).stroke();
+      tracoDaVirada(y, LINHA);
       y += LINHA;
     }
   }
@@ -177,6 +196,14 @@ export async function desenharEscalaDaPessoa(m: ModeloDaEscala, quando?: Date): 
   const ESPACO = 8;
   const W = (LARGURA - 6 * ESPACO) / 7;
   const H = 170;
+  if (m.meses.length) {
+    for (const mes of m.meses) {
+      const [x, w] = [M + mes.de * (W + ESPACO), (mes.ate - mes.de + 1) * (W + ESPACO) - ESPACO];
+      doc.rect(x, y, w, 20).lineWidth(0.5).fillAndStroke(COR.off, COR.pine);
+      texto(doc, mes.nome, x + 2, y + 5, { w: w - 4, tam: 11, negrito: true, cor: COR.pine, alinhar: 'center' });
+    }
+    y += 26;
+  }
   m.dias.forEach((d, i) => {
     const x = M + i * (W + ESPACO);
     const c = linha.celulas[i];

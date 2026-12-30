@@ -141,8 +141,8 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 
 ## Andamento
 Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). Situação em 30/12/2026:
-- **Prod:** **`etapa-7.11`** (`e22fc01`), desde 29/12/2026, 08:08 de Brasília.
-- **Dev:** `main` em `146fd1b` (prod + #68, contagem a partir da primeira semana publicada), desde 30/12/2026, 01:05.
+- **Prod:** **`etapa-7.12`** (`146fd1b`), desde 30/12/2026, 12:38 de Brasília.
+- **Dev:** `main` em `146fd1b` (o mesmo código do prod), desde 30/12/2026, 01:05.
 
 O que cada versão trouxe depois da etapa 7:
 | Tag | O que entrou |
@@ -161,5 +161,6 @@ O que cada versão trouxe depois da etapa 7:
 | `etapa-7.9` | gerente de turno, turno pronto, supervisor sem a configuração (#63) |
 | `etapa-7.10` | gerente de turno lê CPF e celular só do turno dele; CPF repetido conferido pelo servidor (#64) |
 | `etapa-7.11` | visual novo (#66), os 14 pontos do diagnóstico (#67) e limite de 100 consultas de CPF por pessoa e por dia (#65) |
+| `etapa-7.12` | contagem de domingos e folgas a partir da primeira semana publicada da loja (#68) |
 
 Histórico das etapas, ambientes, PRs, pendências e decisões: `docs/estado-atual.md`.

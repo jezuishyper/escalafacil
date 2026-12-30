@@ -38,6 +38,9 @@ export function somarDias(iso: string, dias: number): string {
   return escreverDataIso(data);
 }
 
+/** "2026-12-16" → "2026-12": o mês da data. */
+export const mesDe = (iso: string): string => iso.slice(0, 7);
+
 /** "2026-12-16" → "16/12". */
 export function diaMesBr(iso: string): string {
   const [, m, d] = iso.split('-');

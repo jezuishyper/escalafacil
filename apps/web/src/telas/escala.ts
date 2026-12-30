@@ -1,7 +1,7 @@
 // Escala da semana: grade por setor, Escaleto ao lado, montagem automática e publicar.
 // Visual e lógica de tela portados do legado (seção 9). O motor decide o que está certo.
 import {
-  comFerias, configComRetrato, diasDaSemana, diasDeFerias, escolherPacote, minutosLiquidos, temPacote, faltasDaSemana, formatarHoras, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraEntrada,
+  comFerias, configComRetrato, contasDoMes, diasDaSemana, diasDeFerias, escolherPacote, minutosLiquidos, temPacote, faltasDaSemana, formatarHoras, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraEntrada,
   paraMinutos, segundaDaSemana, semanasParaLer, semTurnoDoCadastro, simular, somarDias, sugerirCorrecao, validarSemana,
   type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type HorasExternas, type Linhas, type PacoteRegras, type Problema, type SaidaValidacao, type Turno,
 } from '@escalafacil/motor';
@@ -37,6 +37,8 @@ import { linhasDoTurno, situacaoDosTurnos, turnosPorMarcar } from '../escala/tur
 import { pessoasEmTurnoFora, trocasParaOCadastro } from '../escala/turno-do-cadastro.js';
 import { abrirCancelarFerias, abrirMarcarFerias, blocoDeFerias } from './ferias.js';
 import { avisar, confirmar } from '../ui/avisos.js';
+import { linhasDaConta } from '../escala/conta-do-mes.js';
+import { quemPrecisaDeAjuste } from '../escala/rascunho-da-frente.js';
 import { ESPERA, ICONE, diaMes, esc, esqueleto, falhou, noDia, nomeDaSemana, se, semanaCurta } from '../ui/html.js';
 
 type Painel =
@@ -50,6 +52,8 @@ type Calculo = {
   /** null = semana anterior às regras da 5x2: só consulta, sem conferência. */
   pacote: PacoteRegras | null;
   itens: ItemDoEscaleto[]; pessoas: ColaboradorComId[];
+  /** Quem passa da regra no rascunho da semana seguinte por causa desta. */
+  naSeguinte?: string[];
 };
 
 /** O que a tela mostra: a loja inteira ou, com um turno escolhido, só o que é dele. */
@@ -122,14 +126,14 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   /** De onde a contagem começa, já contando com esta semana se ela acabou de ser publicada. */
   const primeiraPublicada = () => comEstaSemana(s.vizinhas?.primeiraPublicada, segunda, s.semana?.semana ?? null);
   /** A semana como o motor a recebe, com a configuração guardada nela ou (sem retrato) com a de hoje. */
-  function entradaCom(retrato: RetratoDaConfig | undefined) {
+  function entradaCom(retrato: RetratoDaConfig | undefined, da = segunda) {
     const { loja, config, equipe, semana, vizinhas, pacotes, externas, ferias } = s;
     if (!loja || !config || !equipe || !semana || !vizinhas || !pacotes || !externas || !ferias) return null;
     const semanas = new Map(vizinhas.linhas).set(segunda, Object.fromEntries(Object.entries(semana.linhas).map(([id, l]) => [id, l.dias])));
     const retratos = new Map([...vizinhas.retratos, ...(retrato ? [[segunda, retrato] as const] : [])]);
     const colaboradores = Object.fromEntries(equipe.map(c => [c.id, c]));
     const primeira = primeiraPublicada();
-    return paraEntrada({ loja, config, colaboradores, pacotes, ferias, coberturas: s.coberturas, ...(primeira !== undefined ? { primeiraPublicada: primeira } : {}) }, lojaId, segunda, estado.hoje, semanas, externas, retratos);
+    return paraEntrada({ loja, config, colaboradores, pacotes, ferias, coberturas: s.coberturas, jaPublicadas: vizinhas.jaPublicadas ?? [], ...(primeira !== undefined ? { primeiraPublicada: primeira } : {}) }, lojaId, da, estado.hoje, semanas, externas, retratos);
   }
 
   function calcular(): Calculo | null {
@@ -152,6 +156,9 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const faltas = faltasDaSemana(entrada);
     const pacote = escolherPacote(pacotes, segunda, { antecipar: !!config.anteciparFase40h });
     const calc: Calculo = { entrada, validacao, faltas, dias, pacote, itens: [], pessoas };
+    const seguinte = somarDias(segunda, 7);
+    const daSeguinte = temPacote(pacotes, seguinte) && !vizinhas.jaPublicadas?.includes(seguinte) ? entradaCom(semana.semana?.retrato, seguinte) : null;
+    calc.naSeguinte = daSeguinte ? quemPrecisaDeAjuste(daSeguinte) : [];
     calc.itens = itensDoEscaleto(calc, faltas);
     cache = { chave, vizinhas, calc };
     return calc;
@@ -172,6 +179,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       ...avisosDaSemana({
         entrada: c.entrada, dias: c.dias, semana: s.semana?.semana ?? null, temEscala: temEscala(), nomes, quem: quemLe(),
         nenhumaPublicada: primeiraPublicada() === null,
+        naSeguinte: { nome: nomeDaSemana(somarDias(segunda, 7), estado.hoje), pessoas: (c.naSeguinte ?? []).filter(id => !turno || ids.has(id)) },
         resumo: turno ? { ...resumo, porColaborador: Object.fromEntries(Object.entries(resumo.porColaborador).filter(([id]) => ids.has(id))) } : resumo,
       }),
     ];
@@ -654,6 +662,14 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       <button type="button" class="link" style="align-self:flex-start" data-acao="pessoa" data-colab="${esc(colab)}">Ver a semana de ${esc(nomeCurto(pessoa))}</button>`);
   }
 
+  /** A conta do mês até o domingo desta semana. Recomeça no dia 1º; os limites da lei, não. */
+  function contaDoMes(c: Calculo, colab: string): string {
+    const contas = c.pacote ? linhasDaConta(contasDoMes(c.entrada, colab)) : [];
+    return !contas.length ? '' : `${contas.map(x => `<h3>${esc(x.titulo)}</h3>
+      <dl class="facts">${x.fatos.map(([rot, val]) => `<div><dt>${esc(rot)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl>`).join('')}
+      <p class="muted" style="margin:0">Esta conta recomeça todo dia 1º. Os limites de domingos e de dias seguidos continuam valendo de um mês para o outro.</p>`;
+  }
+
   function painelDaPessoa(c: Calculo, colab: string): string {
     const pessoa = (s.equipe ?? []).find(x => x.id === colab);
     if (!pessoa) return painelEscaleto(c);
@@ -678,7 +694,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         ${fato('Folgas', folgas.length ? `${folgas.length}, ${lista(folgas)}` : 'Nenhuma')}
         ${c.pacote ? fato('Dias seguidos', `${r?.maxDiasSeguidos ?? 0} de ${c.pacote.maxDiasSeguidos}`) : ''}
         ${fato('Domingo', linha[6]?.tipo === 'TURNO' ? 'Trabalha' : emOutraLoja(colab, c.dias[6]?.data) ? 'Trabalha em outra loja' : linha[6]?.ferias ? 'Férias' : c.dias[6]?.fechado ? 'Loja fechada' : linha[6]?.tipo === 'AUSENCIA' ? 'Ausente' : 'Folga')}
-      </dl>`}
+      </dl>
+      ${contaDoMes(c, colab)}`}
       ${blocoDeFerias(pessoa, s.ferias ?? [], podeMarcarFerias(pessoa.id))}
       <h3>Mensagem para enviar</h3>
       <div class="msg">${esc(mensagem(c, pessoa))}</div>

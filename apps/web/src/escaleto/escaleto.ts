@@ -174,6 +174,8 @@ export function avisosDaSemana(o: {
   entrada: EntradaMotor; resumo: ResumoSemana; dias: DiaDaLoja[]; semana: Semana | null; temEscala: boolean; nomes: Record<string, string>; quem?: QuemLe;
   /** A loja nunca publicou uma semana: nenhuma outra entra na conta desta. */
   nenhumaPublicada?: boolean;
+  /** Rascunho da semana seguinte: quem passa da regra lá por causa desta semana. Não trava nada aqui. */
+  naSeguinte?: { nome: string; pessoas: string[] };
 }): ItemDoEscaleto[] {
   const { entrada, resumo, dias, semana, temEscala, nomes, quem = 'dono' } = o;
   const hoje = entrada.hoje;
@@ -193,6 +195,15 @@ export function avisosDaSemana(o: {
       chave: 'primeira-semana', gravidade: 'aviso',
       titulo: 'A contagem de domingos e folgas começa na primeira semana publicada',
       texto: 'Esta loja ainda não publicou nenhuma semana, então nada de outra semana entra na conta desta. Quando a primeira for publicada, as seguintes passam a seguir os domingos e as folgas dela.',
+    });
+  }
+  if (o.naSeguinte?.pessoas.length) {
+    const { nome, pessoas } = o.naSeguinte;
+    itens.push({
+      chave: 'semana-seguinte', gravidade: 'aviso',
+      titulo: `Na semana seguinte (${nome}), ${pessoas.length === 1 ? '1 pessoa vai precisar' : `${pessoas.length} pessoas vão precisar`} de ajuste`,
+      texto: 'Ela está em rascunho e não trava esta. Por causa dos domingos e dos dias trabalhados aqui, a escala de lá passaria da regra. Termine esta primeiro e depois corrija a outra, que mostra um botão para isso.',
+      pessoas: pessoas.map(id => nomes[id] ?? id),
     });
   }
   // Feriado nesta semana, de hoje em diante.

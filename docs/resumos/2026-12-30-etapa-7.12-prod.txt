@@ -1,0 +1,53 @@
+ESCALAFÁCIL - ETAPA 7.12 NO PROD: CONTAGEM A PARTIR DA PRIMEIRA SEMANA PUBLICADA
+Data: 30/12/2026, 12:28 a 12:39 (horários lidos do relógio, em Brasília)
+
+1. PEDIDO
+"Tente de novo": repetir a publicação que parou às 12:11 sem mudar nada
+(docs/resumos/2026-12-30-etapa-7.12-prod-tentativa.txt).
+
+2. O QUE ENTROU
+#68: a contagem de domingos, dias seguidos e descanso começa na primeira semana publicada de cada loja.
+Mudaram o motor, as funções e o site. Regras do banco e do Storage, índices e dados: iguais.
+
+3. O QUE FOI FEITO
+- Backup manual novo: gs://escalafacil-prod-83fed-backups/manual-2026-12-30-antes-etapa-7.12-tentativa-2, SUCCESSFUL,
+  466 documentos.
+- Nenhum documento mudou desde a primeira tentativa, então a simulação dela continuou valendo: Santana idêntico
+  (18 de 18); outra empresa com 0 bloqueios antes e depois.
+- Leitura da lista de funções na máquina, o ponto que tinha falhado: 5 de 5 certas antes de publicar.
+- 12:29:20 a 12:38:12  deploy.sh prod --confirmo-producao, na tag etapa-7.12 (146fd1b), saída 0, "tudo certo".
+- Testes do deploy: motor 281, servidor 228, app 344, scripts 73, regras 206 = 1132, todos passando.
+
+4. CONFERÊNCIA
+- Site: 23 de 23 arquivos iguais aos gerados aqui.
+- 36 funções, todas ACTIVE e todas atualizadas às 12:37.
+- Regras do banco e do Storage iguais às da main. 0 erros nos registros desde as 12:24.
+- sha256: 466 documentos, 0 mudados, 0 novos, 0 apagados.
+- Tela de entrar no Chrome, computador e celular simulado: sem erro e sem rolagem para o lado.
+- conferirCpf recusa quem não tem login (401). Link falso de PDF recusado (403). Backups agendados.
+- Nada foi configurado no Santana.
+
+5. COMANDO DE VOLTA PARA A etapa-7.11
+Cópia pronta, na tag etapa-7.11: C:/Users/jezui/AppData/Local/Temp/claude/s/417677591104/scratchpad/volta-711
+No Git Bash, dentro dela:
+  bash scripts/producao/deploy.sh prod --confirmo-producao
+Se a cópia não existir mais: git clone C:/Users/jezui/Documents/escalafacil volta && cd volta && git checkout -B main etapa-7.11 && npm ci
+Depois de uma volta, quem estiver com a página aberta deve recarregar.
+
+6. ARQUIVOS MUDADOS
+CLAUDE.md, docs/estado-atual.md e este resumo (branch registro-primeira-semana-dev, só documentação, sem PR: vai junto
+com o próximo PR de trabalho).
+
+7. NÃO TESTADO
+- As telas de dentro no prod, com login.
+- Celular de verdade e uso sem internet.
+- O comando de volta não foi executado.
+
+8. DECISÕES TOMADAS SEM PERGUNTAR
+Nenhuma.
+
+9. PENDÊNCIAS
+- Quem estava com a página aberta precisa recarregar.
+- Outra empresa: 3 semanas em rascunho, nenhuma publicada. Ao publicar a primeira, as outras podem apontar domingos
+  repetidos: "Corrigir todas" ou "Refazer escala".
+- Santana, loja 1: a conta começa em 14/12/2026. Se aquela semana foi só ensaio, o Jezuis decide o que fazer.

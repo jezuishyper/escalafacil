@@ -52,7 +52,9 @@ describe('a contagem começa na primeira semana publicada', () => {
   });
 
   it('semana mais velha que a primeira publicada: a publicada, que vem depois, continua valendo para ela', () => {
-    expect(regras(S1, duas, S2)).toContain('sunday');
+    const e = paraEntrada({ loja, config, colaboradores: { ana }, pacotes: [PACOTE_FASE1], primeiraPublicada: S2 }, 'l1', S1, S1,
+      new Map(Object.entries(duas)), {}, new Map([[S2, retratoDaConfig(config, S2, duas[S2])]]));
+    expect(validarSemana(e).problemas.map(p => p.chave)).toContain('sunday');
   });
 
   it('a entrada traz a semana da tela inteira e as vizinhas que não contam vazias', () => {

@@ -120,5 +120,6 @@ export function ajustarTurno(turno: Turno, pacotes: PacoteRegras[], hoje: string
 
 export { configComRetrato, contaParaAsVizinhas, paraEntrada, paraPacote, retratoDaConfig, semanasParaLer, SEMANAS_ANTES, SEMANAS_DEPOIS, type DadosDaLoja } from './banco.js';
 export { comFerias, diasDeFerias } from './ferias.js';
+export { contasDoMes, type ContaDoMes } from './mes.js';
 export { diasDaSemana, faltasDaSemana, type DiaDaLoja, type Falta } from './visao.js';
 export { dataEspecialNoDia, datasEspeciaisValidas, minimoDoDia, minimoProprioDoDia, minimoValido, MINIMO_MAXIMO, setoresDoTurno, turnoAtendeSetor, turnoDoCadastro } from './montagem.js';

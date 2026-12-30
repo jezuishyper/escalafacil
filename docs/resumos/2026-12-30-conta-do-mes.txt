@@ -1,0 +1,54 @@
+CONTA DO MÊS A PARTIR DO DIA 1º E RASCUNHO DA FRENTE QUE TRAVAVA A SEMANA
+Data: 30/12/2026, 14:57 (Brasília). Branch: conta-do-mes. Código: até f3b7dd5.
+
+PEDIDOS
+1. "faça o que for necessario para que comece sempre pelo dia primeiro mas que não tenha brechas ou falhas, sempre faca uma bateria de testes antes"
+2. Áudio do cliente (46 s): "escute esse áudio do cliente e veja o que é necessario pra melhorar"
+
+O QUE O CLIENTE DIZ NO ÁUDIO (transcrito no computador, com dois modelos; nada foi enviado para fora)
+- As semanas de depois já estão abertas, com uma escala padrão, e há gente folgando sábado e domingo nelas.
+- Quando ele tenta pôr essas pessoas na semana em que está mexendo, o sistema diz que vão trabalhar dias demais.
+- Ele precisa achar a semana da frente, adiantar uma folga lá e só então voltar.
+- Ele percebeu que, com a semana da frente vazia, isso não acontece.
+Reproduzido com o motor da etapa-7.12: "Seriam 10 dias seguidos de trabalho. O máximo é 6.", causado só pelo rascunho da semana seguinte. A 7.12 evita isso apenas enquanto a loja não publicou nenhuma semana.
+
+O QUE MUDOU
+1. Rascunho da frente não trava mais (packages/motor/src/banco.ts, paraEntrada): das semanas seguintes só contam as já publicadas um dia, inclusive as reabertas. O rascunho nunca publicado é que segue as semanas de antes, conferido ao abrir e ao publicar.
+2. Aviso no Escaleto: "Na semana seguinte (...), N pessoas vão precisar de ajuste", com os nomes. Não impede nada (apps/web/src/escala/rascunho-da-frente.ts, escaleto.ts, telas/escala.ts).
+3. Conta do mês (packages/motor/src/mes.ts): domingos trabalhados e de folga, dias trabalhados, folgas, descansos de feriado e ausências, do dia 1º ao domingo da semana. Na semana da virada aparecem os dois meses. Está na semana da pessoa (toque no nome).
+4. Rodízio de domingos da montagem (packages/motor/src/montagem.ts): recomeça no dia 1º. Primeiro quem trabalhou menos domingos no mês; no empate, quem está há mais tempo sem trabalhar no domingo.
+5. Os limites da lei NÃO recomeçam no dia 1º: domingos seguidos, dias seguidos e descanso atravessam o mês.
+
+BRECHA ACHADA PELOS TESTES E FECHADA
+A primeira versão tratava a semana REABERTA como rascunho comum. O teste do servidor falhou: daria para publicar a semana de antes em conflito com a que a equipe já tinha na mão. Corrigido no motor, no servidor (functions/src/entrada.ts) e no app (dados/escala.ts), também para a reaberta sem o retrato da configuração.
+
+TESTES (bateria completa depois da correção)
+- Motor 299, servidor 229, app 351, scripts 73, regras do banco 206. Total 1.158, todos passando. Tipos e lint limpos.
+- Prova de que nada escapa: todos os pares de semanas publicáveis sozinhas, homem e mulher, com e sem troca de turno: o que uma semana deixa de recusar, a outra recusa.
+- Virada do mês: 24 meses (2027 e 2028), a mulher que trabalhou o último domingo é recusada no primeiro do mês seguinte; homem no comércio, no máximo 2.
+- 5 erros postos de volta, um por vez: os testes novos caíram em todos; código restaurado.
+- 3 testes antigos do motor diziam a regra velha (rascunho da frente contando) e foram ajustados.
+- Durante o trabalho: 1 falha por dado errado no meu teste novo e 1 por rodar dois emuladores na mesma porta. Corrigidas e rodadas de novo.
+- Comparação em 51 semanas, 60 pessoas, 3 setores e 2 turnos: 0 problemas e 0 faltas antes e depois. Casos (grupo e mês) com diferença de 2 domingos entre colegas: 18 antes, 0 agora.
+
+ENSAIO NO NAVEGADOR (emulador, nomes inventados)
+Primeira semana publicada, duas em rascunho. A pessoa que folgava sábado e domingo passou a trabalhar os dois dias direto, a semana da frente não mudou, o aviso apareceu e, na da frente, "Corrigir" resolveu ("Semana pronta"). 0 erros de página, sem sobra de largura em 412 px.
+Prints em docs/visual/2026-12-30/: 3-rascunho-da-frente-nao-trava.png, 4-conta-do-mes.png, 5-conta-do-mes-celular.png.
+
+NÃO TESTADO
+- Dev e prod: nada foi publicado. Dados do Santana: não simulados com esta versão.
+- Celular de verdade, Safari e uso sem internet.
+
+DECISÕES SEM PERGUNTAR
+- Zerar a conta e o rodízio no dia 1º, mas não os limites da lei.
+- Juntar o conserto do áudio no mesmo PR, em commits separados.
+- A conta do mês não aparece para folguista (não tem 5x2) nem em semana anterior à lei.
+- Dia de loja fechada conta como folga na conta do mês; feriado de segunda a sábado fica à parte.
+
+EFEITOS PARA QUEM JÁ USA
+- Rascunhos já abertos à frente podem apontar pessoas quando forem abertos. É o esperado, e "Corrigir" resolve.
+- "Corrigir" não mexe mais na semana seguinte: cada semana é corrigida nela mesma.
+- O número de problemas do rascunho seguinte no Painel do dono só atualiza quando aquela semana é mexida (já era assim).
+
+PENDÊNCIAS E PRÓXIMO PASSO
+Jezuis juntar o PR, pedir a publicação no dev e testar. Antes do prod: simulação só leitura do Santana, backup novo e tag.

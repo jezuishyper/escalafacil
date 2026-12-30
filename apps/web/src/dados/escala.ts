@@ -52,6 +52,8 @@ export type SemanasVizinhas = {
   retratos: Map<string, RetratoDaConfig>;
   /** De onde a contagem começa (ver DadosDaLoja do motor): null = nenhuma publicada; sem o campo = não se sabe. */
   primeiraPublicada?: string | null;
+  /** As já publicadas um dia, inclusive as reabertas. */
+  jaPublicadas?: string[];
 };
 
 /** A publicação mais antiga da loja. Sem internet e sem nada guardado no aparelho, não dá para saber (undefined). */
@@ -75,6 +77,7 @@ export async function lerVariasSemanas(org: string, loja: string, semanas: strin
   const primeiraPublicada = await primeiraPublicadaDaLoja(linhas, publicadas, () => lerPrimeiraPublicada(org, loja));
   return {
     linhas,
+    jaPublicadas: publicadas,
     ...(primeiraPublicada !== undefined ? { primeiraPublicada } : {}),
     retratos: new Map(semanas.flatMap((s, i) => {
       const dados = docs[i]?.data() as Semana | undefined;

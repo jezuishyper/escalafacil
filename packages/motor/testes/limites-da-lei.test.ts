@@ -2,7 +2,7 @@
 // do horário cadastrado no turno (antes virava só alerta, e o servidor publicava 44h).
 import type { Colaborador, ConfigLoja, Loja } from '@escalafacil/tipos';
 import { describe, expect, it } from 'vitest';
-import { paraEntrada, simular, validarSemana, type Celula, type HorasExternas } from '../src/index.js';
+import { paraEntrada, retratoDaConfig, simular, validarSemana, type Celula, type HorasExternas } from '../src/index.js';
 import { PACOTE_FASE1, PACOTE_FASE2 } from './caracterizacao/pacotes.js';
 
 const T: Celula = { tipo: 'TURNO', turnoId: 'm' };
@@ -83,7 +83,7 @@ describe('intervalo abaixo do mínimo do art. 71 bloqueia', () => {
 describe('11h entre uma jornada e outra bloqueiam', () => {
   const tarde: Celula = { tipo: 'TURNO', turnoId: 't' };
   /** Tarde termina às 20h; a manhã do dia seguinte começa às `cedo`. */
-  const comDois = (cedo: string, dias: Celula[], outras: Record<string, Celula[]> = {}, externas: HorasExternas = {}) => {
+  const comDois = (cedo: string, dias: Celula[], outras: Record<string, Celula[]> = {}, externas: HorasExternas = {}, publicadas: string[] = []) => {
     const config: ConfigLoja = {
       dias: [0, 1, 2, 3, 4, 5, 6].map(dia => ({ dia, aberto: true, inicio: '05:00', fim: '23:00' })),
       turnos: [{ id: 'm', nome: 'Manhã', codigo: 'M', inicio: cedo, fim: '14:00', pausaMin: 60 }, { id: 't', nome: 'Tarde', codigo: 'T', inicio: '13:00', fim: '20:00', pausaMin: 60 }],
@@ -92,7 +92,8 @@ describe('11h entre uma jornada e outra bloqueiam', () => {
     };
     const s = '2027-01-04';
     const semanas = new Map([[s, { ana: dias }], ...Object.entries(outras).map(([w, l]) => [w, { ana: l }] as const)]);
-    return validarSemana(paraEntrada({ loja, config, colaboradores: { ana }, pacotes }, 'l1', s, s, semanas, externas)).problemas
+    return validarSemana(paraEntrada({ loja, config, colaboradores: { ana }, pacotes }, 'l1', s, s, semanas, externas,
+      new Map(publicadas.map(w => [w, retratoDaConfig(config, w, semanas.get(w) ?? {})])))).problemas
       .filter(p => p.regra === 'descanso-entre-jornadas');
   };
   it('na mesma semana: 10h59 bloqueia, 11h passa', () => {
@@ -104,10 +105,12 @@ describe('11h entre uma jornada e outra bloqueiam', () => {
     expect(comDois('06:59', [T, T, T, T, F, F, F], antes)).toMatchObject([{ gravidade: 'bloqueia', dia: 0 }]);
     expect(comDois('07:00', [T, T, T, T, F, F, F], antes)).toEqual([]);
   });
-  it('do domingo para a segunda da semana seguinte', () => {
+  it('do domingo para a segunda da semana seguinte já publicada (o rascunho é conferido por ele mesmo, no teste acima)', () => {
     const depois = { '2027-01-11': [T, F, T, T, T, T, F] };
-    expect(comDois('06:59', [F, F, T, T, T, T, tarde], depois)).toMatchObject([{ gravidade: 'bloqueia' }]);
-    expect(comDois('07:00', [F, F, T, T, T, T, tarde], depois)).toEqual([]);
+    const publicada = Object.keys(depois);
+    expect(comDois('06:59', [F, F, T, T, T, T, tarde], depois, {}, publicada)).toMatchObject([{ gravidade: 'bloqueia' }]);
+    expect(comDois('07:00', [F, F, T, T, T, T, tarde], depois, {}, publicada)).toEqual([]);
+    expect(comDois('06:59', [F, F, T, T, T, T, tarde], depois)).toEqual([]);
   });
   it('entre duas lojas: sai às 20h de uma e entra às 6h59 na outra', () => {
     const fora = { ana: [{ data: '2027-01-04', lojaId: 'l2', inicio: '13:00', fim: '20:00', pausaMin: 60 }] };

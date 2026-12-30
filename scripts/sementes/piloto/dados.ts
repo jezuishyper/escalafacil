@@ -12,9 +12,9 @@ export const HOJE = '2026-12-16';
 
 /** Antes da lei da 5x2 (16/12/2026): semanas com turno de 8h48, 44h. */
 export const SEMANAS_ANTES = ['2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07'];
-/** Semana em que a lei começa (quarta, 16/12) e as seguintes. */
+/** Semana em que a lei começa (quarta, 16/12) e as seguintes. De 27/12/2026 em diante, a semana começa no domingo. */
 export const SEMANA_ATUAL = '2026-12-14';
-export const SEMANAS_DEPOIS = ['2026-12-21', '2026-12-28'];
+export const SEMANAS_DEPOIS = ['2026-12-21', '2026-12-27'];
 
 type Tipo = 'supermercado' | 'delicatessen';
 type DefLoja = { id: string; nome: string; cidade: string; tipo: Tipo; pessoas: number; domingo: boolean; turnoAntigo?: boolean };

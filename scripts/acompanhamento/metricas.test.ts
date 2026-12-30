@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { duracao, linhaDaLoja, relatorio, totais } from './metricas.ts';
 
-const SEG = '2027-01-04';
+const SEG = '2027-01-03';
 const quando = (iso: string) => new Date(iso);
 
 describe('acompanhamento semanal', () => {
@@ -15,7 +15,7 @@ describe('acompanhamento semanal', () => {
     expect(l).toEqual({ loja: 'Centro', situacao: 'publicada (versão 2)', noPrazo: true, minutosParaMontar: 65, reaberturas: 1, bloqueios: 0, alertas: 2, coberturas: 1, envios: 3, leiConferida: undefined, problemasDaLei: [] });
   });
 
-  it('publicada depois da segunda começar não está no prazo; rascunho e semana vazia', () => {
+  it('publicada depois de a semana começar não está no prazo; rascunho e semana vazia', () => {
     expect(linhaDaLoja(SEG, { id: 'b', nome: 'B', envios: 0, semana: { status: 'publicada', versao: 1 }, primeiraPublicacao: quando('2027-01-04T08:00:00-03:00') }).noPrazo).toBe(false);
     const r = linhaDaLoja(SEG, { id: 'c', nome: 'C', envios: 0, semana: { status: 'rascunho', versao: 1 }, resumo: { bloqueios: 4, alertas: 0, coberturas: 0 } });
     expect(r).toMatchObject({ situacao: 'rascunho', noPrazo: undefined, minutosParaMontar: undefined, bloqueios: 4 });
@@ -30,7 +30,7 @@ describe('acompanhamento semanal', () => {
     ];
     expect(totais(linhas)).toEqual({ lojas: 2, publicadas: 1, noPrazo: 1, comBloqueio: 1, foraDaLei: 0, reaberturas: 0, envios: 2, mediaMinutos: 60 });
     const texto = relatorio(SEG, linhas);
-    expect(texto).toContain('Semana de 04/01/2027');
+    expect(texto).toContain('Semana de 03/01/2027');
     expect(texto).toContain('1 de 2 lojas publicaram · 1 no prazo · 1 com bloqueio por lei');
     expect(texto).toContain('- Prado: rascunho; no prazo: —; montar: sem dado');
   });

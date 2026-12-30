@@ -9,6 +9,7 @@ import {
 } from 'firebase/firestore';
 import { Caderno, situacaoNoServidor, type Guardada } from '../escala/guardadas.js';
 import type { Gravacao } from '../escala/gravacoes.js';
+import { foiPublicada, primeiraPublicadaDaLoja } from '../escala/primeira-semana.js';
 import { C } from './caminhos.js';
 import { fb } from './firebase.js';
 
@@ -45,7 +46,21 @@ export function observarSemana(org: string, loja: string, s: string, aoMudar: (e
   return () => { a(); b(); };
 }
 
-export type SemanasVizinhas = { linhas: Map<string, Linhas>; /** Configuração guardada nas publicadas e nas reabertas. */ retratos: Map<string, RetratoDaConfig> };
+export type SemanasVizinhas = {
+  linhas: Map<string, Linhas>;
+  /** Configuração guardada nas publicadas e nas reabertas. */
+  retratos: Map<string, RetratoDaConfig>;
+  /** De onde a contagem começa (ver DadosDaLoja do motor): null = nenhuma publicada; sem o campo = não se sabe. */
+  primeiraPublicada?: string | null;
+};
+
+/** A publicação mais antiga da loja. Sem internet e sem nada guardado no aparelho, não dá para saber (undefined). */
+async function lerPrimeiraPublicada(org: string, loja: string): Promise<string | null | undefined> {
+  try {
+    const snap = await getDocs(query(collection(fb().db, C.publicacoes(org, loja)), orderBy('semana'), limit(1)));
+    return (snap.docs[0]?.data() as Publicacao | undefined)?.semana ?? (snap.metadata.fromCache ? undefined : null);
+  } catch { return undefined; }
+}
 
 /** Várias semanas (contexto do motor: semanas antes e depois), com a configuração guardada nas que têm. */
 export async function lerVariasSemanas(org: string, loja: string, semanas: string[]): Promise<SemanasVizinhas> {
@@ -55,8 +70,12 @@ export async function lerVariasSemanas(org: string, loja: string, semanas: strin
     // Sem internet, a semana que nunca foi aberta neste aparelho não está guardada: segue sem retrato.
     Promise.all(semanas.map(s => getDoc(doc(db, C.semana(org, loja, s))).catch(() => null))),
   ]);
+  const linhas = new Map(semanas.map((s, i) => [s, Object.fromEntries((snaps[i]?.docs ?? []).map(d => [d.id, (d.data() as LinhaDaSemana).dias]))]));
+  const publicadas = semanas.filter((_, i) => foiPublicada(docs[i]?.data() as Semana | undefined));
+  const primeiraPublicada = await primeiraPublicadaDaLoja(linhas, publicadas, () => lerPrimeiraPublicada(org, loja));
   return {
-    linhas: new Map(semanas.map((s, i) => [s, Object.fromEntries((snaps[i]?.docs ?? []).map(d => [d.id, (d.data() as LinhaDaSemana).dias]))])),
+    linhas,
+    ...(primeiraPublicada !== undefined ? { primeiraPublicada } : {}),
     retratos: new Map(semanas.flatMap((s, i) => {
       const dados = docs[i]?.data() as Semana | undefined;
       return dados?.retrato ? [[s, dados.retrato] as const] : [];

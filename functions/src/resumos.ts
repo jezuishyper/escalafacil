@@ -1,9 +1,9 @@
 // Caixa Resumos: horas, alertas, coberturas e status de cada semana da loja (para o painel do dono).
 import { FieldValue, type Firestore, type Timestamp } from 'firebase-admin/firestore';
-import { somarDias, temPacote, validarSemana } from '@escalafacil/motor';
+import { SEMANAS_ANTES, somarDias, temPacote, validarSemana } from '@escalafacil/motor';
 import type { Loja, Semana } from '@escalafacil/tipos';
 import { hojeNoFuso } from './comum.js';
-import { montarEntrada } from './entrada.js';
+import { lerPrimeiraPublicada, montarEntrada } from './entrada.js';
 
 export type ResultadoDoResumo = 'calculado' | 'ja-atualizado' | 'sem-loja' | 'antes-das-regras' | 'outro-mais-novo';
 
@@ -54,4 +54,20 @@ export async function atualizarResumo(
     tx.set(ref, novo);
     return 'calculado' as const;
   });
+}
+
+/**
+ * Publicou a primeira semana da loja: a contagem começa nela, e os rascunhos que já estavam montados depois dela
+ * passam a segui-la. Refaz o resumo deles, para o painel do dono não mostrar a conta de antes. Devolve quais refez.
+ */
+export async function resumosDepoisDaPrimeira(
+  db: Firestore, org: string, loja: string, semana: string, antes: Semana | undefined, depois: Semana | undefined, agora: Date,
+): Promise<string[]> {
+  if (depois?.status !== 'publicada' || antes?.status === 'publicada' || depois.versao !== 1) return [];
+  if (await lerPrimeiraPublicada(db, db, org, loja) !== semana) return [];
+  const seguintes = Array.from({ length: SEMANAS_ANTES }, (_, i) => somarDias(semana, 7 * (i + 1)));
+  const docs = await db.getAll(...seguintes.map(s => db.doc(`orgs/${org}/lojas/${loja}/semanas/${s}`)));
+  const montadas = docs.filter(d => d.exists).map(d => d.id);
+  for (const s of montadas) await atualizarResumo(db, org, loja, s, agora);
+  return montadas;
 }

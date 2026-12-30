@@ -1,0 +1,41 @@
+CONTA DO MÊS E RASCUNHO DA FRENTE: PUBLICADO NO DEV
+Data: 30/12/2026, 15:13 (Brasília)
+
+PEDIDO
+"Juntei, use o dev" (PR 69).
+
+O QUE FOI FEITO
+1. PR 69 conferido: juntado às 15:02, main em 17db6a4, CI "Tipos, lint e testes" com sucesso.
+2. Encerrado um emulador local que sobrou do meu ensaio das 14:48 e ocupava a porta 8080.
+3. bash scripts/producao/deploy.sh dev, de 15:03:22 a 15:12:31, saída 0, "tudo certo em escalafacil-dev-44012", na primeira tentativa.
+
+RESULTADOS
+- Bateria do deploy: motor 299, servidor 229, app 351, scripts 73, regras 206. Total 1.158, todos passando.
+- Versão: etapa-7.12-11-g17db6a4. 36 funções no projeto e no código, 36 ACTIVE.
+- Site: 23 de 23 arquivos publicados iguais aos gerados aqui (os 21 mapas de código, .map, não são enviados).
+- Os textos novos estão nos arquivos do site.
+- Tela de entrar: abre em 1,1 s no computador e 0,9 s no celular simulado, sem erro e sem rolagem lateral.
+- Registros do dev desde 15:03: 0 erros.
+- Prod: não foi tocado (segue na etapa-7.12).
+
+ROTEIRO DE TESTE NO DEV (Jezuis)
+Site: https://escalafacil-dev-44012.web.app (recarregue a página antes). Use uma loja de ensaio.
+1. Monte uma semana e publique. Depois monte as duas seguintes e deixe as duas em rascunho.
+2. Na primeira das duas em rascunho, ponha para trabalhar no sábado e no domingo alguém que folga nesses dias. Tem de aceitar, sem mandar mexer na semana da frente. Se a pessoa já vier de muitos dias ou domingos seguidos da semana publicada, a recusa é certa: escolha outra.
+3. Se a mudança atrapalhar a semana da frente, o Escaleto avisa: "Na semana seguinte (...), 1 pessoa vai precisar de ajuste".
+4. Abra a semana da frente e use "Corrigir". Ela fica certa, e a anterior não muda.
+5. Toque no nome da pessoa: aparece a conta do mês. Numa semana que começa no dia 1º (1 a 7 de fevereiro de 2027), a conta começa do zero.
+6. Veja uma semana que atravessa o mês (29/03 a 04/04/2027): aparecem os dois meses.
+7. Publique a semana da frente, reabra e tente criar o mesmo conflito na anterior, em rascunho: agora tem de recusar.
+
+ARQUIVOS MUDADOS NESTE REGISTRO
+CLAUDE.md (Andamento), docs/estado-atual.md e este resumo. Branch registro-conta-do-mes-dev, sem PR (vai junto com o próximo PR de trabalho).
+
+NÃO TESTADO
+As telas de dentro do dev com login, celular de verdade, uso sem internet e os dados do Santana com esta versão.
+
+DECISÕES SEM PERGUNTAR
+Encerrar o emulador que era meu.
+
+PRÓXIMO PASSO
+O teste do Jezuis. Prod só com o pedido dele.

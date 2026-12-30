@@ -142,7 +142,7 @@ Prefixos: E = `orgs/{org}`, L = `orgs/{org}/lojas/{loja}`. O que cada caixa guar
 ## Andamento
 Última etapa fechada: **Etapa 7 — painel do admin da plataforma** (17/12/2026, tag `etapa-7`). Situação em 30/12/2026:
 - **Prod:** **`etapa-7.12`** (`146fd1b`), desde 30/12/2026, 12:38 de Brasília.
-- **Dev:** `main` em `146fd1b` (o mesmo código do prod), desde 30/12/2026, 01:05.
+- **Dev:** `main` em `17db6a4` (merge do #69: conta do mês a partir do dia 1º e rascunho da frente que não trava a semana), desde 30/12/2026, 15:12.
 
 O que cada versão trouxe depois da etapa 7:
 | Tag | O que entrou |

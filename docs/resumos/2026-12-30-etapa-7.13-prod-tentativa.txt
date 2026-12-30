@@ -1,0 +1,40 @@
+ETAPA 7.13 NO PROD: A PUBLICAÇÃO PAROU ANTES DE ENVIAR (O PROD NÃO MUDOU)
+Data: 30/12/2026, 17:24 a 17:36 (horários lidos do relógio, em Brasília)
+
+PEDIDO
+"Passou, publique no prod" (semana de domingo a sábado, #71; leva junto a conta do mês, #69).
+
+RESULTADO
+NÃO publicado e nada convertido. O prod continua na etapa-7.12, inteiro.
+
+O QUE FOI FEITO
+- Simulação da conversão no prod: 7 semanas, 0 para conferir à mão (igual à das 16:45).
+- Backup manual novo: gs://escalafacil-prod-83fed-backups/manual-2026-12-30-antes-etapa-7.13, SUCCESSFUL, 466 documentos.
+- Cópia de volta pronta, na etapa-7.12: C:/Users/jezui/AppData/Local/Temp/claude/s/417677591104/scratchpad/volta-712
+- Tag etapa-7.13 (anotada) em bae6b74, criada e enviada às 17:25.
+- 17:26:00 a 17:33:18: deploy.sh prod --confirmo-producao, saída 1 no passo das funções e do site.
+
+O ERRO
+- Testes do deploy: motor 309, servidor 231, app 354, scripts 77, regras 206 = 1.177, todos passando.
+- É a mesma falha das 12:11: a Firebase CLI (15.37.0) sobe as funções nesta máquina para ler a lista delas e essa conversa interna falhou ("TypeError: fetch failed").
+- Causa, desta vez encontrada: a CLI pergunta sem pausa numa porta entre 8000 e 9000 até o leitor subir. O Windows daqui usa portas a partir da 1024 para conexões de saída (1024 a 15000), então às vezes a conexão sai pela própria porta de destino e se liga nela mesma. A resposta vem inválida (HTTPParserError), e a CLI só tolera 3 outros tipos de erro.
+- Reproduzido aqui, sem tocar no prod: 2 de 41 leituras cairiam. O registro de rede mostrou a porta 8771 ligada nela mesma.
+- Caminho sem esse risco, previsto na própria CLI: FIREBASE_FUNCTIONS_DISCOVERY_OUTPUT_PATH=true, que lê a lista por arquivo. Teste local: 40 de 40 leituras certas, sempre as mesmas 36 funções. Não muda nada no código publicado.
+
+CONFERÊNCIA DO PROD DEPOIS DO ERRO (só leitura)
+- 36 funções ACTIVE, com a atualização das 12:37 (etapa-7.12).
+- Site igual à etapa-7.12: 23 de 23 arquivos.
+- sha256: 466 documentos, 0 mudados, 0 novos, 0 apagados. Última gravação de cliente: 14:10.
+- 0 erros nos registros desde as 17:25.
+Por isso não foi preciso voltar de versão.
+
+NÃO TESTADO
+- O deploy inteiro com a leitura por arquivo (só a leitura foi testada).
+
+DECISÕES TOMADAS SEM PERGUNTAR
+- Não tentar de novo sozinho: a regra é parar e avisar quando um passo do prod falha.
+- Encerrado um processo que sobrou deste deploy na máquina.
+
+PENDÊNCIAS
+1. O Jezuis autorizar a nova tentativa, na mesma tag, com backup novo e a leitura por arquivo.
+2. Se der certo, pôr a leitura por arquivo no deploy.sh, num próximo PR.

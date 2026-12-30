@@ -3,6 +3,7 @@
 import { abreNo, diaFechado, lojaNoDia, pacoteDaSemana, semanaVazia, setorNoDia, temExterna, turnosNoDia, vindosDeFora, type Contexto, type LojaNaData } from './contexto.js';
 import { numeroDaSemana, somarDias } from './datas.js';
 import { comFerias, diasDeFerias } from './ferias.js';
+import { domingosNoMes } from './mes.js';
 import { novasOcorrencias, semanasDesdeDomingo, validar } from './regras.js';
 import { SIGLAS_DOS_DIAS, type Celula, type Colaborador, type ConfigLoja, type DataEspecial, type Linhas, type Setor, type Turno } from './tipos.js';
 
@@ -178,8 +179,11 @@ export function montar(ctx: Contexto, segunda: string, todas: Colaborador[], man
       return true;
     };
 
+    // O rodízio recomeça no dia 1º: primeiro quem trabalhou menos domingos no mês; no empate (todos, no primeiro
+    // domingo do mês), quem está há mais tempo sem trabalhar no domingo. O limite de domingos seguidos segue em `tentar`.
     [...membros]
-      .sort((a, b) => semanasDesdeDomingo(ctx, b, segunda) - semanasDesdeDomingo(ctx, a, segunda))
+      .sort((a, b) => domingosNoMes(ctx, a, segunda) - domingosNoMes(ctx, b, segunda)
+        || semanasDesdeDomingo(ctx, b, segunda) - semanasDesdeDomingo(ctx, a, segunda))
       .forEach(c => { if (falta(6, turnoDe(c))) tentar(c, 6); });
 
     // Domingo só entra além do mínimo se a loja abre menos dias que os de trabalho, de segunda a sábado.

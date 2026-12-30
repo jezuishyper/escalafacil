@@ -1,0 +1,79 @@
+ESCALAFÁCIL - A CONTAGEM COMEÇA NA PRIMEIRA SEMANA PUBLICADA
+Data: 29/12/2026, 23:58, a 30/12/2026, 00:34 (horários lidos do relógio, em Brasília)
+Branch: primeira-semana-publicada (leva junto os textos da branch registro-visual-no-dev)
+
+1. PEDIDO
+"Lance uma atualização no sistema para que ele identifique a primeira semana criada. Até lá ninguém tem domingos
+trabalhados, ninguém tem folgas já feitas. Até a primeira semana publicada, aí sim ele leva em consideração essa
+semana e começa a regrar as outras semanas criadas."
+
+2. COMO ERA
+O sistema contava qualquer semana anterior com escala, inclusive rascunho nunca publicado. Um ensaio de semanas atrás
+virava domingo trabalhado, dias seguidos e descanso para as semanas seguintes.
+
+3. COMO FICOU
+- Enquanto a loja não publicou nenhuma semana, cada semana é vista sozinha: nada de outra entra na conta.
+- A primeira semana publicada é o começo da conta. Dela em diante tudo conta (domingos, dias seguidos, descanso).
+- Rascunho mais velho que a primeira publicada não conta.
+- Reabrir a primeira semana não zera a conta das outras.
+- Semana publicada não mostra problema por causa de rascunho que vem depois: é o rascunho que se ajusta.
+- O Escaleto avisa, enquanto nenhuma foi publicada: "A contagem de domingos e folgas começa na primeira semana publicada".
+- Ao publicar a primeira, o painel do dono refaz os números dos rascunhos seguintes.
+- App e servidor usam a mesma regra (a do motor).
+
+4. NA PRÁTICA
+Várias semanas montadas ANTES de publicar a primeira tendem a pôr as mesmas pessoas no domingo. Depois de publicar a
+primeira, elas passam a apontar o problema: use "Corrigir todas" ou "Refazer escala". O melhor é publicar a primeira e
+só depois montar as outras.
+
+5. SANTANA (só leitura no prod, só contagens; nada gravado)
+- Loja 1: 23 pessoas; semanas de 14/12, 21/12, 28/12 e 04/01 publicadas; 11/01, 01/02 e 15/03 em rascunho.
+  A primeira publicada é a de 14/12/2026, então a conta dela já começa ali. Com a regra nova nada muda: 0 problemas que
+  impedem publicar antes e depois, nas 7 semanas.
+- Loja 2: 19 pessoas, nenhuma semana. Começa do zero.
+- Ninguém tem domingos ou dias informados à mão no cadastro.
+
+6. ARQUIVOS
+- packages/motor/src/banco.ts (a regra), index.ts; testes/primeira-semana.test.ts (novo, 10 testes)
+- functions/src/entrada.ts (acha a primeira publicada), resumos.ts, index.ts; testes/funcoes.test.ts
+- apps/web/src/escala/primeira-semana.ts (novo) e teste; dados/escala.ts; telas/escala.ts; escaleto/escaleto.ts;
+  telas/equipe.ts (texto do campo de domingos); telas/escala-primeira-semana.test.ts (novo)
+- apps/web/src/escala/por-turno.test.ts (só o tempo máximo de um teste)
+- scripts/acompanhamento/acompanhamento.ts (mesma regra na conferência da lei)
+- tests/regras/app-edicoes.test.ts
+- .claude/rules/lei-e-motor.md, app-web.md; docs/estado-atual.md
+Regras do banco, índices e dados: nada mudou.
+
+7. TESTES
+- Totais: motor 281, servidor 228, app 344, scripts 73, regras 206 = 1132, todos passando. Tipos e lint sem erro.
+- Prova: sem a regra, 9 testes falham (motor 4, app 2, servidor 3). Regra de volta, passam.
+- Um teste antigo do servidor (11h de descanso na virada da semana) usava uma semana anterior só em rascunho. Agora ele
+  confere as duas situações: sem publicada não aponta; com a anterior publicada, aponta.
+- Falhas no caminho, que não eram da regra:
+  a) testes de PDF do servidor: a pasta temporária dos emuladores sumiu 2 vezes (outra sessão usava emulador na mesma
+     máquina na primeira; a causa da segunda não foi confirmada). Repetidos, 228 de 228.
+  b) um teste pesado do app passou dos 5 s duas vezes com a bateria inteira. Sozinho leva 2,6 s, contra 2,9 s no código
+     da 7.10. O limite dele subiu para 20 s; o que ele confere é o mesmo.
+- Uso no emulador (Chrome, loja sem nenhuma publicada): montadas 3 semanas, 0 problemas; 6 pessoas no domingo, as mesmas
+  nas duas primeiras. Publicada a primeira, ela ficou limpa e a segunda apontou os domingos; "Refazer escala" trocou as
+  6 pessoas do domingo; a segunda foi publicada. 0 erros na tela.
+  Esse uso achou um defeito, já corrigido: a semana recém-publicada apontava domingo por causa dos rascunhos seguintes.
+
+8. PRINTS
+docs/visual/2026-12-30/: semana-2-antes-de-publicar-a-primeira.png e semana-2-depois-de-publicar-a-primeira.png
+(nomes inventados da semente).
+
+9. NÃO TESTADO
+- No dev e no prod: ainda não foi publicado.
+- Sem internet de verdade: só nos testes. Quando o aparelho não consegue saber qual é a primeira publicada, conta tudo,
+  como antes; quem decide ao publicar é o servidor.
+- Celular de verdade.
+
+10. DECISÕES TOMADAS SEM PERGUNTAR
+- "Domingos seguidos antes do sistema" (Equipe) continua valendo se alguém preencher. Em "Nenhum", a conta começa do zero.
+- Horas trabalhadas em outra loja (equipe compartilhada) continuam contando.
+- O descanso entre a última semana em rascunho e a primeira publicada também não é conferido (é a mesma regra).
+
+11. PENDÊNCIAS
+- O Jezuis junta o PR; depois, publicar no dev, testar e publicar no prod, cada um com o pedido dele.
+- Loja 1 do Santana: se as semanas de 14/12 e 21/12 foram só ensaio, elas ainda contam como publicadas. Decisão do Jezuis.

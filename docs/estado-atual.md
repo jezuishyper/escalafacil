@@ -124,6 +124,7 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 - **Simulação do #26 no prod** (só leitura): empresa `GC7ZeESW1nDIcEdTYLil` "Supermercado Santana" (loja "Santana Centro", Gravatá), 55 documentos, 0 arquivos, sem assinatura, 2 contas (dono e gerente, nenhuma é admin).
 
 ## Pendências, em ordem
+- **Contagem a partir da primeira semana publicada** (branch `primeira-semana-publicada`, 30/12/2026): feita e testada no emulador; falta juntar o PR, publicar no dev e, com o teste, no prod. No Santana (só leitura, 30/12/2026), a loja 1 tem a primeira publicada em 14/12/2026, então a conta dela já começa ali e nada muda; a loja 2 não tem nenhuma semana e começa do zero. Se as semanas de 14/12 e 21/12 da loja 1 foram só ensaio, o Jezuis decide o que fazer.
 - **Visual novo e os 14 pontos do diagnóstico** (#66 e #67): no prod desde 29/12/2026 (`etapa-7.11`), depois do teste do Jezuis no dev ("Passou"). Falta olhar no prod com login, no Safari, num iPhone de verdade e numa impressora.
 - **Teste intermitente das regras:** `app-edicoes.test.ts` ("C2: ... o de pessoa nova chega ao pedir de novo", espera de 8 s) e um 500 do emulador ao limpar o banco falharam 1 vez em 29/12/2026. Se voltar, olhar a espera do teste antes de rodar de novo.
 0. **Frente nova: escala por turno e gerente de turno** (pedido do Jezuis em 28/12/2026). Etapa 0 (plano, sem código) entregue: `docs/resumos/2026-12-28-plano-escala-por-turno.txt`. Etapas, um PR cada, parando no fim de cada uma: **A** turno só para alguns setores (motor, Loja, Equipe, planilha), **B** Escala por turno (só app), **C** papéis, turno pronto e publicação (regras do banco e servidor).
@@ -217,6 +218,7 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 ## Decisões
 | Data | Decisão | Motivo | Fonte |
 |---|---|---|---|
+| 30/12/2026 | A contagem de domingos, dias seguidos e descanso começa na primeira semana publicada da loja; rascunho de antes não conta | Até lá ninguém trabalhou domingo nem folgou no sistema | Pedido do Jezuis em 29/12/2026; `docs/resumos/2026-12-30-primeira-semana-publicada.txt` |
 | 29/12/2026 | Aviso "perto do limite da semana" só para quem faz mais que a semana cheia do turno de costume ou tem horas em outra loja; o bloqueio acima do limite não muda | Quem faz 5 dias de 8h24 fecha 42h, e o aviso saía para quase toda a loja | Recomendação do diagnóstico, aceita pelo Jezuis ("faça todos"); PR #67 |
 | 29/12/2026 | Abertura com várias abas fica como está | Medido com o app compilado: o tempo é dos dados no cache dividido entre as abas; mudar arrisca o trabalho sem internet | `docs/visual/2026-12-29/diagnostico.md`, ponto 12 |
 | 29/12/2026 | `conferirCpf`: 100 consultas por pessoa, empresa e dia | Sobra para cadastrar uma loja grande e impede testar CPFs em série | Jezuis, 29/12; PR #65 |

@@ -59,7 +59,9 @@ async function conferirLoja(db: Firestore, lojaId: string, loja: Loja): Promise<
     Promise.all(datas.map(s => db.collection(`${L}/semanas/${s}/linhas`).get())),
     db.collection(`orgs/${org}/coberturas`).where('lojaDestino', '==', lojaId).where('status', '==', 'aprovada').get(),
   ]);
-  const semanas = new Map<string, Linhas>(datas.map((s, i) => [s, Object.fromEntries((linhas[i]?.docs ?? []).map(d => [d.id, (d.data() as LinhaDaSemana).dias]))]));
+  // Como no servidor: rascunho que vem depois não aponta problema na semana publicada.
+  const conta = (s: string, i: number) => s <= semana || (semanasDocs[i]?.data() as Semana | undefined)?.status === 'publicada';
+  const semanas = new Map<string, Linhas>(datas.filter(conta).map(s => [s, datas.indexOf(s)] as const).map(([s, i]) => [s, Object.fromEntries((linhas[i]?.docs ?? []).map(d => [d.id, (d.data() as LinhaDaSemana).dias]))]));
   const retratos = new Map<string, RetratoDaConfig>(datas.flatMap((s, i) => {
     const r = (semanasDocs[i]?.data() as Semana | undefined)?.retrato;
     return r && s !== semana ? [[s, r] as const] : [];
@@ -72,8 +74,10 @@ async function conferirLoja(db: Firestore, lojaId: string, loja: Loja): Promise<
       if (fora.length) (externas[j.colaboradorId] ??= []).push(...fora);
     });
   }
+  const primeira = await db.collection(`${L}/publicacoes`).orderBy('semana').limit(1).select('semana').get();
   const dados: DadosDoMotor = {
     loja, config,
+    primeiraPublicada: (primeira.docs[0]?.get('semana') as string | undefined) ?? null,
     colaboradores: Object.fromEntries(colabs.docs.map(d => [d.id, d.data() as Colaborador])),
     pacotes: regras.docs.map(d => paraPacote(d.data() as DocRegras)),
     ferias: ferias.docs.map(d => d.data() as Ferias),

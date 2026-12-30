@@ -45,6 +45,12 @@ export async function lerRetratos(db: Firestore, fonte: Fonte, org: string, loja
   }));
 }
 
+/** Segunda da primeira semana publicada da loja, ou null: a contagem de domingos e folgas começa nela. */
+export async function lerPrimeiraPublicada(db: Firestore, fonte: Fonte, org: string, lojaId: string): Promise<string | null> {
+  const snap = await lerColecao(db, fonte, db.collection(`orgs/${org}/lojas/${lojaId}/publicacoes`).orderBy('semana').limit(1).select('semana'));
+  return (snap.docs[0]?.get('semana') as string | undefined) ?? null;
+}
+
 /**
  * Id da jornada na caixa Jornadas: a loja base entra na chave. O id do colaborador só é único dentro da
  * loja, então duas pessoas de lojas diferentes com o mesmo id nunca dividem o documento (achado 1.2).
@@ -69,7 +75,8 @@ export async function lerHorasExternas(db: Firestore, fonte: Fonte, org: string,
 
 /** Lê tudo e monta a entrada do motor para a loja e a semana. */
 export async function montarEntrada(db: Firestore, fonte: Fonte, org: string, lojaId: string, semana: string, hoje: string) {
-  const dados = await lerDadosDaLoja(db, fonte, org, lojaId);
+  const [daLoja, primeiraPublicada] = await Promise.all([lerDadosDaLoja(db, fonte, org, lojaId), lerPrimeiraPublicada(db, fonte, org, lojaId)]);
+  const dados: DadosDaLoja = { ...daLoja, primeiraPublicada };
   const datas = semanasParaLer(semana);
   const [retratos, ...linhas] = await Promise.all([lerRetratos(db, fonte, org, lojaId, datas), ...datas.map(w => lerLinhas(db, fonte, org, lojaId, w))]);
   const semanas = new Map(datas.map((w, i) => [w, linhas[i] ?? {}]));

@@ -172,6 +172,8 @@ export function explicarTurnosSemEscala(sem: { turno: Pick<Turno, 'id' | 'nome'>
 /** Camada 3: avisos de calendário para a semana aberta na tela. */
 export function avisosDaSemana(o: {
   entrada: EntradaMotor; resumo: ResumoSemana; dias: DiaDaLoja[]; semana: Semana | null; temEscala: boolean; nomes: Record<string, string>; quem?: QuemLe;
+  /** A loja nunca publicou uma semana: nenhuma outra entra na conta desta. */
+  nenhumaPublicada?: boolean;
 }): ItemDoEscaleto[] {
   const { entrada, resumo, dias, semana, temEscala, nomes, quem = 'dono' } = o;
   const hoje = entrada.hoje;
@@ -184,6 +186,13 @@ export function avisosDaSemana(o: {
       titulo: entrada.segunda <= hoje ? 'Esta semana ainda não foi publicada' : 'A próxima semana ainda não foi publicada',
       texto: `A equipe só recebe a escala depois de publicada. ${quem === 'turno' ? 'Quando terminar, marque o seu turno como pronto.' : quem === 'leitura' ? 'Quem publica é o gerente, o supervisor ou o dono.' : 'Confira os avisos e publique.'}`,
       ...(quem === 'dono' || quem === 'loja' ? { acao: { tipo: 'publicar' as const, rotulo: 'Publicar a semana' } } : {}),
+    });
+  }
+  if (temEscala && o.nenhumaPublicada) {
+    itens.push({
+      chave: 'primeira-semana', gravidade: 'aviso',
+      titulo: 'A contagem de domingos e folgas começa na primeira semana publicada',
+      texto: 'Esta loja ainda não publicou nenhuma semana, então nada de outra semana entra na conta desta. Quando a primeira for publicada, as seguintes passam a seguir os domingos e as folgas dela.',
     });
   }
   // Feriado nesta semana, de hoje em diante.

@@ -130,7 +130,7 @@ describe('montar e refazer um turno', () => {
     }
     expect(conferidas).toBeGreaterThan(2000);
     expect(mudouNoT1).toBeGreaterThan(50);
-  });
+  }, 20_000); // 24 lojas: uns 3 s sozinho, mais com a bateria inteira rodando
 
   it('montar o turno nunca deixa ninguém com 7 folgas, e refazer arruma quem estava assim', () => {
     for (const e of [...lojas('dia', 6), ...lojas('turno', 6)]) {

@@ -27,6 +27,7 @@ import { AVISO_DO_REGISTRO } from '../envio/mensagens.js';
 import { paraHorasExternas } from '../escala/externas.js';
 import { lerPacotes, lojaGravavel, observarConfig, observarLoja, type LojaComId } from '../dados/lojas.js';
 import { montarForaDaTela } from '../escala/montagem.js';
+import { comEstaSemana } from '../escala/primeira-semana.js';
 import { faltasNoTurno, pedidoDoTurno, pessoasNoTurno, quemVemNoTurno, soAsLinhas, turnosSemEscala } from '../escala/por-turno.js';
 import { efeitoDaAtualizacao, oQueMudou } from '../escala/atualizacao.js';
 import { nomeCurtoDoFeriado } from '../escala/nome-do-feriado.js';
@@ -118,6 +119,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   const chaveDoTurno = () => `${estado.usuario?.uid ?? ''}|${org}|${lojaId}`;
 
   // ---------- cálculo (motor) ----------
+  /** De onde a contagem começa, já contando com esta semana se ela acabou de ser publicada. */
+  const primeiraPublicada = () => comEstaSemana(s.vizinhas?.primeiraPublicada, segunda, s.semana?.semana ?? null);
   /** A semana como o motor a recebe, com a configuração guardada nela ou (sem retrato) com a de hoje. */
   function entradaCom(retrato: RetratoDaConfig | undefined) {
     const { loja, config, equipe, semana, vizinhas, pacotes, externas, ferias } = s;
@@ -125,7 +128,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const semanas = new Map(vizinhas.linhas).set(segunda, Object.fromEntries(Object.entries(semana.linhas).map(([id, l]) => [id, l.dias])));
     const retratos = new Map([...vizinhas.retratos, ...(retrato ? [[segunda, retrato] as const] : [])]);
     const colaboradores = Object.fromEntries(equipe.map(c => [c.id, c]));
-    return paraEntrada({ loja, config, colaboradores, pacotes, ferias, coberturas: s.coberturas }, lojaId, segunda, estado.hoje, semanas, externas, retratos);
+    const primeira = primeiraPublicada();
+    return paraEntrada({ loja, config, colaboradores, pacotes, ferias, coberturas: s.coberturas, ...(primeira !== undefined ? { primeiraPublicada: primeira } : {}) }, lojaId, segunda, estado.hoje, semanas, externas, retratos);
   }
 
   function calcular(): Calculo | null {
@@ -167,6 +171,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       ...explicarFaltas(faltas, nomesDosSetores(), nomesDosTurnos(), c.dias, !!turno, quemLe()),
       ...avisosDaSemana({
         entrada: c.entrada, dias: c.dias, semana: s.semana?.semana ?? null, temEscala: temEscala(), nomes, quem: quemLe(),
+        nenhumaPublicada: primeiraPublicada() === null,
         resumo: turno ? { ...resumo, porColaborador: Object.fromEntries(Object.entries(resumo.porColaborador).filter(([id]) => ids.has(id))) } : resumo,
       }),
     ];

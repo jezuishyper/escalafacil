@@ -185,7 +185,7 @@ export function telaEquipe(lojaId: string): Tela {
         ${f.tipo === 'folguista' ? '' : `<div class="two">
           <label class="field">Domingos seguidos antes do sistema<select id="f-domingosSeguidosAntes" class="in" data-mudar="domingos">
             ${opcoesDeQuantos(f.domingosSeguidosAntes).map(x => `<option value="${x.valor}" ${se(x.valor === f.domingosSeguidosAntes, 'selected')}>${x.rotulo}</option>`).join('')}</select>
-            <small>Quantos a pessoa vinha trabalhando, para a folga de domingo já sair certa na primeira escala. Depois, o sistema conta sozinho.</small></label>
+            <small>Em Nenhum, a conta começa do zero, na primeira semana publicada. Preencha só para contar domingos de antes dela.</small></label>
           ${f.domingosSeguidosAntes ? `<label class="field">O último foi no domingo<select id="f-semanaDoHistorico" class="in" data-mudar="domingos">
             ${opcoesDeDomingo(estado.hoje, antes?.domingosSeguidosAntes ? antes.semanaDoHistorico ?? '' : undefined, f.semanaDoHistorico).map(x => `<option value="${esc(x.valor)}" ${se(x.valor === f.semanaDoHistorico, 'selected')}>${esc(x.rotulo)}</option>`).join('')}</select>
             <small>A conta segue daqui, pela escala das semanas seguintes.</small></label>` : ''}

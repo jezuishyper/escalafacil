@@ -1,0 +1,48 @@
+ESCALAFÁCIL - VISUAL NOVO E OS 14 PONTOS DO DIAGNÓSTICO NO DEV
+Data: 29/12/2026, 07:28 a 07:54 (horários lidos do relógio, em Brasília)
+
+1. PEDIDO
+"Juntei, publique no dev". O prod não entra: segue na etapa-7.10.
+
+2. O QUE FOI FEITO
+- 07:27:50  #66 juntado. O #67 ainda estava aberto; esperei o Jezuis.
+- 07:32:46  #67 juntado (main em e22fc01), CI verde, main idêntica à branch testada.
+- 07:33:03 a 07:39:38  1a tentativa do deploy.sh dev: PAROU na bateria, antes de publicar. 2 dos 205 testes das regras falharam:
+    a) "C2: o gerente de turno recebe o CPF e o celular só das pessoas dele": uma leitura passou dos 8 s de espera do teste;
+    b) "ninguém lê a caixa Disponibilidade": o emulador respondeu 500 ao limpar o banco, antes de o teste começar.
+  Investigação: nenhum arquivo de regra, função ou motor mudou desde o deploy anterior; o CI passou com o mesmo código; os 205 passaram em 2 rodadas seguidas aqui. Conclusão: falha intermitente do emulador local. A causa exata do 500 não apareceu no registro.
+- 07:44:39 a 07:54:03  2a tentativa, com a bateria inteira de novo: saída 0, "tudo certo".
+- Bateria do deploy: motor 271, servidor 226, app 335, scripts 73, regras 205. Total: 1110.
+
+3. CONFERÊNCIA NO AR
+- 23 de 23 arquivos do site iguais aos gerados aqui.
+- 36 funções, todas ACTIVE. A conferirCpf recusa quem não tem login (401). Link falso de PDF recusado (403). 0 erros nos registros desde as 07:45.
+- Tela de entrar no Chrome, computador e celular simulado: abre em menos de 1 s, sem erro e sem rolagem para o lado.
+- Backups diário e semanal agendados.
+
+4. ROTEIRO DE TESTE NO DEV: escalafacil-dev-44012.web.app (Loja Ensaio B). Confira o endereço antes de começar.
+ 1. Celular, Escala: o título é curto ("28/12 a 3/1") e a faixa de problema, se houver, abre no toque.
+ 2. Escala com o mesmo problema em 2 pessoas ou mais: "Corrigir todas" mostra cada pessoa; Cancelar não muda nada.
+ 3. Loja: toque em Setores e em Feriados no alto; a tela vai até lá.
+ 4. Coberturas, se houver pedidos: marque dois e aprove juntos; os recusados dizem o motivo.
+ 5. Empresa: busque alguém em Pessoas e acessos (aparece com mais de 6 pessoas).
+ 6. Computador, Escala: Ctrl+P mostra a grade, não uma folha em branco.
+ 7. Gerente de turno: o Escaleto diz "marque o seu turno como pronto", e não "publique".
+
+5. NÃO TESTADO
+- As telas de dentro no dev, por mim: não há sessão aberta no navegador e eu não digito senha. Quem testou foi o Jezuis (item 9).
+- Safari, iPhone de verdade e impressora.
+
+6. DECISÕES TOMADAS SEM PERGUNTAR
+- Rodar o deploy de novo depois de os testes passarem 2 vezes sozinhos.
+- Não mexer no teste intermitente agora: ficou anotado no estado.
+- Este resumo fica na branch registro-visual-no-dev, enviada e sem PR, para ir com o próximo trabalho.
+
+7. PENDÊNCIAS
+- Prod só com o pedido do Jezuis; vai junto com o limite da conferirCpf (#65).
+
+8. ARQUIVOS MUDADOS
+CLAUDE.md, docs/estado-atual.md e este resumo. Nenhum código.
+
+9. TESTE DO JEZUIS NO DEV
+- 29/12/2026, registrado às 07:56: "Passou" (roteiro do item 4). Ele não detalhou passo a passo.

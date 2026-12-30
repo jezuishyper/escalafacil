@@ -42,7 +42,7 @@ vi.mock('../../apps/web/src/dados/firebase.js', () => ({
 }));
 
 const { importarColaboradores, observarDocumentos, observarDocumentosDe, observarEquipe, salvarColaborador, lerDocumento } = await import('../../apps/web/src/dados/equipe.js');
-const { desmarcarTurnoPronto, gravarLinha, marcarTurnoPronto, observarSemana, observarTurnosProntos } = await import('../../apps/web/src/dados/escala.js');
+const { desmarcarTurnoPronto, gravarLinha, lerVariasSemanas, marcarTurnoPronto, observarSemana, observarTurnosProntos } = await import('../../apps/web/src/dados/escala.js');
 const funcoesDoApp = await import('../../apps/web/src/dados/funcoes.js');
 const { observarCoberturas } = await import('../../apps/web/src/dados/coberturas.js');
 const { observarConfig, salvarConfig } = await import('../../apps/web/src/dados/lojas.js');
@@ -578,6 +578,24 @@ describe('Etapa C: supervisor na Equipe e gerente de turno, pelas funções da t
     expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/documentos/bruno`)).toEqual({ telefone: '81990000002' });
     const id = await salvarColaborador(ORG, L1, undefined, cadastroParaGravar(undefined, { ...formularioDe(antes), nome: 'Nova', consentimentoWhatsApp: false }, { temTelefone: true }), null);
     expect(await lerNoBanco(`orgs/${ORG}/lojas/${L1}/colaboradores/${id}`)).toMatchObject({ nome: 'Nova', consentimentoWhatsApp: false });
+  });
+
+  it('de onde a contagem começa: o app acha a primeira semana publicada, com o acesso de cada papel', async () => {
+    const [ANTES, DEPOIS, LONGE] = ['2026-12-28', '2027-01-11', '2027-06-07'];
+    for (const s of [ANTES, SEMANA, DEPOIS, LONGE]) {
+      await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${s}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
+      await db.doc(`orgs/${ORG}/lojas/${L1}/semanas/${s}/linhas/ana`).set({ dias: CINCO_DIAS, ausencias: [], versao: 1, atualizadoPor: 'g1' });
+    }
+    const ler = async (semanas: string[]) => (await lerVariasSemanas(ORG, L1, semanas)).primeiraPublicada;
+    await entrar('g1');
+    expect(await ler([ANTES, DEPOIS])).toBeNull();
+    await funcoesDoApp.publicarSemana(ORG, L1, SEMANA);
+    for (const quem of ['dono', 'sup', 'g1']) {
+      await entrar(quem);
+      expect(await ler([ANTES, SEMANA, DEPOIS])).toBe(SEMANA);
+      // Sem nenhuma publicada por perto, vale a publicação mais antiga da loja.
+      expect(await ler([LONGE])).toBe(SEMANA);
+    }
   });
 
   it('o gerente de turno marca o turno dele como pronto e desmarca; a marca lida de volta vale com as mesmas linhas', async () => {

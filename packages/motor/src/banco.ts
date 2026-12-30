@@ -20,7 +20,19 @@ export type DadosDaLoja = {
   ferias?: Pick<Ferias, 'colaboradorId' | 'inicio' | 'fim'>[];
   /** Coberturas que trazem gente de outra loja: só as aprovadas, com setor, contam no mínimo. */
   coberturas?: Pick<Cobertura, 'lojaDestino' | 'dia' | 'turnoId' | 'setor' | 'status'>[];
+  /**
+   * Segunda da primeira semana publicada da loja (a reaberta continua valendo): a contagem começa nela.
+   * null = nenhuma foi publicada ainda. Sem o campo = não se sabe (sem internet): contam todas as semanas lidas.
+   */
+  primeiraPublicada?: string | null;
 };
+
+/**
+ * A semana entra na conta das vizinhas (domingos, dias seguidos, descanso)? Só da primeira publicada em diante:
+ * rascunho de antes dela é ensaio, e ninguém trabalhou nem folgou nele (Jezuis, 29/12/2026).
+ */
+export const contaParaAsVizinhas = (semana: string, primeiraPublicada: string | null | undefined): boolean =>
+  primeiraPublicada === undefined || (primeiraPublicada !== null && semana >= primeiraPublicada);
 
 /** As segundas-feiras que o motor precisa ler em volta da semana, da mais antiga à mais nova. */
 export function semanasParaLer(semana: string): string[] {
@@ -83,8 +95,13 @@ export function paraEntrada(
   const ferias: Record<string, PeriodoDeFerias[]> = {};
   (dados.ferias ?? []).forEach(f => (ferias[f.colaboradorId] ??= []).push({ inicio: f.inicio, fim: f.fim }));
   // Na semana publicada valem as férias guardadas ao publicar; nas outras, as de agora.
+  // Só a publicada guarda as férias no retrato (reabrir tira).
+  const publicada = (s: string) => !!retratos.get(s)?.ferias;
   const em = (n: number): Linhas => {
     const s = somarDias(semana, 7 * n);
+    if (n !== 0 && !contaParaAsVizinhas(s, dados.primeiraPublicada)) return {};
+    // Semana publicada não ganha problema por causa de rascunho que vem depois: é ele que tem de seguir a publicada.
+    if (n > 0 && publicada(semana) && !publicada(s)) return {};
     const guardadas = retratos.get(s)?.ferias;
     return Object.fromEntries(Object.entries(semanas.get(s) ?? {}).map(([id, dias]) =>
       [id, comFerias(dias, guardadas ? guardadas[id] ?? [] : diasDeFerias(ferias[id], s))]));

@@ -8,7 +8,8 @@ import { cancelarFerias, marcarFerias } from '../src/ferias.js';
 import { criarLoja } from '../src/lojas.js';
 import { aceitarConvite, alterarAcesso, convidarMembro, recusarConvite } from '../src/membros.js';
 import { atualizarHorarios, hashDaPublicacao, publicarSemana, reabrirSemana } from '../src/publicar.js';
-import { atualizarResumo } from '../src/resumos.js';
+import { atualizarResumo, resumosDepoisDaPrimeira } from '../src/resumos.js';
+import type { Semana } from '@escalafacil/tipos';
 import { AGORA, F, T, aceitar, auth, ctx, ctxAdmin, db, emailsEnviados, falha, limpar, usuario } from './ambiente.js';
 
 const SEMANA = '2027-01-04'; // sem feriado
@@ -300,6 +301,47 @@ describe('publicarSemana e reabrirSemana', () => {
     const e = await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: '2027-01-11' }), 'failed-precondition', 'corrigir antes de publicar');
     expect((e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra)).toEqual(['limite-diario']);
   });
+  describe('a contagem começa na primeira semana publicada', () => {
+    const [S1, S2, S3] = [SEMANA, '2027-01-11', '2027-01-18'] as const;
+    const comDomingo = [F, F, T(), T(), T(), T(), T()];
+    beforeEach(async () => {
+      const config = db.doc(`orgs/${org}/lojas/${loja1}/config/atual`);
+      const dias = (await config.get()).get('dias') as object[];
+      await config.update({ dias: dias.map(d => ({ ...d, aberto: true })) });
+    });
+    const publicar = (semana: string) => publicarSemana(ctx('g1'), { org, loja: loja1, semana });
+    const chaves = (e: { details?: unknown }) => (e.details as { problemas: { regra: string }[] }).problemas.map(p => p.regra);
+    const resumo = async (semana: string) => (await db.doc(`orgs/${org}/lojas/${loja1}/resumos/${semana}`).get()).data();
+
+    it('rascunho anterior nunca publicado não impede publicar; a publicada passa a valer para as seguintes', async () => {
+      // Ana (domingos alternados) está nos três domingos.
+      for (const s of [S1, S2, S3]) await rascunho(loja1, s, { ana: comDomingo });
+      expect((await publicar(S2)).alertas).toBe(0);
+      const e = await falha(publicar(S3), 'failed-precondition', 'corrigir antes de publicar');
+      expect(chaves(e)).toEqual(['domingo']);
+      // Reabrir a primeira não zera a conta das outras.
+      await reabrirSemana(ctx('g1'), { org, loja: loja1, semana: S2, motivo: 'troca' });
+      await falha(publicar(S3), 'failed-precondition', 'corrigir antes de publicar');
+      // E a mais velha não passa por cima da que já foi publicada depois dela.
+      await falha(publicar(S1), 'failed-precondition', 'corrigir antes de publicar');
+    });
+
+    it('ao publicar a primeira, refaz o resumo dos rascunhos seguintes; nas outras publicações, não', async () => {
+      for (const s of [S1, S2]) { await rascunho(loja1, s, { ana: comDomingo }); await atualizarResumo(db, org, loja1, s, AGORA); }
+      expect((await resumo(S2))?.bloqueios).toBe(0);
+      const ref = db.doc(`orgs/${org}/lojas/${loja1}/semanas/${S1}`);
+      const ler = async () => (await ref.get()).data() as Semana;
+      const antes = await ler();
+      await publicar(S1);
+      const depois = await ler();
+      expect(await resumosDepoisDaPrimeira(db, org, loja1, S1, antes, depois, AGORA)).toEqual([S2]);
+      expect((await resumo(S2))?.bloqueios).toBe(1);
+      // Já publicada antes, outra semana ou só rascunho: nada a refazer.
+      expect(await resumosDepoisDaPrimeira(db, org, loja1, S1, depois, depois, AGORA)).toEqual([]);
+      expect(await resumosDepoisDaPrimeira(db, org, loja1, S2, antes, depois, AGORA)).toEqual([]);
+      expect(await resumosDepoisDaPrimeira(db, org, loja1, S1, undefined, antes, AGORA)).toEqual([]);
+    });
+  });
   it('mínimos do dia fora do formato no banco não impedem publicar e dão o mesmo resultado de sem o campo', async () => {
     const L = `orgs/${org}/lojas/${loja1}`;
     const linhas = { ana: cincoDias, bruno: [F, T(), T(), T(), T(), T(), F] };
@@ -375,6 +417,9 @@ describe('publicarSemana e reabrirSemana', () => {
     expect(await regras()).toEqual(['descanso-entre-jornadas:1']);
     await rascunho(loja1, '2026-12-28', { ana: [F, T(), T(), T(), F, T(), T('tarde')] });
     await rascunho(loja1, SEMANA, { ana: [T(), T(), T(), T(), F, F, F] });
+    // A semana anterior só conta depois da primeira publicada (aqui, ela mesma).
+    expect(await regras()).not.toContain('descanso-entre-jornadas:0');
+    await db.doc(`orgs/${org}/lojas/${loja1}/publicacoes/2026-12-28_v1`).set({ semana: '2026-12-28', versao: 1 });
     expect(await regras()).toContain('descanso-entre-jornadas:0');
     // Cobertura aprovada quando cabia; depois a escala da loja dela mudou e deixou de caber.
     await db.doc(`orgs/${org}/lojas/${loja1}/semanas/2026-12-28/linhas/ana`).delete();

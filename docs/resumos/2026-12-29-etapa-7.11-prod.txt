@@ -1,0 +1,51 @@
+ESCALAFÁCIL - ETAPA 7.11 NO PROD: VISUAL NOVO, 14 PONTOS DO DIAGNÓSTICO E LIMITE DE CPF
+Data: 29/12/2026, 07:57 a 08:08 (horários lidos do relógio, em Brasília)
+
+1. PEDIDO
+"Publique no prod", depois de o teste no dev passar.
+
+2. O QUE ENTROU
+- #66: visual dos painéis, cartões e telas.
+- #67: os 14 pontos do diagnóstico (docs/resumos/2026-12-29-diagnostico-melhorias.txt).
+- #65: limite de 100 consultas de CPF por pessoa, empresa e dia.
+Motor, regras do banco e do Storage: iguais aos da etapa-7.10. No servidor, só a conferirCpf mudou.
+
+3. O QUE FOI FEITO
+- 07:58:02  backup manual pronto: gs://escalafacil-prod-83fed-backups/manual-2026-12-29-antes-etapa-7.11, SUCCESSFUL, 416 documentos.
+- Simulação do Santana (motor da 7.10 x motor da main, mesmos dados, só leitura): sha256 idênticos, 18 de 18.
+- 07:58:45  sha256 de antes: 416 documentos.
+- Tag etapa-7.11 (anotada) em e22fc01, criada e enviada.
+- 07:58:53 a 08:08:06  deploy.sh prod --confirmo-producao, saída 0, "tudo certo", na primeira tentativa.
+- Bateria do deploy: motor 271, servidor 226, app 335, scripts 73, regras 205. Total: 1110. CI do #67 verde.
+
+4. CONFERÊNCIA
+- Site: 23 de 23 arquivos iguais aos gerados aqui.
+- 36 funções, todas ACTIVE. A conferirCpf recusa quem não tem login (401). Link falso de PDF recusado (403).
+- Regras do banco e do Storage iguais às da main. 0 erros nos registros desde as 07:58.
+- sha256 depois: 416 documentos, 0 mudados, 0 novos, 0 apagados (Santana, outra empresa e caixas gerais).
+- Tela de entrar no Chrome, computador e celular simulado: sem erro e sem rolagem para o lado.
+- Nada foi configurado no Santana e nenhum gerente de turno foi designado.
+
+5. COMANDO DE VOLTA PARA A etapa-7.10
+Cópia pronta, na tag etapa-7.10: C:/Users/jezui/AppData/Local/Temp/claude/s/417677591104/scratchpad/volta-710
+No Git Bash, dentro dela:
+  bash scripts/producao/deploy.sh prod --confirmo-producao
+Se a cópia não existir mais: git clone C:/Users/jezui/Documents/escalafacil volta && cd volta && git checkout -B main etapa-7.10 && npm ci
+Depois de uma volta, quem estiver com a página aberta deve recarregar.
+
+6. NÃO TESTADO
+- As telas de dentro no prod, com login.
+- Safari, iPhone de verdade e impressora.
+- O limite de CPF em uso real: só nos testes automáticos. O roteiro de CPF e celular no dev não tem resultado registrado.
+- O comando de volta não foi executado.
+
+7. DECISÕES TOMADAS SEM PERGUNTAR
+- Este resumo vai na branch registro-visual-no-dev, enviada e sem PR, para ir junto com o próximo trabalho.
+
+8. PENDÊNCIAS
+- O Jezuis olhar o prod com o login dele.
+- Avisar as lojas de que o visual mudou; quem está com a página aberta precisa recarregar.
+- Avisar o supervisor do Santana de que a tela Loja é só consulta para ele (pendência antiga).
+
+9. ARQUIVOS MUDADOS
+CLAUDE.md, docs/estado-atual.md e este resumo. Nenhum código.

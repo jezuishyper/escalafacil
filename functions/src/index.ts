@@ -9,7 +9,7 @@ import { onDocumentCreated, onDocumentWritten, type Change, type DocumentSnapsho
 import { defineSecret } from 'firebase-functions/params';
 import { onCall, onRequest, type CallableRequest } from 'firebase-functions/v2/https';
 import { segundaDaSemana } from '@escalafacil/motor';
-import type { Cobertura } from '@escalafacil/tipos';
+import type { Cobertura, Semana } from '@escalafacil/tipos';
 import type { Contexto } from './comum.js';
 import { acaoDoAdmin as acaoAdm, fichaDaEmpresa as fichaEmp, listarEmpresas as listarEmp, saudeDasFuncoes as saudeFn, visaoGeral as visaoGer } from './admin.js';
 import { correioDoFirebase, noEmulador, projetoAtual, saudePeloMonitoring } from './google.js';
@@ -24,7 +24,7 @@ import { aoPublicar, gerarPdfDaSemana, type Balde } from './pdf.js';
 import { aceitarConvite as aceitar, alterarAcesso as alterarAc, convidarMembro as convidar, recusarConvite as recusar } from './membros.js';
 import { atualizarHorarios as atualizarHor, publicarSemana as publicar, reabrirSemana as reabrir } from './publicar.js';
 import { codigosDoAdmin, recuperarDuasEtapas as recuperar } from './recuperacao.js';
-import { atualizarResumo } from './resumos.js';
+import { atualizarResumo, resumosDepoisDaPrimeira } from './resumos.js';
 
 // São Paulo: mais perto dos clientes. Teto de instâncias para conter custo.
 setGlobalOptions({ region: 'southamerica-east1', maxInstances: 10 });
@@ -131,8 +131,11 @@ function mudouEm(ev: FirestoreEvent<Change<DocumentSnapshot> | undefined>): Time
 }
 
 /** Atualiza resumos/{semana} quando a semana ou uma linha dela muda. */
-export const gerarResumo = onDocumentWritten('orgs/{org}/lojas/{loja}/semanas/{semana}', ev =>
-  atualizarResumo(db, ev.params.org, ev.params.loja, ev.params.semana, new Date(), mudouEm(ev)));
+export const gerarResumo = onDocumentWritten('orgs/{org}/lojas/{loja}/semanas/{semana}', async ev => {
+  const { org, loja, semana } = ev.params;
+  await atualizarResumo(db, org, loja, semana, new Date(), mudouEm(ev));
+  await resumosDepoisDaPrimeira(db, org, loja, semana, ev.data?.before.data() as Semana | undefined, ev.data?.after.data() as Semana | undefined, new Date());
+});
 // Montar a escala ou importar grava a equipe inteira de uma vez: um gatilho por linha, todos querendo o mesmo cálculo.
 // Um por vez em cada instância: o primeiro calcula e os seguintes veem que o resumo já cobre a mudança deles.
 export const gerarResumoDaLinha = onDocumentWritten({ document: 'orgs/{org}/lojas/{loja}/semanas/{semana}/linhas/{colab}', concurrency: 1 }, async ev => {

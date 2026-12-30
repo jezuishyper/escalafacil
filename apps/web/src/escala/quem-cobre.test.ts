@@ -7,7 +7,7 @@ import { quemCobre } from './quem-cobre.js';
 
 const T = (turnoId = 'm', setorId?: string): Celula => ({ tipo: 'TURNO', turnoId, ...(setorId ? { setorId } : {}) });
 const F: Celula = { tipo: 'FOLGA', turnoId: '' };
-const SEG = '2027-01-04';
+const SEG = '2027-01-03';
 const PACOTE: PacoteRegras = {
   id: '2026-12-42h', versao: 1, inicio: '2026-12-16', fim: '2027-12-15',
   limiteSemanalMin: 2520, limiteDiarioMin: 504, divisorSalarioHora: 210, folgasPorSemana: 2, maxDiasSeguidos: 6,
@@ -47,16 +47,16 @@ function cenario(semana: Record<string, Celula[]>) {
 }
 
 describe('quem cobre a falta: equipe primeiro, folguista por último', () => {
-  // Sexta (dia 4) sem ninguém no caixa. Teo (folguista) já está no açougue na sexta.
-  const c = cenario({ bia: [T(), T(), T(), T(), F, F, F], caio: [T(), T(), T(), T(), T(), F, F], teo: [F, F, F, F, T('m', 'ac'), F, F] });
-  const falta = c.faltas.find(f => f.setorId === 'cx' && f.dia === 4);
+  // Sexta (dia 5) sem ninguém no caixa. Teo (folguista) já está no açougue na sexta.
+  const c = cenario({ bia: [F, T(), T(), T(), T(), F, F], caio: [F, T(), T(), T(), T(), T(), F], teo: [F, F, F, F, F, T('m', 'ac'), F] });
+  const falta = c.faltas.find(f => f.setorId === 'cx' && f.dia === 5);
 
   it('a falta existe e a equipe do setor vem primeiro', () => {
-    expect(falta).toEqual({ setorId: 'cx', dia: 4, falta: 1, turnoId: '' });
+    expect(falta).toEqual({ setorId: 'cx', dia: 5, falta: 1, turnoId: '' });
     if (!falta) return;
     const r = quemCobre({ ...c, falta });
     expect(r.equipe.map(o => [o.colab.id, o.troca])).toEqual([['bia', false]]);
-    expect(r.equipe[0]?.cand[4]).toEqual({ tipo: 'TURNO', turnoId: 'm', manual: true });
+    expect(r.equipe[0]?.cand[5]).toEqual({ tipo: 'TURNO', turnoId: 'm', manual: true });
   });
 
   it('folguistas por último: quem prefere o setor, depois quem não tem setor, depois os de outro setor', () => {
@@ -64,8 +64,8 @@ describe('quem cobre a falta: equipe primeiro, folguista por último', () => {
     const r = quemCobre({ ...c, falta });
     expect(r.folguistas.map(o => o.colab.id)).toEqual(['lia', 'rui', 'zeca']);
     // Só o dia da falta, no setor da falta, no turno preferido (Lia prefere a tarde).
-    expect(r.folguistas[0]?.cand).toEqual([F, F, F, F, { tipo: 'TURNO', turnoId: 't', setorId: 'cx', manual: true }, F, F]);
-    expect(r.folguistas[1]?.cand[4]).toEqual({ tipo: 'TURNO', turnoId: 'm', setorId: 'cx', manual: true });
+    expect(r.folguistas[0]?.cand).toEqual([F, F, F, F, F, { tipo: 'TURNO', turnoId: 't', setorId: 'cx', manual: true }, F]);
+    expect(r.folguistas[1]?.cand[5]).toEqual({ tipo: 'TURNO', turnoId: 'm', setorId: 'cx', manual: true });
     expect(r.folguistas[0]?.texto).toBe('Folguista (extra, por dia): trabalha no turno Tarde na sexta.');
     expect(r.naoPodem).toEqual([{ colab: expect.objectContaining({ id: 'teo' }), motivo: 'Já está escalado neste dia.' }]);
   });
@@ -75,12 +75,12 @@ describe('quem cobre a falta: equipe primeiro, folguista por último', () => {
     const lia = quemCobre({ ...c, falta }).folguistas[0];
     if (!lia) throw new Error('sem a Lia');
     const depois = faltasDaSemana({ ...c.entrada, semana: { ...c.entrada.semana, lia: lia.cand } });
-    expect(depois.filter(f => f.setorId === 'cx' && f.dia === 4)).toEqual([]);
+    expect(depois.filter(f => f.setorId === 'cx' && f.dia === 5)).toEqual([]);
   });
 
   it('folguista não troca folga nem passa a semana dele: 5 dias já escalados não impedem o sexto', () => {
-    const cheia = cenario({ bia: [T(), T(), T(), T(), { tipo: 'AUSENCIA', turnoId: '' }, F, F], caio: [T(), T(), T(), T(), T(), F, F], lia: [T('t', 'cx'), T('t', 'cx'), T('t', 'cx'), T('t', 'cx'), F, T('t', 'cx'), F] });
-    const f = cheia.faltas.find(x => x.setorId === 'cx' && x.dia === 4);
+    const cheia = cenario({ bia: [F, T(), T(), T(), T(), { tipo: 'AUSENCIA', turnoId: '' }, F], caio: [F, T(), T(), T(), T(), T(), F], lia: [F, T('t', 'cx'), T('t', 'cx'), T('t', 'cx'), T('t', 'cx'), F, T('t', 'cx')] });
+    const f = cheia.faltas.find(x => x.setorId === 'cx' && x.dia === 5);
     if (!f) throw new Error('sem a falta de sexta');
     const r = quemCobre({ ...cheia, falta: f });
     expect(r.equipe).toEqual([]);

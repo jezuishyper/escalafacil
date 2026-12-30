@@ -3,9 +3,8 @@
 // 2º alguém de outra loja do grupo (modo compartilhada: o pedido é feito na tela Coberturas);
 // 3º por último, os folguistas (autônomos, contrato por dia), primeiro os que preferem o setor.
 // Função pura: quem decide se a semana fica certa é o motor (simular e faltasDaSemana).
-import { faltasDaSemana, simular, type Celula, type DiaDaLoja, type EntradaMotor, type Falta } from '@escalafacil/motor';
+import { faltasDaSemana, noDiaDaSemana, simular, type Celula, type DiaDaLoja, type EntradaMotor, type Falta } from '@escalafacil/motor';
 import type { ColaboradorComId } from '../dados/equipe.js';
-import { noDia } from '../ui/html.js';
 
 const FOLGA: Celula = { tipo: 'FOLGA', turnoId: '' };
 
@@ -31,6 +30,7 @@ export function quemCobre(o: {
   linhaDe: (id: string) => Celula[];
 }): QuemCobre {
   const { entrada, pessoas, dias, faltas, falta: f, linhaDe } = o;
+  const noDia = (d: number) => noDiaDaSemana(entrada.segunda, d);
   const equipe: Opcao[] = [];
   const folguistas: Opcao[] = [];
   const naoPodem: QuemCobre['naoPodem'] = [];

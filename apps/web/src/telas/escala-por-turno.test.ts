@@ -13,7 +13,7 @@ import type { LojaComId } from '../dados/lojas.js';
 import { fecharJanela, janelaAberta } from '../ui/avisos.js';
 import { telaEscala } from './escala.js';
 
-const SEG = '2027-01-11';
+const SEG = '2027-01-10';
 const PACOTE: PacoteRegras = {
   id: '2026-12-42h', versao: 1, inicio: '2026-12-16', fim: '2027-12-15',
   limiteSemanalMin: 2520, limiteDiarioMin: 504, divisorSalarioHora: 210, folgasPorSemana: 2, maxDiasSeguidos: 6,
@@ -50,14 +50,14 @@ vi.mock('../dados/coberturas.js', async original => ({
 vi.mock('../dados/funcoes.js', async original => ({ ...await original<object>(), horasEmOutrasLojas: () => Promise.resolve({ semanas: {} }) }));
 
 const linha = (turnoId: string): LinhaDaSemana => ({
-  dias: [0, 1, 2, 3, 4, 5, 6].map((d): Celula => (d < 5 ? { tipo: 'TURNO', turnoId } : { tipo: 'FOLGA', turnoId: '' })), ausencias: [], versao: 1, atualizadoPor: 'x',
+  dias: [0, 1, 2, 3, 4, 5, 6].map((d): Celula => (d > 0 && d < 6 ? { tipo: 'TURNO', turnoId } : { tipo: 'FOLGA', turnoId: '' })), ausencias: [], versao: 1, atualizadoPor: 'x',
 });
 const pessoa = (id: string, nome: string, setor: string, turnoPadrao: string): ColaboradorComId => {
   const c: Colaborador = { nome, funcao: '', setor, turnoPadrao, sexo: 'M', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] };
   return { id, ...c };
 };
 const cobertura = (status: CoberturaComId['status']): CoberturaComId => ({
-  id: 'c1', colaboradorId: 'n', lojaBase: 'l2', lojaDestino: 'l1', dia: SEG, turnoId: 't1', setor: 'pad', nome: 'Nina Teste', nomeLojaBase: 'Outra loja',
+  id: 'c1', colaboradorId: 'n', lojaBase: 'l2', lojaDestino: 'l1', dia: '2027-01-11', turnoId: 't1', setor: 'pad', nome: 'Nina Teste', nomeLojaBase: 'Outra loja',
   turno: { nome: 'Abertura', inicio: '07:00', fim: '15:20', pausaMin: 60 }, status, pedidaPor: 'x', pedidaEm: { seconds: 0, nanoseconds: 0, toDate: () => new Date(0) },
 });
 
@@ -78,7 +78,7 @@ beforeEach(() => {
   const daSemana: EstadoSemana = { semana, linhas: { a: linha('t1'), b: linha('t2') }, pendente: false, carregada: true };
   Object.assign(dados, { loja, config, equipe: [pessoa('a', 'Ana Teste', 'cx', 't1'), pessoa('b', 'Bia Teste', 'pad', 't2')], semana: daSemana, coberturas: [], prontos: {} });
   Object.assign(estado, {
-    org: 'o', hoje: '2027-01-04', usuario: { uid: 'u' },
+    org: 'o', hoje: '2027-01-03', usuario: { uid: 'u' },
     empresa: { modoEquipe: 'compartilhada' } as Empresa, membro: { papel: 'dono', lojas: [], ativo: true } as unknown as Membro,
   });
 });
@@ -98,12 +98,12 @@ const todosOsDias = (n: number[]) => n.map((x, d) => `${d}: Falta ${x}`);
 describe('Escala por turno: falta do mínimo "por dia" de um setor que não trabalha no turno', () => {
   it('sem ninguém do setor no turno, a falta não aparece nele; aparece no turno do setor', async () => {
     expect(await faltasDaPadaria('Abertura', [])).toEqual([]);
-    expect(await faltasDaPadaria('Tarde', [])).toEqual(todosOsDias([2, 2, 2, 2, 2, 3, 3]));
+    expect(await faltasDaPadaria('Tarde', [])).toEqual(todosOsDias([3, 2, 2, 2, 2, 2, 3]));
   });
   it('só com gente de outra loja no turno, a falta aparece nele, na grade e na faixa', async () => {
     // Nina vem na segunda: a falta do dia cai de 2 para 1.
-    expect(await faltasDaPadaria('Abertura', [cobertura('aprovada')])).toEqual(todosOsDias([1, 2, 2, 2, 2, 3, 3]));
-    expect(document.querySelector('.state')?.textContent).toContain('Falta 1 pessoa em Padaria na segunda, somando todos os turnos');
+    expect(await faltasDaPadaria('Abertura', [cobertura('aprovada')])).toEqual(todosOsDias([3, 1, 2, 2, 2, 2, 3]));
+    expect(document.querySelector('.state')?.textContent).toContain('Faltam 3 pessoas em Padaria no domingo, somando todos os turnos');
   });
   it('pedido sem resposta não conta: a falta continua fora do turno', async () => {
     expect(await faltasDaPadaria('Abertura', [cobertura('pedida')])).toEqual([]);
@@ -182,7 +182,7 @@ describe('Gerente de turno na Escala (etapa C)', () => {
 });
 
 describe('"Corrigir todas" na Escala', () => {
-  const seis = (turnoId: string): LinhaDaSemana => ({ ...linha(turnoId), dias: linha(turnoId).dias.map((d, i): Celula => (i === 5 ? { tipo: 'TURNO', turnoId } : d)) });
+  const seis = (turnoId: string): LinhaDaSemana => ({ ...linha(turnoId), dias: linha(turnoId).dias.map((d, i): Celula => (i === 6 ? { tipo: 'TURNO', turnoId } : d)) });
   const botao = (texto: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === texto);
   it('mostra o antes e o depois das duas pessoas e só grava ao confirmar', async () => {
     if (janelaAberta()) fecharJanela(false); // a do teste anterior

@@ -8,7 +8,7 @@ import { estado, ligarEventos, mostrar } from '../app/nucleo.js';
 import { CONFERENCIA_INCOMPLETA } from '../escaleto/escaleto.js';
 import { telaEscala } from './escala.js';
 
-const SEG = '2027-01-11';
+const SEG = '2027-01-10';
 const PACOTE: PacoteRegras = {
   id: '2026-12-42h', versao: 1, inicio: '2026-12-16', fim: '2027-12-15',
   limiteSemanalMin: 2520, limiteDiarioMin: 504, divisorSalarioHora: 210, folgasPorSemana: 2, maxDiasSeguidos: 6,
@@ -49,7 +49,7 @@ vi.mock('../dados/coberturas.js', async original => ({ ...await original<object>
 vi.mock('../dados/funcoes.js', async original => ({ ...await original<object>(), horasEmOutrasLojas: () => Promise.resolve({ semanas: dados.fora }) }));
 
 beforeAll(() => { document.body.innerHTML = '<div id="app"></div>'; ligarEventos(); });
-beforeEach(() => { Object.assign(estado, { org: 'o', hoje: '2027-01-04', usuario: { uid: 'u' }, empresa: { modoEquipe: 'compartilhada' }, membro: { papel: 'dono', lojas: [], ativo: true } }); });
+beforeEach(() => { Object.assign(estado, { org: 'o', hoje: '2027-01-03', usuario: { uid: 'u' }, empresa: { modoEquipe: 'compartilhada' }, membro: { papel: 'dono', lojas: [], ativo: true } }); });
 
 async function abrir(turnoNaTela: string, fora: HorasEmOutrasLojas): Promise<{ faixa: string; escaleto: string }> {
   dados.fora = fora;

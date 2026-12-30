@@ -1,8 +1,8 @@
 // Escala da semana: grade por setor, Escaleto ao lado, montagem automática e publicar.
 // Visual e lógica de tela portados do legado (seção 9). O motor decide o que está certo.
 import {
-  comFerias, configComRetrato, contasDoMes, diasDaSemana, diasDeFerias, escolherPacote, minutosLiquidos, temPacote, faltasDaSemana, formatarHoras, NOMES_DIAS, NOMES_DIAS_COMPLETOS, paraEntrada,
-  paraMinutos, segundaDaSemana, semanasParaLer, semTurnoDoCadastro, simular, somarDias, sugerirCorrecao, validarSemana,
+  comFerias, configComRetrato, contasDoMes, diasDaSemana, diasDeFerias, escolherPacote, minutosLiquidos, temPacote, faltasDaSemana, formatarHoras, noDiaDaSemana, nomeCurtoDoDia, nomeDoDia, paraEntrada,
+  inicioDaSemana, paraMinutos, posicaoDoDomingo, semanasParaLer, semanaVizinha, semTurnoDoCadastro, simular, somarDias, sugerirCorrecao, validarSemana,
   type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type HorasExternas, type Linhas, type PacoteRegras, type Problema, type SaidaValidacao, type Turno,
 } from '@escalafacil/motor';
 import type { ConfigLoja, RetratoDaConfig, Setor, TurnoPronto } from '@escalafacil/tipos';
@@ -39,7 +39,7 @@ import { abrirCancelarFerias, abrirMarcarFerias, blocoDeFerias } from './ferias.
 import { avisar, confirmar } from '../ui/avisos.js';
 import { linhasDaConta } from '../escala/conta-do-mes.js';
 import { quemPrecisaDeAjuste } from '../escala/rascunho-da-frente.js';
-import { ESPERA, ICONE, diaMes, esc, esqueleto, falhou, noDia, nomeDaSemana, se, semanaCurta } from '../ui/html.js';
+import { ESPERA, ICONE, diaMes, esc, esqueleto, falhou, nomeDaSemana, se, semanaCurta } from '../ui/html.js';
 
 type Painel =
   /** `setorId`: setor escolhido no painel para o folguista trabalhar no dia. */
@@ -81,7 +81,7 @@ const conteudo = (linhas: EstadoSemana['linhas']) => Object.entries(linhas).map(
 const lista = (xs: string[]) => xs.join(', ').replace(/, ([^,]*)$/, ' e $1');
 /** Mínimo do setor que muda em algum dia aberto da semana (dia da semana ou data especial): " · sáb 3, qui 4". */
 function minimoQueMuda(dias: DiaDaLoja[], setor: Setor): string {
-  const outros = dias.flatMap((d, i) => (!d.fechado && (d.minimos[setor.id] ?? setor.minimo) !== setor.minimo ? [`${(NOMES_DIAS[i] ?? '').toLowerCase()} ${d.minimos[setor.id]}`] : []));
+  const outros = dias.flatMap(d => (!d.fechado && (d.minimos[setor.id] ?? setor.minimo) !== setor.minimo ? [`${nomeCurtoDoDia(d.data, 0).toLowerCase()} ${d.minimos[setor.id]}`] : []));
   return outros.length ? ` · ${outros.join(', ')}` : '';
 }
 /** Mínimos do dia por setor, para a data especial (ex.: "Caixa 4, Açougue 2"). */
@@ -90,7 +90,13 @@ const minimosDoDiaTexto = (dia: DiaDaLoja, nomes: Record<string, string>) =>
 
 export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   const org = estado.org;
-  const segunda = segundaDaSemana(DATA.test(semanaDaRota) ? semanaDaRota : estado.hoje);
+  /** O primeiro dia da semana: o domingo (antes de 27/12/2026, a segunda). */
+  const segunda = inicioDaSemana(DATA.test(semanaDaRota) ? semanaDaRota : estado.hoje);
+  // Os nomes na ordem desta semana.
+  const NOMES_DIAS = Array.from({ length: 7 }, (_, d) => nomeCurtoDoDia(segunda, d));
+  const NOMES_DIAS_COMPLETOS = Array.from({ length: 7 }, (_, d) => nomeDoDia(segunda, d));
+  const DOMINGO = posicaoDoDomingo(segunda);
+  const noDia = (d: number) => noDiaDaSemana(segunda, d);
   const s = {
     loja: undefined as LojaComId | null | undefined,
     config: undefined as ConfigLoja | null | undefined,
@@ -156,7 +162,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const faltas = faltasDaSemana(entrada);
     const pacote = escolherPacote(pacotes, segunda, { antecipar: !!config.anteciparFase40h });
     const calc: Calculo = { entrada, validacao, faltas, dias, pacote, itens: [], pessoas };
-    const seguinte = somarDias(segunda, 7);
+    const seguinte = semanaVizinha(segunda, 1);
     const daSeguinte = temPacote(pacotes, seguinte) && !vizinhas.jaPublicadas?.includes(seguinte) ? entradaCom(semana.semana?.retrato, seguinte) : null;
     calc.naSeguinte = daSeguinte ? quemPrecisaDeAjuste(daSeguinte) : [];
     calc.itens = itensDoEscaleto(calc, faltas);
@@ -179,7 +185,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       ...avisosDaSemana({
         entrada: c.entrada, dias: c.dias, semana: s.semana?.semana ?? null, temEscala: temEscala(), nomes, quem: quemLe(),
         nenhumaPublicada: primeiraPublicada() === null,
-        naSeguinte: { nome: nomeDaSemana(somarDias(segunda, 7), estado.hoje), pessoas: (c.naSeguinte ?? []).filter(id => !turno || ids.has(id)) },
+        naSeguinte: { nome: nomeDaSemana(semanaVizinha(segunda, 1), estado.hoje), pessoas: (c.naSeguinte ?? []).filter(id => !turno || ids.has(id)) },
         resumo: turno ? { ...resumo, porColaborador: Object.fromEntries(Object.entries(resumo.porColaborador).filter(([id]) => ids.has(id))) } : resumo,
       }),
     ];
@@ -693,7 +699,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       <dl class="facts">
         ${fato('Folgas', folgas.length ? `${folgas.length}, ${lista(folgas)}` : 'Nenhuma')}
         ${c.pacote ? fato('Dias seguidos', `${r?.maxDiasSeguidos ?? 0} de ${c.pacote.maxDiasSeguidos}`) : ''}
-        ${fato('Domingo', linha[6]?.tipo === 'TURNO' ? 'Trabalha' : emOutraLoja(colab, c.dias[6]?.data) ? 'Trabalha em outra loja' : linha[6]?.ferias ? 'Férias' : c.dias[6]?.fechado ? 'Loja fechada' : linha[6]?.tipo === 'AUSENCIA' ? 'Ausente' : 'Folga')}
+        ${fato('Domingo', linha[DOMINGO]?.tipo === 'TURNO' ? 'Trabalha' : emOutraLoja(colab, c.dias[DOMINGO]?.data) ? 'Trabalha em outra loja' : linha[DOMINGO]?.ferias ? 'Férias' : c.dias[DOMINGO]?.fechado ? 'Loja fechada' : linha[DOMINGO]?.tipo === 'AUSENCIA' ? 'Ausente' : 'Folga')}
       </dl>
       ${contaDoMes(c, colab)}`}
       ${blocoDeFerias(pessoa, s.ferias ?? [], podeMarcarFerias(pessoa.id))}
@@ -710,7 +716,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
 
   function painelDeCobertura(c: Calculo, f: Falta): string {
     const { equipe, folguistas, naoPodem } = sugestoes(c, f);
-    const titulo = explicarFaltas([f], nomesDosSetores(), nomesDosTurnos())[0]?.titulo ?? 'Falta gente';
+    const titulo = explicarFaltas([f], nomesDosSetores(), nomesDosTurnos(), c.dias)[0]?.titulo ?? 'Falta gente';
     const vem = quemVemCobrir(s.coberturas, segunda).filter(p => p.dias[f.dia]);
     const compartilhada = estado.empresa?.modoEquipe === 'compartilhada';
     let primeira = true;
@@ -887,13 +893,13 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     return `
       <div class="between">
         <div class="week">
-          <button type="button" class="btn icon" aria-label="Semana anterior" data-acao="semana" data-passo="-7">${ICONE.anterior}</button>
+          <button type="button" class="btn icon" aria-label="Semana anterior" data-acao="semana" data-passo="-1">${ICONE.anterior}</button>
           <h1><span class="no-pc">${esc(nomeDaSemana(segunda, estado.hoje))}</span><span class="no-celular">${esc(semanaCurta(segunda, estado.hoje))}</span></h1>
-          <button type="button" class="btn icon" aria-label="Próxima semana" data-acao="semana" data-passo="7">${ICONE.proxima}</button>
+          <button type="button" class="btn icon" aria-label="Próxima semana" data-acao="semana" data-passo="1">${ICONE.proxima}</button>
         </div>
         <div class="row tools">
           ${status}
-          ${segunda !== segundaDaSemana(estado.hoje) ? '<button type="button" class="btn" data-acao="esta-semana">Esta semana</button>' : ''}
+          ${segunda !== inicioDaSemana(estado.hoje) ? '<button type="button" class="btn" data-acao="esta-semana">Esta semana</button>' : ''}
           ${c && podeMontar() && (turno ? doTurno.length : c.pessoas.length) ? `<button type="button" class="btn" data-acao="montar" ${ocupado}>${s.ocupado === 'montar' ? 'Montando...' : rotuloDoMontar}</button>` : ''}
           ${c && editavel() && daLojaInteira() && temEscala() ? `<button type="button" class="btn ${se(!c.validacao.resumo.bloqueios, 'main')}" data-acao="publicar" ${ocupado}>${s.ocupado === 'publicar' ? 'Publicando...' : 'Publicar'}</button>` : ''}
           ${publicada() && daLojaInteira() && lojaGravavel(s.loja) && !antesDaLei() ? `<button type="button" class="btn" data-acao="reabrir" ${ocupado}>Reabrir para mudar</button>` : ''}
@@ -943,7 +949,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const r = sugerirCorrecao(c.entrada, colab);
     const nome = s.equipe?.find(x => x.id === colab)?.nome ?? 'a pessoa';
     if (!r.corrigiu) { avisar(`Não achei uma semana sem problemas para ${nome} sem mexer em dias marcados à mão. Mude um dia e tente de novo.`); return; }
-    const prox = somarDias(segunda, 7);
+    const prox = semanaVizinha(segunda, 1);
     const atual = s.semana?.linhas[colab];
     let seguinte;
     try { seguinte = r.semanaSeguinte ? await lerLinha(org, lojaId, prox, colab) : undefined; } catch (e) { avisar(mensagemDeErro(e)); return; }
@@ -973,7 +979,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
   /** Grava correções já confirmadas, da semana e da seguinte. `seguinte`: a semana seguinte também mudou. */
   async function gravarCorrecoes(todas: Gravacao[]): Promise<{ seguinte: boolean } | null> {
     if (!editavel() || !await prepararSemana()) return null;
-    const prox = somarDias(segunda, 7);
+    const prox = semanaVizinha(segunda, 1);
     let gravacoes = todas;
     if (todas.some(g => g.semana === prox)) {
       try { await garantirRascunho(org, lojaId, prox); } catch (e) { avisar(`A semana seguinte não foi ajustada: ${mensagemDeErro(e)}`); gravacoes = todas.filter(g => g.semana !== prox); }
@@ -992,7 +998,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
     const c = calcular();
     const ids = colaboradores.filter(podeEscalar);
     if (!c || !ids.length || s.ocupado) return;
-    const prox = somarDias(segunda, 7);
+    const prox = semanaVizinha(segunda, 1);
     const nome = (id: string) => pessoaDe(id)?.nome ?? 'Pessoa';
     const aceita = (x: CorrecaoDaPessoa) => cabe(x.colab, x.correcao.semana)
       && (!x.correcao.semanaSeguinte || possoGravar(pessoaDe(x.colab), s.vizinhas?.linhas.get(prox)?.[x.colab], x.correcao.semanaSeguinte, meus()));
@@ -1162,7 +1168,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         : recebe ? `Cobertura cancelada: ${nome} não vem mais em ${onde}. O dia deixou de contar no mínimo do setor.`
           : `Cobertura cancelada: ${nome} não vai mais para ${c.nomeLojaDestino ?? 'a outra loja'} em ${onde}. Confira a semana desta pessoa aqui.`;
       return `<div class="alert between" role="status"><span>${esc(texto)}${c.motivo ? `<br>Motivo: ${esc(c.motivo)}` : ''}</span>
-        <span class="row">${segundaDaSemana(c.dia) !== segunda ? `<button type="button" class="btn clear" data-acao="ver-semana-da-cobertura" data-dia="${esc(c.dia)}">Ver a semana</button>` : ''}
+        <span class="row">${inicioDaSemana(c.dia) !== segunda ? `<button type="button" class="btn clear" data-acao="ver-semana-da-cobertura" data-dia="${esc(c.dia)}">Ver a semana</button>` : ''}
         ${podeMexer() ? `<button type="button" class="btn clear" data-acao="cobertura-enviar" data-id="${esc(c.id)}">Enviar pelo WhatsApp</button>` : ''}
         <button type="button" class="btn clear" data-acao="cancelamento-visto" data-id="${esc(c.id)}">Entendi</button></span></div>`;
     }).join('');
@@ -1386,8 +1392,8 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
       return () => desligar.forEach(f => f());
     },
     acoes: {
-      semana: el => ir({ org, loja: lojaId, tela: 'escala', semana: somarDias(segunda, Number(el.dataset.passo)) }),
-      'esta-semana': () => ir({ org, loja: lojaId, tela: 'escala', semana: segundaDaSemana(estado.hoje) }),
+      semana: el => ir({ org, loja: lojaId, tela: 'escala', semana: semanaVizinha(segunda, Number(el.dataset.passo)) }),
+      'esta-semana': () => ir({ org, loja: lojaId, tela: 'escala', semana: inicioDaSemana(estado.hoje) }),
       'ir-equipe': () => ir({ org, loja: lojaId, tela: 'equipe' }),
       'ir-loja': () => ir({ org, loja: lojaId, tela: 'loja' }),
       'dia-celular': el => { s.diaCelular = Number(el.dataset.dia); redesenhar(); },
@@ -1449,7 +1455,7 @@ export function telaEscala(lojaId: string, semanaDaRota: string): Tela {
         try { localStorage.setItem(VISTOS, JSON.stringify([...vistos(), el.dataset.id].slice(-200))); } catch { /* sem espaço no aparelho: o aviso volta na próxima vez */ }
         redesenhar();
       },
-      'ver-semana-da-cobertura': el => ir({ org, loja: lojaId, tela: 'escala', semana: segundaDaSemana(el.dataset.dia ?? segunda) }),
+      'ver-semana-da-cobertura': el => ir({ org, loja: lojaId, tela: 'escala', semana: inicioDaSemana(el.dataset.dia ?? segunda) }),
       refazer: el => refazer(el.dataset.id ?? ''),
       descartar: el => descartar(el.dataset.id ?? ''),
       montar,

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Linhas } from '@escalafacil/motor';
 import { comEstaSemana, foiPublicada, primeiraPublicadaDaLoja } from './primeira-semana.js';
 
-const [S1, S2, S3] = ['2027-01-04', '2027-01-11', '2027-01-18'] as const;
+const [S1, S2, S3] = ['2027-01-03', '2027-01-10', '2027-01-17'] as const;
 const COM: Linhas = { ana: [] };
 const linhas = (...com: string[]) => new Map([S1, S2, S3].map(s => [s, com.includes(s) ? COM : {}] as const));
 

@@ -37,7 +37,7 @@ const COMO_PREENCHER: string[][] = [
   [],
   ['Aba Loja – horário de funcionamento'],
   ['Coluna', 'Precisa?', 'Como preencher'],
-  [CABECALHOS.horario[0], 'Sim', `Segunda a Domingo, uma linha por dia. A linha "${LINHA_TODOS}" é o mesmo horário para todos os dias abertos.`],
+  [CABECALHOS.horario[0], 'Sim', `Domingo a Sábado, uma linha por dia. A linha "${LINHA_TODOS}" é o mesmo horário para todos os dias abertos.`],
   [CABECALHOS.horario[1], 'Sim*', 'Hora que a loja abre (ex.: 07:00). *Em branco no dia: vale a linha "Todos os dias".'],
   [CABECALHOS.horario[2], 'Sim*', 'Hora que a loja fecha (ex.: 20:00). *Em branco no dia: vale a linha "Todos os dias".'],
   [CABECALHOS.horario[3], 'Não', 'Sim = a loja não abre nesse dia (ex.: Domingo). Não ou em branco = abre.'],

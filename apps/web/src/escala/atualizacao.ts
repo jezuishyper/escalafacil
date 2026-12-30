@@ -1,6 +1,7 @@
 // Semana reaberta: ela guarda os horários de quando foi publicada. Aqui, o que muda se o gestor
 // escolher atualizar para a configuração de hoje. Funções puras; quem grava é o servidor.
 import { datasEspeciaisValidas, formatarHoras, NOMES_DIAS_COMPLETOS, setoresDoTurno, somarDias, type SaidaValidacao } from '@escalafacil/motor';
+import { ORDEM_DOS_DIAS } from '../ui/html.js';
 import type { ConfigLoja, RegraFeriado, RetratoDaConfig, Setor, Turno } from '@escalafacil/tipos';
 import { resumoDosDias } from '../loja/minimos-do-dia.js';
 import { horarioDoTurno } from '../loja/hora-da-pausa.js';
@@ -29,7 +30,8 @@ export function oQueMudou(guardada: RetratoDaConfig, hoje: Config, segunda: stri
     const comSetores = !!((a && setoresDoTurno(a)) ?? (b && setoresDoTurno(b)));
     por(`Turno ${(a ?? b)?.nome ?? ''}`, a ? doTurno(a, setores, comSetores) : 'não existia', b ? doTurno(b, setores, comSetores) : 'saiu da loja');
   });
-  NOMES_DIAS_COMPLETOS.forEach((nome, d) => {
+  ORDEM_DOS_DIAS.forEach(d => {
+    const nome = NOMES_DIAS_COMPLETOS[d] ?? '';
     const texto = (c: Config) => { const x = c.dias[d]; return !x || !x.aberto ? 'fechada' : `${x.inicio} às ${x.fim}`; };
     por(`Loja ${d > 4 ? 'no' : 'na'} ${nome.toLowerCase()}`, texto(guardada), texto(hoje));
   });

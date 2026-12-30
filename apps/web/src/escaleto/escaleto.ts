@@ -2,7 +2,7 @@
 // Camada 1: cada problema do motor em linguagem simples, com o botão para corrigir.
 // Camada 3: avisos de calendário (semana não publicada, feriado chegando, pessoa perto do limite).
 // Funções puras: recebem o que a tela já calculou.
-import { escolherPacote, formatarHoras, minutosLiquidos, NOMES_DIAS_COMPLETOS, somarDias, validarSemana, type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type Problema, type ResumoSemana, type Turno } from '@escalafacil/motor';
+import { escolherPacote, formatarHoras, minutosLiquidos, noDiaDaSemana, somarDias, validarSemana, type Celula, type DiaDaLoja, type EntradaMotor, type Falta, type Problema, type ResumoSemana, type Turno } from '@escalafacil/motor';
 import type { Semana } from '@escalafacil/tipos';
 
 /** O que o botão do item faz. A tela decide como executar. */
@@ -31,7 +31,6 @@ export type ItemDoEscaleto = {
  */
 export type QuemLe = 'dono' | 'loja' | 'turno' | 'leitura';
 
-const noDia = (d: number) => `${d > 4 ? 'no' : 'na'} ${(NOMES_DIAS_COMPLETOS[d] ?? '').toLowerCase()}`;
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /** Até este número de pessoas, um aviso para cada; acima disso, um aviso só para todas. */
@@ -136,11 +135,11 @@ export function textoParaPublicar(o: { alertas: number; semExternas: boolean; fo
 
 /**
  * Faltas de gente por setor, como itens do Escaleto (com o botão de ver quem cobre). As faltas já vêm do
- * motor com o mínimo do dia (faltasDaSemana); com `dias` (diasDaSemana), o texto diz o mínimo do dia e,
- * quando é uma data especial, o nome dela. `somando`: a tela mostra um turno só, e o mínimo "por dia" leva
+ * motor com o mínimo do dia (faltasDaSemana); de `dias` (diasDaSemana) saem o nome do dia e, quando é uma
+ * data especial, o mínimo e o nome dela. `somando`: a tela mostra um turno só, e o mínimo "por dia" leva
  * a observação de que soma todos.
  */
-export function explicarFaltas(faltas: Falta[], setores: Record<string, string>, turnos: Record<string, string>, dias: DiaDaLoja[] = [], somando = false, quem: QuemLe = 'dono'): ItemDoEscaleto[] {
+export function explicarFaltas(faltas: Falta[], setores: Record<string, string>, turnos: Record<string, string>, dias: DiaDaLoja[], somando = false, quem: QuemLe = 'dono'): ItemDoEscaleto[] {
   const cobrir = quem === 'leitura' ? '' : ' Veja quem pode cobrir sem sair da regra.';
   const texto = (f: Falta) => {
     const dia = dias[f.dia];
@@ -153,7 +152,7 @@ export function explicarFaltas(faltas: Falta[], setores: Record<string, string>,
   return faltas.map(f => ({
     chave: `falta|${f.setorId}|${f.dia}|${f.turnoId}`,
     gravidade: 'alerta' as const,
-    titulo: `${f.falta > 1 ? `Faltam ${f.falta} pessoas` : 'Falta 1 pessoa'} em ${setores[f.setorId] ?? 'um setor'}${f.turnoId ? ` no turno ${turnos[f.turnoId] ?? ''}` : ''} ${noDia(f.dia)}${somando && !f.turnoId ? ', somando todos os turnos' : ''}`,
+    titulo: `${f.falta > 1 ? `Faltam ${f.falta} pessoas` : 'Falta 1 pessoa'} em ${setores[f.setorId] ?? 'um setor'}${f.turnoId ? ` no turno ${turnos[f.turnoId] ?? ''}` : ''} ${noDiaDaSemana(dias[0]?.data ?? '', f.dia)}${somando && !f.turnoId ? ', somando todos os turnos' : ''}`,
     texto: texto(f),
     acao: { tipo: 'cobrir', setorId: f.setorId, dia: f.dia, turnoId: f.turnoId, rotulo: 'Ver quem pode cobrir' },
   }));
@@ -207,12 +206,12 @@ export function avisosDaSemana(o: {
     });
   }
   // Feriado nesta semana, de hoje em diante.
-  dias.forEach((d, i) => {
+  dias.forEach(d => {
     if (!d.feriado || d.data < hoje) return;
     const como = d.fechado ? 'a loja fica fechada' : d.feriadoQueConta ? 'a loja abre, e quem não trabalha descansa no feriado sem perder as 2 folgas' : 'é tratado como dia normal na escala';
     itens.push({
       chave: `feriado|${d.data}`, gravidade: 'aviso',
-      titulo: `${d.feriado.nome} ${noDia(i)} (${ddmm(d.data)})`,
+      titulo: `${d.feriado.nome} ${noDiaDaSemana(d.data, 0)} (${ddmm(d.data)})`,
       texto: `Neste feriado ${como}. ${quem === 'dono' ? 'Você muda isso em Loja, nos feriados.' : 'Quem muda isso é o dono, em Loja.'}`,
     });
   });

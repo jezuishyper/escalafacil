@@ -30,8 +30,8 @@ describe('mínimo por dia da semana (tela Loja)', () => {
     mudarMinimoDoDia(cx, 'sab', '51');
     mudarMinimoDoDia(cx, 'dom', '-1');
     expect(conferirMinimosDoDia(c)).toEqual([
-      'Setor Caixa, sábado: mínimo entre 0 e 50 pessoas (ou em branco).',
       'Setor Caixa, domingo: mínimo entre 0 e 50 pessoas (ou em branco).',
+      'Setor Caixa, sábado: mínimo entre 0 e 50 pessoas (ou em branco).',
     ]);
     mudarMinimoDoDia(cx, 'sab', '50');
     mudarMinimoDoDia(cx, 'dom', '0');

@@ -1,5 +1,5 @@
 // Peças de HTML: escape, logo e ícones do legado, datas em português.
-import { NOMES_DIAS_COMPLETOS, somarDias } from '@escalafacil/motor';
+import { somarDias } from '@escalafacil/motor';
 
 const ENTIDADES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 /** Escapa qualquer texto antes de pôr no HTML (nome de pessoa, de loja, mensagem do servidor...). */
@@ -55,8 +55,8 @@ export function semanaCurta(segunda: string, hoje: string): string {
   const outroAno = a.a !== partes(hoje).a && b.a !== partes(hoje).a;
   return `${a.d}/${a.m + 1} a ${b.d}/${b.m + 1}${outroAno ? `/${b.a}` : ''}`;
 }
-/** "na segunda" / "no sábado". */
-export const noDia = (d: number): string => `${d > 4 ? 'no' : 'na'} ${(NOMES_DIAS_COMPLETOS[d] ?? '').toLowerCase()}`;
+/** Os dias da configuração (0 = segunda ... 6 = domingo) na ordem em que a tela mostra: a semana começa no domingo. */
+export const ORDEM_DOS_DIAS: readonly number[] = [6, 0, 1, 2, 3, 4, 5];
 /** "16/12" */
 export const diaMes = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 

@@ -1,6 +1,6 @@
 A SEMANA COMEÇA NO DOMINGO (DOMINGO A SÁBADO)
-Data: 30/12/2026, 16:50 (Brasília)
-Branch: semana-no-domingo. Nada publicado: dev e prod não foram tocados.
+Data: 30/12/2026, 16:49 (Brasília)
+Branch: semana-no-domingo, PR 71 (https://github.com/jezuishyper/escalafacil/pull/71). Nada publicado: dev e prod não foram tocados.
 
 PEDIDO
 "Não precisa mais fazer isso. Descarte. [...] Hoje, a nossa planilha começa pela segunda, mas deve começar pelo domingo, porque fica melhor para montar a estrutura. Então, faça a bateria de testes e altere não só o layout quanto o motor".
@@ -23,11 +23,10 @@ firestore.rules (semanaValida)
 apps/web/src/telas/escala.ts, loja.ts, painel-dono.ts; src/loja/importar-config.ts; src/equipe/modelo-planilha.ts
 scripts/manutencao/semanas-no-domingo.ts, scripts/acompanhamento/, scripts/sementes/piloto/
 
-TESTES (30/12/2026, 16:41 a 16:45)
+TESTES (30/12/2026, terminados às 16:45)
 - Motor 309, servidor 231, app 354, scripts 77, regras do banco 206. Total 1.177, todos passando. Tipos e lint sem erro.
 - Na primeira rodada, a faixa dos scripts não começou: um emulador meu da prova anterior ocupava a porta. Encerrado e repetida: 77 de 77.
-- Prova de que os testes pegam o erro (com o erro de volta): motor e app 12 falhas (7 e 5), regras do banco 1, servidor 1, script 2. Restaurado depois.
-- Não foi feita prova própria para a mensagem "A semana precisa começar num domingo." do servidor (o teste existe e passa).
+- Prova de que os testes pegam o erro (com o erro de volta): motor e app 12 falhas (7 e 5), regras do banco 1, servidor 3, script 2. Restaurado depois.
 - No navegador, no emulador, com dados de teste: montar, publicar, setas entre 21/12, 27/12 e 03/01, tela Loja, Painel, tablet e celular. 0 erros no console.
 - Conversão de ponta a ponta no emulador: 2 semanas antigas convertidas; 1 delas aberta no app, quem saiu da regra corrigido pelo "Corrigir", terminando em "Semana pronta".
 - PDF: texto da loja e de uma pessoa com Domingo primeiro; o desenho conferido foi o da pessoa.

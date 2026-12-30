@@ -1,11 +1,11 @@
 // Caixa Resumos: horas, alertas, coberturas e status de cada semana da loja (para o painel do dono).
 import { FieldValue, type Firestore, type Timestamp } from 'firebase-admin/firestore';
-import { SEMANAS_ANTES, somarDias, temPacote, validarSemana } from '@escalafacil/motor';
+import { ehInicioDeSemana, SEMANAS_ANTES, semanaVizinha, somarDias, temPacote, validarSemana } from '@escalafacil/motor';
 import type { Loja, Semana } from '@escalafacil/tipos';
 import { hojeNoFuso } from './comum.js';
 import { lerPrimeiraPublicada, montarEntrada } from './entrada.js';
 
-export type ResultadoDoResumo = 'calculado' | 'ja-atualizado' | 'sem-loja' | 'antes-das-regras' | 'outro-mais-novo';
+export type ResultadoDoResumo = 'calculado' | 'ja-atualizado' | 'sem-loja' | 'antes-das-regras' | 'outro-mais-novo' | 'semana-antiga';
 
 const menor = (a: Timestamp, b: Timestamp) => (a.toMillis() <= b.toMillis() ? a : b);
 
@@ -21,6 +21,8 @@ const menor = (a: Timestamp, b: Timestamp) => (a.toMillis() <= b.toMillis() ? a 
 export async function atualizarResumo(
   db: Firestore, org: string, loja: string, semana: string, agora: Date, mudouEm?: Timestamp,
 ): Promise<ResultadoDoResumo> {
+  // Gravada quando a semana começava na segunda (de 28/12/2026 em diante): o painel só lê as que começam no domingo.
+  if (!ehInicioDeSemana(semana)) return 'semana-antiga';
   const ref = db.doc(`orgs/${org}/lojas/${loja}/resumos/${semana}`);
   const [lojaSnap, semanaSnap, resumoSnap] = await Promise.all([
     db.doc(`orgs/${org}/lojas/${loja}`).get(), db.doc(`orgs/${org}/lojas/${loja}/semanas/${semana}`).get(), ref.get(),
@@ -65,7 +67,7 @@ export async function resumosDepoisDaPrimeira(
 ): Promise<string[]> {
   if (depois?.status !== 'publicada' || antes?.status === 'publicada' || depois.versao !== 1) return [];
   if (await lerPrimeiraPublicada(db, db, org, loja) !== semana) return [];
-  const seguintes = Array.from({ length: SEMANAS_ANTES }, (_, i) => somarDias(semana, 7 * (i + 1)));
+  const seguintes = Array.from({ length: SEMANAS_ANTES }, (_, i) => semanaVizinha(semana, i + 1));
   const docs = await db.getAll(...seguintes.map(s => db.doc(`orgs/${org}/lojas/${loja}/semanas/${s}`)));
   const montadas = docs.filter(d => d.exists).map(d => d.id);
   for (const s of montadas) await atualizarResumo(db, org, loja, s, agora);

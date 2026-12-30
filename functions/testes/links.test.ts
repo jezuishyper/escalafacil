@@ -10,7 +10,7 @@ import { publicarSemana, reabrirSemana } from '../src/publicar.js';
 import { AGORA, F, T, aceitar, balde, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
 
 const CHAVE = 'chave-de-teste-dos-links';
-const SEMANA = '2027-01-04';
+const SEMANA = '2027-01-03';
 const lojaDados = (nome: string) => ({ nome, cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio' });
 const depois = (min: number) => new Date(AGORA.getTime() + min * 60_000);
 let org = '';
@@ -25,7 +25,7 @@ async function semanaPronta(loja: string, publicar: boolean): Promise<void> {
     nome: 'Ana Souza', funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: 'F', consentimentoWhatsApp: false, ativo: true, historicoLojas: [],
   });
   await db.doc(`orgs/${org}/lojas/${loja}/semanas/${SEMANA}`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
-  await db.doc(`orgs/${org}/lojas/${loja}/semanas/${SEMANA}/linhas/ana`).set({ dias: [T(), T(), T(), T(), T(), F, F], ausencias: [], versao: 1, atualizadoPor: 'dono' });
+  await db.doc(`orgs/${org}/lojas/${loja}/semanas/${SEMANA}/linhas/ana`).set({ dias: [F, T(), T(), T(), T(), T(), F], ausencias: [], versao: 1, atualizadoPor: 'dono' });
   if (!publicar) return;
   const { publicacaoId } = await publicarSemana(ctx('dono'), { org, loja, semana: SEMANA });
   await aoPublicar(db, balde, org, loja, publicacaoId);
@@ -52,7 +52,7 @@ const abrir = async (link: string, agora = AGORA) => responderLink(CHAVE, balde,
 describe('link assinado do PDF', () => {
   it('quem acessa a loja recebe o link; o link entrega o PDF com o nome do arquivo', async () => {
     const r = await linkDoPdf(ctx('gA'), { org, loja: lojaA, semana: SEMANA }, CHAVE);
-    expect(r).toMatchObject({ versao: 1, nomeArquivo: 'Escala Centro 04-01-2027 v1.pdf', validadeMin: VALIDADE_NO_APP_MIN });
+    expect(r).toMatchObject({ versao: 1, nomeArquivo: 'Escala Centro 03-01-2027 v1.pdf', validadeMin: VALIDADE_NO_APP_MIN });
     expect(r.link).toMatch(/^\/pdf\/p\.[\w-]+\.[\w-]+$/);
     const resposta = await abrir(r.link);
     expect(resposta.status).toBe(200);
@@ -63,7 +63,7 @@ describe('link assinado do PDF', () => {
 
   it('PDF individual de uma pessoa da escala; o papel leitura também baixa', async () => {
     const r = await linkDoPdf(ctx('leitA'), { org, loja: lojaA, semana: SEMANA, colaboradorId: 'ana' }, CHAVE);
-    expect(r.nomeArquivo).toBe('Escala Ana Souza 04-01-2027 v1.pdf');
+    expect(r.nomeArquivo).toBe('Escala Ana Souza 03-01-2027 v1.pdf');
     expect((await abrir(r.link)).status).toBe(200);
     await falha(linkDoPdf(ctx('gA'), { org, loja: lojaA, semana: SEMANA, colaboradorId: 'ninguem' }, CHAVE), 'not-found');
   });
@@ -76,7 +76,7 @@ describe('link assinado do PDF', () => {
 
   it('nem trocando a loja dentro de um link antigo da loja A: a assinatura não confere', async () => {
     // Link no formato de antes do achado 1.4 (o conteúdo no próprio token), que ainda abre até vencer.
-    const conteudo = { o: org, l: lojaA, s: SEMANA, v: 1, n: 'Escala Centro 04-01-2027 v1.pdf', e: Math.floor(AGORA.getTime() / 1000) + 600 };
+    const conteudo = { o: org, l: lojaA, s: SEMANA, v: 1, n: 'Escala Centro 03-01-2027 v1.pdf', e: Math.floor(AGORA.getTime() / 1000) + 600 };
     const [, sig] = assinarLink(CHAVE, conteudo).split('.');
     const trocado = `${Buffer.from(JSON.stringify({ ...conteudo, l: lojaB })).toString('base64url')}.${sig ?? ''}`;
     const r = await responderLink(CHAVE, balde, trocado, AGORA, db);
@@ -119,8 +119,8 @@ describe('link assinado do PDF', () => {
   });
 
   it('semana em rascunho não tem PDF nem link', async () => {
-    await db.doc(`orgs/${org}/lojas/${lojaA}/semanas/2027-01-11`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
-    await falha(linkDoPdf(ctx('gA'), { org, loja: lojaA, semana: '2027-01-11' }, CHAVE), 'failed-precondition', 'rascunho');
+    await db.doc(`orgs/${org}/lojas/${lojaA}/semanas/2027-01-10`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
+    await falha(linkDoPdf(ctx('gA'), { org, loja: lojaA, semana: '2027-01-10' }, CHAVE), 'failed-precondition', 'rascunho');
   });
 
   it('link quebrado ou sem chave configurada não abre', async () => {
@@ -157,8 +157,8 @@ describe('registro de envio', () => {
   });
 
   it('não registra: rascunho, outra loja, papel leitura, tipo ou canal inválido', async () => {
-    await db.doc(`orgs/${org}/lojas/${lojaA}/semanas/2027-01-11`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
-    await falha(registrarEnvio(ctx('gA'), { org, loja: lojaA, tipo: 'loja', canal: 'compartilhar', semana: '2027-01-11' }), 'failed-precondition', 'publicada');
+    await db.doc(`orgs/${org}/lojas/${lojaA}/semanas/2027-01-10`).set({ status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' });
+    await falha(registrarEnvio(ctx('gA'), { org, loja: lojaA, tipo: 'loja', canal: 'compartilhar', semana: '2027-01-10' }), 'failed-precondition', 'publicada');
     await falha(registrarEnvio(ctx('gA'), { org, loja: lojaB, tipo: 'loja', canal: 'compartilhar', semana: SEMANA }), 'permission-denied');
     await falha(registrarEnvio(ctx('leitA'), { org, loja: lojaA, tipo: 'loja', canal: 'compartilhar', semana: SEMANA }), 'permission-denied');
     await falha(registrarEnvio(ctx('gA'), { org, loja: lojaA, tipo: 'email', canal: 'compartilhar', semana: SEMANA }), 'invalid-argument');

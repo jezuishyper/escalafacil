@@ -14,7 +14,7 @@ import { modeloDaEscala } from '../src/modelos/modelo.js';
 import { publicarSemana } from '../src/publicar.js';
 import { AGORA, F, T, aceitar, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
 
-const SEMANA = '2027-01-04'; // segunda; sem feriado
+const SEMANA = '2027-01-03'; // domingo; sem feriado
 const lojaDados = (nome: string) => ({ nome, cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio' });
 const pessoa = (nome: string) => ({ nome, funcao: 'Caixa', setor: 'geral', turnoPadrao: 'manha', sexo: 'F', consentimentoWhatsApp: false, ativo: true, historicoLojas: [] });
 
@@ -59,7 +59,7 @@ async function rascunho(loja: string, linhas: Record<string, unknown[]>): Promis
 const publicar = (loja: string, uid = 'g1') => publicarSemana(ctx(uid), { org, loja, semana: SEMANA });
 const lerPublicacao = async (loja: string, id: string) => (await db.doc(`orgs/${org}/lojas/${loja}/publicacoes/${id}`).get()).data() as Publicacao;
 const linhaDoPdf = (p: Publicacao, id: string) => modeloDaEscala(p).grupos.flatMap(g => g.linhas).find(l => l.id === id);
-const SEIS_DIAS = [T(), T(), T(), T(), T(), T(), F];
+const SEIS_DIAS = [F, T(), T(), T(), T(), T(), T()];
 
 describe('CORRIGIDO 2.1: o servidor não acredita na marca de férias que vem na linha da semana', () => {
   beforeEach(montarEmpresa);
@@ -67,7 +67,7 @@ describe('CORRIGIDO 2.1: o servidor não acredita na marca de férias que vem na
   it('6 dias de turno com o sábado marcado "ferias: true" continuam recusados: a marca sai e a folga falta', async () => {
     // As regras já recusam a marca (tests/regras/auditoria-gravacoes.test.ts, CORRIGIDO 2.1); aqui a linha
     // entra como uma linha antiga gravada antes da correção, pelo Admin SDK.
-    await rascunho(loja1, { ana: [T(), T(), T(), T(), T(), { ...T(), ferias: true }, F] });
+    await rascunho(loja1, { ana: [F, T(), T(), T(), T(), T(), { ...T(), ferias: true }] });
     expect((await db.collection(`orgs/${org}/lojas/${loja1}/ferias`).get()).empty).toBe(true);
     const recusa = await falha(publicar(loja1), 'failed-precondition', 'problema');
     expect(JSON.stringify(recusa.details)).toContain('folga');
@@ -78,12 +78,12 @@ describe('CORRIGIDO 2.1: o servidor não acredita na marca de férias que vem na
 
   it('a ausência marcada como férias, sem férias na caixa, sai na publicação e no PDF como ausência, não como "Férias"', async () => {
     // Ausência conta como dia escalado (não é folga): 4 turnos + a ausência + 2 folgas fecham a 5x2.
-    await rascunho(loja1, { ana: [T(), T(), T(), T(), { tipo: 'AUSENCIA', turnoId: '', ferias: true }, F, F] });
+    await rascunho(loja1, { ana: [F, T(), T(), T(), T(), { tipo: 'AUSENCIA', turnoId: '', ferias: true }, F] });
     const { publicacaoId } = await publicar(loja1);
     const p = await lerPublicacao(loja1, publicacaoId);
-    expect(p.linhas.ana?.[4]).toEqual({ tipo: 'AUSENCIA', turnoId: '' });
+    expect(p.linhas.ana?.[5]).toEqual({ tipo: 'AUSENCIA', turnoId: '' });
     expect(p.config?.ferias).toEqual({});
-    expect(linhaDoPdf(p, 'ana')?.celulas[4]?.principal).not.toBe('Férias');
+    expect(linhaDoPdf(p, 'ana')?.celulas[5]?.principal).not.toBe('Férias');
   });
 
   it('(OK: férias de verdade, marcadas pela caixa Férias, continuam saindo como "Férias" no PDF)', async () => {
@@ -91,16 +91,16 @@ describe('CORRIGIDO 2.1: o servidor não acredita na marca de férias que vem na
     await db.collection(`orgs/${org}/lojas/${loja1}/ferias`).add({ colaboradorId: 'ana', inicio: '2027-01-09', fim: '2027-01-09', criadaPor: 'g1' });
     const { publicacaoId } = await publicar(loja1);
     const p = await lerPublicacao(loja1, publicacaoId);
-    expect(p.linhas.ana?.[5]).toMatchObject({ tipo: 'AUSENCIA', ferias: true });
-    expect(p.config?.ferias).toEqual({ ana: [5] });
-    expect(linhaDoPdf(p, 'ana')?.celulas[5]?.principal).toBe('Férias');
+    expect(p.linhas.ana?.[6]).toMatchObject({ tipo: 'AUSENCIA', ferias: true });
+    expect(p.config?.ferias).toEqual({ ana: [6] });
+    expect(linhaDoPdf(p, 'ana')?.celulas[6]?.principal).toBe('Férias');
     expect(linhaDoPdf(p, 'ana')?.total).toBe('30h');
   });
 });
 
 describe('CORRIGIDO 2.2: a publicação leva só as linhas que o motor conferiu', () => {
   beforeEach(montarEmpresa);
-  const CINCO_DIAS = [T(), T(), T(), T(), T(), F, F];
+  const CINCO_DIAS = [F, T(), T(), T(), T(), T(), F];
   const semanaGravada = async () => (await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}`).get()).data() as Semana;
 
   it('desligar e publicar: a linha de 6 dias de quem foi desligado recusa a publicação, com o nome da pessoa', async () => {
@@ -150,7 +150,7 @@ describe('ACHADO 2.3: o pacote de regras que o servidor usa vem da configuraçã
   beforeEach(montarEmpresa);
 
   it('o supervisor troca pacoteRegras e a loja deixa de publicar', async () => {
-    await rascunho(loja1, { ana: [T(), T(), T(), T(), T(), F, F] });
+    await rascunho(loja1, { ana: [F, T(), T(), T(), T(), T(), F] });
     await db.doc(`orgs/${org}/lojas/${loja1}/config/atual`).update({ pacoteRegras: 'qualquer-um' });
     await falha(publicar(loja1), 'failed-precondition', 'O pacote de regras "qualquer-um" não foi encontrado.');
   });
@@ -167,7 +167,7 @@ describe('CORRIGIDO 2.4: desligar cancela as coberturas da pessoa de hoje em dia
   }
 
   it('a cobertura aprovada é cancelada com motivo, sai da jornada e do "quem vem cobrir" do PDF da outra loja', async () => {
-    await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja1, { ana: [F, T(), T(), T(), T(), F, F] });
     const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
     await aprovarCobertura(ctx('sup'), { org, id });
     // Antes: a cobertura continuava "aprovada", a jornada com as horas dela e o PDF da loja2 prometia a Ana.
@@ -177,7 +177,7 @@ describe('CORRIGIDO 2.4: desligar cancela as coberturas da pessoa de hoje em dia
     const registros = (await db.collection(`orgs/${org}/auditoria`).get()).docs.map(d => d.data()).filter(r => String(r.oQue).includes(MOTIVO_DESLIGADA));
     expect(registros.map(r => r.lojaId).sort()).toEqual([loja1, loja2].sort());
 
-    await rascunho(loja2, { bia: [T(), T(), T(), T(), T(), F, F] });
+    await rascunho(loja2, { bia: [F, T(), T(), T(), T(), T(), F] });
     const { publicacaoId } = await publicar(loja2, 'g2');
     const p = await lerPublicacao(loja2, publicacaoId);
     expect(p.folha?.quemVem ?? []).toEqual([]);
@@ -185,7 +185,7 @@ describe('CORRIGIDO 2.4: desligar cancela as coberturas da pessoa de hoje em dia
   });
 
   it('o pedido em aberto também é cancelado; quem só mudou de cadastro (sem desligar) não perde nada', async () => {
-    await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja1, { ana: [F, T(), T(), T(), T(), F, F] });
     const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
     const ref = db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/ana`);
     const antes = (await ref.get()).data();
@@ -197,7 +197,7 @@ describe('CORRIGIDO 2.4: desligar cancela as coberturas da pessoa de hoje em dia
   });
 
   it('cobertura de um dia que já passou fica como está: as horas trabalhadas ficam registradas', async () => {
-    await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja1, { ana: [F, T(), T(), T(), T(), F, F] });
     const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
     await aprovarCobertura(ctx('sup'), { org, id });
     expect(await desligar('ana', new Date('2027-01-10T15:00:00Z'))).toEqual([]);
@@ -205,7 +205,7 @@ describe('CORRIGIDO 2.4: desligar cancela as coberturas da pessoa de hoje em dia
   });
 
   it('(OK: o pedido ainda não aprovado de quem foi desligado não é aprovado)', async () => {
-    await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja1, { ana: [F, T(), T(), T(), T(), F, F] });
     const { id } = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
     await db.doc(`orgs/${org}/lojas/${loja1}/colaboradores/ana`).update({ ativo: false });
     await falha(aprovarCobertura(ctx('sup'), { org, id }), 'not-found', 'Pessoa não encontrada');
@@ -216,7 +216,7 @@ describe('CORRIGIDO 2.5: com o grupo apagado, o pedido antigo não é aprovado',
   beforeEach(montarEmpresa);
 
   it('com o grupo apagado, um pedido novo é recusado e o antigo também não é aprovado (só recusado ou cancelado)', async () => {
-    await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja1, { ana: [F, T(), T(), T(), T(), F, F] });
     const pedido = { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' };
     const { id } = await pedirCobertura(ctx('g2'), pedido);
     await db.doc(`orgs/${org}/grupos/g`).delete(); // o dono apaga pelo app (apps/web/src/dados/empresas.ts:47)

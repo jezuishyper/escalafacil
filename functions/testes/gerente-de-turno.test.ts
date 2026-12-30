@@ -8,9 +8,9 @@ import { alterarAcesso, convidarMembro } from '../src/membros.js';
 import { atualizarHorarios, publicarSemana, reabrirSemana } from '../src/publicar.js';
 import { F, T, aceitar, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
 
-const SEMANA = '2027-01-04';
+const SEMANA = '2027-01-03';
 const lojaDados = (nome: string) => ({ nome, cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio' });
-const cinco = (turno: string) => [T(turno), T(turno), T(turno), T(turno), T(turno), F, F];
+const cinco = (turno: string) => [F, T(turno), T(turno), T(turno), T(turno), T(turno), F];
 let org = '';
 let loja1 = '';
 let loja2 = '';
@@ -137,7 +137,7 @@ describe('férias pelo gerente de turno', () => {
   });
   it('marcar ou cancelar férias derruba o "pronto" do turno da pessoa e o do turno em que ela trabalha, e só eles', async () => {
     await rascunho();
-    await db.doc(L(loja1, `/semanas/${SEMANA}/linhas/ana`)).update({ dias: [T('manha'), T('noite'), T('manha'), T('manha'), T('manha'), F, F] });
+    await db.doc(L(loja1, `/semanas/${SEMANA}/linhas/ana`)).update({ dias: [F, T('manha'), T('noite'), T('manha'), T('manha'), T('manha'), F] });
     const marca = (t: string) => db.doc(L(loja1, `/semanas/${SEMANA}/turnosProntos/${t}`));
     const marcar = () => Promise.all(['manha', 'tarde', 'noite'].map(t => marca(t).set({ por: 'x', porNome: 'x', versaoDaSemana: 1, linhas: {} })));
     const quais = async () => (await db.collection(L(loja1, `/semanas/${SEMANA}/turnosProntos`)).get()).docs.map(d => d.id);

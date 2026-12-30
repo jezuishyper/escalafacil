@@ -23,7 +23,7 @@ type App = {
 
 // Caminho montado em variável: o app tem a conferência de tipos dele, com as opções do navegador.
 const raiz = fileURLToPath(new URL('../../apps/web/src', import.meta.url)).replaceAll('\\', '/');
-const VAZIA = '2027-01-04';
+const VAZIA = '2027-01-03';
 const F = { tipo: 'FOLGA', turnoId: '' };
 const X = { tipo: 'AUSENCIA', turnoId: '' };
 const faltaNo = (dia: number) => Array.from({ length: 7 }, (_, d) => (d === dia ? X : F));

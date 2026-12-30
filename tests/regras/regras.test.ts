@@ -120,16 +120,16 @@ describe('4. semana publicada não aceita escrita pelo navegador', () => {
     await assertFails(setDoc(doc(d, L('loja1', '/semanas/2026-12-21')), { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '', retrato }));
     // Semana reaberta: nem trocar nem tirar os horários guardados pelo navegador.
     const reaberta = { status: 'rascunho', versao: 2, pacoteUsado: '', publicadaPor: '' };
-    await amb.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), L('loja1', '/semanas/2026-12-28')), { ...reaberta, retrato }));
-    await assertFails(setDoc(doc(d, L('loja1', '/semanas/2026-12-28')), reaberta));
-    await assertFails(updateDoc(doc(d, L('loja1', '/semanas/2026-12-28')), { retrato: { turnos: [{ id: 'x' }] } }));
+    await amb.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), L('loja1', '/semanas/2026-12-27')), { ...reaberta, retrato }));
+    await assertFails(setDoc(doc(d, L('loja1', '/semanas/2026-12-27')), reaberta));
+    await assertFails(updateDoc(doc(d, L('loja1', '/semanas/2026-12-27')), { retrato: { turnos: [{ id: 'x' }] } }));
   });
   it('rascunho novo guarda quando (hora do servidor) e quem criou; não aceita hora nem autor inventados', async () => {
     const g = db('ger1');
     const novo = { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' };
-    await assertSucceeds(setDoc(doc(g, L('loja1', '/semanas/2027-02-01')), { ...novo, criadaEm: serverTimestamp(), criadaPor: 'ger1' }));
-    await assertFails(setDoc(doc(g, L('loja1', '/semanas/2027-02-08')), { ...novo, criadaEm: Timestamp.fromDate(new Date('2027-01-01')), criadaPor: 'ger1' }));
-    await assertFails(setDoc(doc(g, L('loja1', '/semanas/2027-02-15')), { ...novo, criadaEm: serverTimestamp(), criadaPor: 'dono_a' }));
+    await assertSucceeds(setDoc(doc(g, L('loja1', '/semanas/2027-01-31')), { ...novo, criadaEm: serverTimestamp(), criadaPor: 'ger1' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/semanas/2027-02-07')), { ...novo, criadaEm: Timestamp.fromDate(new Date('2027-01-01')), criadaPor: 'ger1' }));
+    await assertFails(setDoc(doc(g, L('loja1', '/semanas/2027-02-14')), { ...novo, criadaEm: serverTimestamp(), criadaPor: 'dono_a' }));
   });
   it('a semana em rascunho aceita a linha', async () => {
     await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), linha(2, 'ger1')));
@@ -254,7 +254,7 @@ describe('9b. cobertura: as duas lojas envolvidas veem, as outras não', () => {
 });
 
 describe('9c. férias: quem acessa a loja lê; ninguém grava pelo navegador', () => {
-  const ferias = { colaboradorId: 'ana', inicio: '2027-01-04', fim: '2027-01-20', criadaPor: 'ger1' };
+  const ferias = { colaboradorId: 'ana', inicio: '2027-01-03', fim: '2027-01-20', criadaPor: 'ger1' };
   it('lê só as da própria loja', async () => {
     for (const uid of ['dono_a', 'sup_a', 'ger1', 'leit1']) await assertSucceeds(getDocs(query(collection(db(uid), L('loja1', '/ferias')), where('fim', '>=', '2026-01-01'))));
     for (const uid of ['ger2', 'desligado', 'dono_b']) await assertFails(getDocs(collection(db(uid), L('loja1', '/ferias'))));
@@ -262,7 +262,7 @@ describe('9c. férias: quem acessa a loja lê; ninguém grava pelo navegador', (
   it('nem o dono cria, muda ou apaga', async () => {
     for (const uid of ['dono_a', 'ger1']) {
       await assertFails(setDoc(doc(db(uid), L('loja1', '/ferias/nova')), ferias));
-      await assertFails(updateDoc(doc(db(uid), L('loja1', '/ferias/f1')), { fim: '2027-02-01' }));
+      await assertFails(updateDoc(doc(db(uid), L('loja1', '/ferias/f1')), { fim: '2027-01-31' }));
       await assertFails(deleteDoc(doc(db(uid), L('loja1', '/ferias/f1'))));
     }
   });

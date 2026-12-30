@@ -40,7 +40,7 @@ type FormaDaLoja = { config: Doc | null; colaboradores: Record<string, Doc>; sem
 
 const HOJE = '2027-12-28';
 /** Semana que nenhuma loja tem: é a que o teste cria e monta. */
-const NOVA = '2028-02-07';
+const NOVA = '2028-02-06';
 const FOLGA: Celula = { tipo: 'FOLGA', turnoId: '' };
 const EXEMPLO: FormaDaLoja[] = [{
   config: {
@@ -54,8 +54,8 @@ const EXEMPLO: FormaDaLoja[] = [{
     bia: { nome: 'Bia Teste', funcao: '', setor: '', turnoPadrao: '', sexo: '', consentimentoWhatsApp: false, ativo: true, historicoLojas: [], tipo: 'folguista' },
   },
   semanas: {
-    '2027-12-27': { semana: { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' }, linhas: { ana: { dias: [1, 2, 3, 4, 5, 6, 7].map(d => (d < 6 ? { tipo: 'TURNO', turnoId: 't1', manual: true } : FOLGA)), ausencias: [], versao: 3, atualizadoPor: 'x' } } },
-    '2027-12-20': { semana: { status: 'publicada', versao: 1, pacoteUsado: '2026-12-42h', publicadaPor: 'x', publicadaEm: { __carimbo__: true } }, linhas: { ana: { dias: Array(7).fill(FOLGA), ausencias: [], versao: 1, atualizadoPor: 'x' } } },
+    '2027-12-26': { semana: { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' }, linhas: { ana: { dias: [1, 2, 3, 4, 5, 6, 7].map(d => (d > 1 && d < 7 ? { tipo: 'TURNO', turnoId: 't1', manual: true } : FOLGA)), ausencias: [], versao: 3, atualizadoPor: 'x' } } },
+    '2027-12-19': { semana: { status: 'publicada', versao: 1, pacoteUsado: '2026-12-42h', publicadaPor: 'x', publicadaEm: { __carimbo__: true } }, linhas: { ana: { dias: Array(7).fill(FOLGA), ausencias: [], versao: 1, atualizadoPor: 'x' } } },
   },
 }];
 const LOJAS = process.env.FORMAS ? JSON.parse(readFileSync(process.env.FORMAS, 'utf8')) as FormaDaLoja[] : EXEMPLO;

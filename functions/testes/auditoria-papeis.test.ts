@@ -19,10 +19,10 @@ import { aoPublicar, gerarPdfDaSemana } from '../src/pdf.js';
 import { atualizarHorarios, publicarSemana, reabrirSemana } from '../src/publicar.js';
 import { F, T, aceitar, auth, balde, ctx, ctxAdmin, db, emailsEnviados, falha, limpar, usuario } from './ambiente.js';
 
-const SEMANA = '2027-01-04'; // segunda; sem feriado
+const SEMANA = '2027-01-03'; // domingo; sem feriado
 const CHAVE = 'chave-de-teste-dos-links';
 const lojaDados = (nome: string) => ({ nome, cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio' });
-const cincoDias = [T(), T(), T(), T(), T(), F, F];
+const cincoDias = [F, T(), T(), T(), T(), T(), F];
 
 let org = '';
 let loja1 = '';
@@ -173,8 +173,8 @@ describe('CORRIGIDO 3.4 (em parte): o painel do admin destaca o teste vencido; s
     const ass = (await db.doc(`assinaturas/${org}`).get()).data() as { status: string; testeAte: string };
     expect(ass).toMatchObject({ status: 'teste', testeAte: '2027-01-15' }); // 30 dias a partir de 16/12/2026
     const depois = new Date('2027-02-20T15:00:00Z'); // mais de um mês depois do fim do teste
-    await rascunho(loja1, '2027-02-22');
-    await expect(publicarSemana(ctx('g1', depois), { org, loja: loja1, semana: '2027-02-22' })).resolves.toMatchObject({ publicacaoId: '2027-02-22_v1' });
+    await rascunho(loja1, '2027-02-21');
+    await expect(publicarSemana(ctx('g1', depois), { org, loja: loja1, semana: '2027-02-21' })).resolves.toMatchObject({ publicacaoId: '2027-02-21_v1' });
     expect((await db.doc(`assinaturas/${org}`).get()).get('status')).toBe('teste');
     expect((await db.doc(`orgs/${org}/lojas/${loja1}`).get()).get('assinatura.status')).toBe('teste');
   });
@@ -191,7 +191,7 @@ describe('OK: cada papel só chama o que a tabela de papéis permite', () => {
     ['publicarSemana', () => publicarSemana(c, { org, loja: loja1, semana: SEMANA })],
     ['reabrirSemana', () => reabrirSemana(c, { org, loja: loja1, semana: SEMANA, motivo: 'Mudança' })],
     ['atualizarHorarios', () => atualizarHorarios(c, { org, loja: loja1, semana: SEMANA })],
-    ['marcarFerias', () => marcarFerias(c, { org, loja: loja1, colaboradorId: 'ana', inicio: '2027-01-11', fim: '2027-01-20' })],
+    ['marcarFerias', () => marcarFerias(c, { org, loja: loja1, colaboradorId: 'ana', inicio: '2027-01-10', fim: '2027-01-20' })],
     ['cancelarFerias', () => cancelarFerias(c, { org, loja: loja1, id: 'qualquer' })],
     ['pedirCobertura', () => pedirCobertura(c, { org, lojaBase: loja2, lojaDestino: loja1, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' })],
     ['aprovarCobertura', () => aprovarCobertura(c, { org, id: 'qualquer' })],
@@ -276,21 +276,21 @@ describe('OK: loja suspensa fica só em leitura em todos os caminhos de gravaç�
 
   it('marcar e cancelar férias, atualizar horários, publicar, reabrir e gerar PDF são recusados; a outra loja segue normal', async () => {
     await publicarComPdf(loja1);
-    const { id: feriasId } = await marcarFerias(ctx('g1'), { org, loja: loja1, colaboradorId: 'ana', inicio: '2027-01-18', fim: '2027-01-27' });
-    await rascunho(loja1, '2027-01-11');
-    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/2027-01-11`).update({ retrato: { turnos: [], dias: [], modo: 'unico', setores: [], feriados: [] } });
+    const { id: feriasId } = await marcarFerias(ctx('g1'), { org, loja: loja1, colaboradorId: 'ana', inicio: '2027-01-17', fim: '2027-01-27' });
+    await rascunho(loja1, '2027-01-10');
+    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/2027-01-10`).update({ retrato: { turnos: [], dias: [], modo: 'unico', setores: [], feriados: [] } });
     await db.doc(`orgs/${org}/lojas/${loja1}`).update({ 'assinatura.status': 'suspensa' });
 
     const d = ctx('dono');
-    await falha(marcarFerias(d, { org, loja: loja1, colaboradorId: 'ana', inicio: '2027-02-01', fim: '2027-02-05' }), 'failed-precondition', 'só para consulta');
+    await falha(marcarFerias(d, { org, loja: loja1, colaboradorId: 'ana', inicio: '2027-01-31', fim: '2027-02-05' }), 'failed-precondition', 'só para consulta');
     await falha(cancelarFerias(d, { org, loja: loja1, id: feriasId }), 'failed-precondition', 'só para consulta');
-    await falha(atualizarHorarios(d, { org, loja: loja1, semana: '2027-01-11' }), 'failed-precondition', 'só para consulta');
-    await falha(publicarSemana(d, { org, loja: loja1, semana: '2027-01-11' }), 'failed-precondition', 'só para consulta');
+    await falha(atualizarHorarios(d, { org, loja: loja1, semana: '2027-01-10' }), 'failed-precondition', 'só para consulta');
+    await falha(publicarSemana(d, { org, loja: loja1, semana: '2027-01-10' }), 'failed-precondition', 'só para consulta');
     await falha(reabrirSemana(d, { org, loja: loja1, semana: SEMANA, motivo: 'Mudança' }), 'failed-precondition', 'só para consulta');
     expect((await db.doc(`orgs/${org}/lojas/${loja1}/ferias/${feriasId}`).get()).exists).toBe(true);
 
     // A loja 2 da mesma empresa segue gravando.
-    await expect(marcarFerias(ctx('g2'), { org, loja: loja2, colaboradorId: 'ana', inicio: '2027-02-01', fim: '2027-02-05' })).resolves.toBeDefined();
+    await expect(marcarFerias(ctx('g2'), { org, loja: loja2, colaboradorId: 'ana', inicio: '2027-01-31', fim: '2027-02-05' })).resolves.toBeDefined();
     await rascunho(loja2);
     await expect(publicarSemana(ctx('g2'), { org, loja: loja2, semana: SEMANA })).resolves.toBeDefined();
   });
@@ -309,9 +309,9 @@ describe('OK: o status da empresa vai para todas as lojas (atrasada e isenta gra
   it('cada ação do admin espelha nas duas lojas, e a loja grava ou não conforme o espelho', async () => {
     // Ação do admin, status que a loja recebe, se a loja grava e uma segunda-feira para publicar.
     const passos: [string, string, boolean, string][] = [
-      ['isentar', 'ativa', true, '2027-01-11'], ['suspender', 'suspensa', false, '2027-01-18'],
-      ['reativar', 'ativa', true, '2027-01-25'], ['cancelar', 'cancelada', false, '2027-02-01'],
-      ['reativar', 'ativa', true, '2027-02-08'],
+      ['isentar', 'ativa', true, '2027-01-10'], ['suspender', 'suspensa', false, '2027-01-17'],
+      ['reativar', 'ativa', true, '2027-01-24'], ['cancelar', 'cancelada', false, '2027-01-31'],
+      ['reativar', 'ativa', true, '2027-02-07'],
     ];
     for (const [acao, naLoja, grava, segunda] of passos) {
       await acaoAdmin(acao);

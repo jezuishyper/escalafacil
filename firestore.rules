@@ -255,7 +255,7 @@ service cloud.firestore {
           // O navegador só cria e mexe em rascunho. Publicar e reabrir: só o servidor.
           allow create: if temPapelNaLoja(org, loja, ['dono', 'supervisor', 'gerente'])
             && lojaAtiva(org, loja)
-            && segundaValida(semana)
+            && semanaValida(semana)
             && request.resource.data.keys().hasOnly(['status', 'versao', 'pacoteUsado', 'publicadaPor', 'criadaEm', 'criadaPor'])
             && request.resource.data.status == 'rascunho'
             && request.resource.data.versao == 1
@@ -348,10 +348,17 @@ service cloud.firestore {
       return v is int && v >= 0 && v <= 60;
     }
 
-    // Uma segunda-feira de verdade em AAAA-MM-DD (mês e dia possíveis): a semana é sempre a da segunda (achado 2.6).
+    // Uma segunda-feira de verdade em AAAA-MM-DD (mês e dia possíveis).
     function segundaValida(s) {
       return s is string && s.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
         && timestamp.date(int(s[0:4]), int(s[5:7]), int(s[8:10])).dayOfWeek() == 1;
+    }
+
+    // A semana começa no domingo desde 27/12/2026; as de antes, na segunda (achado 2.6; a mesma conta do motor, em
+    // datas.ts). dayOfWeek: 1 = segunda ... 7 = domingo.
+    function semanaValida(s) {
+      return s is string && s.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && timestamp.date(int(s[0:4]), int(s[5:7]), int(s[8:10])).dayOfWeek() == (s >= '2026-12-27' ? 7 : 1);
     }
 
     // O dia só tem tipo, turno, a marca de mudança à mão e o setor do dia (folguista escalado para um

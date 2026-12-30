@@ -2,7 +2,7 @@
 // lê as férias desta caixa. Semana publicada só muda reabrindo: com o ok de quem pediu, o servidor
 // reabre as que ainda não acabaram, com o motivo. As que já passaram ficam como foram publicadas.
 import { FieldValue, type DocumentReference, type Transaction } from 'firebase-admin/firestore';
-import { segundaDaSemana, somarDias } from '@escalafacil/motor';
+import { inicioDaSemana, PRIMEIRA_SEMANA_NO_DOMINGO, semanaVizinha, somarDias } from '@escalafacil/motor';
 import type { Ferias, LinhaDaSemana, Semana } from '@escalafacil/tipos';
 import { registrar } from './auditoria.js';
 import { reaberta } from './publicar.js';
@@ -13,10 +13,10 @@ const MAX_DIAS = 30;
 const br = (iso: string) => iso.split('-').reverse().join('/');
 const diasEntre = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000) + 1;
 
-/** Segundas-feiras das semanas que o período toca. */
+/** As semanas (o primeiro dia de cada uma) que o período toca. O 27/12/2026 está em duas: na última antiga e na primeira nova. */
 export function semanasDoPeriodo(inicio: string, fim: string): string[] {
-  const lista: string[] = [];
-  for (let s = segundaDaSemana(inicio); s <= fim; s = somarDias(s, 7)) lista.push(s);
+  const lista: string[] = inicio === PRIMEIRA_SEMANA_NO_DOMINGO ? [semanaVizinha(inicio, -1)] : [];
+  for (let s = inicioDaSemana(inicio); s <= fim; s = semanaVizinha(s, 1)) lista.push(s);
   return lista;
 }
 

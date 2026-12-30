@@ -13,7 +13,7 @@ import { aoPublicar } from '../src/pdf.js';
 import { publicarSemana } from '../src/publicar.js';
 import { AGORA, F, T, aceitar, balde, ctx, ctxAdmin, db, falha, limpar, usuario } from './ambiente.js';
 
-const SEMANA = '2027-01-04'; // segunda; sem feriado
+const SEMANA = '2027-01-03'; // domingo; sem feriado
 const lojaDados = (nome: string) => ({ nome, cidade: 'Campinas', cidadeId: 'campinas', uf: 'SP', segmento: 'comercio' });
 const CHAVE = 'chave-de-teste-dos-links';
 
@@ -92,7 +92,7 @@ describe('CORRIGIDO 1.1: quem pede cobertura vê só nome, função e o dia de q
     await db.doc(`orgs/${org}/lojas/${loja1}/documentos/bia`).set({ cpf: '', telefone: '81999990000' });
     await db.doc(`orgs/${org}/lojas/${loja1}/ferias/f1`).set({ colaboradorId: 'duda', inicio: '2027-01-08', fim: '2027-01-20', criadaPor: 'g1' });
     // Sábado (dia 5): Ana trabalha na loja1, Bia está de folga.
-    await rascunho(loja1, { ana: [T(), T(), T(), T(), F, T(), F], bia: [T(), T(), T(), T(), T(), F, F] });
+    await rascunho(loja1, { ana: [F, T(), T(), T(), T(), F, T()], bia: [F, T(), T(), T(), T(), T(), F] });
     const r = await disponiveisParaCobrir(ctx('g2'), { org, lojaDestino: loja2, dia: '2027-01-09' });
     // Caio (desligado) e Duda (de férias) não aparecem; ninguém da própria loja2.
     expect(r).toEqual({ lojas: [{ id: loja1, nome: 'Centro', pessoas: [
@@ -118,13 +118,13 @@ describe('CORRIGIDO 1.2: a jornada tem a loja base na chave ({lojaBase}_{colabor
 
   it('duas pessoas de lojas diferentes com o mesmo id ficam em jornadas separadas, e a loja1 continua recusando a 6ª jornada', async () => {
     // Ana da loja1: segunda a quinta na loja1 e, aprovado, o sábado cobrindo a loja2 (5 dias na semana).
-    await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja1, { ana: [F, T(), T(), T(), T(), F, F] });
     const a = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
     await aprovarCobertura(ctx('sup'), { org, id: a.id });
     expect((await horasEmOutrasLojas(ctx('g1'), { org, loja: loja1, semana: SEMANA })).semanas[SEMANA]?.ana?.minutos).toBe(440);
 
     // Ana da loja2 (outra pessoa, mesmo id): segunda a quinta na loja2 e, aprovado, a sexta cobrindo a loja1.
-    await rascunho(loja2, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja2, { ana: [F, T(), T(), T(), T(), F, F] });
     const b = await pedirCobertura(ctx('g1'), { org, lojaBase: loja2, lojaDestino: loja1, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-08' });
     await aprovarCobertura(ctx('sup'), { org, id: b.id });
 
@@ -138,13 +138,13 @@ describe('CORRIGIDO 1.2: a jornada tem a loja base na chave ({lojaBase}_{colabor
     expect((await horasEmOutrasLojas(ctx('g1'), { org, loja: loja1, semana: SEMANA })).semanas[SEMANA]?.ana?.minutos).toBe(440);
     expect((await horasEmOutrasLojas(ctx('g2'), { org, loja: loja2, semana: SEMANA })).semanas[SEMANA]?.ana?.minutos).toBe(440);
     // E o servidor continua recusando a 5ª jornada na loja1 (seriam 6 dias com o sábado na loja2).
-    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}/linhas/ana`).update({ dias: [T(), T(), T(), T(), T(), F, F], versao: 2 });
+    await db.doc(`orgs/${org}/lojas/${loja1}/semanas/${SEMANA}/linhas/ana`).update({ dias: [F, T(), T(), T(), T(), T(), F], versao: 2 });
     await falha(publicarSemana(ctx('g1'), { org, loja: loja1, semana: SEMANA }), 'failed-precondition', 'problema');
   });
 
   it('cancelar a cobertura de uma Ana não mexe na jornada da outra', async () => {
-    await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
-    await rascunho(loja2, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja1, { ana: [F, T(), T(), T(), T(), F, F] });
+    await rascunho(loja2, { ana: [F, T(), T(), T(), T(), F, F] });
     const a = await pedirCobertura(ctx('g2'), { org, lojaBase: loja1, lojaDestino: loja2, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-09' });
     const b = await pedirCobertura(ctx('g1'), { org, lojaBase: loja2, lojaDestino: loja1, colaboradorId: 'ana', turnoId: 'manha', setor: 'geral', dia: '2027-01-08' });
     await aprovarCobertura(ctx('sup'), { org, id: a.id });
@@ -155,7 +155,7 @@ describe('CORRIGIDO 1.2: a jornada tem a loja base na chave ({lojaBase}_{colabor
   });
 
   it('jornada torta (na chave da loja1, mas gravada como de outra loja): a aprovação recusa em vez de juntar as horas', async () => {
-    await rascunho(loja1, { ana: [T(), T(), T(), T(), F, F, F] });
+    await rascunho(loja1, { ana: [F, T(), T(), T(), T(), F, F] });
     await db.doc(`orgs/${org}/jornadas/${loja1}_ana_${SEMANA}`).set({
       colaboradorId: 'ana', lojaBase: loja2, semana: SEMANA, minutosPorLoja: { [loja1]: 440 },
       dias: [{ data: '2027-01-08', lojaId: loja1, inicio: '07:00', fim: '15:20', pausaMin: 60 }], atualizadoEm: AGORA,
@@ -169,7 +169,7 @@ describe('CORRIGIDO 1.2: a jornada tem a loja base na chave ({lojaBase}_{colabor
 describe('CORRIGIDO 1.4: o link do PDF para de abrir quando o acesso de quem pediu é cortado, e não mostra nada', () => {
   beforeEach(async () => {
     await montarEmpresa();
-    await rascunho(loja1, { ana: [T(), T(), T(), T(), T(), F, F] });
+    await rascunho(loja1, { ana: [F, T(), T(), T(), T(), T(), F] });
     const { publicacaoId } = await publicarSemana(ctx('dono'), { org, loja: loja1, semana: SEMANA });
     await aoPublicar(db, balde, org, loja1, publicacaoId);
   });
@@ -201,12 +201,12 @@ describe('CORRIGIDO 1.4: o link do PDF para de abrir quando o acesso de quem ped
     const lido = token.split('.').map(p => Buffer.from(p, 'base64url').toString('latin1')).join(' ') + token;
     for (const proibido of [org, loja1, SEMANA, 'ana', 'Ana', 'Escala']) expect(lido).not.toContain(proibido);
     const [, id] = token.split('.');
-    expect((await db.doc(`linksPdf/${id ?? ''}`).get()).data()).toMatchObject({ org, loja: loja1, semana: SEMANA, colaboradorId: 'ana', pedidoPor: 'g1', nomeArquivo: 'Escala Ana Souza 04-01-2027 v1.pdf' });
+    expect((await db.doc(`linksPdf/${id ?? ''}`).get()).data()).toMatchObject({ org, loja: loja1, semana: SEMANA, colaboradorId: 'ana', pedidoPor: 'g1', nomeArquivo: 'Escala Ana Souza 03-01-2027 v1.pdf' });
   });
 
   it('link antigo (já enviado antes da correção) continua abrindo até vencer', async () => {
     const e = Math.floor(AGORA.getTime() / 1000) + 24 * 60 * 60;
-    const antigo = assinarLink(CHAVE, { o: org, l: loja1, s: SEMANA, v: 1, n: 'Escala Centro 04-01-2027 v1.pdf', e });
+    const antigo = assinarLink(CHAVE, { o: org, l: loja1, s: SEMANA, v: 1, n: 'Escala Centro 03-01-2027 v1.pdf', e });
     expect((await responderLink(CHAVE, balde, antigo, depois, db)).status).toBe(200);
     expect((await responderLink(CHAVE, balde, antigo, new Date(AGORA.getTime() + 25 * 60 * 60_000), db)).status).toBe(410);
   });
@@ -259,7 +259,7 @@ describe('OK: as funções conferem empresa e loja de quem chama (não confiam n
 
   it('gerente da loja1 não usa as funções da loja2', async () => {
     const g = ctx('g1');
-    await rascunho(loja2, { ana: [T(), T(), T(), T(), T(), F, F] });
+    await rascunho(loja2, { ana: [F, T(), T(), T(), T(), T(), F] });
     await falha(publicarSemana(g, { org, loja: loja2, semana: SEMANA }), 'permission-denied');
     await falha(linkDoPdf(g, { org, loja: loja2, semana: SEMANA }, CHAVE), 'permission-denied');
     await falha(horasEmOutrasLojas(g, { org, loja: loja2, semana: SEMANA }), 'permission-denied');

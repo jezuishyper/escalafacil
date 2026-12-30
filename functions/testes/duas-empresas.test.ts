@@ -83,9 +83,9 @@ describe('o papel de uma empresa não vale na outra', () => {
     await db.doc(`orgs/${B}/members/misto`).set({ uid: 'misto', nome: 'misto', email: 'misto@teste.com', papel: 'leitura', lojas: [lojaB], ativo: true });
     await falha(convidarMembro(ctx('misto'), { org: B, email: 'x@teste.com', nome: 'X', papel: 'gerente', lojas: [lojaB] }), 'permission-denied');
     await falha(criarLoja(ctx('misto'), { org: B, loja: loja('Nova') }), 'permission-denied');
-    await falha(publicarSemana(ctx('misto'), { org: B, loja: lojaB, semana: '2027-01-04' }), 'permission-denied');
+    await falha(publicarSemana(ctx('misto'), { org: B, loja: lojaB, semana: '2027-01-03' }), 'permission-denied');
     // E a loja de B não entra pela lista de A: a lista de A só vale em A.
-    await falha(publicarSemana(ctx('misto'), { org: A, loja: lojaB, semana: '2027-01-04' }), 'permission-denied');
+    await falha(publicarSemana(ctx('misto'), { org: A, loja: lojaB, semana: '2027-01-03' }), 'permission-denied');
   });
 
   it('desligado em B continua ativo em A: o dono desliga numa empresa só', async () => {

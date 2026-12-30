@@ -27,7 +27,7 @@ const F = { tipo: 'FOLGA', turnoId: '' };
 describe('CORRIGIDO 2.1 (parte do banco): o dia da linha só aceita tipo, turno, a marca de mudança à mão e o setor do dia', () => {
   it('recusa 6 turnos com "ferias: true" em um deles (as férias vêm da caixa Férias, gravada pelo servidor)', async () => {
     // O servidor também tira a marca ao montar a entrada do motor: functions/testes/auditoria-gravacoes.test.ts, CORRIGIDO 2.1.
-    const dias = [T, T, T, T, T, { ...T, ferias: true }, F];
+    const dias = [F, T, T, T, T, T, { ...T, ferias: true }];
     await assertFails(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), { ...linha(2, 'ger1'), dias }));
   });
   it('recusa a marca também na ausência e com "ferias: false"', async () => {
@@ -43,12 +43,12 @@ describe('CORRIGIDO 2.1 (parte do banco): o dia da linha só aceita tipo, turno,
   it('o setor do dia (folguista escalado num setor): texto curto passa; outro tipo ou texto longo não', async () => {
     const caminho = doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`));
     for (const setorId of [7, 'x'.repeat(61)]) {
-      await assertFails(setDoc(caminho, { ...linha(2, 'ger1'), dias: [{ ...T, manual: true, setorId }, F, F, F, F, F, F] }));
+      await assertFails(setDoc(caminho, { ...linha(2, 'ger1'), dias: [F, { ...T, manual: true, setorId }, F, F, F, F, F] }));
     }
-    await assertSucceeds(setDoc(caminho, { ...linha(2, 'ger1'), dias: [{ ...T, manual: true, setorId: 'caixa' }, F, F, F, F, F, F] }));
+    await assertSucceeds(setDoc(caminho, { ...linha(2, 'ger1'), dias: [F, { ...T, manual: true, setorId: 'caixa' }, F, F, F, F, F] }));
   });
   it('(OK: o que o app grava continua passando: turno, folga, ausência e a marca "manual")', async () => {
-    const dias = [T, { ...T, manual: true }, { tipo: 'AUSENCIA', turnoId: '', manual: false }, F, F, F, F];
+    const dias = [F, T, { ...T, manual: true }, { tipo: 'AUSENCIA', turnoId: '', manual: false }, F, F, F];
     await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), { ...linha(2, 'ger1'), dias }));
   });
 });
@@ -63,7 +63,7 @@ describe('POR DESENHO 2.2 (parte do banco): a linha da semana não confere se a 
   it('gerente desliga a pessoa, grava a linha dela e depois a põe de volta na equipe (os botões Desligar e "Voltar para a equipe")', async () => {
     const g = db('ger1');
     await assertSucceeds(setDoc(doc(g, L('loja1', '/colaboradores/ana')), { ...colaborador, ativo: false }));
-    await assertSucceeds(setDoc(doc(g, L('loja1', `/semanas/${SEMANA}/linhas/ana`)), { ...linha(2, 'ger1'), dias: [T, T, T, T, T, T, F] }));
+    await assertSucceeds(setDoc(doc(g, L('loja1', `/semanas/${SEMANA}/linhas/ana`)), { ...linha(2, 'ger1'), dias: [F, T, T, T, T, T, T] }));
     await assertSucceeds(setDoc(doc(g, L('loja1', '/colaboradores/ana')), { ...colaborador, ativo: true }));
   });
 });
@@ -117,15 +117,15 @@ describe('CORRIGIDO 2.6: o banco não aceita registros soltos (sem a pessoa ou f
     lote.set(doc(g, L('loja1', '/documentos/nova')), { telefone: '81990000003' });
     await assertSucceeds(lote.commit());
   });
-  it('semana só com o id de uma segunda-feira de verdade, e sem linha em semana que não existe', async () => {
+  it('semana só com o id do domingo em que ela começa (até 26/12/2026, da segunda), e sem linha em semana que não existe', async () => {
     const novo = { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '' };
-    for (const id of ['2026-12-15', '0000-99-99', '2027-02-31', '2026-13-07']) await assertFails(setDoc(doc(db('ger1'), L('loja1', `/semanas/${id}`)), novo));
+    for (const id of ['2026-12-15', '0000-99-99', '2027-02-31', '2026-13-07', '2026-12-20', '2026-12-28', '2027-01-04', '2027-01-09']) await assertFails(setDoc(doc(db('ger1'), L('loja1', `/semanas/${id}`)), novo));
     await assertFails(setDoc(doc(db('ger1'), L('loja1', '/semanas/2026-12-15/linhas/ana')), linha(1, 'ger1')));
-    await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', '/semanas/2027-01-04')), novo)); // segunda
+    for (const id of ['2026-12-21', '2026-12-27', '2027-01-03', '2028-02-27']) await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${id}`)), novo));
   });
   it('rascunho só com pacoteUsado vazio: quem põe o pacote é o servidor, ao publicar', async () => {
     await assertFails(updateDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}`)), { pacoteUsado: { lixo: true } }));
-    await assertFails(setDoc(doc(db('ger1'), L('loja1', '/semanas/2027-01-11')), { status: 'rascunho', versao: 1, pacoteUsado: '2026-12', publicadaPor: '' }));
+    await assertFails(setDoc(doc(db('ger1'), L('loja1', '/semanas/2027-01-10')), { status: 'rascunho', versao: 1, pacoteUsado: '2026-12', publicadaPor: '' }));
   });
 });
 
@@ -165,11 +165,11 @@ describe('OK: o que só o servidor grava continua fechado (caixas que nenhum tes
     await assertFails(updateDoc(doc(d, L('loja1', `/semanas/${SEMANA}`)), { versao: 5 }));
     await assertFails(updateDoc(doc(d, L('loja1', `/semanas/${SEMANA}`)), { criadaPor: 'outro' }));
     await assertFails(updateDoc(doc(d, L('loja1', `/semanas/${SEMANA}`)), { publicadaPor: 'dono_a' }));
-    await assertFails(setDoc(doc(d, L('loja1', '/semanas/2027-03-01')), { status: 'rascunho', versao: 2, pacoteUsado: '', publicadaPor: '' }));
-    await assertFails(setDoc(doc(d, L('loja1', '/semanas/2027-03-01')), { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '', motivoReabertura: 'x' }));
+    await assertFails(setDoc(doc(d, L('loja1', '/semanas/2027-02-28')), { status: 'rascunho', versao: 2, pacoteUsado: '', publicadaPor: '' }));
+    await assertFails(setDoc(doc(d, L('loja1', '/semanas/2027-02-28')), { status: 'rascunho', versao: 1, pacoteUsado: '', publicadaPor: '', motivoReabertura: 'x' }));
   });
   it('linha: não grava em semana que não existe; leitura e outra loja não apagam', async () => {
-    await assertFails(setDoc(doc(db('ger1'), L('loja1', '/semanas/2027-03-01/linhas/ana')), linha(1, 'ger1')));
+    await assertFails(setDoc(doc(db('ger1'), L('loja1', '/semanas/2027-02-28/linhas/ana')), linha(1, 'ger1')));
     await assertFails(deleteDoc(doc(db('leit1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`))));
     await assertFails(deleteDoc(doc(db('ger2'), L('loja1', `/semanas/${SEMANA}/linhas/ana`))));
     await assertFails(deleteDoc(doc(db('ger3'), L('loja3', `/semanas/${SEMANA}/linhas/ana`)))); // loja suspensa
@@ -223,7 +223,7 @@ describe('Campos novos depois de 18/12 com as regras do #19: o banco aceita o qu
     await assertFails(setDoc(doc(g, L('loja1', '/colaboradores/f3')), { ...colaborador, tipo: 'avulso' }));
   });
   it('setor do dia na linha (#52): o folguista escalado em outro setor grava o setorId do dia', async () => {
-    await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), { ...linha(2, 'ger1'), dias: [{ ...T, manual: true, setorId: 'sec_1' }, F, F, F, F, F, F] }));
+    await assertSucceeds(setDoc(doc(db('ger1'), L('loja1', `/semanas/${SEMANA}/linhas/ana`)), { ...linha(2, 'ger1'), dias: [F, { ...T, manual: true, setorId: 'sec_1' }, F, F, F, F, F] }));
   });
   it('mínimo por dia da semana no setor (#46): minimoPorDia dentro do setor passa', async () => {
     await assertSucceeds(setDoc(await comConfig(), { ...base, setores: [{ ...setor, minimoPorDia: { sab: 3, ter: 0 } }] }));

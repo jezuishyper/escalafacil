@@ -1,0 +1,44 @@
+MÊS SEPARADO NA TELA: DEZEMBRO TERMINA NO 31, JANEIRO COMEÇA NO DIA 1º
+Data: 30/12/2026, 15:41 (Brasília). Branch: mes-separado. Código: até 3ba6d38.
+
+PEDIDO
+"O cliente me mandou essa foto que o mês dele ainda continua cortado. É preciso que isso seja organizado até nos clientes ativos. Eu mandei eles pararem o uso para que você atualize."
+A foto mostra a Escala no prod com o título "28 de dezembro a 3 de janeiro de 2027": dois meses na mesma tela.
+
+O QUE ESTAVA ACONTECENDO
+- O prod ainda está na etapa-7.12. A atualização de hoje (PR 69) está só no dev.
+- O PR 69 mudou a conta do mês, não o corte da tela. Sozinho, ele não resolveria a foto.
+
+O QUE MUDOU
+1. Escala: a semana que atravessa o mês vira duas páginas, "28 a 31 de dezembro" e "1 a 3 de janeiro de 2027". As setas passam de uma para a outra. Vale para toda virada de mês.
+2. Cada página mostra só os dias, as faltas e os feriados do mês dela, diz que a semana continua no outro mês, tem o botão para ir até lá e avisa quantos pontos há para olhar lá.
+3. Painel do dono: a mesma divisão, com a nota de que os números são da semana inteira.
+4. Semana da pessoa: conta só do mês à mostra. A mensagem para enviar leva a semana inteira, com DEZEMBRO e JANEIRO separados.
+5. PDF da loja e da pessoa: faixa com o nome de cada mês; no da loja, também um traço forte na virada.
+Arquivos: apps/web/src/escala/mes-da-semana.ts (novo), apps/web/src/telas/escala.ts, telas/painel-dono.ts, escaleto/escaleto.ts, estilo.css, functions/src/modelos/modelo.ts e desenho.ts.
+
+O QUE NÃO MUDA
+- Os dados dos clientes: nada é convertido nem apagado. A semana no banco continua uma só, de segunda a domingo.
+- As regras: 42 horas, 2 folgas, domingos e dias seguidos são da semana inteira. Por isso montar e publicar valem para os dois pedaços juntos, e as telas dizem isso.
+
+TESTES
+- Bateria: motor 299, servidor 231, app 362, scripts 73, regras do banco 206. Total 1.171, todos passando. Tipos e lint limpos.
+- Na primeira rodada, 1 teste antigo do app passou do limite de 5 segundos, com tudo rodando ao mesmo tempo. Sozinho, o app passou inteiro duas vezes, e esse teste levou 1,7 s.
+- De seta em seta por 3 anos: todo dia aparece uma vez, nenhuma página mistura dois meses e todo mês começa no dia 1º.
+- 3 erros postos de volta, um por vez: os testes novos caíram nos três; código restaurado.
+- Ensaio no navegador (emulador, nomes inventados), na semana da foto: montar, trocar uma folga em janeiro e publicar. Uma semana só no banco, publicada na versão 1, com o PDF pronto. 0 erros de página, sem sobra de largura no celular (412 px) e no tablet.
+- Prints em docs/visual/2026-12-30/: 6-dezembro.png, 7-janeiro.png, 8-janeiro-troca.png, 10-celular-janeiro.png, 11-celular-dezembro.png.
+
+NÃO TESTADO
+- Dev e prod: nada foi publicado desta parte. Dados do Santana com esta versão.
+- Celular de verdade, impressora e uso sem internet. O Painel do dono foi testado só por teste automático, sem print.
+
+DECISÕES SEM PERGUNTAR
+- Separar só a tela, e não o dado: partir a semana no banco abriria brecha na lei e obrigaria a mexer no que os clientes já gravaram.
+- Histórico e Férias continuam dizendo o nome da semana inteira.
+- O PDF de semana já publicada só ganha a faixa se for gerado de novo.
+
+PENDÊNCIAS E PRÓXIMO PASSO
+1. Jezuis juntar o PR.
+2. Prod, com o pedido do Jezuis: simulação só leitura do Santana, backup novo, tag etapa-7.13 e publicação (vai junto com o PR 69).
+3. Depois, os clientes recarregam a página. O teste do Jezuis do PR 69 no dev ainda não tem resultado registrado.

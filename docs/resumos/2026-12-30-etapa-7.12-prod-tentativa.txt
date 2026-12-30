@@ -1,0 +1,46 @@
+ESCALAFÁCIL - ETAPA 7.12 NO PROD: A PUBLICAÇÃO PAROU ANTES DE ENVIAR (O PROD NÃO MUDOU)
+Data: 30/12/2026, 12:01 a 12:12 (horários lidos do relógio, em Brasília)
+
+1. PEDIDO
+"Publique no prod" (contagem de domingos e folgas a partir da primeira semana publicada, #68).
+
+2. RESULTADO
+NÃO publicado. O prod continua na etapa-7.11, inteiro, sem nada pela metade.
+
+3. O QUE FOI FEITO
+- Backup manual: gs://escalafacil-prod-83fed-backups/manual-2026-12-30-antes-etapa-7.12, SUCCESSFUL, 466 documentos.
+- Cópia pronta para voltar à 7.11: C:/Users/jezui/AppData/Local/Temp/claude/s/417677591104/scratchpad/volta-711
+- Simulação com os dados do prod, só leitura e só contagens:
+  Santana: motor da 7.11 x motor novo, sha256 idênticos, 18 de 18; 0 bloqueios antes e depois nas 7 semanas da loja 1.
+  Outra empresa: 1 loja, 45 pessoas, 3 semanas em rascunho e nenhuma publicada; 0 bloqueios antes e depois.
+- 12:03:56  tag etapa-7.12 (anotada) em 146fd1b, criada e enviada.
+- 12:04:05 a 12:11:28  deploy.sh prod --confirmo-producao, saída 1 no passo 4 (funções e site).
+
+4. O ERRO
+- Testes do deploy: motor 281, servidor 228, app 344, scripts 73, regras 206 = 1132, todos passando.
+- Depois deles, a Firebase CLI (15.37.0) sobe as funções nesta máquina para ler a lista delas. Essa conversa, só dentro do
+  computador, falhou: "TypeError: fetch failed". O deploy parou aí, antes de enviar.
+- Repetida a mesma leitura aqui, sem tocar no prod: 5 de 5 certas, 36 funções, menos de 2 segundos cada.
+- Leitura: falha momentânea de conexão na máquina, sem relação com o código. O motivo exato não aparece no registro.
+- Um processo que sobrou desse deploy foi encerrado.
+
+5. CONFERÊNCIA DO PROD DEPOIS DO ERRO (só leitura)
+- Site: o mesmo de 29/12/2026, 08:07 (etapa-7.11).
+- 36 funções ACTIVE; a atualização mais nova é a de 29/12/2026, 08:07.
+- Regras do banco e do Storage: datas de antes, iguais às da main.
+- sha256: 466 documentos, 0 mudados, 0 novos, 0 apagados.
+Por isso não foi preciso voltar de versão.
+
+6. ARQUIVOS MUDADOS
+docs/estado-atual.md e este resumo (branch registro-primeira-semana-dev, só documentação, sem PR).
+
+7. NÃO TESTADO
+- A versão nova no prod, porque não foi publicada.
+- Celular de verdade e uso sem internet.
+
+8. DECISÕES TOMADAS SEM PERGUNTAR
+- Não tentar de novo sozinho: a regra é parar e avisar quando um passo do prod falha.
+- Incluir a outra empresa na simulação, porque ela teve gravações hoje (última às 11:16).
+
+9. PENDÊNCIAS
+- O Jezuis autorizar a nova tentativa. A tag etapa-7.12 é a mesma; antes, um backup novo.

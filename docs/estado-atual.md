@@ -1,4 +1,4 @@
-Última atualização: 146fd1b
+Última atualização: f3b7dd5
 
 # Estado atual do EscalaFácil
 
@@ -126,6 +126,7 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 - **Simulação do #26 no prod** (só leitura): empresa `GC7ZeESW1nDIcEdTYLil` "Supermercado Santana" (loja "Santana Centro", Gravatá), 55 documentos, 0 arquivos, sem assinatura, 2 contas (dono e gerente, nenhuma é admin).
 
 ## Pendências, em ordem
+- **Conta do mês e rascunho da frente** (branch `conta-do-mes`, PR aberto em 30/12/2026): falta o Jezuis juntar, publicar no dev e testar. Os rascunhos já abertos à frente podem passar a apontar pessoas quando forem abertos: é o esperado, e "Corrigir" resolve.
 - **Contagem a partir da primeira semana publicada** (#68): no prod desde 30/12/2026 (`etapa-7.12`), depois do teste do Jezuis no dev ("passou"). Falta olhar no prod com login. No Santana, a loja 1 conta desde 14/12/2026 (primeira publicada) e a loja 2 começa do zero; se as semanas de 14/12 e 21/12 da loja 1 foram só ensaio, o Jezuis decide o que fazer. A outra empresa tem 3 semanas em rascunho e nenhuma publicada (30/12/2026): ao publicar a primeira, as outras podem pedir "Corrigir todas" ou "Refazer escala".
 - **Visual novo e os 14 pontos do diagnóstico** (#66 e #67): no prod desde 29/12/2026 (`etapa-7.11`), depois do teste do Jezuis no dev ("Passou"). Falta olhar no prod com login, no Safari, num iPhone de verdade e numa impressora.
 - **Teste intermitente das regras:** `app-edicoes.test.ts` ("C2: ... o de pessoa nova chega ao pedir de novo", espera de 8 s) e um 500 do emulador ao limpar o banco falharam 1 vez em 29/12/2026. Se voltar, olhar a espera do teste antes de rodar de novo.
@@ -220,6 +221,8 @@ Arquivo único de estado: leia no início de toda sessão nova (o `CLAUDE.md` ma
 ## Decisões
 | Data | Decisão | Motivo | Fonte |
 |---|---|---|---|
+| 30/12/2026 | A conta de cada pessoa (domingos, folgas, dias) recomeça no dia 1º, e o rodízio de domingos também; os limites da lei continuam atravessando o mês | "Comece sempre pelo dia primeiro, mas que não tenha brechas"; zerar os limites deixaria a mulher com 2 domingos seguidos e o homem com 4 | Pedidos do Jezuis em 30/12/2026; `docs/resumos/2026-12-30-conta-do-mes.txt` |
+| 30/12/2026 | Rascunho de semana que vem depois não trava a semana em que se mexe; só a já publicada um dia (a reaberta também) manda para trás | O cliente tinha de ir à semana da frente adiantar uma folga para conseguir mexer na atual | Áudio do cliente enviado pelo Jezuis em 30/12/2026; mesmo resumo |
 | 30/12/2026 | A contagem de domingos, dias seguidos e descanso começa na primeira semana publicada da loja; rascunho de antes não conta | Até lá ninguém trabalhou domingo nem folgou no sistema | Pedido do Jezuis em 29/12/2026; `docs/resumos/2026-12-30-primeira-semana-publicada.txt` |
 | 29/12/2026 | Aviso "perto do limite da semana" só para quem faz mais que a semana cheia do turno de costume ou tem horas em outra loja; o bloqueio acima do limite não muda | Quem faz 5 dias de 8h24 fecha 42h, e o aviso saía para quase toda a loja | Recomendação do diagnóstico, aceita pelo Jezuis ("faça todos"); PR #67 |
 | 29/12/2026 | Abertura com várias abas fica como está | Medido com o app compilado: o tempo é dos dados no cache dividido entre as abas; mudar arrisca o trabalho sem internet | `docs/visual/2026-12-29/diagnostico.md`, ponto 12 |

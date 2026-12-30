@@ -1,0 +1,45 @@
+SEMANA DE DOMINGO A SÁBADO: PUBLICADA NO DEV
+Data: 30/12/2026, 17:03 (Brasília)
+
+PEDIDO
+"Juntei, use o dev" (PR 71).
+
+O QUE FOI FEITO
+1. PR 71 conferido: juntado às 16:52, main em bae6b74. CI "Tipos, lint e testes" passou (terminou depois do merge).
+2. bash scripts/producao/deploy.sh dev, de 16:52:42 a 17:01:48, saída 0, "tudo certo em escalafacil-dev-44012", na primeira tentativa.
+3. Conversão das semanas já gravadas: node scripts/manutencao/semanas-no-domingo.ts --destino dev --aplicar, de 17:02:01 a 17:02:08. 13 semanas convertidas, 0 para conferir à mão.
+
+RESULTADOS
+- Bateria do deploy: motor 309, servidor 231, app 354, scripts 77, regras 206. Total 1.177, todos passando.
+- Versão: etapa-7.12-19-gbae6b74. 36 funções ativas.
+- Site: 24 de 24 arquivos publicados iguais aos gerados aqui. A tela de entrar abre.
+- Conversão conferida dia a dia nas 13 semanas: mesmas pessoas, 0 dias diferentes, 0 domingos diferentes. As semanas novas estão em rascunho, com o resumo do Painel já calculado.
+- As publicações antigas continuam guardadas. Rodar a simulação de novo dá 0 semanas a converter.
+- Registros do dev desde 16:52: 0 erros, 1 aviso.
+- Prod: não foi tocado (segue na etapa-7.12).
+
+O QUE SAIU DA REGRA NO DEV (esperado: o domingo passa a contar com os 6 dias seguintes)
+Problemas que impedem publicar a semana de 27/12, na empresa piloto: Boa Vista 34, Centro 36, Delicatessen Caruaru 13, Salgado 32 e Prado 41 (o Prado já tinha 41 antes). Nas duas empresas de ensaio, 0 nas 8 semanas.
+
+ROTEIRO DE TESTE NO DEV (Jezuis)
+Site: https://escalafacil-dev-44012.web.app (recarregue a página antes).
+1. Entre numa empresa de ensaio e abra a Escala: a semana de hoje é "27 de dezembro a 2 de janeiro", com Dom primeiro e Sáb por último.
+2. Use as setas: para trás aparece 21 a 27 de dezembro, ainda de segunda a domingo; para a frente, 3 a 9 de janeiro.
+3. Publique a semana de 27/12 (estava publicada e voltou como rascunho) e baixe o PDF: domingo na primeira coluna.
+4. Tela Loja: o horário começa no Domingo e os horários de cada dia são os mesmos de antes.
+5. Na empresa piloto, abra o Supermercado Salgado, semana de 27/12: há problemas, como vai acontecer na outra empresa do prod. Use "Corrigir todas" ou "Refazer escala" e veja quantos sobram (os dias que já passaram não mudam).
+6. Ainda no Salgado, monte a semana de 3 a 9 de janeiro: tem de sair sem problemas.
+7. No celular: os dias aparecem de Dom a Sáb.
+8. Histórico: as semanas publicadas antes continuam lá.
+
+NÃO TESTADO
+- As telas do dev com login (falta o teste do Jezuis). As mesmas telas foram conferidas no emulador antes do PR.
+- Safari, iPhone de verdade e impressora.
+
+DECISÕES TOMADAS SEM PERGUNTAR
+- Publiquei com o CI do GitHub ainda rodando: o deploy roda a mesma bateria antes de enviar. O CI passou depois.
+
+PENDÊNCIAS
+1. Teste do Jezuis no dev.
+2. Prod só com o pedido dele, numa janela só, com os clientes parados: simulação, backup novo, tag, deploy (leva junto o PR 69), conversão com --aplicar --confirmo-producao e conferência.
+3. Advogado: pergunta 5.12 em docs/revisao-advogado.md.

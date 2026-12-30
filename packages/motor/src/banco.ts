@@ -100,8 +100,10 @@ export function paraEntrada(
   const em = (n: number): Linhas => {
     const s = somarDias(semana, 7 * n);
     if (n !== 0 && !contaParaAsVizinhas(s, dados.primeiraPublicada)) return {};
-    // Semana publicada não ganha problema por causa de rascunho que vem depois: é ele que tem de seguir a publicada.
-    if (n > 0 && publicada(semana) && !publicada(s)) return {};
+    // Rascunho que vem depois não conta para esta semana, publicada ou não: é ele que segue as de antes, e a conferência
+    // dele olha para trás (áudio do cliente, 30/12/2026: rascunhos da frente travavam a semana em que se mexia).
+    // Só a publicada, que não muda mais, manda para trás.
+    if (n > 0 && !publicada(s)) return {};
     const guardadas = retratos.get(s)?.ferias;
     return Object.fromEntries(Object.entries(semanas.get(s) ?? {}).map(([id, dias]) =>
       [id, comFerias(dias, guardadas ? guardadas[id] ?? [] : diasDeFerias(ferias[id], s))]));

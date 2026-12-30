@@ -35,7 +35,7 @@ describe('férias por período', () => {
     const copia = structuredClone(cheia);
     const e = entrada(S1, '2027-01-07', '2027-01-12');
     expect(e.semana.ana).toEqual([T, T, T, X, X, X, X]);
-    expect(e.semanaSeguinte.ana).toEqual([X, X, T, T, T, F, F]);
+    expect(entrada(S2, '2027-01-07', '2027-01-12').semana.ana).toEqual([X, X, T, T, T, F, F]);
     expect(e.semana.bia).toEqual(cheia.bia);
     expect(cheia).toEqual(copia);
   });
